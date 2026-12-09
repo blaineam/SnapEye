@@ -102,4 +102,36 @@ final class I420ConversionTests: XCTestCase {
         XCTAssertEqual(y[0], 10); XCTAssertEqual(y[CVPixelBufferGetBytesPerRowOfPlane(pb, 0)], 14)
         XCTAssertEqual([uv[0], uv[1], uv[2], uv[3]], [100, 200, 101, 201])
     }
+
+    /// A phone held upright sends the sensor's picture with a rotation: the Mac stands it up (left half red, right half blue).
+    func testAPhoneFrameWithARotationIsStoodUp() throws {
+        func make() throws -> CVPixelBuffer {
+            var out: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 4, 2, kCVPixelFormatType_32BGRA, nil, &out)
+            let pb = try XCTUnwrap(out)
+            CVPixelBufferLockBaseAddress(pb, []); defer { CVPixelBufferUnlockBaseAddress(pb, []) }
+            let base = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(pb)
+            for y in 0..<2 { for x in 0..<4 {
+                let p = base + y * stride + x * 4
+                if x < 2 { p[0] = 0; p[1] = 0; p[2] = 255 } else { p[0] = 255; p[1] = 0; p[2] = 0 }   // BGRA: red left, blue right
+                p[3] = 255
+            } }
+            return pb
+        }
+        func color(_ pb: CVPixelBuffer, _ x: Int, _ y: Int) -> String {
+            CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+            let p = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self) + y * CVPixelBufferGetBytesPerRow(pb) + x * 4
+            return p[2] > 200 ? "red" : p[0] > 200 ? "blue" : "other"
+        }
+        let src = try make()
+        XCTAssertTrue(PhoneCameraReceiver.upright(src, rotation: ._0) === src, "no rotation: the same buffer")
+        let cw = PhoneCameraReceiver.upright(src, rotation: ._90)
+        XCTAssertEqual(CVPixelBufferGetWidth(cw), 2); XCTAssertEqual(CVPixelBufferGetHeight(cw), 4)
+        XCTAssertEqual(color(cw, 0, 0), "red", "the left half is now the top"); XCTAssertEqual(color(cw, 0, 3), "blue")
+        let ccw = PhoneCameraReceiver.upright(src, rotation: ._270)
+        XCTAssertEqual(color(ccw, 0, 0), "blue"); XCTAssertEqual(color(ccw, 0, 3), "red")
+        let half = PhoneCameraReceiver.upright(src, rotation: ._180)
+        XCTAssertEqual(CVPixelBufferGetWidth(half), 4)
+        XCTAssertEqual(color(half, 0, 0), "blue"); XCTAssertEqual(color(half, 3, 1), "red")
+    }
 }

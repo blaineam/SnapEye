@@ -1,6 +1,7 @@
 import Foundation
 import CoreMedia
 import CoreVideo
+import CoreImage
 import WebRTC
 import SnapEyeKit
 import SnapEyeMacCore
@@ -77,12 +78,33 @@ final class PhoneCameraReceiver: NSObject, ObservableObject, RTCPeerConnectionDe
         guard let f = frame else { return }
         Task { @MainActor in self.framesSeen += 1 }
         // Hardware (H.264) decoding hands over a pixel buffer; software VP8/VP9 decoding hands over I420 planes.
-        let pb: CVPixelBuffer
-        if let buf = f.buffer as? RTCCVPixelBuffer { pb = buf.pixelBuffer }
-        else if let converted = Self.pixelBuffer(from: f.buffer.toI420()) { pb = converted }
+        let rawPB: CVPixelBuffer
+        if let buf = f.buffer as? RTCCVPixelBuffer { rawPB = buf.pixelBuffer }
+        else if let converted = Self.pixelBuffer(from: f.buffer.toI420()) { rawPB = converted }
         else { return }
         let pts = CMClockGetTime(CMClockGetHostTimeClock())
+        // A phone held upright sends its sensor's picture with a rotation to apply: stand it up before anyone uses it.
+        let pb = Self.upright(rawPB, rotation: f.rotation)
         Task { @MainActor in self.lastFrame = pb; self.onFrame?(pb, pts) }
+    }
+
+    private static let turner = CIContext()
+    /// The picture stood upright: WebRTC's rotation is clockwise degrees to apply. Unchanged (the same buffer) when it is 0.
+    nonisolated static func upright(_ pb: CVPixelBuffer, rotation: RTCVideoRotation) -> CVPixelBuffer {
+        let orientation: CGImagePropertyOrientation
+        switch rotation {
+        case ._90: orientation = .right
+        case ._180: orientation = .down
+        case ._270: orientation = .left
+        default: return pb
+        }
+        let image = CIImage(cvPixelBuffer: pb).oriented(orientation)
+        var out: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(image.extent.width), Int(image.extent.height), kCVPixelFormatType_32BGRA,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &out)
+        guard let dst = out else { return pb }
+        turner.render(image, to: dst)
+        return dst
     }
 
     /// I420 (three planes) to NV12 (luma plane plus interleaved chroma), which AVFoundation and Core Image take directly.

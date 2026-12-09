@@ -117,8 +117,8 @@ final class MacCameras: NSObject, ObservableObject {
         guard host.addExternalSource(id: id, name: input.name) else { return }
         let capture = MacCameraCapture(deviceID: input.id)
         do {
-            try capture.start { [host] width, height, rowBytes, base in
-                _ = host.pushFrame(source: id, width: width, height: height, bytesPerRow: rowBytes, bgra: base)
+            try capture.start { [host] width, height, rowBytes, base, rotation in
+                _ = host.pushFrame(source: id, width: width, height: height, bytesPerRow: rowBytes, bgra: base, rotation: rotation)
             }
             running[input.id] = capture
         } catch {
@@ -134,7 +134,8 @@ final class MacCameras: NSObject, ObservableObject {
 
 /// One camera through AVCaptureSession, handing the engine upright BGRA pictures.
 final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    typealias Handler = @Sendable (_ width: Int, _ height: Int, _ bytesPerRow: Int, _ base: UnsafeRawPointer) -> Void
+    /// `rotation`: clockwise degrees that stand the picture upright (the system's answer for this camera, as it is held now).
+    typealias Handler = @Sendable (_ width: Int, _ height: Int, _ bytesPerRow: Int, _ base: UnsafeRawPointer, _ rotation: Int) -> Void
     private let deviceID: String
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "snapeye.mac-camera")
@@ -159,24 +160,26 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         out.setSampleBufferDelegate(self, queue: queue)
         guard session.canAddOutput(out) else { session.commitConfiguration(); throw NSError(domain: "snapeye", code: 4) }
         session.addOutput(out)
-        // Upright, whatever way the camera is held: an iPhone used as a camera sends its picture turned, and the system
-        // knows the angle that makes it level (the same call a preview layer uses).
-        let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-        coordinator = rotation
-        if let connection = out.connection(with: .video) {
-            let angle = rotation.videoRotationAngleForHorizonLevelCapture
-            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
-        }
+        // Upright, whatever way the camera is held: the system knows the angle that makes this camera level (an iPhone used
+        // as a camera reports a turned picture). It goes to the engine with each picture; nothing is turned here.
+        coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         session.commitConfiguration()
         queue.async { [session] in session.startRunning() }
     }
 
     func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil }
 
+    /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
+    nonisolated static func quarterTurns(_ degrees: Double) -> Int {
+        let n = Int((degrees / 90).rounded()) % 4
+        return (n < 0 ? n + 4 : n) * 90
+    }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let handler else { return }
         CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
-        handler(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), CVPixelBufferGetBytesPerRow(pb), UnsafeRawPointer(base))
+        handler(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), CVPixelBufferGetBytesPerRow(pb), UnsafeRawPointer(base),
+                Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0)))
     }
 }

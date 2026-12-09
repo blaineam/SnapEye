@@ -46,4 +46,17 @@ final class MacCamerasTests: XCTestCase {
         cameras.toggle(StudioCamera(id: "gone", name: "Gone"))
         XCTAssertEqual(cameras.cameras.map(\.name), ["Cam Link 4K"])
     }
+
+    func testCameraAnglesBecomeQuarterTurns() {
+        XCTAssertEqual([0, 90, 180, 270, 360, -90, 89.9, 271].map { MacCameraCapture.quarterTurns($0) }, [0, 90, 180, 270, 0, 270, 90, 270])
+    }
+
+    /// The engine takes a picture that arrives on its side together with its orientation (it turns it).
+    func testTheEngineAcceptsARotatedPicture() {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        XCTAssertTrue(host.addExternalSource(id: "cam-rot", name: "Phone"))
+        let px = [UInt8](repeating: 128, count: 8 * 4 * 4)
+        px.withUnsafeBytes { XCTAssertTrue(host.pushFrame(source: "cam-rot", width: 8, height: 4, bytesPerRow: 32, bgra: $0.baseAddress!, rotation: 90)) }
+        px.withUnsafeBytes { XCTAssertTrue(host.pushFrame(source: "cam-rot", width: 8, height: 4, bytesPerRow: 32, bgra: $0.baseAddress!)) }
+    }
 }

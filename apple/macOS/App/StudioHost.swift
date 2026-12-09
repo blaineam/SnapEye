@@ -128,8 +128,14 @@ final class StudioHost: @unchecked Sendable {
         dispatch(["op": "press", "id": "source_remove", "arg": ["id": id]])?["ok"] as? Bool == true
     }
     /// Push a BGRA camera buffer (with row padding) into a registered source. True when accepted.
-    @discardableResult func pushFrame(source id: String, width: Int, height: Int, bytesPerRow: Int, bgra: UnsafeRawPointer, opaque: Bool = true) -> Bool {
+    /// `rotation` is clockwise degrees (0, 90, 180, 270) that stand the picture upright: the engine turns it, so capture hands
+    /// the camera's orientation over instead of turning pixels itself. The user's own rotate/crop/mirror sits on top of it.
+    @discardableResult func pushFrame(source id: String, width: Int, height: Int, bytesPerRow: Int, bgra: UnsafeRawPointer, opaque: Bool = true, rotation: Int = 0) -> Bool {
         lock.lock(); defer { lock.unlock() }
+        if rotation != 0 {
+            return snapeye_studio_source_frame_bgra_rotated(handle, id, UInt32(width), UInt32(height), UInt(bytesPerRow),
+                                                            bgra.assumingMemoryBound(to: UInt8.self), opaque ? 1 : 0, UInt32(((rotation % 360) + 360) % 360)) == 1
+        }
         return snapeye_studio_source_frame_bgra(handle, id, UInt32(width), UInt32(height), UInt(bytesPerRow),
                                                 bgra.assumingMemoryBound(to: UInt8.self), opaque ? 1 : 0) == 1
     }
