@@ -77,7 +77,7 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -1509,6 +1509,30 @@ if (want("mixer-inputs-listen")) {
   await tid(page, "listen-program").check();
   await page.waitForFunction(() => window.studioTest.engine.state().mixer.listenProgram === true);
   check(true, "Listen to program can be switched on", "");
+  await page.context().close();
+}
+
+// ---- picture: rotate, mirror and crop a source, with a live preview
+if (want("picture-section")) {
+  const page = await open(); await tab(page, "Picture");
+  const P = () => page.evaluate(() => window.studioTest.engine.state().pictures[0]);
+  const pv = () => tid(page, "picture-preview");
+  await tid(page, "picture-right").click();
+  check((await P()).turn === 90 && await pv().getAttribute("data-turn") === "90", "Rotate right turns the source a quarter and the preview follows", JSON.stringify(await P()));
+  await tid(page, "picture-left").click(); await tid(page, "picture-left").click();
+  check((await P()).turn === 270, "Rotate left turns it back the other way", JSON.stringify(await P()));
+  await page.locator("[data-pangle]").fill("30"); await page.locator("[data-pangle]").dispatchEvent("change");
+  check((await P()).turn === 30, "a free angle can be set", JSON.stringify(await P()));
+  await tid(page, "picture-mirror").click();
+  check((await P()).mirror === true && await pv().getAttribute("data-mirror") === "true", "Mirror flips it and the preview shows it", JSON.stringify(await P()));
+  await page.locator('[data-pcrop="left"]').fill("20"); await page.locator('[data-pcrop="left"]').press("Tab");
+  await page.locator('[data-pcrop="top"]').fill("10"); await page.locator('[data-pcrop="top"]').press("Tab");
+  const c = (await P()).crop;
+  check(c.left === 0.2 && c.top === 0.1 && await pv().getAttribute("data-crop") === "20,10,0,0", "crop sides can be set and the preview shows what is kept", JSON.stringify(c));
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "picture-panel.png") });
+  await tid(page, "picture-reset").click();
+  const r = await P();
+  check(r.turn === 0 && !r.mirror && r.crop.left === 0 && r.crop.top === 0, "Reset puts the picture back as the camera sends it", JSON.stringify(r));
   await page.context().close();
 }
 

@@ -58,6 +58,7 @@ export function toSnapshot(sv, ctx = {}) {
   return {
     clock: now,
     designer, overlays,
+    pictures: items.filter((i) => i.kind === "source_orient").map((i) => ({ id: i.id, name: i.name ?? i.id, turn: i.turn_deg ?? 0, mirror: !!i.mirror, crop: { left: i.crop?.left ?? 0, top: i.crop?.top ?? 0, right: i.crop?.right ?? 0, bottom: i.crop?.bottom ?? 0 } })),
     projects: (() => { const p = items.find((i) => i.kind === "projects"); return p?.available ? { list: p.list ?? [], current: p.current ? { id: p.current[0], name: p.current[1] } : null, launch: p.launch ?? "last", firstRun: !!p.first_run, hasLast: !!p.has_last } : null; })(),
     media: (() => {
       const pool = items.filter((i) => i.kind === "media_item");
@@ -161,6 +162,7 @@ export function toRequest(id, arg, snap) {
     case "channel_add": case "channel_remove": case "channel_rename": case "channel_input": return press(id, arg);
     case "plugin_add": return press(id, { channel: arg.id, plugin: arg.name });
     case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
+    case "source_orient": return press(id, arg);
     case "project_save": case "project_open": case "project_new": case "project_delete": case "project_launch": case "project_first_run": return press(id, arg);
     case "overlay_add": case "overlay_edit": case "overlay_delete": case "overlay_show": case "overlay_hide": return press(id, arg);
     case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);

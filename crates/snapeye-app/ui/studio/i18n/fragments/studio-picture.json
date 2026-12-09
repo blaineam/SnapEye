@@ -1,0 +1,192 @@
+{
+ "Picture": {
+  "de": "Bild",
+  "es": "Imagen",
+  "fr": "Image",
+  "it": "Immagine",
+  "ja": "映像",
+  "ko": "화면",
+  "pt-BR": "Imagem",
+  "zh-Hans": "画面"
+ },
+ "Turn, mirror or crop this source. It applies wherever the source is used and is saved with the project.": {
+  "de": "Diese Quelle drehen, spiegeln oder zuschneiden. Das gilt überall, wo die Quelle verwendet wird, und wird mit dem Projekt gespeichert.",
+  "es": "Gira, refleja o recorta esta fuente. Se aplica dondequiera que se use la fuente y se guarda con el proyecto.",
+  "fr": "Faites pivoter, inversez ou recadrez cette source. Cela s'applique partout où elle est utilisée et est enregistré avec le projet.",
+  "it": "Ruota, specchia o ritaglia questa sorgente. Vale ovunque la sorgente sia usata e viene salvato con il progetto.",
+  "ja": "このソースを回転・反転・クロップします。ソースを使うすべての場所に反映され、プロジェクトと一緒に保存されます。",
+  "ko": "이 소스를 회전, 좌우 반전 또는 자르기 합니다. 소스가 쓰이는 모든 곳에 적용되며 프로젝트와 함께 저장됩니다.",
+  "pt-BR": "Gire, espelhe ou corte esta fonte. Vale onde quer que a fonte seja usada e fica salvo com o projeto.",
+  "zh-Hans": "旋转、镜像或裁剪此来源。它在来源被使用的所有位置生效，并随项目保存。"
+ },
+ "Rotate left": {
+  "de": "Nach links drehen",
+  "es": "Girar a la izquierda",
+  "fr": "Pivoter à gauche",
+  "it": "Ruota a sinistra",
+  "ja": "左に回転",
+  "ko": "왼쪽으로 회전",
+  "pt-BR": "Girar para a esquerda",
+  "zh-Hans": "向左旋转"
+ },
+ "Rotate right": {
+  "de": "Nach rechts drehen",
+  "es": "Girar a la derecha",
+  "fr": "Pivoter à droite",
+  "it": "Ruota a destra",
+  "ja": "右に回転",
+  "ko": "오른쪽으로 회전",
+  "pt-BR": "Girar para a direita",
+  "zh-Hans": "向右旋转"
+ },
+ "Mirror": {
+  "de": "Spiegeln",
+  "es": "Reflejar",
+  "fr": "Inverser",
+  "it": "Specchia",
+  "ja": "反転",
+  "ko": "좌우 반전",
+  "pt-BR": "Espelhar",
+  "zh-Hans": "镜像"
+ },
+ "Angle": {
+  "de": "Winkel",
+  "es": "Ángulo",
+  "fr": "Angle",
+  "it": "Angolo",
+  "ja": "角度",
+  "ko": "각도",
+  "pt-BR": "Ângulo",
+  "zh-Hans": "角度"
+ },
+ "Angle in degrees": {
+  "de": "Winkel in Grad",
+  "es": "Ángulo en grados",
+  "fr": "Angle en degrés",
+  "it": "Angolo in gradi",
+  "ja": "角度（度）",
+  "ko": "각도(도)",
+  "pt-BR": "Ângulo em graus",
+  "zh-Hans": "角度（度）"
+ },
+ "Crop left (%)": {
+  "de": "Links zuschneiden (%)",
+  "es": "Recortar a la izquierda (%)",
+  "fr": "Recadrer à gauche (%)",
+  "it": "Ritaglia a sinistra (%)",
+  "ja": "左をクロップ (%)",
+  "ko": "왼쪽 자르기 (%)",
+  "pt-BR": "Cortar à esquerda (%)",
+  "zh-Hans": "裁剪左侧 (%)"
+ },
+ "Crop top (%)": {
+  "de": "Oben zuschneiden (%)",
+  "es": "Recortar arriba (%)",
+  "fr": "Recadrer en haut (%)",
+  "it": "Ritaglia in alto (%)",
+  "ja": "上をクロップ (%)",
+  "ko": "위쪽 자르기 (%)",
+  "pt-BR": "Cortar em cima (%)",
+  "zh-Hans": "裁剪顶部 (%)"
+ },
+ "Crop right (%)": {
+  "de": "Rechts zuschneiden (%)",
+  "es": "Recortar a la derecha (%)",
+  "fr": "Recadrer à droite (%)",
+  "it": "Ritaglia a destra (%)",
+  "ja": "右をクロップ (%)",
+  "ko": "오른쪽 자르기 (%)",
+  "pt-BR": "Cortar à direita (%)",
+  "zh-Hans": "裁剪右侧 (%)"
+ },
+ "Crop bottom (%)": {
+  "de": "Unten zuschneiden (%)",
+  "es": "Recortar abajo (%)",
+  "fr": "Recadrer en bas (%)",
+  "it": "Ritaglia in basso (%)",
+  "ja": "下をクロップ (%)",
+  "ko": "아래쪽 자르기 (%)",
+  "pt-BR": "Cortar embaixo (%)",
+  "zh-Hans": "裁剪底部 (%)"
+ },
+ "Crop left in percent": {
+  "de": "Links zuschneiden in Prozent",
+  "es": "Recorte izquierdo en porcentaje",
+  "fr": "Recadrage à gauche en pourcentage",
+  "it": "Ritaglio a sinistra in percentuale",
+  "ja": "左クロップ（％）",
+  "ko": "왼쪽 자르기(퍼센트)",
+  "pt-BR": "Corte à esquerda em porcentagem",
+  "zh-Hans": "左侧裁剪百分比"
+ },
+ "Crop top in percent": {
+  "de": "Oben zuschneiden in Prozent",
+  "es": "Recorte superior en porcentaje",
+  "fr": "Recadrage en haut en pourcentage",
+  "it": "Ritaglio in alto in percentuale",
+  "ja": "上クロップ（％）",
+  "ko": "위쪽 자르기(퍼센트)",
+  "pt-BR": "Corte superior em porcentagem",
+  "zh-Hans": "顶部裁剪百分比"
+ },
+ "Crop right in percent": {
+  "de": "Rechts zuschneiden in Prozent",
+  "es": "Recorte derecho en porcentaje",
+  "fr": "Recadrage à droite en pourcentage",
+  "it": "Ritaglio a destra in percentuale",
+  "ja": "右クロップ（％）",
+  "ko": "오른쪽 자르기(퍼센트)",
+  "pt-BR": "Corte à direita em porcentagem",
+  "zh-Hans": "右侧裁剪百分比"
+ },
+ "Crop bottom in percent": {
+  "de": "Unten zuschneiden in Prozent",
+  "es": "Recorte inferior en porcentaje",
+  "fr": "Recadrage en bas en pourcentage",
+  "it": "Ritaglio in basso in percentuale",
+  "ja": "下クロップ（％）",
+  "ko": "아래쪽 자르기(퍼센트)",
+  "pt-BR": "Corte inferior em porcentagem",
+  "zh-Hans": "底部裁剪百分比"
+ },
+ "Reset": {
+  "de": "Zurücksetzen",
+  "es": "Restablecer",
+  "fr": "Réinitialiser",
+  "it": "Ripristina",
+  "ja": "リセット",
+  "ko": "초기화",
+  "pt-BR": "Redefinir",
+  "zh-Hans": "重置"
+ },
+ "Preview": {
+  "de": "Vorschau",
+  "es": "Vista previa",
+  "fr": "Aperçu",
+  "it": "Anteprima",
+  "ja": "プレビュー",
+  "ko": "미리보기",
+  "pt-BR": "Pré-visualização",
+  "zh-Hans": "预览"
+ },
+ "Top": {
+  "de": "Oben",
+  "es": "Arriba",
+  "fr": "Haut",
+  "it": "Alto",
+  "ja": "上",
+  "ko": "위",
+  "pt-BR": "Topo",
+  "zh-Hans": "顶部"
+ },
+ "There is no video source to adjust yet.": {
+  "de": "Es gibt noch keine Videoquelle zum Anpassen.",
+  "es": "Aún no hay ninguna fuente de vídeo que ajustar.",
+  "fr": "Aucune source vidéo à ajuster pour l'instant.",
+  "it": "Non c'è ancora nessuna sorgente video da regolare.",
+  "ja": "調整できる映像ソースがまだありません。",
+  "ko": "아직 조정할 비디오 소스가 없습니다.",
+  "pt-BR": "Ainda não há nenhuma fonte de vídeo para ajustar.",
+  "zh-Hans": "还没有可调整的视频来源。"
+ }
+}

@@ -247,6 +247,7 @@ export function createFakeEngine(opts = {}) {
     if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
     s.mixer.listenProgram = false; }
   s.projects = opts.noprojects ? null : { list: [], current: null, launch: "last", firstRun: !!opts.firstrun, hasLast: false };
+  s.pictures = s.sources.filter((x) => x.kind === "camera" || x.kind === "phone" || x.kind === "screen").map((x) => ({ id: x.id, name: x.name, turn: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }));
   s.overlays = { items: [], presets: [{ id: "banner-top", name: "Banner", kind: "banner" }, { id: "ticker-bottom", name: "News ticker", kind: "ticker" }, { id: "countdown-corner", name: "Countdown", kind: "countdown" }, { id: "countdown-centre", name: "Countdown, centre", kind: "countdown" }, { id: "image-corner", name: "Image or animation", kind: "image" }] };
   s.designer = opts.designer ? { designs: [], safe: { current: "off", options: [{ id: "off", inset_pct: 0 }, { id: "action", inset_pct: 3.5 }, { id: "title", inset_pct: 5 }] },
     presets: [{ id: "lower-third-bar", name: "Lower third", group: "lower_third", own: false }, { id: "headline", name: "Headline", group: "headline", own: false }],
@@ -513,6 +514,11 @@ export function createFakeEngine(opts = {}) {
           s.overlays.items.push({ id: arg.id, name: p.name, kind: p.kind, on: false, fields: p.kind === "banner" ? { text: "Welcome" } : p.kind === "countdown" ? { label: "Starting in" } : {}, anchor: p.kind === "ticker" ? "bottom_left" : "top_right", size_pct: p.kind === "ticker" ? 100 : 30, image: null,
             ticker: p.kind === "ticker" ? { items: ["Headline one", "Headline two"], speed_pct: 12 } : null, countdown: p.kind === "countdown" ? { duration_ms: 300000, hide_at_zero: false } : null }); break; }
         case "overlay_edit": { const o = overlay(arg.id); for (const k of ["name", "anchor", "size_pct", "image", "ticker", "countdown"]) if (arg[k] !== undefined) o[k] = k === "ticker" ? { ...o.ticker, ...arg[k] } : k === "countdown" ? { ...o.countdown, ...arg[k] } : arg[k]; if (arg.fields) Object.assign(o.fields, arg.fields); break; }
+        case "source_orient": { const p = s.pictures.find((x) => x.id === arg.source); if (!p) throw new Error(`no source '${arg.source}'`);
+          if (arg.reset) { p.turn = 0; p.mirror = false; p.crop = { left: 0, top: 0, right: 0, bottom: 0 }; break; }
+          if (arg.turn_deg !== undefined) p.turn = ((arg.turn_deg % 360) + 360) % 360; if (arg.turn_by !== undefined) p.turn = (((p.turn + arg.turn_by) % 360) + 360) % 360;
+          if (arg.mirror !== undefined) p.mirror = arg.mirror === "toggle" ? !p.mirror : !!arg.mirror;
+          if (arg.crop) { const c = { ...p.crop, ...arg.crop }; if (c.left + c.right > 0.9 || c.top + c.bottom > 0.9) throw new Error("A crop must leave at least 10% of the picture"); p.crop = c; } break; }
         case "project_save": { const name = (arg?.name ?? s.projects.current?.name ?? "My show").trim(); const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project"; s.projects.list = [{ id, name, saved_at: Date.now() }, ...s.projects.list.filter((p) => p.id !== id)]; s.projects.current = { id, name }; s.projects.firstRun = false; break; }
         case "project_open": { const p = s.projects.list.find((x) => x.id === arg.id); if (!p) throw new Error(`There is no saved project called '${arg.id}'`); s.projects.current = { id: p.id, name: p.name }; s.projects.firstRun = false; break; }
         case "project_new": s.projects.current = null; s.projects.firstRun = false; break;
