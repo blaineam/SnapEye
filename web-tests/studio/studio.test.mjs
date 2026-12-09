@@ -78,12 +78,12 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Slides: "slides", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Saved: "rundown", Slides: "slides", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
   if (!(await page.locator("#panel").isVisible()) || (await page.locator(`#studio-rail-${g}`).getAttribute("aria-pressed")) !== "true") await page.locator(`#studio-rail-${g}`).click();
-  const t = page.locator(`#subtabs [data-tab="${{ "Auto-director": "director", "Brand mark": "brand", "Record & stream": "stream", Autopilot: "follow" }[name] ?? name.toLowerCase()}"]`); // by key: the label is translated in other languages
+  const t = page.locator(`#subtabs [data-tab="${{ "Auto-director": "director", "Brand mark": "brand", "Record & stream": "stream", Autopilot: "follow", Saved: "library" }[name] ?? name.toLowerCase()}"]`); // by key: the label is translated in other languages
   if (await t.count()) await t.click();
 };
 const tid = (page, id) => page.getByTestId(id);
@@ -1513,6 +1513,9 @@ if (want("projects")) {
   await page.locator('[data-project="sunday-show"] [data-popen]').click();
   await page.waitForFunction(() => window.studioTest.engine.state().projects.current?.id === "sunday-show");
   check(true, "a saved project opens again", "");
+  await page.locator('[data-project="sunday-show"] [data-prename]').fill("Sunday show 2"); await page.locator('[data-project="sunday-show"] [data-prename]').press("Tab");
+  await page.waitForFunction(() => window.studioTest.engine.state().projects.list[0].name === "Sunday show 2");
+  check((await P()).list[0].id === "sunday-show" && (await P()).current.name === "Sunday show 2", "a saved project can be renamed in its row", JSON.stringify(await P()));
   await page.locator("[data-plaunch]").selectOption("sunday-show");
   await page.waitForFunction(() => window.studioTest.engine.state().projects.launch === "sunday-show");
   check((await P()).launch === "sunday-show", "which project opens at launch can be chosen", JSON.stringify(await P()));
@@ -1613,6 +1616,24 @@ if (want("slides-rail")) {
   check(c.slide === a.slide && c.item === a.item, "Back returns to the previous one", JSON.stringify([a, c]));
   check(await page.locator("#stage .pgmwrap").count() > 0, "the program picture stays in view while the panel is open", "stage gone");
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "slides-rail.png") });
+  await page.context().close();
+}
+
+// ---- saved rundowns, shows and looks: save, use and delete
+if (want("saved-library")) {
+  const page = await open(); await tab(page, "Saved");
+  const Lb = () => page.evaluate(() => window.studioTest.engine.state().library);
+  for (const [key, label] of [["rundowns", "Opening night"], ["shows", "Friday show"], ["presets", "Two cameras"]]) {
+    check(await tid(page, `lib-${key}-none`).count() === 1, `no ${key} saved yet says so`, "no hint");
+    const box = tid(page, `lib-${key}`);
+    await box.locator("[data-libname]").fill(label); await box.locator("[data-libsave]").click();
+    await page.waitForFunction(([k]) => window.studioTest.engine.state().library[k].length === 1, [key]);
+    check(await box.locator("[data-lib]").count() === 1, `a saved ${key.slice(0, -1)} appears in its list`, JSON.stringify(await Lb()));
+    await box.locator("[data-libuse]").click();
+    await box.locator("[data-libdel]").click();
+    await page.waitForFunction(([k]) => window.studioTest.engine.state().library[k].length === 0, [key]);
+    check(await box.locator("[data-lib]").count() === 0, `and it can be deleted again (${key})`, JSON.stringify(await Lb()));
+  }
   await page.context().close();
 }
 

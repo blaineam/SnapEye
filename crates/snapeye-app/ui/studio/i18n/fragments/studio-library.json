@@ -1,0 +1,132 @@
+{
+ "Saved": {
+  "de": "Gespeichert",
+  "es": "Guardado",
+  "fr": "Enregistré",
+  "it": "Salvati",
+  "ja": "保存済み",
+  "ko": "저장됨",
+  "pt-BR": "Salvos",
+  "zh-Hans": "已保存"
+ },
+ "Saved rundowns": {
+  "de": "Gespeicherte Abläufe",
+  "es": "Escaletas guardadas",
+  "fr": "Conducteurs enregistrés",
+  "it": "Scalette salvate",
+  "ja": "保存済みの進行表",
+  "ko": "저장된 큐시트",
+  "pt-BR": "Roteiros salvos",
+  "zh-Hans": "已保存的节目单"
+ },
+ "No rundowns saved yet.": {
+  "de": "Noch keine Abläufe gespeichert.",
+  "es": "Aún no hay escaletas guardadas.",
+  "fr": "Aucun conducteur enregistré pour le moment.",
+  "it": "Ancora nessuna scaletta salvata.",
+  "ja": "保存された進行表はまだありません。",
+  "ko": "저장된 큐시트가 아직 없습니다.",
+  "pt-BR": "Nenhum roteiro salvo ainda.",
+  "zh-Hans": "尚未保存节目单。"
+ },
+ "Save the rundown as": {
+  "de": "Ablauf speichern als",
+  "es": "Guardar la escaleta como",
+  "fr": "Enregistrer le conducteur sous",
+  "it": "Salva la scaletta come",
+  "ja": "進行表の名前",
+  "ko": "큐시트를 다음 이름으로 저장",
+  "pt-BR": "Salvar o roteiro como",
+  "zh-Hans": "将节目单保存为"
+ },
+ "Shows": {
+  "de": "Sendungen",
+  "es": "Programas",
+  "fr": "Émissions",
+  "it": "Programmi",
+  "ja": "番組",
+  "ko": "방송",
+  "pt-BR": "Programas",
+  "zh-Hans": "节目"
+ },
+ "No shows yet.": {
+  "de": "Noch keine Sendungen.",
+  "es": "Aún no hay programas.",
+  "fr": "Pas encore d'émissions.",
+  "it": "Ancora nessun programma.",
+  "ja": "番組はまだありません。",
+  "ko": "아직 방송이 없습니다.",
+  "pt-BR": "Nenhum programa ainda.",
+  "zh-Hans": "还没有节目。"
+ },
+ "New show called": {
+  "de": "Neue Sendung namens",
+  "es": "Nuevo programa llamado",
+  "fr": "Nouvelle émission nommée",
+  "it": "Nuovo programma chiamato",
+  "ja": "新しい番組の名前",
+  "ko": "새 방송 이름",
+  "pt-BR": "Novo programa chamado",
+  "zh-Hans": "新节目名称"
+ },
+ "Looks": {
+  "de": "Looks",
+  "es": "Looks",
+  "fr": "Looks",
+  "it": "Look",
+  "ja": "ルック",
+  "ko": "룩",
+  "pt-BR": "Looks",
+  "zh-Hans": "预设外观"
+ },
+ "No looks saved yet.": {
+  "de": "Noch keine Looks gespeichert.",
+  "es": "Aún no hay looks guardados.",
+  "fr": "Aucun look enregistré pour le moment.",
+  "it": "Ancora nessun look salvato.",
+  "ja": "保存されたルックはまだありません。",
+  "ko": "저장된 룩이 아직 없습니다.",
+  "pt-BR": "Nenhum look salvo ainda.",
+  "zh-Hans": "尚未保存预设外观。"
+ },
+ "Save the scenes and rundown as": {
+  "de": "Szenen und Ablauf speichern als",
+  "es": "Guardar las escenas y la escaleta como",
+  "fr": "Enregistrer les scènes et le conducteur sous",
+  "it": "Salva scene e scaletta come",
+  "ja": "シーンと進行表の名前",
+  "ko": "장면과 큐시트를 다음 이름으로 저장",
+  "pt-BR": "Salvar as cenas e o roteiro como",
+  "zh-Hans": "将场景和节目单保存为"
+ },
+ "Apply": {
+  "de": "Anwenden",
+  "es": "Aplicar",
+  "fr": "Appliquer",
+  "it": "Applica",
+  "ja": "適用",
+  "ko": "적용",
+  "pt-BR": "Aplicar",
+  "zh-Hans": "应用"
+ },
+ "Load": {
+  "de": "Laden",
+  "es": "Cargar",
+  "fr": "Charger",
+  "it": "Carica",
+  "ja": "読み込む",
+  "ko": "불러오기",
+  "pt-BR": "Carregar",
+  "zh-Hans": "加载"
+ },
+ "In use": {
+  "de": "In Benutzung",
+  "es": "En uso",
+  "fr": "Utilisé",
+  "it": "In uso",
+  "ja": "使用中",
+  "ko": "사용 중",
+  "pt-BR": "Em uso",
+  "zh-Hans": "使用中"
+ }
+}

@@ -13,7 +13,7 @@ export const projectsView = {
       <p class="muted small">Saving keeps the scenes, sources, titles, audio and outputs.</p>
       <div class="row"><input type="text" data-pname value="${esc(P.current?.name ?? "")}" placeholder="Name of the project" aria-label="Project name" data-no-i18n-value><button class="btn primary" data-psave data-testid="project-save">Save project</button></div></div>
       <div class="card" data-testid="project-list"><h2>Saved projects</h2>${P.list.length ? "" : `<p class="muted" data-testid="project-none">Nothing saved yet.</p>`}
-      <div class="stack">${P.list.map((p) => `<div class="row between" data-project="${esc(p.id)}"><span><b data-no-i18n>${esc(p.name)}</b> <span class="muted small" data-no-i18n>${esc(when(p.saved_at))}</span></span>
+      <div class="stack">${P.list.map((p) => `<div class="row between" data-project="${esc(p.id)}"><span class="row"><input type="text" maxlength="60" value="${esc(p.name)}" data-prename aria-label="Project name" data-no-i18n-value> <span class="muted small" data-no-i18n>${esc(when(p.saved_at))}</span></span>
         <span class="row"><button class="btn small" data-popen>Open</button><button class="btn quiet small" data-pdelete>Delete</button></span></div>`).join("")}</div>
       <div class="row" style="margin-top:12px"><button class="btn" data-pnew data-testid="project-new">New blank project</button></div></div>
       <div class="card"><h2>When Studio starts</h2><label class="f">Open ${sel("Project that opens when Studio starts", launch, P.launch, "data-plaunch")}</label></div></div>`;
@@ -27,6 +27,7 @@ export const projectsView = {
     main.querySelectorAll("[data-project]").forEach((row) => {
       const id = row.dataset.project;
       row.querySelector("[data-popen]").onclick = () => send("project_open", { id });
+      row.querySelector("[data-prename]").onchange = (e) => { const n = e.target.value.trim(); if (n && n !== P.list.find((p) => p.id === id)?.name) send("project_rename", { id, name: n }); };
       row.querySelector("[data-pdelete]").onclick = () => send("project_delete", { id });
     });
   },

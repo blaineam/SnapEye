@@ -25,7 +25,7 @@ const GROUPS = [
   { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["picture", "Picture", true], ["captions", "Captions", true]] },
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
   { id: "slides", short: "Slides", label: "Slides", subs: [["slides", "Slides", true]] },
-  { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
+  { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true], ["library", "Saved", false]] },
   { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
   { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["setup", "Setup", false], ["support", "Support", false]] },
 ];

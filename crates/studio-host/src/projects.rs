@@ -194,6 +194,24 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
             write_settings(&dir, &st);
             Ok(Value::Null)
         }
+        // project_rename {id, name}: a saved project gets a new name (its file keeps its id).
+        "project_rename" => {
+            let pid = arg["id"].as_str().ok_or("Say which project")?;
+            let name = arg["name"]
+                .as_str()
+                .map(str::trim)
+                .filter(|n| !n.is_empty() && n.chars().count() <= 60)
+                .ok_or("Give the project a name of 1 to 60 characters")?;
+            let mut v = read(&dir, pid)?;
+            v["name"] = json!(name);
+            v["project"]["name"] = json!(name);
+            std::fs::write(dir.join(format!("{pid}.json")), v.to_string())
+                .map_err(|e| format!("Couldn't rename: {e}"))?;
+            if s.current_project().is_some_and(|(i, _)| i == pid) {
+                s.set_current(Some((pid.to_string(), name.to_string())));
+            }
+            Ok(Value::Null)
+        }
         "project_delete" => {
             let pid = arg["id"].as_str().ok_or("Say which project")?;
             let _ = std::fs::remove_file(dir.join(format!("{pid}.json")));
@@ -532,6 +550,25 @@ mod tests {
             ids(&st, "overlay").contains(&"my-title".to_string()),
             "{:?}",
             ids(&st, "overlay")
+        );
+        let ren = press(
+            &again,
+            "project_rename",
+            json!({"id": "show-a", "name": "Show B"}),
+        );
+        assert_eq!(ren["ok"], true, "{ren}");
+        assert_eq!(
+            items(&ren, "projects")[0]["list"][0]["name"],
+            "Show B",
+            "{ren}"
+        );
+        assert_eq!(
+            press(
+                &again,
+                "project_rename",
+                json!({"id": "show-a", "name": " "})
+            )["ok"],
+            false
         );
         // and a project can be chosen for launch, or deleted
         assert_eq!(

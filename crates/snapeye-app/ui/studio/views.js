@@ -29,6 +29,7 @@ import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./suppo
 import { designerView } from "./designer.js";
 import { overlaysView } from "./overlays.js";
 import { projectsView } from "./projects.js";
+import { libraryView } from "./library.js";
 import { pictureView } from "./picture.js";
 export const views = {};
 views.presentation = presentationView;
@@ -265,6 +266,7 @@ function paintChroma(el, L, view) {
 views.designer = designerView;
 views.overlays = overlaysView;
 views.projects = projectsView;
+views.library = libraryView;
 views.picture = pictureView;
 
 /* ---------------------------------------------------------------- rundown */
