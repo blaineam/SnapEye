@@ -1270,9 +1270,14 @@ if (want("title-designer")) {
   await page.locator('[data-dpatch="bold"]').check();
   const L = (await st()).designs[0].design.layers.find((l) => l.id === "name");
   check(L.family === "Lora" && L.bold, "font and weight of a part change", JSON.stringify(L));
-  await page.locator('[data-dnew="shape"]').click();
+  await page.locator('[data-dkind="box"]').click();
   await page.locator("[data-dfill]").selectOption("gradient");
   check((await st()).designs[0].design.layers.at(-1).fill.kind === "gradient", "a background shape takes two colours", "solid");
+  await page.locator('[data-dkind="circle"]').click();
+  const circ = (await st()).designs[0].design.layers.at(-1);
+  check(circ.shape === "circle" && /^circle-\d+$/.test(circ.id), "a circle can be added and the engine numbers it", JSON.stringify(circ));
+  await page.locator('[data-dpatch="shape"]').selectOption("ellipse");
+  check((await st()).designs[0].design.layers.at(-1).shape === "ellipse", "a shape can be changed to an oval", "not changed");
   // drag the whole title to the top right: it snaps to that place
   await tid(page, "design-canvas").scrollIntoViewIfNeeded();
   const c = await tid(page, "design-canvas").boundingBox(), b = await tid(page, "design-box").boundingBox(), g = await tid(page, "design-grip").boundingBox();

@@ -45,6 +45,7 @@ export function toSnapshot(sv, ctx = {}) {
   const designer = presets.length ? {
     presets, designs: items.filter((i) => i.kind === "overlay" && i.overlay_kind === "design" && i.design).map((o) => ({ ...o, raw: previewDraft(o), design: { ...o.design, anim_in: wireAnim(o.design.anim_in), anim_out: wireAnim(o.design.anim_out) } })),
     fonts: items.filter((i) => i.kind === "design_font"), anims: items.find((i) => i.kind === "design_anim")?.anims ?? [], easings: items.find((i) => i.kind === "design_anim")?.easings ?? [],
+    layerKinds: items.filter((i) => i.kind === "design_layer_kind").map((i) => ({ id: i.id, label: i.label, layer: i.add?.layer })),
     safe: items.find((i) => i.kind === "design_safe_area") ?? { current: "off", options: [] },
   } : null;
   // Overlays that are not designed titles (a banner, a news ticker, a countdown, a picture), and the kinds to add.

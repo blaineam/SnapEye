@@ -47,6 +47,8 @@ const pct = (v) => (v * 100).toFixed(2) + "%";
 const box = (r) => `left:${pct(r.x)};top:${pct(r.y)};width:${pct(r.w)};height:${pct(r.h)}`;
 const color6 = (c) => (/^#[0-9a-f]{6}/i.test(c || "") ? c.slice(0, 7) : /^#[0-9a-f]{3}$/i.test(c || "") ? "#" + [...c.slice(1)].map((x) => x + x).join("") : "#ffffff");
 const LAYER_NAMES = { text: "Text", shape: "Background shape", image: "Picture" };
+const SHAPE_NAMES = { rect: "Box", circle: "Circle", ellipse: "Oval", line: "Line" };
+const layerName = (l) => (l.type === "shape" && l.shape && SHAPE_NAMES[l.shape] && l.shape !== "rect" ? SHAPE_NAMES[l.shape] : LAYER_NAMES[l.type]);
 const newLayer = (type) => ({
   id: type + "-" + Math.random().toString(36).slice(2, 7), rect: { x: 0.1, y: 0.25, w: 0.8, h: 0.5 },
   ...(type === "text" ? { type, text: "New text", family: "Inter", size: 0.3, color: "#ffffff" } : type === "shape" ? { type, fill: { kind: "solid", color: "#0e142ecc" }, radius: 0.1 } : { type, path: "", fit: "contain" }),
@@ -68,6 +70,7 @@ function inspector(o, L, d) {
     more = `<label class="f">Fill ${sel("Fill", [["solid", "One colour"], ["gradient", "Two colours"]], g ? "gradient" : "solid", "data-dfill")}</label>
       <label class="f">Colour <input type="color" value="${color6(g ? L.fill.stops[0]?.[1] : L.fill?.color)}" data-dcolor="0"></label>
       ${g ? `<label class="f">Second colour <input type="color" value="${color6(L.fill.stops.at(-1)?.[1])}" data-dcolor="1"></label>` : ""}
+      ${d.layerKinds?.length ? `<label class="f">Shape ${sel("Shape", Object.entries(SHAPE_NAMES), L.shape ?? "rect", 'data-dpatch="shape"')}</label>` : ""}
       <label class="f">Rounded corners <input type="range" min="0" max="0.5" step="0.02" value="${L.radius ?? 0}" data-dpatch="radius"></label>`;
   } else {
     more = `<div class="row"><button class="btn small" data-dpick>Choose a picture</button><span class="small muted" data-no-i18n>${esc(L.path.split(/[\\/]/).pop())}</span></div>
@@ -108,9 +111,9 @@ export const designerView = {
           <label class="f">Width <input type="range" min="10" max="100" step="1" value="${o.size_pct}" data-dwidth></label>
           <button class="btn small quiet" data-ddelete>Delete title</button></div></div>
       <div class="card"><h2>Words</h2><div class="stack">${o.design.fields.map((f) => `<label class="f"><span data-no-i18n>${esc(f.label)}</span> <input type="text" data-dword="${esc(f.id)}" value="${esc(o.fields?.[f.id] ?? f.default)}" data-no-i18n></label>`).join("")}</div></div>
-      <div class="card"><h2>Parts</h2><div class="stack" data-testid="design-layers">${[...o.design.layers].reverse().map((l) => `<div class="row between"><button class="btn small ${l.id === L?.id ? "primary" : "quiet"}" data-dlayer="${esc(l.id)}" aria-pressed="${l.id === L?.id}">${LAYER_NAMES[l.type]}</button>
+      <div class="card"><h2>Parts</h2><div class="stack" data-testid="design-layers">${[...o.design.layers].reverse().map((l) => `<div class="row between"><button class="btn small ${l.id === L?.id ? "primary" : "quiet"}" data-dlayer="${esc(l.id)}" aria-pressed="${l.id === L?.id}">${layerName(l)}</button>
           <span class="row"><button class="btn small quiet" data-dmove="${esc(l.id)}" data-by="1" aria-label="Bring forward">↑</button><button class="btn small quiet" data-dmove="${esc(l.id)}" data-by="-1" aria-label="Send back">↓</button><button class="btn small quiet" data-ddrop="${esc(l.id)}" aria-label="Remove part">✕</button></span></div>`).join("")}
-          <div class="row"><button class="btn small" data-dnew="text">Add text</button><button class="btn small" data-dnew="shape">Add shape</button><button class="btn small" data-dnew="image">Add picture</button></div>
+          <div class="row wrap" data-testid="design-add-part">${d.layerKinds?.length ? d.layerKinds.map((k) => `<button class="btn small" data-dkind="${esc(k.id)}">Add ${esc(k.label.toLowerCase())}</button>`).join("") : `<button class="btn small" data-dnew="text">Add text</button><button class="btn small" data-dnew="shape">Add shape</button><button class="btn small" data-dnew="image">Add picture</button>`}</div>
           ${inspector(o, L, d)}</div></div>
       <div class="card"><h2>Entrance and exit</h2><div class="row wrap">${animRow("Entrance", "anim_in", o.design.anim_in, d)}${animRow("Exit", "anim_out", o.design.anim_out, d)}</div></div>
       <div class="card"><h2>Save as my preset</h2><div class="row"><input type="text" maxlength="40" data-dsavename aria-label="Preset name" placeholder="Preset name" data-no-i18n-value><button class="btn" data-dsave>Save preset</button></div></div></div>`;
@@ -151,6 +154,14 @@ export const designerView = {
       const L = newLayer(b.dataset.dnew);
       if (L.type === "image") { const paths = await chooseFile("image"); if (!paths?.length) return; L.path = paths[0]; }
       ui.layer = L.id; send("design_layer_add", { id: o.id, layer: L });
+    }));
+    all("[data-dkind]").forEach((b) => (b.onclick = async () => {
+      const k = d.layerKinds.find((x) => x.id === b.dataset.dkind), L = structuredClone(k.layer);
+      if (L.type === "image") { const paths = await chooseFile("image"); if (!paths?.length) return; L.path = paths[0]; }
+      const before = new Set(o.design.layers.map((x) => x.id));
+      await send("design_layer_add", { id: o.id, layer: L });
+      const now = ctx.engine.state()?.designer?.designs.find((x) => x.id === o.id);
+      const added = now?.design.layers.find((x) => !before.has(x.id)); if (added) { ui.layer = added.id; ctx.rerender(); }
     }));
     all("[data-dmove]").forEach((b) => (b.onclick = () => { const at = o.design.layers.findIndex((l) => l.id === b.dataset.dmove); send("design_layer_move", { id: o.id, layer: b.dataset.dmove, to: clamp(at + +b.dataset.by, 0, o.design.layers.length - 1) }); }));
     all("[data-ddrop]").forEach((b) => (b.onclick = () => send("design_layer_delete", { id: o.id, layer: b.dataset.ddrop })));
