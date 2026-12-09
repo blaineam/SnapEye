@@ -200,4 +200,11 @@
     <string name="remote_address_hint">如果电脑的地址变了，请输入新地址，或忘记这台电脑后扫描新的二维码。</string>
     <string name="remote_address_label">电脑地址</string>
     <string name="remote_address_use">尝试此地址</string>
+    <string name="input_label">麦克风</string>
+    <string name="input_auto">自动（由手机选择）</string>
+    <string name="input_builtin">手机麦克风</string>
+    <string name="input_wired">有线耳机</string>
+    <string name="input_usb">USB 麦克风</string>
+    <string name="input_bluetooth">蓝牙耳机</string>
+    <string name="input_level">麦克风电平</string>
 </resources>

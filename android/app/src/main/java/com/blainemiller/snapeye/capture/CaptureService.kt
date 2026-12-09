@@ -113,7 +113,7 @@ class CaptureService : LifecycleService() {
         val lib = Library(contentResolver)
         val p = lib.newVideo()
         pending = p
-        val rec = Mp4Recorder(w, h, 30, 8_000_000, audioFor(if (mic) MicSource() else null, playback), p.fd.fileDescriptor)
+        val rec = Mp4Recorder(w, h, 30, 8_000_000, audioFor(if (mic) MicSource(com.blainemiller.snapeye.audio.AudioInputs.chosen(this)) { _micLevel.value = it } else null, playback), p.fd.fileDescriptor)
         d.surface = rec.start()
         recorder = rec
         _state.value = CaptureState.Recording(System.currentTimeMillis(), mic, playback != null, notice)
@@ -160,6 +160,9 @@ class CaptureService : LifecycleService() {
         private const val BUBBLE = "bubble"
         private val _state = MutableStateFlow<CaptureState>(CaptureState.Idle)
         val state: StateFlow<CaptureState> = _state
+        private val _micLevel = MutableStateFlow(0f)
+        /** The real level of the microphone while a recording takes it, for the meter. */
+        val micLevel: StateFlow<Float> = _micLevel
 
         fun consentIntent(context: Context): Intent =
             context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()

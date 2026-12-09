@@ -3,6 +3,8 @@ package com.blainemiller.snapeye.camera
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.Say
 import android.content.Context
+import com.blainemiller.snapeye.audio.AudioInputs
+import com.blainemiller.snapeye.audio.Level
 import com.blainemiller.snapeye.code.Description
 import com.blainemiller.snapeye.code.SnapCode
 import com.blainemiller.snapeye.code.SnapCodeException
@@ -38,6 +40,7 @@ import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoCapturer
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
+import org.webrtc.audio.JavaAudioDeviceModule
 
 enum class LinkPhase { Idle, Starting, Ready, Connecting, Streaming, Lost, Failed }
 
@@ -57,7 +60,12 @@ class PhoneLink(
     val phase: StateFlow<LinkPhase> = _phase
     val eglBase: EglBase = EglBase.create()
 
+    private val _level = MutableStateFlow(0f)
+    /** The real level of the microphone's samples, 0 to 1, for the meter. */
+    val level: StateFlow<Float> = _level
+
     private var factory: PeerConnectionFactory? = null
+    private var audioModule: JavaAudioDeviceModule? = null
     private var upright: UprightObserver? = null
     private var capturer: VideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
@@ -75,7 +83,12 @@ class PhoneLink(
         _phase.value = LinkPhase.Starting
         front = frontFacing
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions())
+        // The audio module is ours so the meter reads the samples and the person's choice of microphone applies.
+        val adm = if (withAudio) JavaAudioDeviceModule.builder(context.applicationContext)
+            .setSamplesReadyCallback { s -> _level.value = Level.fall(_level.value, Level.ofPcm16(s.data)) }
+            .createAudioDeviceModule().also { audioModule = it; it.setPreferredInputDevice(AudioInputs.chosen(context)) } else null
         val f = PeerConnectionFactory.builder()
+            .apply { adm?.let { setAudioDeviceModule(it) } }
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
             .createPeerConnectionFactory()
@@ -108,6 +121,9 @@ class PhoneLink(
             override fun onCameraSwitchError(errorDescription: String?) = Unit
         })
     }
+
+    /** Records from this microphone from now on (null: the phone chooses). */
+    fun useInput(device: android.media.AudioDeviceInfo?) { audioModule?.setPreferredInputDevice(device) }
 
     /** Takes the computer's code and returns the answer code to hand back. */
     suspend fun answer(offerCode: String): String {
@@ -149,6 +165,8 @@ class PhoneLink(
         audioSource?.dispose(); audioSource = null
         helper?.dispose(); helper = null
         factory?.dispose(); factory = null
+        audioModule?.release(); audioModule = null
+        _level.value = 0f
         eglBase.release()
         _phase.value = LinkPhase.Idle
     }

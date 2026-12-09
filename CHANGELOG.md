@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Release: the macOS DMG build fails when the Finder window styling fails (it used to warn and ship a plain window), and the DMG check fails if the background image or the saved Finder layout is missing. `SNAPEYE_ALLOW_UNSTYLED_DMG=1` builds without a GUI session on purpose.
+- Android: a real choice of microphone (the phone's own, a wired or USB headset, Bluetooth) for the phone camera and for screen recordings, remembered, and a level meter that follows the real samples on the live camera and while recording. An emulator has no real microphone to prove it with; the list, the remembered choice and the meter's arithmetic are tested.
+
 - Android phone camera: the picture is stood upright from how the phone is really held (its sensor), not from what the screen does, so a phone held sideways with auto-rotate off, or a screen kept in portrait, no longer sends a sideways picture to the Mac or computer (which applies the turn it receives). A real lens needs a real phone to prove; the turn arithmetic is tested.
 
 - iOS: Studio starts fresh at every launch again. The engine now reopens the last saved session, which left the sample studio empty (no pictures) on the second launch; the sample loader also takes a restored session without adding anything twice, and UI tests use their own folder.

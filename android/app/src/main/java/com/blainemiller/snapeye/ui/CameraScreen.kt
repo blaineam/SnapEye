@@ -96,6 +96,7 @@ fun CameraScreen(scan: @Composable (onResult: (String) -> Unit, onClose: () -> U
                     OutlinedButton({ front = false }, Modifier.testTag("back")) { Text(stringResource(if (!front) R.string.camera_back_on else R.string.camera_back)) }
                     OutlinedButton({ front = true }, Modifier.testTag("front")) { Text(stringResource(if (front) R.string.camera_front_on else R.string.camera_front)) }
                 }
+                InputPicker()
                 Button({ tryHere = false; begin() }, Modifier.fillMaxWidth().testTag("start-camera")) { Text(stringResource(R.string.camera_start)) }
             }
             Card {
@@ -144,6 +145,10 @@ private fun Live(l: PhoneLink, scan: @Composable (onResult: (String) -> Unit, on
         if (previewOnly && !showConnect) Text(stringResource(R.string.camera_sample_note), Modifier.testTag("sample-note"), color = MaterialTheme.colorScheme.secondary)
         if (phase != LinkPhase.Streaming) Text(stringResource(phaseText(phase)), Modifier.testTag("phase"), color = if (phase == LinkPhase.Streaming) Snap.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton({ l.switchCamera() }, Modifier.testTag("flip")) { Text(stringResource(R.string.camera_switch)) }
+        // The microphone: its choice, and its real level, so a quiet or wrong one is seen before it goes on air.
+        val level by l.level.collectAsState()
+        InputPicker(onChange = { l.useInput(it) })
+        LevelMeter(level, tag = "camera-level")
     }
     // Connected: the link and code have done their work, so they get out of the way.
     if (phase == LinkPhase.Streaming) Unit

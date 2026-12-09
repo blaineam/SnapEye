@@ -200,4 +200,11 @@
     <string name="remote_address_hint">컴퓨터 주소가 바뀌었다면 새 주소를 입력하거나, 컴퓨터를 삭제하고 새 코드를 스캔하세요.</string>
     <string name="remote_address_label">컴퓨터 주소</string>
     <string name="remote_address_use">이 주소로 시도</string>
+    <string name="input_label">마이크</string>
+    <string name="input_auto">자동(휴대전화가 선택)</string>
+    <string name="input_builtin">휴대전화 마이크</string>
+    <string name="input_wired">유선 헤드셋</string>
+    <string name="input_usb">USB 마이크</string>
+    <string name="input_bluetooth">블루투스 헤드셋</string>
+    <string name="input_level">마이크 레벨</string>
 </resources>

@@ -171,6 +171,7 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 s.notice?.let { Text(it, Modifier.testTag("recording-notice"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (s.withMic) { val level by CaptureService.micLevel.collectAsState(); LevelMeter(level, tag = "recording-level") }
                 Button(
                     { CaptureService.stopRecording(context) }, Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("stop-recording"),
                     colors = ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White),
@@ -189,6 +190,7 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
                     Option(stringResource(R.string.capture_mic), mic, "mic") { on ->
                         if (!on) mic = false else if (granted(Manifest.permission.RECORD_AUDIO)) mic = true else micPerm.launch(Manifest.permission.RECORD_AUDIO)
                     }
+                    if (mic) InputPicker()
                     Option(stringResource(R.string.capture_system), system, "system-audio") { on ->
                         if (!on) system = false else if (granted(Manifest.permission.RECORD_AUDIO)) system = true else sysPerm.launch(Manifest.permission.RECORD_AUDIO)
                     }

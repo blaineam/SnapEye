@@ -15,9 +15,10 @@ interface PcmSource {
     companion object { const val SAMPLE_RATE = 44100 }
 }
 
-/** The microphone. Needs RECORD_AUDIO. */
-class MicSource : PcmSource {
+/** The microphone (the one the person chose, or the phone's pick). Needs RECORD_AUDIO. [onLevel] gets the real level of what is read. */
+class MicSource(private val preferred: android.media.AudioDeviceInfo? = null, private val onLevel: (Float) -> Unit = {}) : PcmSource {
     private var rec: AudioRecord? = null
+    private var level = 0f
 
     @SuppressLint("MissingPermission")
     override fun open() {
@@ -25,10 +26,14 @@ class MicSource : PcmSource {
         rec = AudioRecord(
             MediaRecorder.AudioSource.MIC, PcmSource.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, min * 4,
-        ).also { it.startRecording() }
+        ).also { preferred?.let { d -> it.preferredDevice = d }; it.startRecording() }
     }
-    override fun read(buffer: ByteArray): Int = rec?.read(buffer, 0, buffer.size) ?: -1
-    override fun close() { rec?.stop(); rec?.release(); rec = null }
+    override fun read(buffer: ByteArray): Int {
+        val n = rec?.read(buffer, 0, buffer.size) ?: return -1
+        if (n > 0) { level = com.blainemiller.snapeye.audio.Level.fall(level, com.blainemiller.snapeye.audio.Level.ofPcm16(buffer, n)); onLevel(level) }
+        return n
+    }
+    override fun close() { rec?.stop(); rec?.release(); rec = null; onLevel(0f) }
 }
 
 /**

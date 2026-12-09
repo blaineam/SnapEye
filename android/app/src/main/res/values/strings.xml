@@ -203,4 +203,11 @@
     <string name="remote_address_hint">If the computer\'s address changed, type the new one, or forget it and scan a new code.</string>
     <string name="remote_address_label">Computer\'s address</string>
     <string name="remote_address_use">Try this address</string>
+    <string name="input_label">Microphone</string>
+    <string name="input_auto">Automatic (the phone chooses)</string>
+    <string name="input_builtin">Phone microphone</string>
+    <string name="input_wired">Wired headset</string>
+    <string name="input_usb">USB microphone</string>
+    <string name="input_bluetooth">Bluetooth headset</string>
+    <string name="input_level">Microphone level</string>
 </resources>

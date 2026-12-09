@@ -200,4 +200,11 @@
     <string name="remote_address_hint">コンピュータのアドレスが変わった場合は新しいアドレスを入力するか、登録を解除して新しいコードを読み取ってください。</string>
     <string name="remote_address_label">コンピュータのアドレス</string>
     <string name="remote_address_use">このアドレスを試す</string>
+    <string name="input_label">マイク</string>
+    <string name="input_auto">自動（スマホが選びます）</string>
+    <string name="input_builtin">スマホのマイク</string>
+    <string name="input_wired">有線ヘッドセット</string>
+    <string name="input_usb">USBマイク</string>
+    <string name="input_bluetooth">Bluetoothヘッドセット</string>
+    <string name="input_level">マイクのレベル</string>
 </resources>

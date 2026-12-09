@@ -204,4 +204,11 @@
     <string name="remote_address_hint">Si cambió la dirección del ordenador, escribe la nueva, u olvídalo y escanea un código nuevo.</string>
     <string name="remote_address_label">Dirección del ordenador</string>
     <string name="remote_address_use">Probar esta dirección</string>
+    <string name="input_label">Micrófono</string>
+    <string name="input_auto">Automático (el teléfono elige)</string>
+    <string name="input_builtin">Micrófono del teléfono</string>
+    <string name="input_wired">Auriculares con cable</string>
+    <string name="input_usb">Micrófono USB</string>
+    <string name="input_bluetooth">Auriculares Bluetooth</string>
+    <string name="input_level">Nivel del micrófono</string>
 </resources>
