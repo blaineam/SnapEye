@@ -10,6 +10,7 @@
 set -u
 cd "${0:A:h}/../.."
 export PATH="$HOME/.cargo/bin:$PATH"
+DEVICE="${IOS_CI_DEVICE:-iPhone 17}"   # e.g. IOS_CI_DEVICE='iPad mini (A17 Pro)' for the iPad run
 what="${1:-both}"; shift 2>/dev/null
 extra=("$@")
 VM=snapeye-ci; DD=/tmp/snapeye-dd
@@ -40,8 +41,8 @@ g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHos
 src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mjs' --include='*.h264' --include='*.mp4' --exclude='*' web-tests crates/studio-slides/tests/decks apple/iOS/UITests apple/iOS/Tests apple/SnapEyeKit/Tests admin@"$ip":"$src"/ 2>/dev/null   # rsync keeps each given path relative, so apple/... lands under $src/apple/...
 
 # one simulator in the guest
-udid=$(g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl list devices available | grep -E 'iPhone 17 \(' | head -1 | grep -oE '[0-9A-F-]{36}'")
-[ -n "$udid" ] || udid=$(g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl create ci-iphone 'iPhone 17' | tail -1")
+udid=$(g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl list devices available | grep -F \"$DEVICE (\" | head -1 | grep -oE '[0-9A-F-]{36}'")
+[ -n "$udid" ] || udid=$(g "export DEVELOPER_DIR=$DEVDIR; xcrun simctl create \"ci-$DEVICE\" \"$DEVICE\" | tail -1")
 rc=0
 for s in $schemes; do
   xr=$(g "ls $DD/Build/Products/${s}_*.xctestrun | head -1")
