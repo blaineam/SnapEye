@@ -95,6 +95,11 @@ final class SnapEyeUITests: XCTestCase {
         for layout in ["full-content", "pip-br", "side-by-side", "gallery-4"] {
             // The panel is a lazy scroll view and the sample card sits above the layouts: on a small window scroll them into the tree.
             let choice = studio.descendants(matching: .any)["studio-layout-" + layout]
+            if layout == "full-content" {   // the owner's question: are the layouts reachable at the default window size, without scrolling?
+                let seen = choice.waitForExistence(timeout: 5)
+                print("LAYOUTS-WITHOUT-SCROLL: \(seen) window=\(studio.frame.size.width)x\(studio.frame.size.height) layoutFrame=\(seen ? "\(choice.frame)" : "none")")
+                let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel, before any scroll"; shot.lifetime = .keepAlways; add(shot)
+            }
             for _ in 0..<8 where !choice.waitForExistence(timeout: 2) {
                 let anchor = studio.descendants(matching: .any)["studio-clear-samples"]
                 if anchor.exists { anchor.scroll(byDeltaX: 0, deltaY: -240) }
