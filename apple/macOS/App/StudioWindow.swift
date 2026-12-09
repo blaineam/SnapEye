@@ -41,6 +41,8 @@ final class StudioController: ObservableObject {
     let frames = EngineFrameSource()
     /// Every video input of this Mac as a Studio source.
     lazy var cameras = MacCameras(host: host)
+    /// A window showing what is going out, on any display.
+    lazy var programMonitor = ProgramMonitorController(source: frames)
     @Published var pictures = StudioPictures()
     @Published var vcamOn = false
     @Published var micDevices: [String] = []
@@ -225,6 +227,12 @@ struct MacOutputsCard: View {
             Picker("Into", selection: $controller.micDevice) {
                 ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
             }.disabled(controller.micOn).accessibilityIdentifier("studio-mic-device")
+            Divider()
+            ProgramMonitorSection(monitor: controller.programMonitor)
+            Divider()
+            // Slides and the picture to any connected display, several at once (the same list as in the main window).
+            Text("Displays").font(.subheadline.weight(.semibold))
+            PresentationSection(controller: AppModel.shared.presentation, model: AppModel.shared.presentation.model)
             if let m = controller.outputMessage { Text(m).font(.caption).foregroundStyle(SE.muted) }
             if let n = BuildFlavour.current.limitationsNote { Text(n).font(.caption).foregroundStyle(SE.muted).accessibilityIdentifier("studio-flavour-note") }
         }

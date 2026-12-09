@@ -57,7 +57,9 @@ final class PresentationController: NSObject, ObservableObject {
         sync()
     }
 
-    func assign(_ feed: PresentationFeed?, to id: String) { model.assign(feed, to: id); sync() }
+    /// Any number of displays can show the same picture at once (a projector and a monitor, two rooms): choosing it on one display
+    /// does not take it off another.
+    func assign(_ feed: PresentationFeed?, to id: String) { model.assign(feed, to: id, allowDuplicates: true); sync() }
 
     /// Open, move or close windows to match the model.
     func sync() {
