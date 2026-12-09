@@ -139,7 +139,18 @@ final class StudioController: ObservableObject {
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         if let docs { try? fm.createDirectory(at: docs, withIntermediateDirectories: true) }
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
-        host = StudioHost(recordingsDirectory: docs, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
+        // The engine keeps the last session beside the key file and opens it again at launch. A UI test or capture starts from nothing
+        // each time, so its key file lives in a folder of its own.
+        var keys = support?.appendingPathComponent("studio-keys.json")
+        if Self.uiTest { keys = fm.temporaryDirectory.appendingPathComponent("snapeye-test-" + UUID().uuidString, isDirectory: true).appendingPathComponent("studio-keys.json") }
+        if let dir = keys?.deletingLastPathComponent() { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        // The engine can reopen the last session at launch, but this app has no panel for projects yet (save, open, choose what opens), so
+        // until it has one every launch starts fresh, as before. A choice made later (project_launch) is kept: this only writes the default.
+        if let dir = keys?.deletingLastPathComponent().appendingPathComponent("Studio projects", isDirectory: true) {
+            let settings = dir.appendingPathComponent("settings.json")
+            if !fm.fileExists(atPath: settings.path) { try? fm.createDirectory(at: dir, withIntermediateDirectories: true); try? Data("{\"launch\":\"blank\"}".utf8).write(to: settings) }
+        }
+        host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
         reportOutputs()
         MonitorOutputs.watch { [weak self] in self?.monitorPlayer.routeChanged(); self?.reportOutputs() }

@@ -70,6 +70,13 @@ final class DemoStudioLoader {
         lastRefusals = []
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         func ids(_ k: String) -> [String] { items.filter { $0["kind"] as? String == k }.compactMap { $0["id"] as? String } }
+        // The engine reopens the last session (saved beside the keys): a set-up that already holds the samples gets its pictures back
+        // (the saved sample sources start without a picture) and nothing is added a second time.
+        if (ids("scene") + ids("source")).contains(where: DemoStudioManifest.isSample) {
+            for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
+            startFeeding()
+            return true
+        }
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }

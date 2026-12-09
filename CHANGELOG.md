@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iOS: Studio starts fresh at every launch again. The engine now reopens the last saved session, which left the sample studio empty (no pictures) on the second launch; the sample loader also takes a restored session without adding anything twice, and UI tests use their own folder.
+
 - iPhone and iPad Studio: the camera's turn is handed to the engine (as on the Mac), so the person's own rotate and crop sit on top of it; the monitor bus plays on headphones, a USB or Bluetooth output or AirPlay (never on the built-in speaker, where the microphone would hear it), and the mixer captures the input device a channel is bound to. Headphones, USB interfaces and real cameras need a real device to prove.
 - Studio overlays: banners, lower thirds, tickers, countdowns and the social and comment cards take their own text colour, box colour and text size (`overlay_edit` `text_color`, `bg_color` as `#rrggbb`, `text_scale` 0.5 to 2; null puts the preset's look back), saved with the project and drawn on every output. A bigger text size makes a taller ticker strip.
 
