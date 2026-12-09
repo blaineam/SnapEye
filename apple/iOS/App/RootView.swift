@@ -7,7 +7,11 @@ struct RootView: View {
         TabView(selection: $env.tab) {
             SwiftUI.Tab("Camera", systemImage: "iphone.rear.camera", value: AppTab.camera) { CameraScreen() }
             SwiftUI.Tab("Remote", systemImage: "dot.radiowaves.left.and.right", value: AppTab.remote) { RemoteScreen() }
-            SwiftUI.Tab("Capture", systemImage: "record.circle", value: AppTab.capture) { CaptureScreen() }
+            // Capture is the iPhone's screen recorder (the system broadcast picker); on a Mac the Mac has its own screen capture,
+            // and this app's Studio records the program, so the tab would only be clutter there.
+            if !ProcessInfo.processInfo.isiOSAppOnMac {
+                SwiftUI.Tab("Capture", systemImage: "record.circle", value: AppTab.capture) { CaptureScreen() }
+            }
             SwiftUI.Tab("Studio", systemImage: "slider.horizontal.3", value: AppTab.studio) { StudioHub() }
         }
         .tabViewStyle(.sidebarAdaptable)

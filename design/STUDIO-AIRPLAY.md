@@ -38,6 +38,21 @@ So on Windows and Linux the UI hides the AirPlay output and the "Cast and wirele
 what to use instead (list above). Wireless displays that the OS exposes as monitors (Miracast on
 Windows) need nothing from SnapEye.
 
+## Several AirPlay outputs at once on a Mac (answer for the owner, 2026-12-08)
+
+* **Wired and other displays: any number.** The Mac's Displays list in SnapEye shows every connected display and any of them can
+  show the audience picture, the presenter picture, or be off, several at once (changed 2026-12-08: choosing the audience picture
+  on a second display no longer takes it off the first).
+* **AirPlay displays: believed to be one at a time, not proven.** macOS lets a Mac use one AirPlay display as an extended or
+  mirrored screen at a time through System Settings > Displays or Screen Mirroring; I know of no supported way to attach two
+  AirPlay screens to one Mac at once. Treat "two Apple TVs from one Mac at the same time" as not possible until it is tried on real
+  hardware. What does work: one AirPlay display (it appears as an ordinary monitor in the list) plus any wired displays, and the
+  Program monitor window on top. Several rooms for sound only is a different thing (AirPlay 2 multi-room audio through the system
+  route picker), and does not carry this picture.
+* **Which build:** this is the native Mac app. The iPhone/iPad app running on a Mac is an iOS app: it sees the Mac's displays as
+  external screens through UIKit, AirPlay and the route picker are the system's, and it has no per-display window placement or
+  full-screen program monitor. Use the native Mac app for displays.
+
 ## What the Apple apps do (owned by the iOS and macOS workers)
 
 * **iOS and iPadOS**: add an `AVRoutePickerView` for choosing the receiver. Audio and video
