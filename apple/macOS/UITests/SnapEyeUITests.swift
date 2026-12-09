@@ -98,7 +98,7 @@ final class SnapEyeUITests: XCTestCase {
             let found = choice.waitForExistence(timeout: 10)
             let clear = studio.descendants(matching: .any)["studio-clear-samples"]
             let railFrame = studio.descendants(matching: .any)["studio-rail-scenes"].frame
-            let facts = "window \(studio.frame) | rail \(railFrame) | clear-samples \(clear.exists ? "\(clear.frame)" : "absent") | layout \(found ? "\(choice.frame)" : "absent") | screen \(XCUIScreen.main.screenshot().image.size)"
+            let facts = "window \(studio.windows["SnapEye Studio"].frame) | rail \(railFrame) | clear-samples \(clear.exists ? "\(clear.frame)" : "absent") | layout \(found ? "\(choice.frame)" : "absent") | screen \(XCUIScreen.main.screenshot().image.size)"
             if layout == "full-content" { let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel"; shot.lifetime = .keepAlways; self.add(shot) }
             FileHandle.standardError.write(Data("LAYOUTS-REACHABLE \(layout) \(found): \(facts)\n".utf8))
             XCTAssertTrue(found, "layout choice \(layout): \(facts)")
@@ -117,8 +117,12 @@ final class SnapEyeUITests: XCTestCase {
 
     /// Whatever the window size, a Studio panel stays inside the window and scrolls from its top: nothing is cut off above the window.
     func testAStudioPanelStaysInsideTheWindowAndStartsAtItsTop() throws {
-        let studio = app.windows.firstMatch
-        XCTAssertTrue(studio.waitForExistence(timeout: 20))
+        app.terminate()
+        let launched = XCUIApplication()
+        launched.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
+        launched.launch(); app = launched
+        let studio = launched.windows["SnapEye Studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 20), "Studio window")
         let rail = studio.descendants(matching: .any)["studio-rail-scenes"]
         XCTAssertTrue(rail.waitForExistence(timeout: 30), "the Scenes rail item")
         rail.click()
