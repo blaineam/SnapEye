@@ -231,10 +231,11 @@ final class StudioHostTests: XCTestCase {
         _ = try c.press("source_add", arg: ["id": "cam-turn", "name": "Turned camera", "kind": "external"])
         let w = 64, ht = 36
         var px = Data(count: w * ht * 4)
-        px.withUnsafeMutableBytes { b in for y in 0..<ht { for x in 0..<w {
+        for y in 0..<ht { for x in 0..<w {
             let i = (y * w + x) * 4          // BGRA: red in the top half, blue in the bottom half
-            b[i] = y < ht / 2 ? 0 : 255; b[i + 1] = 0; b[i + 2] = y < ht / 2 ? 255 : 0; b[i + 3] = 255
-        } } }
+            let top = y < ht / 2
+            px[i] = top ? 0 : 255; px[i + 1] = 0; px[i + 2] = top ? 255 : 0; px[i + 3] = 255
+        } }
         XCTAssertEqual(h.pushFrame(source: "cam-turn", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: px, rotation: 180)), 1)
         XCTAssertEqual(h.pushFrame(source: "no-such", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: px, rotation: 90)), 0)
         XCTAssertEqual(h.pushFrame(source: "cam-turn", frame: PictureFrame(width: w, height: ht, bytesPerRow: w * 4, bgra: Data(count: 4), rotation: 0)), -1, "a short buffer is refused")
