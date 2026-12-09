@@ -22,10 +22,21 @@ final class StudioController: ObservableObject {
             host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
         }
         inputs.refreshDevices()
-        stateWatch = model.$state.sink { [weak inputs] st in inputs?.apply(channels: st.channels) }
+        reportOutputs()
+        MonitorOutputs.watch { [weak self] in self?.reportOutputs() }
+        stateWatch = model.$state.sink { [weak inputs, weak self] st in
+            inputs?.apply(channels: st.channels)
+            self?.monitorPlayer.setOutput(st.option("monitor_output")?.text ?? "")     // the output the person picked for listening
+        }
         return inputs
     }()
     let model: StudioModel
+    /// Tell the engine which sound outputs exist (it offers them as the monitor's output) whenever they change.
+    func reportOutputs() {
+        host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": MonitorOutputs.list().map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+    }
+    /// The monitor bus's sound, played on the output the person picks.
+    let monitorPlayer = MonitorPlayer()
     /// Pictures from the engine for the presentation windows.
     let frames = EngineFrameSource()
     /// Every video input of this Mac as a Studio source.
@@ -55,7 +66,7 @@ final class StudioController: ObservableObject {
         let movies = capturing ? scratch.appendingPathComponent("movies") : fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = capturing ? scratch.appendingPathComponent("support") : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
-        host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: MonitorPlayer())
+        host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
         mic.onBuffer = { [speech] buffer in speech.append(buffer) }

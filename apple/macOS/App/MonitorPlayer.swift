@@ -1,5 +1,7 @@
 import Foundation
 import AVFoundation
+import CoreAudio
+import AudioToolbox
 
 /// A short stereo queue between the engine's thread (push) and the sound card (pull). It never grows past `limit` frames: when the
 /// card falls behind, the oldest sound is dropped rather than queued, so the delay stays short. With nothing queued it gives silence.
@@ -39,6 +41,14 @@ final class MonitorPlayer: @unchecked Sendable {
     private var engine: AVAudioEngine?
     private var opening = false
     private let lock = NSLock()
+    /// Where the monitor plays: a device UID from `MonitorOutputs`, or "" for the system's output.
+    private(set) var outputUID = ""
+
+    /// Move the monitor to another output. The output closes and opens again on the next sound; a device that is gone falls back to the default.
+    func setOutput(_ uid: String) {
+        lock.lock(); let same = uid == outputUID; outputUID = uid; lock.unlock()
+        if !same { close() }
+    }
 
     /// Called on the engine's thread: copy and return.
     func push(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ frames: Int) {
@@ -65,6 +75,10 @@ final class MonitorPlayer: @unchecked Sendable {
         }
         e.attach(node)
         e.connect(node, to: e.mainMixerNode, format: format)
+        lock.lock(); let uid = outputUID; lock.unlock()
+        if !uid.isEmpty, var dev = MonitorOutputs.deviceID(forUID: uid), let unit = e.outputNode.audioUnit {
+            AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev, UInt32(MemoryLayout<AudioDeviceID>.size))
+        }
         do { try e.start() } catch { NSLog("SnapEye monitor: %@", "\(error)"); lock.lock(); opening = false; lock.unlock(); return }
         lock.lock(); engine = e; opening = false; lock.unlock()
     }
