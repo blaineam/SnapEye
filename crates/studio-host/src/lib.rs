@@ -3281,7 +3281,7 @@ mod tests {
         );
         assert_eq!(r["ok"], true, "{r}");
         let mut moved = false;
-        for _ in 0..200 {
+        for _ in 0..600 {
             std::thread::sleep(Duration::from_millis(50));
             let st = handle(&s, &json!({"op": "state"}));
             if channels(&st)
@@ -3404,18 +3404,22 @@ mod tests {
     #[test]
     fn listening_in_the_monitor_never_reaches_the_program() {
         let _turn = heavy();
-        let prog = Arc::new(Mutex::new(0.0f64));
-        let mon = Arc::new(Mutex::new(0.0f64));
-        let energy = |m: &Arc<Mutex<f64>>| -> AudioHook {
+        // (energy, blocks) the program and the monitor have delivered so far
+        type Tally = Arc<Mutex<(f64, u64)>>;
+        let prog: Tally = Arc::default();
+        let mon: Tally = Arc::default();
+        let tally = |m: &Tally| -> AudioHook {
             let m = m.clone();
             Arc::new(move |l: &[f32], r: &[f32]| {
                 let e: f64 = l.iter().chain(r).map(|v| f64::from(*v).powi(2)).sum();
-                *m.lock().unwrap() += e;
+                let mut g = m.lock().unwrap();
+                g.0 += e;
+                g.1 += 1;
             })
         };
         let s = StudioState::new(HostConfig {
-            on_audio: Some(energy(&prog)),
-            on_monitor: Some(energy(&mon)),
+            on_audio: Some(tally(&prog)),
+            on_monitor: Some(tally(&mon)),
             ..HostConfig::default()
         });
         let ok = |r: Value| assert_eq!(r["ok"], true, "{r}");
@@ -3424,13 +3428,21 @@ mod tests {
             &s,
             &json!({"op": "press", "id": "channel_add", "arg": {"id": "m", "name": "Music", "demo": "music"}}),
         ));
-        // how much sound the program and the monitor made over a stretch
-        let over = |ms: u64| -> (f64, f64) {
+        // The sound each made over the next `blocks` blocks of audio. It counts blocks, not seconds:
+        // a slow machine renders a picture for a second or more and the mixer waits with it.
+        let over = |blocks: u64| -> (f64, f64) {
             let (p0, m0) = (*prog.lock().unwrap(), *mon.lock().unwrap());
-            std::thread::sleep(Duration::from_millis(ms));
-            (*prog.lock().unwrap() - p0, *mon.lock().unwrap() - m0)
+            let started = Instant::now();
+            while prog.lock().unwrap().1 < p0.1 + blocks || mon.lock().unwrap().1 < m0.1 + blocks {
+                assert!(
+                    started.elapsed() < Duration::from_secs(120),
+                    "the mixer stopped delivering blocks"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            (prog.lock().unwrap().0 - p0.0, mon.lock().unwrap().0 - m0.0)
         };
-        let (p, m) = over(1500);
+        let (p, m) = over(40);
         assert!(
             p > 0.0 && m == 0.0,
             "the program plays, nothing is monitored: {p} {m}"
@@ -3440,7 +3452,8 @@ mod tests {
             &s,
             &json!({"op": "set_option", "id": "monitor_program", "value": true}),
         ));
-        let (p, m) = over(1500);
+        over(5); // the option takes effect between blocks
+        let (p, m) = over(40);
         assert!(
             p > 0.0 && m > p * 0.3,
             "the monitor has the program too: {p} {m}"
@@ -3452,8 +3465,8 @@ mod tests {
         // listening to a channel that is muted on the program: heard in the monitor, still off the program
         ok(handle(&s, &json!({"op": "press", "id": "mute:m"})));
         ok(handle(&s, &json!({"op": "press", "id": "solo:m"})));
-        std::thread::sleep(Duration::from_millis(300));
-        let (p, m) = over(1500);
+        over(10); // the ramps settle
+        let (p, m) = over(40);
         assert!(m > 0.0, "the soloed channel is heard in the monitor: {m}");
         assert!(p < 1e-6, "and the program stays as it was, silent: {p}");
         // a solo is heard alone, even with the program switched on for the monitor
@@ -3461,7 +3474,8 @@ mod tests {
             &s,
             &json!({"op": "set_option", "id": "monitor_program", "value": true}),
         ));
-        let (p, m) = over(1500);
+        over(5);
+        let (p, m) = over(40);
         assert!(p < 1e-6 && m > 0.0, "{p} {m}");
         // the channel list says what is soloed
         let st = handle(&s, &json!({"op": "state"}));
