@@ -639,7 +639,9 @@ if (want("stage")) {
   // hold until continued, and the engine's own words for the hold
   await page.getByRole("radio", { name: "Autopilot" }).click();
   await page.evaluate(() => window.studioTest.engine.press("auto_continue"));
-  await page.locator("[data-ahold]").click();
+  // the click can land on a button the page is about to redraw; press again until the engine reports the hold
+  for (let i = 0; i < 6 && (await P()).autopilot.holdMs !== -1; i++) { await page.locator("[data-ahold]").click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(250); }
+  await page.locator("[data-ares]").waitFor({ timeout: 5000 }).catch(() => {});
   check((await P()).autopilot.holdMs === -1 && (await page.locator("[data-ares]").textContent()).includes("Continue"), "Hold here keeps the autopilot where it is until you continue", "hold");
   await page.locator("[data-ares]").click();
   check((await P()).autopilot.holdMs === 0, "Continue lets it follow again", "continue");
@@ -1408,6 +1410,8 @@ if (want("panel-beside-picture")) {
 // ---- the level meters can be seen
 if (want("meters-visible")) {
   const page = await open("&inputs=1", { viewport: { width: 1362, height: 860 } }); await tab(page, "Mixer");
+  // measure once the strips have been laid out (right after the tab switch they can still be 0 wide)
+  await page.waitForFunction(() => { const m = [...document.querySelectorAll(".strips .meter")]; return m.length > 1 && m.every((e) => e.getBoundingClientRect().width > 0); }, null, { timeout: 5000 }).catch(() => {});
   const widths = await page.locator(".strips .meter").evaluateAll((m) => m.map((e) => e.getBoundingClientRect().width));
   check(widths.length > 1 && widths.every((w) => w >= 10), "every channel's level meter has room to be seen", JSON.stringify(widths));
   await page.context().close();
