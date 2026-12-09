@@ -66,8 +66,19 @@ final class StudioController: ObservableObject {
         let capturing = ProcessInfo.processInfo.arguments.contains("--store-art")
         let scratch = fm.temporaryDirectory.appendingPathComponent("snapeye-store-art", isDirectory: true)
         let movies = capturing ? scratch.appendingPathComponent("movies") : fm.urls(for: .moviesDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
-        let support = capturing ? scratch.appendingPathComponent("support") : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
+        // A UI test starts from nothing every time: the engine keeps the last session beside its key file and opens it at launch,
+        // so a test's key file lives in a folder of its own.
+        let testing = ProcessInfo.processInfo.arguments.contains("--fake-capture")
+        let support = testing ? fm.temporaryDirectory.appendingPathComponent("snapeye-test-" + UUID().uuidString, isDirectory: true)
+            : capturing ? scratch.appendingPathComponent("support")
+            : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
+        // The engine can reopen the last session at launch, but this app has no panel for projects yet (save, open, choose what
+        // opens), so until it has one every launch starts fresh. A choice made later (project_launch) is kept: this only writes the default.
+        if let dir = support?.appendingPathComponent("Studio projects", isDirectory: true) {
+            let settings = dir.appendingPathComponent("settings.json")
+            if !fm.fileExists(atPath: settings.path) { try? fm.createDirectory(at: dir, withIntermediateDirectories: true); try? Data("{\"launch\":\"blank\"}".utf8).write(to: settings) }
+        }
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
