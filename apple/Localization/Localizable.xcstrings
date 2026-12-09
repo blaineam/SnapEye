@@ -7702,6 +7702,65 @@
         }
       }
     },
+    "Connect a phone camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handy-Kamera verbinden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a phone camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar la cámara de un móvil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecter la caméra d’un téléphone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega la fotocamera di un telefono"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンのカメラを接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰 카메라 연결"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar a câmera de um celular"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接手机摄像头"
+          }
+        }
+      }
+    },
     "Connecting...": {
       "extractionState": "manual",
       "localizations": {
@@ -20024,6 +20083,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "不透明度"
+          }
+        }
+      }
+    },
+    "Open SnapEye on the phone, go to its Camera tab, then paste this Mac's code there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne SnapEye auf dem Handy, gehe zum Tab „Kamera“ und füge dort den Code dieses Macs ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open SnapEye on the phone, go to its Camera tab, then paste this Mac's code there."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre SnapEye en el móvil, ve a la pestaña Cámara y pega allí el código de este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez SnapEye sur le téléphone, allez dans l’onglet Caméra, puis collez-y le code de ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri SnapEye sul telefono, vai alla scheda Fotocamera e incolla lì il codice di questo Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンで SnapEye を開き、「カメラ」タブでこの Mac のコードを貼り付けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰에서 SnapEye를 열고 카메라 탭으로 이동한 뒤 이 Mac의 코드를 붙여넣으세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o SnapEye no celular, vá até a aba Câmera e cole lá o código deste Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上打开 SnapEye,进入“相机”标签页,然后粘贴这台 Mac 的代码。"
           }
         }
       }

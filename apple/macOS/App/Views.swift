@@ -128,17 +128,17 @@ struct SettingsView: View {
     }
 }
 
-/// Use a phone as the webcam: show a code, paste the phone's answer.
+/// Connect a phone's camera to this Mac: show a code, paste the phone's answer.
 struct PhoneCameraSection: View {
     @EnvironmentObject var phone: PhoneCameraReceiver
     @State private var answer = ""
     @State private var trying = false
     var body: some View {
-        GroupBox("Phone camera") {
+        GroupBox("Connect a phone camera") {
             VStack(alignment: .leading, spacing: 8) {
                 switch phone.state {
                 case .idle:
-                    Text("Use your phone as the camera. Open SnapEye on the phone, then paste this Mac's code there.").foregroundStyle(.secondary).font(.callout)
+                    Text("Open SnapEye on the phone, go to its Camera tab, then paste this Mac's code there.").foregroundStyle(.secondary).font(.callout)
                     HStack {
                         Button("Make a code") { Task { await phone.start() } }.accessibilityIdentifier("phone-start")
                         Button("Try without a phone") { trying = true }.accessibilityIdentifier("phone-try")
