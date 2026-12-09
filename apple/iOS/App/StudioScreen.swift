@@ -331,13 +331,14 @@ final class StudioController: ObservableObject {
 
 struct StudioScreen: View {
     @ObservedObject var controller: StudioController
+    @EnvironmentObject private var env: AppEnvironment
     @State private var pickingFile = false
     @State private var photo: PhotosPickerItem?
     var body: some View {
         NavigationStack {
             StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
                        mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
-                       loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() })
+                       loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation)
                 .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in

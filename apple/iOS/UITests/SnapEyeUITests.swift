@@ -659,6 +659,22 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["studio-title-shape"].waitForExistence(timeout: 20) || app.otherElements["studio-title-shape"].exists || app.staticTexts["Circle"].waitForExistence(timeout: 10), "the new part is selected and shows its shape")
     }
 
+    /// Slides are stepped from inside the Studio: the position follows Next and Back and the broadcast stays on screen.
+    func testSlidesCanBeSteppedFromTheStudio() {
+        launchStudio([])
+        openPanel("slides")
+        let position = app.staticTexts["studio-slides-position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 20), "the deck is offered in the Studio")
+        let next = app.buttons["studio-slides-next"]
+        next.tap()
+        XCTAssertTrue(NSPredicate(format: "label BEGINSWITH '1 /'").evaluate(with: position) || XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH '1 /'"), evaluatedWith: position)], timeout: 10) == .completed, "Next goes to the first slide")
+        next.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH '2 /'"), evaluatedWith: position)], timeout: 10), .completed, "Next goes on")
+        app.buttons["studio-slides-back"].tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH '1 /'"), evaluatedWith: position)], timeout: 10), .completed, "Back goes back")
+        XCTAssertTrue(app.buttons["studio-record"].exists, "the broadcast controls are still on screen")
+    }
+
     /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
     /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {

@@ -1008,5 +1008,55 @@
   "ko": "선 추가",
   "pt-BR": "Adicionar linha",
   "zh-Hans": "添加线条"
+ },
+ "No slides yet. Open a deck on the Slides page, then control it here.": {
+  "de": "Noch keine Folien. Öffne ein Deck auf der Seite „Folien“ und steuere es dann hier.",
+  "es": "Aún no hay diapositivas. Abre una presentación en la página Diapositivas y contrólala desde aquí.",
+  "fr": "Pas encore de diapositives. Ouvrez un diaporama sur la page Diapositives, puis pilotez-le ici.",
+  "it": "Ancora nessuna diapositiva. Apri una presentazione nella pagina Diapositive e controllala da qui.",
+  "ja": "スライドはまだありません。「スライド」ページでデッキを開くと、ここで操作できます。",
+  "ko": "아직 슬라이드가 없습니다. 슬라이드 페이지에서 덱을 열면 여기서 조작할 수 있습니다.",
+  "pt-BR": "Ainda não há slides. Abra um deck na página Slides e controle-o aqui.",
+  "zh-Hans": "还没有幻灯片。请在“幻灯片”页面打开演示文稿，然后在这里控制。"
+ },
+ "Nothing on screen yet": {
+  "de": "Noch nichts auf dem Bildschirm",
+  "es": "Todavía no hay nada en pantalla",
+  "fr": "Rien à l'écran pour l'instant",
+  "it": "Ancora niente sullo schermo",
+  "ja": "まだ何も表示されていません",
+  "ko": "아직 화면에 아무것도 없습니다",
+  "pt-BR": "Ainda não há nada na tela",
+  "zh-Hans": "屏幕上还没有内容"
+ },
+ "%lld / %lld": {
+  "de": "%lld / %lld",
+  "es": "%lld / %lld",
+  "fr": "%lld / %lld",
+  "it": "%lld / %lld",
+  "ja": "%lld / %lld",
+  "ko": "%lld / %lld",
+  "pt-BR": "%lld / %lld",
+  "zh-Hans": "%lld / %lld"
+ },
+ "On screen": {
+  "de": "Auf dem Bildschirm",
+  "es": "En pantalla",
+  "fr": "À l'écran",
+  "it": "Sullo schermo",
+  "ja": "画面に表示中",
+  "ko": "화면에 표시 중",
+  "pt-BR": "Na tela",
+  "zh-Hans": "屏幕上"
+ },
+ "Black": {
+  "de": "Schwarz",
+  "es": "Negro",
+  "fr": "Noir",
+  "it": "Nero",
+  "ja": "黒",
+  "ko": "검정",
+  "pt-BR": "Preto",
+  "zh-Hans": "黑色"
  }
 }

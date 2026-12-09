@@ -12,7 +12,7 @@ public enum StudioOutputMode: String, CaseIterable, Identifiable, Sendable {
 
 /// The rail's panels, in the order of design/STUDIO-UX.md. Only the ones the engine can drive today are offered.
 public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
-    case scenes, titles, audio, media, rundown, destinations
+    case scenes, titles, audio, media, rundown, destinations, slides
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -22,6 +22,7 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .media: return tr("Media")
         case .rundown: return tr("Rundown")
         case .destinations: return tr("Destinations")
+        case .slides: return tr("Slides")
         }
     }
     /// The rail's label under the icon.
@@ -33,6 +34,7 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .media: return tr("Media")
         case .rundown: return tr("Rundown")
         case .destinations: return tr("Outputs")
+        case .slides: return tr("Slides")
         }
     }
     public var symbol: String {
@@ -43,6 +45,7 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .media: return "film.stack"
         case .rundown: return "list.number"
         case .destinations: return "dot.radiowaves.left.and.right"
+        case .slides: return "play.rectangle.on.rectangle"
         }
     }
 }
@@ -62,7 +65,8 @@ extension StudioView {
     }
     var onAirScene: StudioItem? { s.scenes.first { $0.program } }
     var previewScene: StudioItem? { s.scenes.first { $0.preview } }
-    var visiblePanels: [StudioPanel] { StudioPanel.allCases }
+    /// Slides are offered only where the host has a deck model to drive.
+    var visiblePanels: [StudioPanel] { StudioPanel.allCases.filter { $0 != .slides || slides != nil } }
 
     /// The whole Studio: the picture fills the window; everything else floats over it, quiet and thin.
     var shell: some View {
@@ -348,6 +352,7 @@ extension StudioView {
                 case .media: mediaCard
                 case .rundown: cues; autopilot
                 case .destinations: destinationsPanel
+                case .slides: if let slides { SlidesPanel(model: slides) }
                 }
             }.padding(SE.s2)
         }

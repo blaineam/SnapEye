@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone and iPad Studio: a Slides button in the Studio rail shows the slide on screen and the next one with Back, Next, Black and Stop, so the broadcast stays in view. With no second screen nothing covers this one.
+
 - iPhone, iPad and Mac Studio: title presets show a live picture of the design on their cards; a title's parts are added from the engine's own list (text, box, rounded box, circle, line, picture) and a shape part can be a box, circle, oval or line.
 
 - iPhone, iPad and Mac Studio: an Overlays card in the Titles panel for banners, news tickers, countdowns, pictures and handles: name, text, ticker items, speed and direction, countdown time with Start, Pause, Reset and Restart, colours, text size, position and size, show or take off air, and delete after a question.
