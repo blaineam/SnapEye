@@ -109,8 +109,9 @@ mkdir -p "$VOLUME/.background"
 COPYFILE_DISABLE=1 cp "$ASSETS_DIR/dmg-background.png" "$VOLUME/.background/background.png"
 SetFile -a V "$VOLUME/.background" 2>/dev/null || true
 sleep 2
-# Finder lays the window out (best effort: needs a GUI session; the DMG is still correct without it).
-osascript <<APPLESCRIPT || echo "WARNING: Finder layout step failed; DMG has the files but no styled window"
+# Finder lays the window out. This step must succeed: an unstyled DMG is a broken release, so a failure here fails
+# the build (it needs a GUI session; set SNAPEYE_ALLOW_UNSTYLED_DMG=1 to build without one on purpose, e.g. over ssh).
+style_window() { osascript <<APPLESCRIPT
 tell application "Finder"
     tell disk "$VOLNAME"
         open
@@ -133,6 +134,16 @@ tell application "Finder"
     end tell
 end tell
 APPLESCRIPT
+}
+if ! style_window && { echo "Finder layout failed; trying once more"; sleep 5; ! style_window; }; then
+    if [ "${SNAPEYE_ALLOW_UNSTYLED_DMG:-0}" = 1 ]; then
+        echo "WARNING: Finder layout failed; building an UNSTYLED DMG (SNAPEYE_ALLOW_UNSTYLED_DMG=1)"
+    else
+        echo "FAIL: the Finder layout step failed, so the DMG would have no styled window" >&2
+        hdiutil detach "$DEVICE" -force -quiet 2>/dev/null || true
+        exit 1
+    fi
+fi
 sync; sleep 2
 hdiutil detach "$DEVICE" -quiet 2>/dev/null || hdiutil detach "$DEVICE" -force -quiet 2>/dev/null || true
 hdiutil convert "$DMG_TEMP" -format UDZO -imagekey zlib-level=9 -o "$DMG_PATH" -quiet
