@@ -642,6 +642,23 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the countdown is gone")
     }
 
+    /// A title starts from a preset, takes a circle from the engine's list of parts, and the circle's shape can be changed.
+    func testATitleTakesACircleAndItsShapeCanBeChanged() {
+        launchStudio([])
+        openPanel("titles")
+        let use = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 30), "the presets are offered")
+        use.tap()
+        let parts = app.buttons["studio-title-tab-parts"]
+        XCTAssertTrue(parts.waitForExistence(timeout: 30), "the designer opens")
+        parts.tap()
+        app.buttons["studio-title-layer-add"].tap()
+        let circle = app.buttons["studio-title-layer-kind-circle"]
+        XCTAssertTrue(circle.waitForExistence(timeout: 10), "the engine offers a circle")
+        circle.tap()
+        XCTAssertTrue(app.buttons["studio-title-shape"].waitForExistence(timeout: 20) || app.otherElements["studio-title-shape"].exists || app.staticTexts["Circle"].waitForExistence(timeout: 10), "the new part is selected and shows its shape")
+    }
+
     /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
     /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {

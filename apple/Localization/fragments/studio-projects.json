@@ -908,5 +908,105 @@
   "ko": "이 오버레이를 삭제할까요?",
   "pt-BR": "Excluir esta sobreposição?",
   "zh-Hans": "要删除此叠加层吗？"
+ },
+ "Box": {
+  "de": "Feld",
+  "es": "Recuadro",
+  "fr": "Cadre",
+  "it": "Riquadro",
+  "ja": "ボックス",
+  "ko": "상자",
+  "pt-BR": "Caixa",
+  "zh-Hans": "方框"
+ },
+ "Circle": {
+  "de": "Kreis",
+  "es": "Círculo",
+  "fr": "Cercle",
+  "it": "Cerchio",
+  "ja": "円",
+  "ko": "원",
+  "pt-BR": "Círculo",
+  "zh-Hans": "圆形"
+ },
+ "Oval": {
+  "de": "Oval",
+  "es": "Óvalo",
+  "fr": "Ovale",
+  "it": "Ovale",
+  "ja": "楕円",
+  "ko": "타원",
+  "pt-BR": "Oval",
+  "zh-Hans": "椭圆"
+ },
+ "Line": {
+  "de": "Linie",
+  "es": "Línea",
+  "fr": "Ligne",
+  "it": "Linea",
+  "ja": "線",
+  "ko": "선",
+  "pt-BR": "Linha",
+  "zh-Hans": "线条"
+ },
+ "Add picture": {
+  "de": "Bild hinzufügen",
+  "es": "Añadir imagen",
+  "fr": "Ajouter une image",
+  "it": "Aggiungi immagine",
+  "ja": "画像を追加",
+  "ko": "그림 추가",
+  "pt-BR": "Adicionar imagem",
+  "zh-Hans": "添加图片"
+ },
+ "Add text": {
+  "de": "Text hinzufügen",
+  "es": "Añadir texto",
+  "fr": "Ajouter du texte",
+  "it": "Aggiungi testo",
+  "ja": "テキストを追加",
+  "ko": "텍스트 추가",
+  "pt-BR": "Adicionar texto",
+  "zh-Hans": "添加文本"
+ },
+ "Add box": {
+  "de": "Feld hinzufügen",
+  "es": "Añadir recuadro",
+  "fr": "Ajouter un cadre",
+  "it": "Aggiungi riquadro",
+  "ja": "ボックスを追加",
+  "ko": "상자 추가",
+  "pt-BR": "Adicionar caixa",
+  "zh-Hans": "添加方框"
+ },
+ "Add rounded box": {
+  "de": "Abgerundetes Feld hinzufügen",
+  "es": "Añadir recuadro redondeado",
+  "fr": "Ajouter un cadre arrondi",
+  "it": "Aggiungi riquadro arrotondato",
+  "ja": "角丸ボックスを追加",
+  "ko": "둥근 상자 추가",
+  "pt-BR": "Adicionar caixa arredondada",
+  "zh-Hans": "添加圆角方框"
+ },
+ "Add circle": {
+  "de": "Kreis hinzufügen",
+  "es": "Añadir círculo",
+  "fr": "Ajouter un cercle",
+  "it": "Aggiungi cerchio",
+  "ja": "円を追加",
+  "ko": "원 추가",
+  "pt-BR": "Adicionar círculo",
+  "zh-Hans": "添加圆形"
+ },
+ "Add line": {
+  "de": "Linie hinzufügen",
+  "es": "Añadir línea",
+  "fr": "Ajouter une ligne",
+  "it": "Aggiungi linea",
+  "ja": "線を追加",
+  "ko": "선 추가",
+  "pt-BR": "Adicionar linha",
+  "zh-Hans": "添加线条"
  }
 }

@@ -106,6 +106,22 @@ public final class StudioModel: ObservableObject {
         }
     }
 
+    /// The picture for a ready request the engine put on a gallery card (`{op:"design_preview", preset, width, moment}`), or nil.
+    public func galleryPreview(_ request: JSONValue) async -> CGImage? {
+        let obj = request.foundation
+        guard JSONSerialization.isValidJSONObject(obj) else { return nil }
+        let payload = UncheckedBox(obj)
+        let transport = client.transport
+        let result: (width: Int, height: Int, rgba: Data)? = await Task.detached {
+            guard let data = try? JSONSerialization.data(withJSONObject: payload.value) else { return nil }
+            return transport.designPreview(String(decoding: data, as: UTF8.self))
+        }.value
+        guard let result, let provider = CGDataProvider(data: result.rgba as CFData) else { return nil }
+        return CGImage(width: result.width, height: result.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: result.width * 4,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
     /// The picture of a designed title for the editor, or nil when the host cannot draw one or the request is refused.
     public func designPreview(overlay: [String: Any], width: Int = 640, moment: String = "hold", atMs: Int = 0, safeArea: String? = nil, transparent: Bool = false) async -> CGImage? {
         var req = overlay

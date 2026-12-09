@@ -80,6 +80,7 @@ struct TitlesPanel: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
+                if let request = e["thumbnail"] { PresetPreview(model: model, request: request, id: id) }
                 Text(e["own"]?.bool == true ? (e["name"]?.string ?? id) : tr(e["name"]?.string ?? id)).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(e["own"]?.bool == true ? tr("Yours") : tr((e["type"]?.string ?? "").replacingOccurrences(of: "_", with: " ").capitalized)).font(.caption2).foregroundStyle(SE.muted)
             }
@@ -464,6 +465,9 @@ struct TitleEditor: View {
     @ViewBuilder private func shapeInspector(_ ov: TitleOverlay, _ id: String, _ l: JSONValue) -> some View {
         let fill = l["fill"]
         let kind = fill?["kind"]?.string ?? "solid"
+        Picker("Shape", selection: Binding(get: { l["shape"]?.string ?? "rect" }, set: { patch(ov, id, ["shape": $0]) })) {
+            Text("Box").tag("rect"); Text("Circle").tag("circle"); Text("Oval").tag("ellipse"); Text("Line").tag("line")
+        }.accessibilityIdentifier("studio-title-shape")
         Picker("Background", selection: Binding(get: { kind }, set: { k in
             if k == "solid" { patch(ov, id, ["fill": ["kind": "solid", "color": fill?["color"]?.string ?? fill?["stops"]?.array?.first?.array?.last?.string ?? "#0f172a"]]) }
             else { let c = fill?["color"]?.string ?? "#0f172a"; patch(ov, id, ["fill": ["kind": "gradient", "angle": 90, "stops": [[0, c], [1, "#38bdf8"]]]]) }
@@ -563,10 +567,17 @@ struct TitleEditor: View {
         let names = Self.layerNames(ov)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                let kinds = s.items("design_layer_kind")
                 Menu("Add") {
-                    Button("Text") { addLayer(ov, Self.newText(ov)) }
-                    Button("Shape") { addLayer(ov, Self.newShape(ov)) }
-                    Button("Picture") { addLayer(ov, Self.newImage(ov)) }
+                    if kinds.isEmpty {
+                        Button("Text") { addLayer(ov, Self.newText(ov)) }
+                        Button("Shape") { addLayer(ov, Self.newShape(ov)) }
+                        Button("Picture") { addLayer(ov, Self.newImage(ov)) }
+                    } else {
+                        ForEach(kinds) { k in
+                            Button(Self.addLabel(k.itemID, k.name)) { addKind(ov, k) }.accessibilityIdentifier("studio-title-layer-kind-" + k.itemID)
+                        }
+                    }
                 }.fixedSize().accessibilityIdentifier("studio-title-layer-add")
                 Spacer()
             }
@@ -586,6 +597,27 @@ struct TitleEditor: View {
         }
     }
 
+    static func addLabel(_ id: String, _ name: String) -> String {
+        switch id {
+        case "text": return tr("Add text")
+        case "box": return tr("Add box")
+        case "rounded-box": return tr("Add rounded box")
+        case "circle": return tr("Add circle")
+        case "line": return tr("Add line")
+        case "image": return tr("Add picture")
+        default: return name
+        }
+    }
+    /// A part from the engine's own list (text, box, circle, line, picture...): the engine numbers it and the new one is selected.
+    private func addKind(_ ov: TitleOverlay, _ kind: StudioItem) {
+        guard let layer = kind.raw["add"]?["layer"]?.foundation else { return }
+        let before = Set(ov.layers.compactMap { $0["id"]?.string })
+        Task {
+            await model.press("design_layer_add", arg: ["id": ov.id, "layer": layer])
+            if let now = model.state.items("overlay").first(where: { $0.itemID == ov.id }).flatMap(TitleOverlay.init),
+               let new = now.layers.compactMap({ $0["id"]?.string }).first(where: { !before.contains($0) }) { selected = new; tab = .layer }
+        }
+    }
     private func addLayer(_ ov: TitleOverlay, _ layer: [String: Any]) {
         Task { await model.press("design_layer_add", arg: ["id": ov.id, "layer": layer]); selected = layer["id"] as? String; tab = .layer }
     }
@@ -608,5 +640,27 @@ struct TitleEditor: View {
         let before = Set(model.state.items("overlay").map(\.itemID))
         await model.press("design_add", arg: ["preset": preset, "name": name])
         if let new = model.state.items("overlay").first(where: { !before.contains($0.itemID) && TitleOverlay($0) != nil }) { open(new.itemID) }
+    }
+}
+
+/// The live picture of a preset on its card: the engine draws it from the request the card carries.
+private struct PresetPreview: View {
+    @ObservedObject var model: StudioModel
+    var request: JSONValue
+    var id: String
+    @State private var image: CGImage?
+    private static var cache: [String: CGImage] = [:]
+    var body: some View {
+        let key = String(describing: request)
+        ZStack {
+            Color.black.opacity(0.35)
+            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+        }
+        .frame(width: 150, height: 56).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .accessibilityHidden(true)
+        .task(id: key) {
+            if let hit = Self.cache[key] { image = hit; return }
+            if let img = await model.galleryPreview(request) { Self.cache[key] = img; image = img }
+        }
     }
 }
