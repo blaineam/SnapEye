@@ -68,6 +68,7 @@ final class DemoStudioLoader {
         lastRefusals = []
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         func ids(_ k: String) -> [String] { items.filter { $0["kind"] as? String == k }.compactMap { $0["id"] as? String } }
+        if resumeIfRestored() { return true }
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }
@@ -82,6 +83,19 @@ final class DemoStudioLoader {
         // be mistaken for samples the person deleted.
         defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID)).intersection(presentIDs())), forKey: Self.addedKey)
         defaults.set(true, forKey: Self.loadedKey)
+        startFeeding()
+        return true
+    }
+
+    /// The engine reopens the last session (saved beside the keys): a set-up that already holds the samples gets its pictures back
+    /// (the saved sample sources start without a picture) and nothing is added a second time. False when it holds none.
+    @discardableResult func resumeIfRestored() -> Bool {
+        guard let m = manifest else { return false }
+        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        let ids = items.filter { ["scene", "source"].contains($0["kind"] as? String ?? "") }.compactMap { $0["id"] as? String }
+        guard ids.contains(where: DemoStudioManifest.isSample) else { return false }
+        loadPictures(m)
+        for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
         startFeeding()
         return true
     }
@@ -164,7 +178,7 @@ final class DemoStudioLoader {
         return px
     }
 
-    private func startFeeding() {
+    func startFeeding() {
         task?.cancel()
         let pics = pictures, mo = motions, scenePic = scenePicture, host = host
         task = Task.detached(priority: .utility) {

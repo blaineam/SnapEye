@@ -15,6 +15,18 @@ final class StudioController: ObservableObject {
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
     lazy var demo = DemoStudioLoader(host: host)
     private var stateWatch: AnyCancellable?
+    private var demoLoaded = false
+    /// The first-run choice "Load the sample project".
+    func loadSamples() {
+        for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        if demoLoaded { demo.startFeeding() } else if demo.load() { demoLoaded = true }
+        Task { await model.refresh() }
+    }
+    /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
+    func projectChanged() {
+        cameras.readdRunning()
+        Task { await model.refresh() }
+    }
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
     lazy var audioInputs: MacAudioInputs = {
         let inputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
@@ -73,12 +85,6 @@ final class StudioController: ObservableObject {
             : capturing ? scratch.appendingPathComponent("support")
             : fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
-        // The engine can reopen the last session at launch, but this app has no panel for projects yet (save, open, choose what
-        // opens), so until it has one every launch starts fresh. A choice made later (project_launch) is kept: this only writes the default.
-        if let dir = support?.appendingPathComponent("Studio projects", isDirectory: true) {
-            let settings = dir.appendingPathComponent("settings.json")
-            if !fm.fileExists(atPath: settings.path) { try? fm.createDirectory(at: dir, withIntermediateDirectories: true); try? Data("{\"launch\":\"blank\"}".utf8).write(to: settings) }
-        }
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
@@ -91,7 +97,13 @@ final class StudioController: ObservableObject {
     func start() {
         guard pump == nil else { return }
         model.startPolling()
-        if demo.shouldLoad, !ProcessInfo.processInfo.arguments.contains("--no-samples") { demo.load(); Task { await model.refresh() } }
+        let a = ProcessInfo.processInfo.arguments
+        let firstRunDone: () -> Void = { [host] in _ = host.dispatch(["op": "press", "id": "project_first_run", "arg": ["done": true]]) }
+        if a.contains("--no-samples") { firstRunDone() }
+        // UI tests and store pictures start from the samples with no welcome (unless a test asks for it); a person's own launch starts
+        // as their saved launch choice says: the welcome the first time, then the project they chose or the last one.
+        else if (a.contains("--fake-capture") || a.contains("--store-art")) && !a.contains("-SNAPEYE_FIRST_RUN") { firstRunDone(); loadSamples() }
+        else { Task { @MainActor in await model.refresh(); if demo.resumeIfRestored() { demoLoaded = true } } }
         speech.clockStart = Date()
         if !ProcessInfo.processInfo.arguments.contains("--store-art") {     // no permission prompts while taking pictures
             Task { @MainActor in
@@ -220,7 +232,9 @@ struct StudioWindowContent: View {
                    mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
                    chooseLogo: { await controller.chooseLogo() },
                    outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs,
-                   clearSamples: controller.demo.available ? { controller.clearSamples() } : nil)
+                   clearSamples: controller.demo.available ? { controller.clearSamples() } : nil,
+                   loadSamples: controller.demo.available ? { controller.loadSamples() } : nil, projectChanged: { controller.projectChanged() },
+                   slides: PresenterController.shared.model)
             .onAppear { controller.start() }
     }
 }
@@ -238,6 +252,7 @@ struct MacOutputsCard: View {
             Picker("Into", selection: $controller.micDevice) {
                 ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
             }.disabled(controller.micOn).accessibilityIdentifier("studio-mic-device")
+            Button("Present a Deck…") { StudioWindowController.shared.chooseDeck() }.accessibilityIdentifier("studio-present-deck")
             Divider()
             ProgramMonitorSection(monitor: controller.programMonitor)
             Divider()
@@ -258,6 +273,13 @@ final class StudioWindowController: NSObject, NSWindowDelegate {
     private var keyMonitor: Any?
 
     var isOpen: Bool { window?.isVisible ?? false }
+
+    /// Pick a deck (PDF, JSON or PowerPoint) and present it: the Slides panel in the Studio rail and the displays follow.
+    func chooseDeck() {
+        let panel = NSOpenPanel(); panel.allowedContentTypes = [.pdf, .json, .init(filenameExtension: "pptx") ?? .data]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { present(deck: try SlideDeck(url: url)) } catch { NSAlert(error: error).runModal() }
+    }
 
     func show() {
         if window == nil {

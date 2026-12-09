@@ -126,6 +126,11 @@ final class MacCameras: NSObject, ObservableObject {
         }
     }
 
+    /// The engine started over (a project was opened or a blank one begun): the cameras that are running become sources again.
+    func readdRunning() {
+        for input in inputs where running[input.id] != nil { _ = host.addExternalSource(id: Self.sourceID(for: input.id), name: input.name) }
+    }
+
     func stopAll() {
         for (id, capture) in running { capture.stop(); _ = host.removeSource(id: Self.sourceID(for: id)) }
         running = [:]; publish()
