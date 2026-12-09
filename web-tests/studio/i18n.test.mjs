@@ -103,12 +103,12 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   await area("titles", "Designer");
   await press('[data-dadd="lower-third-bar"]');
   await page.locator('[data-testid="design-canvas"]').waitFor();
-  for (const kind of ["shape", "text"]) {
-    await press(`[data-dnew="${kind}"]`);
-    if (kind === "shape") { await page.locator("[data-dfill]").selectOption("gradient"); await snap(); }
+  for (const kind of ["box", "text"]) {
+    await press(`[data-dkind="${kind}"]`);
+    if (kind === "box") { await page.locator("[data-dfill]").selectOption("gradient"); await snap(); }
   }
   await page.evaluate(() => { window.studioPickFile = async () => ["C:\\Brand\\logo.png"]; });
-  await press('[data-dnew="image"]');
+  await press('[data-dkind="image"]');
   for (const id of await page.locator("[data-dlayer]").evaluateAll((l) => l.map((e) => e.dataset.dlayer))) await press(`[data-dlayer="${id}"]`);
   await press('[data-testid="design-show"]');
   const g = await page.locator('[data-testid="design-grip"]').boundingBox();
