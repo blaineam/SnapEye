@@ -1493,6 +1493,25 @@ if (want("projects")) {
   await page.context().close();
 }
 
+// ---- mixer: real inputs on every channel, listen, listen to program
+if (want("mixer-inputs-listen")) {
+  const page = await open("&inputs=1&samplech=1"); await tab(page, "Mixer");
+  const row = page.locator('[data-ch="demo-voice"]');
+  await page.evaluate(() => document.querySelectorAll("details.chedit").forEach((d) => (d.open = true)));
+  check((await tid(page, "ch-state-demo-voice").textContent()).includes("Sample sound"), "a sample channel says Sample sound", "no note");
+  check(await row.locator("[data-chdev]").count() === 1, "and still offers the input picker", "no picker");
+  await row.locator("[data-chdev]").selectOption("usb");
+  await page.waitForFunction(() => window.studioTest.engine.state().mixer.channels.find((c) => c.id === "demo-voice").source === "input");
+  check(await tid(page, "ch-state-demo-voice").count() === 0 && (await tid(page, "ch-input-demo-voice").textContent()).includes("USB interface"), "pointing it at a real input drops the sample note and names the input", "still sample");
+  const first = page.locator('[data-ch="mic1"] [data-chsolo]'), other = await page.evaluate(() => window.studioTest.engine.state().mixer.channels.map((c) => c.mute));
+  await first.click();
+  check((await page.evaluate(() => window.studioTest.engine.state().mixer.channels.map((c) => c.mute))).join() === other.join(), "listening to one channel mutes no other", "muted others");
+  await tid(page, "listen-program").check();
+  await page.waitForFunction(() => window.studioTest.engine.state().mixer.listenProgram === true);
+  check(true, "Listen to program can be switched on", "");
+  await page.context().close();
+}
+
 // ---- edit timeline shows the titles that were on air
 if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();

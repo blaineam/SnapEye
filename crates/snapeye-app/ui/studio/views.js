@@ -313,14 +313,15 @@ const strip = (c, master, edit) => `<div class="strip ${master ? "master" : ""} 
 function channelEdit(c, edit) {
   const dev = edit.devices.find((d) => d.id === c.input?.device);
   const nums = Array.from({ length: Math.max(dev?.channels ?? 0, ...(c.input?.channels ?? [0])) }, (_, i) => i + 1);
-  const note = c.deviceState === "missing" ? "Input missing" : c.deviceState === "demo" ? "Sample sound" : c.deviceState === "unassigned" ? "No input chosen" : "";
-  return `${note ? `<span class="small ${c.deviceState === "missing" ? "chmissing" : "muted"}" data-testid="ch-state-${c.id}">${note}</span>` : ""}
+  const sample = c.source === "sample" || c.deviceState === "demo", note = c.deviceState === "missing" ? "Input missing" : sample ? "Sample sound" : c.deviceState === "unassigned" ? "No input chosen" : "";
+  const heard = c.inputName && !sample ? `<span class="small muted" data-testid="ch-input-${c.id}" data-no-i18n>${esc(c.inputName)}</span>` : "";
+  return `${heard}${note ? `<span class="small ${c.deviceState === "missing" ? "chmissing" : "muted"}" data-testid="ch-state-${c.id}">${note}</span>` : ""}
   <details class="chedit" data-chedit="${c.id}" ${edit.open.has(c.id) ? "open" : ""}><summary class="small">Edit channel</summary><div class="stack">
     <label class="f">Channel name <input type="text" maxlength="40" value="${esc(c.name)}" data-chname="${c.id}" data-no-i18n></label>
-    ${c.deviceState === "none" || c.deviceState === "demo" ? "" : `<label class="f">Input ${sel("Input of " + c.name, [["", "No input"], ...edit.devices.map((d) => [d.id, d.name, true])], c.input?.device ?? "", `data-chdev="${c.id}"`)}</label>
+    ${c.deviceState === "none" || c.source === "fed" ? "" : `<label class="f">Input ${sel("Input of " + c.name, [["", "No input"], ...edit.devices.map((d) => [d.id, d.name, true])], c.input?.device ?? "", `data-chdev="${c.id}"`)}</label>
     ${c.input && nums.length > 1 ? `<label class="f">Input channel ${sel("Input channel of " + c.name, nums.map((n) => [String(n), String(n)]), String(c.input.channels?.[0] ?? 1), `data-chnum="${c.id}"`)}</label>` : ""}`}
     <label class="f">Pan <input type="range" min="-100" max="100" step="5" value="${c.pan}" data-chpan="${c.id}" aria-label="Pan of ${esc(c.name)}"></label>
-    <button class="btn small" data-chsolo="${c.id}" aria-pressed="${c.solo}">Solo</button>
+    <button class="btn small" data-chsolo="${c.id}" aria-pressed="${c.solo}" ${c.soloOff ? `disabled title="Listening needs a monitor output"` : `title="Hear only this channel in the monitor. The program does not change."`}>Listen</button>
     ${c.monitor === null ? "" : `<label class="row small"><input type="checkbox" data-chmon="${c.id}" ${c.monitor ? "checked" : ""}> Listen on the monitor output</label>`}
     ${c.removable ? `<button class="btn small quiet" data-chrm="${c.id}">Remove channel</button>` : ""}</div></details>`;
 }
@@ -342,7 +343,7 @@ function cleanupCard(s, ctx) {
     ${c.loudness ? `<label class="f">Loudness target ${sel("Loudness target", LOUD, c.loudness.preset, "data-culoud")}</label><div class="muted small" data-testid="cleanup-loud">${c.loudness.lufs} LUFS, true peak ${c.loudness.truePeak} dB</div>` : ""}</div></div>`;
 }
 views.mixer = {
-  render(s, ctx) { const open = (ctx.ui.selection.chedit ??= new Set()); const edit = s.mixer.editable ? { devices: s.mixer.devices, plugins: s.mixer.plugins, open } : null; return `<div class="grid"><div class="card"><h2>Mixer</h2>${edit ? `<div class="row"><button class="btn small" data-chadd data-testid="ch-add">Add channel</button></div>` : ""}<div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c, false, edit)).join("")}${strip(s.mixer.master, true, edit)}</div>${!edit || edit.plugins.length ? `<p class="muted small" style="margin:8px 0 0">A plugin that crashes is switched off; the stream carries on.</p>` : ""}</div>${cleanupCard(s, ctx)}</div>`; },
+  render(s, ctx) { const open = (ctx.ui.selection.chedit ??= new Set()); const edit = s.mixer.editable ? { devices: s.mixer.devices, plugins: s.mixer.plugins, open } : null; return `<div class="grid"><div class="card"><h2>Mixer</h2>${edit ? `<div class="row"><button class="btn small" data-chadd data-testid="ch-add">Add channel</button>${s.mixer.listenProgram === null ? "" : `<label class="row small"><input type="checkbox" data-listenprog data-testid="listen-program" ${s.mixer.listenProgram ? "checked" : ""}> Listen to program</label>`}</div>` : ""}<div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c, false, edit)).join("")}${strip(s.mixer.master, true, edit)}</div>${!edit || edit.plugins.length ? `<p class="muted small" style="margin:8px 0 0">A plugin that crashes is switched off; the stream carries on.</p>` : ""}</div>${cleanupCard(s, ctx)}</div>`; },
   mount(main, s, ctx) {
     main.querySelectorAll("[data-chedit]").forEach((d) => d.addEventListener("toggle", () => d.open ? ctx.ui.selection.chedit.add(d.dataset.chedit) : ctx.ui.selection.chedit.delete(d.dataset.chedit)));
     main.querySelector("[data-chadd]")?.addEventListener("click", () => { let n = s.mixer.channels.length + 1; while (s.mixer.channels.some((c) => c.id === "ch" + n)) n++; ctx.ui.selection.chedit.add("ch" + n); ctx.send("channel_add", { id: "ch" + n, name: "Mic " + n }); });
@@ -351,6 +352,7 @@ views.mixer = {
     main.querySelectorAll("[data-chnum]").forEach((e) => e.addEventListener("change", () => ctx.send("channel_input", { id: e.dataset.chnum, device: s.mixer.channels.find((c) => c.id === e.dataset.chnum).input.device, channels: [+e.value] })));
     main.querySelectorAll("[data-chpan]").forEach((e) => e.addEventListener("change", () => ctx.send("mixer_pan", { id: e.dataset.chpan, pan: +e.value })));
     main.querySelectorAll("[data-chsolo]").forEach((e) => e.addEventListener("click", () => ctx.send("mixer_solo", { id: e.dataset.chsolo })));
+    main.querySelector("[data-listenprog]")?.addEventListener("change", (e) => ctx.send("mixer_listen_program", { on: e.target.checked }));
     main.querySelectorAll("[data-chmon]").forEach((e) => e.addEventListener("change", () => ctx.send("mixer_monitor", { id: e.dataset.chmon, on: e.checked })));
     main.querySelectorAll("[data-chrm]").forEach((e) => e.addEventListener("click", () => ctx.send("channel_remove", { id: e.dataset.chrm })));
     main.querySelectorAll("[data-gain]").forEach((e) => e.addEventListener("change", () => ctx.send("mixer_gain", { id: e.dataset.gain, db: +e.value })));

@@ -1,0 +1,42 @@
+{
+ "Listen": {
+  "de": "Mithören",
+  "es": "Escuchar",
+  "fr": "Écouter",
+  "it": "Ascolta",
+  "ja": "モニター",
+  "ko": "듣기",
+  "pt-BR": "Ouvir",
+  "zh-Hans": "监听"
+ },
+ "Listen to program": {
+  "de": "Programm mithören",
+  "es": "Escuchar el programa",
+  "fr": "Écouter le programme",
+  "it": "Ascolta il programma",
+  "ja": "プログラムをモニターする",
+  "ko": "프로그램 듣기",
+  "pt-BR": "Ouvir o programa",
+  "zh-Hans": "监听节目"
+ },
+ "Listening needs a monitor output": {
+  "de": "Zum Mithören braucht es einen Monitorausgang",
+  "es": "Para escuchar hace falta una salida de monitor",
+  "fr": "Pour écouter, il faut une sortie de monitoring",
+  "it": "Per ascoltare serve un'uscita monitor",
+  "ja": "モニターするにはモニター出力が必要です",
+  "ko": "듣기에는 모니터 출력이 필요합니다",
+  "pt-BR": "Para ouvir é preciso uma saída de monitor",
+  "zh-Hans": "监听需要监听输出"
+ },
+ "Hear only this channel in the monitor. The program does not change.": {
+  "de": "Nur diesen Kanal im Monitor hören. Das Programm bleibt unverändert.",
+  "es": "Escucha solo este canal en el monitor. El programa no cambia.",
+  "fr": "N'écouter que cette voie dans le monitoring. Le programme ne change pas.",
+  "it": "Ascolta solo questo canale nel monitor. Il programma non cambia.",
+  "ja": "このチャンネルだけをモニターで聞きます。プログラムは変わりません。",
+  "ko": "모니터에서 이 채널만 듣습니다. 프로그램은 바뀌지 않습니다.",
+  "pt-BR": "Ouça só este canal no monitor. O programa não muda.",
+  "zh-Hans": "仅在监听中听到此通道，节目不受影响。"
+ }
+}

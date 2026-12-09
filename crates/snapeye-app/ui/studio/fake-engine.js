@@ -243,7 +243,9 @@ export function createFakeEngine(opts = {}) {
   const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   if (opts.inputs) { s.cues.at(-1).scene = "";   // a cue that leaves the scene alone
-    Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned" })); }
+    Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned", source: i < 2 ? "input" : "unassigned", inputName: i === 0 ? "USB interface" : i === 1 ? "gone" : "" }));
+    if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
+    s.mixer.listenProgram = false; }
   s.projects = opts.noprojects ? null : { list: [], current: null, launch: "last", firstRun: !!opts.firstrun, hasLast: false };
   s.overlays = { items: [], presets: [{ id: "banner-top", name: "Banner", kind: "banner" }, { id: "ticker-bottom", name: "News ticker", kind: "ticker" }, { id: "countdown-corner", name: "Countdown", kind: "countdown" }, { id: "countdown-centre", name: "Countdown, centre", kind: "countdown" }, { id: "image-corner", name: "Image or animation", kind: "image" }] };
   s.designer = opts.designer ? { designs: [], safe: { current: "off", options: [{ id: "off", inset_pct: 0 }, { id: "action", inset_pct: 3.5 }, { id: "title", inset_pct: 5 }] },
@@ -525,10 +527,11 @@ export function createFakeEngine(opts = {}) {
         case "mixer_solo": ch(arg.id).solo = !ch(arg.id).solo; break;
         case "mixer_pan": ch(arg.id).pan = clamp(arg.pan, -100, 100); break;
         case "mixer_monitor": ch(arg.id).monitor = !!arg.on; break;
+        case "mixer_listen_program": s.mixer.listenProgram = !!arg.on; break;
         case "channel_add": s.mixer.channels.push({ id: arg.id, name: arg.name, gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, input: null, deviceState: "unassigned", removable: true }); break;
         case "channel_remove": ch(arg.id); s.mixer.channels = s.mixer.channels.filter((c) => c.id !== arg.id); break;
         case "channel_rename": ch(arg.id).name = String(arg.name).slice(0, 40); break;
-        case "channel_input": { const c = ch(arg.id); c.input = arg.device ? { device: arg.device, channels: arg.channels ?? [1] } : null; c.deviceState = c.input ? (s.mixer.devices.some((d) => d.id === arg.device) ? "ok" : "missing") : "unassigned"; break; }
+        case "channel_input": { const c = ch(arg.id); c.input = arg.device ? { device: arg.device, channels: arg.channels ?? [1] } : null; c.deviceState = c.input ? (s.mixer.devices.some((d) => d.id === arg.device) ? "ok" : "missing") : "unassigned"; c.source = c.input ? "input" : "unassigned"; c.inputName = c.input ? (s.mixer.devices.find((d) => d.id === arg.device)?.name ?? arg.device) : ""; break; }
         case "mixer_mute": ch(arg.id).mute = arg.mute ?? !ch(arg.id).mute; break;
         case "plugin_bypass": { const p = ch(arg.id).chain.find((x) => x.id === arg.plugin); if (!p) throw new Error("no such plugin"); p.bypass = arg.bypass ?? !p.bypass; break; }
         case "plugin_add": ch(arg.id).chain.push({ id: "p" + (++seq), name: arg.name, bypass: false }); break;
