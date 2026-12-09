@@ -98,7 +98,7 @@ final class SnapEyeUITests: XCTestCase {
             if layout == "full-content" {   // the owner's question: are the layouts reachable at the default window size, without scrolling?
                 let seen = choice.waitForExistence(timeout: 5)
                 print("LAYOUTS-WITHOUT-SCROLL: \(seen) window=\(studio.frame.size.width)x\(studio.frame.size.height) layoutFrame=\(seen ? "\(choice.frame)" : "none")")
-                let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel, before any scroll"; shot.lifetime = .keepAlways; add(shot)
+                let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel, before any scroll"; shot.lifetime = .keepAlways; self.add(shot)
             }
             for _ in 0..<8 where !choice.waitForExistence(timeout: 2) {
                 let anchor = studio.descendants(matching: .any)["studio-clear-samples"]
