@@ -71,8 +71,13 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::new();
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+        // `get`, not a slice: a multi-byte character after the `%` must not panic.
+        if b[i] == b'%' {
+            if let Some(v) = s
+                .get(i + 1..i + 3)
+                .filter(|h| h.bytes().all(|c| c.is_ascii_hexdigit()))
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
                 out.push(v);
                 i += 3;
                 continue;
@@ -374,4 +379,19 @@ fn serve_ws(req: tiny_http::Request, sh: &Arc<Shared>, view: &str) {
     }
     slot.state.lock().expect("slot").1 = true;
     let _ = stream.write_all(&ws::encode_frame(Opcode::Close, b""));
+}
+
+#[cfg(test)]
+mod percent_tests {
+    use super::percent_decode;
+
+    #[test]
+    fn decoding_never_panics_on_multibyte_text() {
+        assert_eq!(percent_decode("a%41+b"), "aA b");
+        assert_eq!(percent_decode("%41"), "A");
+        assert_eq!(percent_decode("%aé"), "%aé");
+        assert_eq!(percent_decode("%é"), "%é");
+        assert_eq!(percent_decode("%+1"), "% 1");
+        assert_eq!(percent_decode("%"), "%");
+    }
 }
