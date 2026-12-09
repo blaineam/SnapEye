@@ -100,6 +100,7 @@ final class SnapEyeUITests: XCTestCase {
             let railFrame = studio.descendants(matching: .any)["studio-rail-scenes"].frame
             let facts = "window \(studio.frame) | rail \(railFrame) | clear-samples \(clear.exists ? "\(clear.frame)" : "absent") | layout \(found ? "\(choice.frame)" : "absent") | screen \(XCUIScreen.main.screenshot().image.size)"
             if layout == "full-content" { let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel"; shot.lifetime = .keepAlways; self.add(shot) }
+            FileHandle.standardError.write(Data("LAYOUTS-REACHABLE \(layout) \(found): \(facts)\n".utf8))
             XCTAssertTrue(found, "layout choice \(layout): \(facts)")
         }
         studio.descendants(matching: .any)["studio-layout-side-by-side"].click()
