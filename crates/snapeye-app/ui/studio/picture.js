@@ -16,6 +16,13 @@ function card(o) {
     <p class="muted small" style="margin:6px 0 0">Showing ${w} by ${h} percent of the picture, turned ${((o.turn % 360) + 360) % 360}°${o.mirror ? ", mirrored" : ""}.</p>`;
 }
 
+function cropper(o) {
+  const c = o.crop, p = (k) => pct(c[k]);
+  return `<div class="crop-stage" data-testid="crop-stage" data-cropbox style="--cl:${p("left")}%;--ct:${p("top")}%;--cr:${p("right")}%;--cb:${p("bottom")}%">
+    <div class="pic-card crop-src" style="background:${colorOf(o.id)}"><b>F</b><i>Top</i></div>
+    <div class="crop-keep" data-testid="crop-keep">${["left", "top", "right", "bottom"].map((k) => `<span class="crop-h crop-${k}" data-chandle="${k}" role="slider" tabindex="0" aria-label="Crop ${k} edge" aria-valuemin="0" aria-valuemax="90" aria-valuenow="${p(k)}"></span>`).join("")}</div></div>`;
+}
+
 export const pictureView = {
   render(s, ctx) {
     const P = s.pictures;
@@ -29,7 +36,8 @@ export const pictureView = {
       <label class="f">Angle <input type="range" min="-180" max="180" step="1" value="${((o.turn + 540) % 360) - 180}" data-pangle aria-label="Angle in degrees"> <b data-no-i18n>${Math.round(o.turn)}°</b></label>
       <div class="row wrap">${SIDES.map(([k, l]) => `<label class="f">Crop ${l.toLowerCase()} (%) <input type="number" min="0" max="90" step="1" value="${pct(o.crop[k])}" data-pcrop="${k}" style="width:70px" aria-label="Crop ${l.toLowerCase()} in percent" data-no-i18n-value></label>`).join("")}</div>
       <div class="row"><button class="btn quiet" data-preset data-testid="picture-reset">Reset</button></div></div>
-      <div class="card"><h2>Preview</h2>${card(o)}</div></div>`;
+      <div class="card"><h2>Preview</h2>${card(o)}</div>
+      <div class="card"><h2>Crop</h2><p class="muted small">Drag the edges to crop the picture as the camera sends it.</p>${cropper(o)}</div></div>`;
   },
   mount(main, s, ctx) {
     const P = s.pictures; if (!P?.length) return;
@@ -39,6 +47,21 @@ export const pictureView = {
     main.querySelector("[data-pmirror]").onclick = () => send({ mirror: "toggle" });
     main.querySelector("[data-pangle]").onchange = (e) => send({ turn_deg: ((+e.target.value % 360) + 360) % 360 });
     main.querySelectorAll("[data-pcrop]").forEach((i) => (i.onchange = () => send({ crop: { [i.dataset.pcrop]: Math.min(90, Math.max(0, +i.value || 0)) / 100 } })));
+    const box = main.querySelector("[data-cropbox]");
+    const SIDE = { left: ["x", 1], right: ["x", -1], top: ["y", 1], bottom: ["y", -1] };
+    main.querySelectorAll("[data-chandle]").forEach((h) => {
+      const k = h.dataset.chandle, [axis, dir] = SIDE[k], cur = { ...o.crop };
+      const other = { left: "right", right: "left", top: "bottom", bottom: "top" }[k];
+      const apply = (v) => { cur[k] = Math.min(0.9 - cur[other], Math.max(0, v)); box.style.setProperty(`--c${k[0]}`, `${Math.round(cur[k] * 100)}%`); h.setAttribute("aria-valuenow", Math.round(cur[k] * 100)); };
+      h.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); h.setPointerCapture(e.pointerId);
+        const r = box.getBoundingClientRect(), size = axis === "x" ? r.width : r.height, start = axis === "x" ? e.clientX : e.clientY, from = cur[k];
+        const move = (m) => apply(from + (dir * ((axis === "x" ? m.clientX : m.clientY) - start)) / size);
+        const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); send({ crop: { [k]: Math.round(cur[k] * 100) / 100 } }); };
+        h.addEventListener("pointermove", move); h.addEventListener("pointerup", up);
+      });
+      h.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!d) return; e.preventDefault(); apply(cur[k] + d * 0.01 * (e.shiftKey ? 5 : 1) * (k === "left" || k === "top" ? 1 : 1)); send({ crop: { [k]: Math.round(cur[k] * 100) / 100 } }); });
+    });
     main.querySelector("[data-preset]").onclick = () => send({ reset: true });
   },
 };
