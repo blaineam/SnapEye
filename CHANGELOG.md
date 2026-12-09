@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Mac and iPad Studio: a side panel (Scenes, Titles, Audio and the others) is now as tall as the window and scrolls from its top. Before, a tall panel could be centred and cut off at both ends, so its first buttons (Clear samples, Layouts) were out of reach in a small window.
+
 - iPhone and iPad Studio: a Slides button in the Studio rail shows the slide on screen and the next one with Back, Next, Black and Stop, so the broadcast stays in view. With no second screen nothing covers this one.
 
 - iPhone, iPad and Mac Studio: title presets show a live picture of the design on their cards; a title's parts are added from the engine's own list (text, box, rounded box, circle, line, picture) and a shape part can be a box, circle, oval or line.

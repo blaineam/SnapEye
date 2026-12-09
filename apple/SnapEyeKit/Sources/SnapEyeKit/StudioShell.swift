@@ -110,7 +110,9 @@ extension StudioView {
             HStack(alignment: .top, spacing: SE.s1) {
                 Spacer(minLength: 0)
                 if let p = panel {
-                    panelView(p).frame(width: panelWidth)
+                    // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
+                    // centred and cut off at both ends.
+                    panelView(p).frame(width: panelWidth).frame(maxHeight: .infinity, alignment: .top)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
                 rail

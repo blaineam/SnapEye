@@ -107,6 +107,23 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
     }
 
+    /// Whatever the window size, a Studio panel stays inside the window and scrolls from its top: nothing is cut off above the window.
+    func testAStudioPanelStaysInsideTheWindowAndStartsAtItsTop() throws {
+        let studio = app.windows.firstMatch
+        XCTAssertTrue(studio.waitForExistence(timeout: 20))
+        let rail = studio.descendants(matching: .any)["studio-rail-scenes"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 30), "the Scenes rail item")
+        rail.click()
+        let panel = studio.descendants(matching: .any)["studio-panel-scenes"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the Scenes panel")
+        let w = studio.frame
+        XCTAssertGreaterThanOrEqual(panel.frame.minY, w.minY - 1, "the panel does not start above the window")
+        XCTAssertLessThanOrEqual(panel.frame.maxY, w.maxY + 1, "the panel does not run below the window")
+        let first = studio.descendants(matching: .any)["studio-layout-full-content"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the first layout is in the panel")
+        XCTAssertGreaterThanOrEqual(first.frame.minY, w.minY, "the top of the panel's content is on screen")
+    }
+
     /// Settings carries the shared MillerKit rows: feedback, rate/other apps, version and privacy.
     func testSettingsHasFeedbackOtherAppsAndVersion() throws {
         XCTAssertTrue(app.buttons["capture-screen"].waitForExistence(timeout: 15))
