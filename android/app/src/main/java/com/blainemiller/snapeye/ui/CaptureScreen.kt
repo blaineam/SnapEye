@@ -50,6 +50,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.capture.CameraBubble
 import com.blainemiller.snapeye.capture.CaptureRequests
@@ -81,6 +85,8 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
     var playing by remember { mutableStateOf<Recording?>(null) }
     var wasRecording by rememberSaveable { mutableStateOf(false) }
     var library by remember { mutableStateOf(0) }
+    var deleting by remember { mutableStateOf<Recording?>(null) }
+    val scope = rememberCoroutineScope()
 
     fun record() = CaptureService.record(context, mic, bubble && CameraBubble.canShow(context), system)
 
@@ -148,6 +154,20 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
         onCancel = { explain = Wanted.None },
     )
 
+    deleting?.let { r ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.player_delete_title)) },
+            text = { Text(stringResource(R.string.player_delete_text)) },
+            confirmButton = {
+                TextButton({
+                    deleting = null
+                    scope.launch { withContext(Dispatchers.IO) { runCatching { Library(context.contentResolver).discard(r.uri) } }; library++ }
+                }, Modifier.testTag("confirm-delete-row")) { Text(stringResource(R.string.player_delete)) }
+            },
+            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     val open = playing
     LaunchedEffect(open != null) { onPlaying(open != null) }
     if (open != null) {
@@ -208,7 +228,7 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
                 Card {
                     Text(stringResource(R.string.recordings_title), style = MaterialTheme.typography.titleMedium)
                     if (recordings.isEmpty()) Text(stringResource(R.string.recordings_none), Modifier.testTag("no-recordings"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    for ((i, r) in recordings.take(30).withIndex()) RecordingRow(context, r, "recording-$i") { playing = r }
+                    for ((i, r) in recordings.take(30).withIndex()) RecordingRow(context, r, "recording-$i", onDelete = { deleting = r }) { playing = r }
                 }
             }
         }
@@ -233,7 +253,7 @@ private fun firstFrame(context: Context, uri: Uri): Bitmap? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun RecordingRow(context: Context, r: Recording, tag: String, open: () -> Unit) {
+private fun RecordingRow(context: Context, r: Recording, tag: String, onDelete: () -> Unit, open: () -> Unit) {
     var thumb by remember(r.uri) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(r.uri) {
         thumb = withContext(Dispatchers.IO) {
@@ -247,9 +267,10 @@ private fun RecordingRow(context: Context, r: Recording, tag: String, open: () -
         Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp).testTag("thumbnail"), contentScale = ContentScale.Crop) }
         }
-        Column(Modifier.width(220.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(DateUtils.formatDateTime(context, r.addedSec * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH))
             Text(clockText(r.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
+        TextButton(onDelete, Modifier.testTag("delete-$tag")) { Text(stringResource(R.string.player_delete)) }
     }
 }

@@ -93,6 +93,15 @@ class RecordingEditsTest {
         }
     }
 
+    @Test fun aRecordingCanBeDeletedFromTheList() {
+        val uri = recording(2)
+        compose.setContent { SnapEyeTheme { com.blainemiller.snapeye.ui.CaptureScreen() } }
+        compose.waitUntil(30_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("delete-recording-0")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("delete-recording-0").performClick()
+        compose.onNodeWithTag("confirm-delete-row").performClick()
+        compose.waitUntil(30_000) { library.videos().none { it.uri == uri } }
+    }
+
     @Test fun thePlayerMarksTwoMomentsAndSavesThemTogether() {
         val original = recording(3)
         val row = library.videos().first { it.uri == original }
