@@ -7,11 +7,22 @@ final class StudioHost: @unchecked Sendable {
     private var handle: OpaquePointer?
     private let lock = NSLock()
 
-    init(recordingsDirectory: URL?, keysFile: URL?) {
+    /// The monitor output, when there is one (channels then offer a Monitor switch).
+    private let monitor: MonitorPlayer?
+
+    init(recordingsDirectory: URL?, keysFile: URL?, monitor: MonitorPlayer? = nil) {
         VideoFileBridge.register()
-        handle = snapeye_studio_new(recordingsDirectory?.path, keysFile?.path)
+        self.monitor = monitor
+        if let monitor {
+            handle = snapeye_studio_new_monitored(recordingsDirectory?.path, keysFile?.path, { user, left, right, frames in
+                guard let user, let left, let right else { return }
+                Unmanaged<MonitorPlayer>.fromOpaque(user).takeUnretainedValue().push(left, right, Int(frames))
+            }, Unmanaged.passUnretained(monitor).toOpaque())      // `monitor` is held by self until the host is freed
+        } else {
+            handle = snapeye_studio_new(recordingsDirectory?.path, keysFile?.path)
+        }
     }
-    deinit { snapeye_studio_free(handle) }
+    deinit { snapeye_studio_free(handle); monitor?.close() }
 
     /// A designed title for the editor's live preview (needs no running engine), the engine's own drawing at up to 1920x1080.
     func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? {

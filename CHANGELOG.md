@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone and iPad Studio: the camera's turn is handed to the engine (as on the Mac), so the person's own rotate and crop sit on top of it; the monitor bus plays on headphones, a USB or Bluetooth output or AirPlay (never on the built-in speaker, where the microphone would hear it), and the mixer captures the input device a channel is bound to. Headphones, USB interfaces and real cameras need a real device to prove.
+
 ### Added
 - Mac Studio: every video input (built-in, USB, capture cards, virtual cameras, Continuity Camera) is a camera source by its own name, upright from the system's own orientation, remembered between launches. The iPhone app on a Mac lists them the same way (no Front/Back), has no overlap between the Studio/Slides switch and the tab bar, says "This Mac as a camera", and hides the Capture tab.
 - Mac Studio sound: every device a mixer channel is bound to is captured (not only one), and the monitor plays on an output chosen in the Studio (headphones, a USB interface), falling back to the system default.

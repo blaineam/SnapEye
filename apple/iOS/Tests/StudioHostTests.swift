@@ -256,6 +256,38 @@ final class StudioHostTests: XCTestCase {
         XCTAssertGreaterThan(low.r, low.b, "the bottom of the program is red after the half turn: \(low)")
     }
 
+    /// The monitor: the engine offers a Monitor switch once the host has a monitor output, the reported output is offered as the
+    /// listening device, and sound reaches the player only while the route allows it (never the built-in speaker).
+    func testTheMonitorOffersAnOutputAndPlaysOnlyOnPrivateRoutes() throws {
+        let player = MonitorPlayer()
+        let h = StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil, monitor: player)
+        let c = StudioClient(transport: h)
+        _ = try c.press("output_devices", arg: ["devices": [["id": "route-1", "name": "Headphones", "default": true]]])
+        let s = try c.state()
+        let out = try XCTUnwrap(s.option("monitor_output"), "the monitor's output is offered")
+        XCTAssertTrue((out.choices ?? []).contains { $0.contains("route-1") }, "the reported output is a choice: \(out.choices ?? [])")
+        let l = [Float](repeating: 0.5, count: 480), r = l
+        player.allowed = { false }
+        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in player.push(lp.baseAddress!, rp.baseAddress!, 480) } }
+        XCTAssertEqual(player.ring.queued, 0, "nothing is queued while the route is the built-in speaker")
+        player.allowed = { true }
+        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in player.push(lp.baseAddress!, rp.baseAddress!, 480) } }
+        XCTAssertEqual(player.ring.queued, 480, "sound is queued once the route is private")
+        XCTAssertFalse(MonitorOutputs.isPrivate(.builtInSpeaker)); XCTAssertFalse(MonitorOutputs.isPrivate(.builtInReceiver))
+        XCTAssertTrue(MonitorOutputs.isPrivate(.headphones)); XCTAssertTrue(MonitorOutputs.isPrivate(.bluetoothA2DP)); XCTAssertTrue(MonitorOutputs.isPrivate(.usbAudio))
+    }
+
+    /// One input is open at a time on iOS: the device a mixer channel is bound to is the one captured.
+    func testTheCapturedInputFollowsTheChannelsBinding() {
+        let pick = IOSAudioInputs.deviceToCapture
+        XCTAssertEqual(pick("a", [], ["a", "b"]), "a", "no binding: the saved pick stays")
+        XCTAssertEqual(pick("a", ["a", "b"], ["a", "b"]), "a", "a channel is on the picked device")
+        XCTAssertEqual(pick("a", ["b"], ["a", "b"]), "b", "the channel's own device wins over the saved pick")
+        XCTAssertEqual(pick(nil, ["b"], ["a", "b"]), "b", "nothing picked yet: the bound device")
+        XCTAssertEqual(pick("a", ["gone"], ["a", "b"]), "a", "a bound device that is not connected keeps the current one")
+        XCTAssertNil(pick(nil, [], ["a"]))
+    }
+
     /// A tone fed to the microphone input is in the recorded sound track.
     func testAToneFedToTheMicrophoneIsInTheRecording() throws {
         let (program, _, cleanup) = try recordTwoSeconds(tone: true); defer { cleanup() }

@@ -88,6 +88,12 @@ final class StudioController: ObservableObject {
     private let flag = Flag()
     /// Sound inputs for the mixer (device, which channels feed which mixer channel, the missing-device state).
     private var stateWatch: AnyCancellable?
+    /// The monitor bus's sound, played on the headphones (or other private output) the phone is using.
+    let monitorPlayer = MonitorPlayer()
+    /// Tell the engine which output the monitor can use (it offers it as the monitor's output): the current headphone-type route, or none.
+    func reportOutputs() {
+        _ = host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": MonitorOutputs.list().map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+    }
     lazy var audioInputs: IOSAudioInputs = {
         let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
         inputs.reportDevices = { [host] list in
@@ -133,8 +139,10 @@ final class StudioController: ObservableObject {
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         if let docs { try? fm.createDirectory(at: docs, withIntermediateDirectories: true) }
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
-        host = StudioHost(recordingsDirectory: docs, keysFile: support?.appendingPathComponent("studio-keys.json"))
+        host = StudioHost(recordingsDirectory: docs, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        reportOutputs()
+        MonitorOutputs.watch { [weak self] in self?.monitorPlayer.routeChanged(); self?.reportOutputs() }
         speech.clockStart = Date()
         // Apple's stores forbid downloading code, so the speech engine is the system's on-device recogniser; the engine
         // gets words, not sound. If the system cannot do it, the PCM path stays (it only works with an installed engine).

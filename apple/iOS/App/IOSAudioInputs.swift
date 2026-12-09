@@ -41,7 +41,20 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     }
 
     /// Follow the engine: each channel bound to the device being captured gets its device channels (1-based in the engine).
+    /// iOS opens one input at a time. The device to capture: the chosen one while it, or no channel, is in use; otherwise the first
+    /// available device a channel is bound to (the mixer's own choice wins over a stale saved pick).
+    nonisolated static func deviceToCapture(selected: String?, bound: [String], available: [String]) -> String? {
+        if let selected, bound.isEmpty || bound.contains(selected) { return selected }
+        return bound.first { available.contains($0) } ?? selected
+    }
+
     func apply(channels: [StudioItem]) {
+        let bound = channels.compactMap { ch -> String? in
+            guard let input = ch.raw["input"], input.object != nil, let d = input["device"]?.string, !d.isEmpty else { return nil }
+            return d
+        }
+        let wanted = Self.deviceToCapture(selected: selectedDeviceID, bound: bound, available: devices.filter(\.available).map(\.id))
+        if wanted != selectedDeviceID { selectedDeviceID = wanted; defaults.set(wanted, forKey: Self.key); refreshDevices(); onChange?() }
         let before = routing
         guard let device = selectedDeviceID else { routing = []; stopCapture(); return }
         routing = channels.compactMap { ch in
