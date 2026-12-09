@@ -861,6 +861,29 @@ impl ClipAudio {
         }
     }
 
+    /// Where the decoding stands, in words, for a test that failed to find out why.
+    pub fn debug_state(&self) -> String {
+        let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
+        format!(
+            "window from {} for {} frames (end {}), eof {}, seek_to {:?} asked {:?} ago, epoch {}, main thread {}, idle {:?}, head from {} for {} frames (eof {}, seek pending {}), had sound {}, born {:?} ago",
+            st.base,
+            st.samples.len() / 2,
+            st.end,
+            st.eof,
+            st.seek_to,
+            st.asked.elapsed(),
+            st.epoch,
+            st.main,
+            st.idle,
+            st.head_at,
+            st.head.len() / 2,
+            st.head_eof,
+            st.head_seek,
+            st.had,
+            st.born.elapsed()
+        )
+    }
+
     /// Whether sound is coming (see [`ClipVideo::health`]).
     pub fn health(&self) -> ClipHealth {
         let mut st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());

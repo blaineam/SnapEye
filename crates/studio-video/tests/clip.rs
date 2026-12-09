@@ -13,16 +13,27 @@ use studio_video::record::AudioFormat;
 use studio_video::sources::{TestPattern, VideoSource};
 use studio_video::{default_sinks, Frame};
 
+/// Why a clip could not be made.
+enum Made {
+    /// No writer is installed on this machine.
+    NoWriter,
+    /// There is one and it failed: what it said.
+    Failed(String),
+}
+
 /// A `secs`-second clip at `w` x `h`, 25 fps, 48 kHz stereo: pictures count their number, and the
-/// sound is a steady 440 Hz with an 880 Hz beep (100 ms) at 1.0 s. `None` if no writer exists.
-fn make_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Option<PathBuf> {
-    let mut sinks = default_sinks(false)?;
+/// sound is a steady 440 Hz with an 880 Hz beep (100 ms) at 1.0 s.
+fn make_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Result<PathBuf, Made> {
+    let mut sinks = default_sinks(false).ok_or(Made::NoWriter)?;
     let path = dir.join(name);
     let fmt = AudioFormat {
         rate: 48_000,
         channels: 2,
     };
-    let mut sink = sinks.create_av(&path, w, h, Fps::F25, Some(fmt)).ok()?;
+    let failed = |what: &str, e: &dyn std::fmt::Display| Made::Failed(format!("{what}: {e}"));
+    let mut sink = sinks
+        .create_av(&path, w, h, Fps::F25, Some(fmt))
+        .map_err(|e| failed("the writer would not start", &e))?;
     let tp = TestPattern::new(w, h, Fps::F25);
     for n in 0..u64::from(secs) * 25 {
         sink.write(&tp.frame_number(n)).unwrap();
@@ -45,19 +56,37 @@ fn make_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Option<PathBu
         })
         .unwrap();
     }
-    sink.finish().ok()?;
-    Some(path)
+    sink.finish()
+        .map_err(|e| failed("the writer could not finish the file", &e))?;
+    Ok(path)
 }
 
+/// The clip, or `None` (the test is skipped) when this machine has no writer and the workflow
+/// does not require one. A writer that is there and fails fails the test with what it said; the
+/// one failure it is known to have on a starved machine, losing the last picture or two of a file
+/// (it reports that itself rather than hand back a short file), gets the clip written again, as
+/// a recording would be.
 fn need_clip(dir: &Path, name: &str, w: u32, h: u32, secs: u32) -> Option<PathBuf> {
-    let p = make_clip(dir, name, w, h, secs);
-    if p.is_none() {
-        assert!(
-            std::env::var("STUDIO_REQUIRE_GST").is_err(),
-            "a writer and decoder are required here"
-        );
+    let mut tries = 0;
+    loop {
+        match make_clip(dir, name, w, h, secs) {
+            Ok(p) => return Some(p),
+            Err(Made::NoWriter) => {
+                assert!(
+                    std::env::var("STUDIO_REQUIRE_GST").is_err(),
+                    "a writer and decoder are required here, and none is installed"
+                );
+                return None;
+            }
+            Err(Made::Failed(why)) if why.contains("lost the last") && tries < 3 => {
+                eprintln!(
+                    "the writer lost pictures at the end of the file ({why}); writing it again"
+                );
+                tries += 1;
+            }
+            Err(Made::Failed(why)) => panic!("the clip could not be written: {why}"),
+        }
     }
-    p
 }
 
 fn counter(f: &Frame) -> u64 {
@@ -231,7 +260,12 @@ fn the_sound_is_served_by_position_with_the_beep_where_the_picture_counts_one_se
             break;
         }
     }
-    assert_eq!(got, 480, "and then the sound from there");
+    assert_eq!(
+        got,
+        480,
+        "and then the sound from there ({})",
+        audio.debug_state()
+    );
     assert!(b.iter().any(|v| v.abs() > 0.1), "the tone, not silence");
     // Past the end: nothing, not a crash.
     assert_eq!(audio.read(500_000, &mut b), 0);
