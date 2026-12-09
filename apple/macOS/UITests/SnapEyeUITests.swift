@@ -93,18 +93,14 @@ final class SnapEyeUITests: XCTestCase {
         scenesRail.click()
         // The layouts panel: every choice is there and one can be pressed.
         for layout in ["full-content", "pip-br", "side-by-side", "gallery-4"] {
-            // The panel is a lazy scroll view and the sample card sits above the layouts: on a small window scroll them into the tree.
+            // The panel's layouts must be reachable at the window's default size without scrolling; on failure say where everything is.
             let choice = studio.descendants(matching: .any)["studio-layout-" + layout]
-            if layout == "full-content" {   // the owner's question: are the layouts reachable at the default window size, without scrolling?
-                let seen = choice.waitForExistence(timeout: 5)
-                print("LAYOUTS-WITHOUT-SCROLL: \(seen) window=\(studio.frame.size.width)x\(studio.frame.size.height) layoutFrame=\(seen ? "\(choice.frame)" : "none")")
-                let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel, before any scroll"; shot.lifetime = .keepAlways; self.add(shot)
-            }
-            for _ in 0..<8 where !choice.waitForExistence(timeout: 2) {
-                let anchor = studio.descendants(matching: .any)["studio-clear-samples"]
-                if anchor.exists { anchor.scroll(byDeltaX: 0, deltaY: -240) }
-            }
-            XCTAssertTrue(choice.waitForExistence(timeout: 10), "layout choice \(layout)")
+            let found = choice.waitForExistence(timeout: 10)
+            let clear = studio.descendants(matching: .any)["studio-clear-samples"]
+            let railFrame = studio.descendants(matching: .any)["studio-rail-scenes"].frame
+            let facts = "window \(studio.frame) | rail \(railFrame) | clear-samples \(clear.exists ? "\(clear.frame)" : "absent") | layout \(found ? "\(choice.frame)" : "absent") | screen \(XCUIScreen.main.screenshot().image.size)"
+            if layout == "full-content" { let shot = XCTAttachment(screenshot: studio.screenshot()); shot.name = "scenes panel"; shot.lifetime = .keepAlways; self.add(shot) }
+            XCTAssertTrue(found, "layout choice \(layout): \(facts)")
         }
         studio.descendants(matching: .any)["studio-layout-side-by-side"].click()
         let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-' AND label CONTAINS[c] 'sample'")).firstMatch
