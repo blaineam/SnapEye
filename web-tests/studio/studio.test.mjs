@@ -1448,6 +1448,13 @@ if (want("overlays-panel")) {
   await count.locator('[data-testid="overlay-toggle"]').click();
   await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').fill("Back in five"); await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').press("Tab");
   check((await O()).find((o) => o.id === "banner-top-1").fields.text === "Back in five", "a banner's words can be set", "no text");
+  await ticker.locator('[data-ocolor="text_color"]').fill("#ff3344"); await ticker.locator('[data-ocolor="bg_color"]').fill("#112233");
+  await ticker.locator("[data-oscale]").fill("1.5"); await ticker.locator("[data-oscale]").dispatchEvent("change");
+  const ts = (await O()).find((o) => o.id === "ticker-bottom-1");
+  check(ts.text_color === "#ff3344" && ts.bg_color === "#112233" && ts.text_scale === 1.5, "an overlay's text colour, background colour and text size can be set", JSON.stringify(ts));
+  await ticker.locator("[data-ostylereset]").click();
+  const tr = (await O()).find((o) => o.id === "ticker-bottom-1");
+  check(tr.text_color === null && tr.bg_color === null && tr.text_scale === 1, "and Original look puts the preset's own back", JSON.stringify(tr));
   await ticker.locator('[data-oticker="direction"]').selectOption("right");
   check((await O()).find((o) => o.id === "ticker-bottom-1").ticker.direction === "right", "a ticker can run left to right", JSON.stringify((await O()).find((o) => o.id === "ticker-bottom-1").ticker));
   await count.locator("[data-ozero]").fill("We are live"); await count.locator("[data-ozero]").press("Tab");

@@ -25,7 +25,12 @@ function settings(o) {
       <p class="muted small" style="margin:0">Starts counting when you show it, unless it waits for Start. Hide it to reset.</p>`;
   } else if (o.kind === "image") more = `<div class="row"><button class="btn small" data-opick>Choose a picture</button><span class="small muted" data-no-i18n>${esc((o.image ?? "").split(/[\\/]/).pop())}</span></div>`;
   else more = Object.keys(f).map((k) => words(k, esc(k))).join("");
-  return `${more}<div class="row wrap"><label class="f">Position ${sel("Position", ANCHORS, o.anchor ?? "bottom_left", "data-oanchor")}</label>
+  const styled = ["banner", "ticker", "countdown", "lower_third", "social", "comment"].includes(o.kind);
+  const style = styled ? `<div class="row wrap" data-testid="overlay-style"><label class="f">Text colour <input type="color" value="${o.text_color ?? "#ffffff"}" data-ocolor="text_color"></label>
+    <label class="f">Background colour <input type="color" value="${o.bg_color ?? "#14182e"}" data-ocolor="bg_color"></label>
+    <label class="f">Text size <input type="range" min="0.5" max="2" step="0.05" value="${o.text_scale ?? 1}" data-oscale></label>
+    <button class="btn small quiet" data-ostylereset ${o.text_color || o.bg_color || (o.text_scale ?? 1) !== 1 ? "" : "disabled"}>Original look</button></div>` : "";
+  return `${more}${style}<div class="row wrap"><label class="f">Position ${sel("Position", ANCHORS, o.anchor ?? "bottom_left", "data-oanchor")}</label>
     <label class="f">Size <input type="range" min="5" max="100" step="1" value="${o.size_pct ?? 40}" data-osize></label></div>`;
 }
 
@@ -64,6 +69,9 @@ export const overlaysView = {
       q("[data-ozero]")?.addEventListener("change", (e) => edit({ countdown: { zero_text: e.target.value.trim() || null } }));
       q("[data-omanual]")?.addEventListener("change", (e) => edit({ countdown: { manual_start: e.target.checked } }));
       card.querySelectorAll("[data-oclock]").forEach((b) => (b.onclick = () => send(b.dataset.oclock, { id })));
+      card.querySelectorAll("[data-ocolor]").forEach((i) => (i.onchange = () => edit({ [i.dataset.ocolor]: i.value })));
+      q("[data-oscale]")?.addEventListener("change", (e) => edit({ text_scale: +e.target.value }));
+      q("[data-ostylereset]")?.addEventListener("click", () => edit({ text_color: null, bg_color: null, text_scale: null }));
       q("[data-oanchor]").onchange = (e) => edit({ anchor: e.target.value });
       q("[data-osize]").onchange = (e) => edit({ size_pct: +e.target.value });
       q("[data-opick]")?.addEventListener("click", async () => { try { const [p] = (await chooseFile("image")) ?? []; if (p) edit({ image: p }); } catch (e) { ctx.fail(e); } });

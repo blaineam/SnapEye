@@ -1,0 +1,42 @@
+{
+ "Text colour": {
+  "de": "Textfarbe",
+  "es": "Color del texto",
+  "fr": "Couleur du texte",
+  "it": "Colore del testo",
+  "ja": "文字色",
+  "ko": "글자 색",
+  "pt-BR": "Cor do texto",
+  "zh-Hans": "文字颜色"
+ },
+ "Background colour": {
+  "de": "Hintergrundfarbe",
+  "es": "Color de fondo",
+  "fr": "Couleur de fond",
+  "it": "Colore di sfondo",
+  "ja": "背景色",
+  "ko": "배경색",
+  "pt-BR": "Cor de fundo",
+  "zh-Hans": "背景颜色"
+ },
+ "Text size": {
+  "de": "Textgröße",
+  "es": "Tamaño del texto",
+  "fr": "Taille du texte",
+  "it": "Dimensione del testo",
+  "ja": "文字サイズ",
+  "ko": "글자 크기",
+  "pt-BR": "Tamanho do texto",
+  "zh-Hans": "文字大小"
+ },
+ "Original look": {
+  "de": "Ursprüngliches Aussehen",
+  "es": "Aspecto original",
+  "fr": "Aspect d'origine",
+  "it": "Aspetto originale",
+  "ja": "元の見た目",
+  "ko": "원래 모양",
+  "pt-BR": "Aparência original",
+  "zh-Hans": "恢复原样"
+ }
+}
