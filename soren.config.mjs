@@ -20,6 +20,7 @@ export default {
       serve: { static: 'docs' },
     },
     'swift-kit': { type: 'cmd', cmd: 'swift', args: ['test'], cwd: 'apple/SnapEyeKit', lease: 'build', description: 'SnapEyeKit package tests', tags: ['regression'] },
+    'mac-app': { type: 'cmd', cmd: 'scripts/fast/mac-ci.sh', args: ['both'], lease: 'build', description: 'native Mac app unit and UI suites (fake capture) in a 3-CPU Tart guest, not on the host Mac', tags: ['ci-like'] },
     'ios-ci': { type: 'cmd', cmd: 'scripts/fast/ios-ci.sh', args: ['both'], lease: 'build', description: 'iOS unit and UI suites in a 3-CPU Tart guest, like the GitHub macOS runner', tags: ['ci-like'] },
     android: { type: 'gradle', cwd: 'android', unit: 'testDebugUnitTest', lease: 'build', description: 'Android unit tests', tags: ['regression'] },
   },
