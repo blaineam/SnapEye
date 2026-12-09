@@ -50,6 +50,7 @@ class WideAndTileTest {
     @Test fun `the tile opens Capture and asks to record`() {
         assertFalse(RecordTileService.stopOrAsk(ApplicationProvider.getApplicationContext()))
         assertTrue(CaptureRequests.record.value)
+        Onboarding.markSeen(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         compose.setContent { SnapEyeApp(RemoteModel(MemoryPairingStore())) }
         compose.waitForIdle()
         compose.onNodeWithText("Capture the screen").assertExists()

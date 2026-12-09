@@ -200,6 +200,13 @@
     <string name="remote_address_hint">コンピュータのアドレスが変わった場合は新しいアドレスを入力するか、登録を解除して新しいコードを読み取ってください。</string>
     <string name="remote_address_label">コンピュータのアドレス</string>
     <string name="remote_address_use">このアドレスを試す</string>
+    <string name="welcome_title">SnapEyeへようこそ</string>
+    <string name="welcome_camera">カメラ：このスマホを、パソコンのSnapEye用のカメラとマイクにします。</string>
+    <string name="welcome_remote">リモコン：このスマホから、パソコンのシーン切り替え、ミュート、音量調整ができます。</string>
+    <string name="welcome_capture">キャプチャ：このスマホの画面を録画したり、スクリーンショットを撮ったりします。どちらもギャラリーに保存されます。</string>
+    <string name="welcome_private">データが私たちに送られることはありません。SnapEyeが保存または記憶したものは、すべて削除できます：ギャラリーの録画とスクリーンショット、ペアリングしたパソコン、選んだ設定。</string>
+    <string name="welcome_ok">わかりました</string>
+    <string name="how_title">SnapEyeの使い方</string>
     <string name="input_label">マイク</string>
     <string name="input_auto">自動（スマホが選びます）</string>
     <string name="input_builtin">スマホのマイク</string>

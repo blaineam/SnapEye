@@ -204,6 +204,13 @@
     <string name="remote_address_hint">Se l’indirizzo del computer è cambiato, digita quello nuovo, oppure dimenticalo e scansiona un nuovo codice.</string>
     <string name="remote_address_label">Indirizzo del computer</string>
     <string name="remote_address_use">Prova questo indirizzo</string>
+    <string name="welcome_title">Benvenuto in SnapEye</string>
+    <string name="welcome_camera">Fotocamera: usa questo telefono come fotocamera e microfono di SnapEye sul tuo computer.</string>
+    <string name="welcome_remote">Telecomando: cambia scena, silenzia e regola l\'audio del computer da questo telefono.</string>
+    <string name="welcome_capture">Cattura: registra lo schermo di questo telefono o fai uno screenshot. Entrambi vengono salvati nella tua galleria.</string>
+    <string name="welcome_private">Niente arriva a noi. Tutto ciò che SnapEye salva o ricorda si può rimuovere: registrazioni e screenshot nella galleria, i computer associati e le tue scelte.</string>
+    <string name="welcome_ok">Ho capito</string>
+    <string name="how_title">Come funziona SnapEye</string>
     <string name="input_label">Microfono</string>
     <string name="input_auto">Automatico (sceglie il telefono)</string>
     <string name="input_builtin">Microfono del telefono</string>

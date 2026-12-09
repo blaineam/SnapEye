@@ -203,6 +203,13 @@
     <string name="remote_address_hint">If the computer\'s address changed, type the new one, or forget it and scan a new code.</string>
     <string name="remote_address_label">Computer\'s address</string>
     <string name="remote_address_use">Try this address</string>
+    <string name="welcome_title">Welcome to SnapEye</string>
+    <string name="welcome_camera">Camera: use this phone as a camera and microphone for SnapEye on your computer.</string>
+    <string name="welcome_remote">Remote: switch scenes, mute and change the sound on your computer from this phone.</string>
+    <string name="welcome_capture">Capture: record this phone\'s screen, or take a screenshot. Both are saved in your gallery.</string>
+    <string name="welcome_private">Nothing goes to us. What SnapEye saves or remembers can all be removed: recordings and screenshots in your gallery, the computers you paired, and your choices.</string>
+    <string name="welcome_ok">Got it</string>
+    <string name="how_title">How SnapEye works</string>
     <string name="input_label">Microphone</string>
     <string name="input_auto">Automatic (the phone chooses)</string>
     <string name="input_builtin">Phone microphone</string>

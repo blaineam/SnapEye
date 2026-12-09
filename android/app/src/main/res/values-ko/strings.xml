@@ -200,6 +200,13 @@
     <string name="remote_address_hint">컴퓨터 주소가 바뀌었다면 새 주소를 입력하거나, 컴퓨터를 삭제하고 새 코드를 스캔하세요.</string>
     <string name="remote_address_label">컴퓨터 주소</string>
     <string name="remote_address_use">이 주소로 시도</string>
+    <string name="welcome_title">SnapEye에 오신 것을 환영합니다</string>
+    <string name="welcome_camera">카메라: 이 휴대전화를 컴퓨터의 SnapEye용 카메라와 마이크로 사용합니다.</string>
+    <string name="welcome_remote">리모컨: 이 휴대전화에서 컴퓨터의 장면 전환, 음소거, 소리 조절을 합니다.</string>
+    <string name="welcome_capture">캡처: 이 휴대전화의 화면을 녹화하거나 스크린샷을 찍습니다. 둘 다 갤러리에 저장됩니다.</string>
+    <string name="welcome_private">어떤 것도 저희에게 전송되지 않습니다. SnapEye가 저장하거나 기억하는 것은 모두 삭제할 수 있습니다: 갤러리의 녹화와 스크린샷, 연결한 컴퓨터, 선택한 설정.</string>
+    <string name="welcome_ok">확인</string>
+    <string name="how_title">SnapEye 사용 방법</string>
     <string name="input_label">마이크</string>
     <string name="input_auto">자동(휴대전화가 선택)</string>
     <string name="input_builtin">휴대전화 마이크</string>

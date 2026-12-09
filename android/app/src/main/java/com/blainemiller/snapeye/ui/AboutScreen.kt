@@ -3,6 +3,8 @@ package com.blainemiller.snapeye.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.blainemiller.snapeye.BuildConfig
 import com.blainemiller.snapeye.R
@@ -14,6 +16,10 @@ fun AboutScreen() {
         Card {
             Text("SnapEye ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.about_summary), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Card {
+            Text(stringResource(R.string.how_title), style = MaterialTheme.typography.titleMedium)
+            HowItWorks(Modifier.testTag("how-it-works"))
         }
         Card {
             Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)

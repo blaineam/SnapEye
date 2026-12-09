@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 
@@ -21,6 +22,7 @@ class AppLaunchTest {
         compose.onNodeWithText("Capture the screen").assertIsDisplayed()
         compose.onNodeWithText("Not now").performClick()
         compose.onNodeWithTag("tab-about").performClick()
-        compose.onNodeWithText("Privacy").assertIsDisplayed()
+        // About scrolls: "How SnapEye works" comes first, so Privacy may be below the fold.
+        compose.onNodeWithText("Privacy").performScrollTo().assertIsDisplayed()
     }
 }

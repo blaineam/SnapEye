@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Release: the macOS DMG build fails when the Finder window styling fails (it used to warn and ship a plain window), and the DMG check fails if the background image or the saved Finder layout is missing. `SNAPEYE_ALLOW_UNSTYLED_DMG=1` builds without a GUI session on purpose.
+- Android: a first-run welcome explains the app in plain words (each tab in a sentence, that nothing goes to us, and that what is saved can be removed), shown once and kept under About as How SnapEye works, in nine languages.
+
 - Android: every screen recording can be deleted straight from the Capture list, with a confirmation, without opening it.
 
 - Android: a real choice of microphone (the phone's own, a wired or USB headset, Bluetooth) for the phone camera and for screen recordings, remembered, and a level meter that follows the real samples on the live camera and while recording. An emulator has no real microphone to prove it with; the list, the remembered choice and the meter's arithmetic are tested.

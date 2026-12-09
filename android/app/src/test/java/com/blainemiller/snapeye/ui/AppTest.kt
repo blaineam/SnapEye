@@ -21,7 +21,23 @@ import org.robolectric.annotation.Config
 class AppTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show() = compose.setContent { SnapEyeApp(RemoteModel(MemoryPairingStore())) }
+    private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    /** A person who has already been welcomed; the welcome has its own test. */
+    private fun show(welcomed: Boolean = true) {
+        if (welcomed) Onboarding.markSeen(context)
+        compose.setContent { SnapEyeApp(RemoteModel(MemoryPairingStore())) }
+    }
+
+    @Test fun `the first run explains the app once, and About keeps the words`() {
+        show(welcomed = false)
+        compose.onNodeWithTag("welcome-text").assertIsDisplayed()
+        compose.onNodeWithTag("welcome-ok").performClick()
+        compose.onNodeWithTag("start-camera").assertIsDisplayed()
+        assertTrue(Onboarding.seen(context))
+        compose.onNodeWithTag("tab-about").performClick()
+        compose.onNodeWithTag("how-it-works").assertIsDisplayed()
+    }
 
     @Test fun `every tab opens`() {
         show()
@@ -31,7 +47,8 @@ class AppTest {
         compose.onNodeWithTag("tab-capture").performClick()
         compose.onNodeWithTag("record").assertIsDisplayed()
         compose.onNodeWithTag("tab-about").performClick()
-        compose.onNodeWithText("Privacy").assertIsDisplayed()
+        // About scrolls: the privacy text sits below "How SnapEye works" on a small screen.
+        compose.onNodeWithText("Privacy").assertExists()
     }
 
     @Test fun `the camera explains before Android asks`() {

@@ -44,6 +44,8 @@ enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVec
 fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
     var tab by rememberSaveable { mutableStateOf(start) }
     var playing by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var welcome by rememberSaveable { mutableStateOf(!Onboarding.seen(context)) }
     // As on iPhone: the studio surfaces (the remote, the player, about) are always dark; the rest follows the system.
     val dark = isSystemInDarkTheme() || tab == Tab.Remote || tab == Tab.About || (tab == Tab.Capture && playing)
     val view = LocalView.current
@@ -53,6 +55,7 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
         WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
     SnapEyeTheme(dark) {
+        if (welcome) Welcome { Onboarding.markSeen(context); welcome = false }
         val wantRecord by CaptureRequests.record.collectAsState()
         LaunchedEffect(wantRecord) { if (wantRecord) tab = Tab.Capture }
         Scaffold(bottomBar = {

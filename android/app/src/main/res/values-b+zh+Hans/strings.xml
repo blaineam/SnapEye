@@ -200,6 +200,13 @@
     <string name="remote_address_hint">如果电脑的地址变了，请输入新地址，或忘记这台电脑后扫描新的二维码。</string>
     <string name="remote_address_label">电脑地址</string>
     <string name="remote_address_use">尝试此地址</string>
+    <string name="welcome_title">欢迎使用 SnapEye</string>
+    <string name="welcome_camera">摄像头：把这部手机当作电脑上 SnapEye 的摄像头和麦克风。</string>
+    <string name="welcome_remote">遥控：用这部手机切换电脑上的场景、静音和调节声音。</string>
+    <string name="welcome_capture">录屏：录制这部手机的屏幕，或截取屏幕。两者都保存在你的相册中。</string>
+    <string name="welcome_private">不会有任何内容发送给我们。SnapEye 保存或记住的一切都可以删除：相册中的录屏和截图、已配对的电脑以及你的选择。</string>
+    <string name="welcome_ok">知道了</string>
+    <string name="how_title">SnapEye 如何运作</string>
     <string name="input_label">麦克风</string>
     <string name="input_auto">自动（由手机选择）</string>
     <string name="input_builtin">手机麦克风</string>
