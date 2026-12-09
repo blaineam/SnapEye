@@ -58,6 +58,7 @@ class PhoneLink(
     val eglBase: EglBase = EglBase.create()
 
     private var factory: PeerConnectionFactory? = null
+    private var upright: UprightObserver? = null
     private var capturer: VideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
     private var videoSource: VideoSource? = null
@@ -83,7 +84,9 @@ class PhoneLink(
         capturer = cap
         helper = SurfaceTextureHelper.create("snapeye-capture", eglBase.eglBaseContext)
         videoSource = f.createVideoSource(cap.isScreencast).also {
-            cap.initialize(helper, context.applicationContext, it.capturerObserver)
+            // The picture is turned by how the phone is really held, not by what the screen does.
+            val u = UprightObserver(it.capturerObserver, context).also { u -> u.front = front; upright = u }
+            cap.initialize(helper, context.applicationContext, u)
         }
         cap.startCapture(1920, 1080, 30)
         videoTrack = f.createVideoTrack("snapeye-video", videoSource)
@@ -100,7 +103,10 @@ class PhoneLink(
     }
 
     fun switchCamera() {
-        (capturer as? CameraVideoCapturer)?.switchCamera(null)
+        (capturer as? CameraVideoCapturer)?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(isFrontCamera: Boolean) { front = isFrontCamera; upright?.front = isFrontCamera }
+            override fun onCameraSwitchError(errorDescription: String?) = Unit
+        })
     }
 
     /** Takes the computer's code and returns the answer code to hand back. */
@@ -135,6 +141,7 @@ class PhoneLink(
         lostJob?.cancel()
         pc?.close(); pc = null
         runCatching { capturer?.stopCapture() }
+        upright?.stop(); upright = null
         capturer?.dispose(); capturer = null
         videoTrack?.dispose(); videoTrack = null
         audioTrack?.dispose(); audioTrack = null
