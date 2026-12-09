@@ -98,6 +98,24 @@ const picks = (el) => !!el.closest("#stage .scenes button, #stage [role=radio]")
 function send(id, arg) {
   return Promise.resolve(engine.press(id, arg)).catch((e) => { ui.error = e.message || String(e); showError(); });
 }
+/** Ask before something is removed: resolves true on the red button. */
+function ask(title, name, note, yes) {
+  const d = $("#confirm");
+  d.innerHTML = `<h2>${esc(title)}</h2><p><b data-no-i18n>${esc(name)}</b></p>${note ? `<p class="muted">${esc(note)}</p>` : ""}<form method="dialog" class="row"><button class="btn danger" value="yes" data-testid="confirm-yes">${esc(yes)}</button><button class="btn" value="no" data-testid="confirm-no">Cancel</button></form>`;
+  return new Promise((done) => { d.onclose = () => done(d.returnValue === "yes"); d.returnValue = "no"; d.showModal(); });
+}
+/** Delete a scene. One that is on air, or picked next, is replaced first: the stage is never left empty. */
+async function deleteScene(id) {
+  const s = engine.state(), sc = s?.scenes.find((x) => x.id === id); if (!sc) return;
+  const other = s.scenes.find((x) => x.id !== id && !x.hidden);
+  if (!other) { ui.error = "Add another scene first: the stage can't be left empty."; showError(); return; }
+  const live = s.program === id, next = s.preview === id;
+  const note = live ? "It is on air. Studio puts another scene on air first." : next ? "It is picked next. Studio picks another scene first." : "";
+  if (!(await ask("Delete this scene?", sc.name, note, "Delete scene"))) return;
+  if (live) { await send("set_preview", other.id); await send("cut"); }
+  if (live || next) await send("set_preview", other.id);
+  await send("scene_delete", id);
+}
 function showError() {
   const el = $("#notices"); const d = document.createElement("div");
   d.className = "banner warn"; d.setAttribute("role", "alert"); d.innerHTML = `<span class="grow">${esc(ui.error)}</span><button class="btn small" type="button">OK</button>`;
@@ -105,6 +123,8 @@ function showError() {
 }
 const ctx = { remote, local: {}, send, fail: (e) => { ui.error = (e && e.message) || String(e); showError(); }, ui, engine, rerender: () => render(true), tabTo };
 
+ctx.local.delete_scene = (a) => deleteScene(a.dataset.arg);
+document.addEventListener("contextmenu", (e) => { const t = e.target.closest("#stage .sourcestrip .scene"); if (t?.dataset.sceneId) { e.preventDefault(); deleteScene(t.dataset.sceneId); } });
 function tabTo(k) {
   if (k === "switcher") return closePanel();
   const g = groupOfTab(k); if (!g) return;

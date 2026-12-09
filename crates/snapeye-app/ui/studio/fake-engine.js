@@ -495,6 +495,7 @@ export function createFakeEngine(opts = {}) {
         case "layer_add": sceneOf(arg.scene).layers.push(layer(arg.source, rect(0.6, 0.6, 0.35, 0.35))); break;
         case "layer_remove": sceneOf(arg.scene).layers.splice(arg.index, 1); break;
         case "layer_order": { const L = sceneOf(arg.scene).layers; const j = arg.index + arg.by; if (j >= 0 && j < L.length) [L[arg.index], L[j]] = [L[j], L[arg.index]]; break; }
+        case "scene_delete": { sceneOf(arg); if (s.program === arg || s.preview === arg) throw new Error("That scene is on air or picked next"); s.scenes = s.scenes.filter((x) => x.id !== arg); break; }
         case "scene_add": s.scenes.push({ id: "s" + (++seq), name: arg?.name || "New scene", layers: [] }); break;
         case "title_show": { s.titlesOn = [{ template: arg.template, values: { ...arg.values } }]; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; s.edit.titles.push({ at, until: null, template: arg.template, values: { ...arg.values } }); } break; }
         case "title_hide": { s.titlesOn = []; if (s.recording.on) { const at = now - s.recording.startedAt; for (const t of s.edit.titles) if (t.until == null) t.until = at; } break; }

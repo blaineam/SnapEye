@@ -1,0 +1,62 @@
+{
+ "Confirm": {
+  "de": "Bestätigen",
+  "es": "Confirmar",
+  "fr": "Confirmer",
+  "it": "Conferma",
+  "ja": "確認",
+  "ko": "확인",
+  "pt-BR": "Confirmar",
+  "zh-Hans": "确认"
+ },
+ "Delete scene": {
+  "de": "Szene löschen",
+  "es": "Eliminar escena",
+  "fr": "Supprimer la scène",
+  "it": "Elimina scena",
+  "ja": "シーンを削除",
+  "ko": "장면 삭제",
+  "pt-BR": "Excluir cena",
+  "zh-Hans": "删除场景"
+ },
+ "Delete this scene?": {
+  "de": "Diese Szene löschen?",
+  "es": "¿Eliminar esta escena?",
+  "fr": "Supprimer cette scène ?",
+  "it": "Eliminare questa scena?",
+  "ja": "このシーンを削除しますか？",
+  "ko": "이 장면을 삭제할까요?",
+  "pt-BR": "Excluir esta cena?",
+  "zh-Hans": "删除此场景？"
+ },
+ "It is on air. Studio puts another scene on air first.": {
+  "de": "Sie ist auf Sendung. Studio schaltet zuerst eine andere Szene auf Sendung.",
+  "es": "Está en el aire. Studio pone primero otra escena en el aire.",
+  "fr": "Elle est à l'antenne. Studio met d'abord une autre scène à l'antenne.",
+  "it": "È in onda. Studio mette prima in onda un'altra scena.",
+  "ja": "放送中です。先に別のシーンを放送に切り替えます。",
+  "ko": "방송 중입니다. 먼저 다른 장면을 방송에 올립니다.",
+  "pt-BR": "Está no ar. O Studio coloca outra cena no ar primeiro.",
+  "zh-Hans": "该场景正在播出。Studio 会先切换到另一个场景。"
+ },
+ "It is picked next. Studio picks another scene first.": {
+  "de": "Sie ist als Nächstes gewählt. Studio wählt zuerst eine andere Szene.",
+  "es": "Está elegida como siguiente. Studio elige primero otra escena.",
+  "fr": "Elle est choisie comme suivante. Studio en choisit d'abord une autre.",
+  "it": "È scelta come successiva. Studio ne sceglie prima un'altra.",
+  "ja": "次に選ばれています。先に別のシーンを選びます。",
+  "ko": "다음으로 선택되어 있습니다. 먼저 다른 장면을 선택합니다.",
+  "pt-BR": "Está escolhida como próxima. O Studio escolhe outra cena primeiro.",
+  "zh-Hans": "该场景已被选为下一个。Studio 会先选另一个场景。"
+ },
+ "Add another scene first: the stage can't be left empty.": {
+  "de": "Füge zuerst eine weitere Szene hinzu: Die Bühne darf nicht leer bleiben.",
+  "es": "Añade primero otra escena: el escenario no puede quedar vacío.",
+  "fr": "Ajoutez d'abord une autre scène : l'écran ne peut pas rester vide.",
+  "it": "Aggiungi prima un'altra scena: lo schermo non può restare vuoto.",
+  "ja": "先に別のシーンを追加してください。画面を空にはできません。",
+  "ko": "먼저 다른 장면을 추가하세요. 화면을 비워 둘 수 없습니다.",
+  "pt-BR": "Adicione antes outra cena: a tela não pode ficar vazia.",
+  "zh-Hans": "请先添加另一个场景：画面不能空着。"
+ }
+}

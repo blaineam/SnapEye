@@ -188,5 +188,15 @@
   "ko": "아직 조정할 비디오 소스가 없습니다.",
   "pt-BR": "Ainda não há nenhuma fonte de vídeo para ajustar.",
   "zh-Hans": "还没有可调整的视频来源。"
+ },
+ "Source": {
+  "de": "Quelle",
+  "es": "Fuente",
+  "fr": "Source",
+  "it": "Sorgente",
+  "ja": "ソース",
+  "ko": "소스",
+  "pt-BR": "Fonte",
+  "zh-Hans": "来源"
  }
 }

@@ -1536,6 +1536,30 @@ if (want("picture-section")) {
   await page.context().close();
 }
 
+// ---- scenes can be deleted, even the one on air
+if (want("scene-delete")) {
+  const page = await open();
+  const S = () => page.evaluate(() => { const s = window.studioTest.engine.state(); return { ids: s.scenes.map((x) => x.id), program: s.program, preview: s.preview }; });
+  const before = await S();
+  const spare = before.ids.find((i) => i !== before.program && i !== before.preview);
+  await page.locator(`#stage .sourcestrip .scene[data-scene-id="${spare}"]`).click({ button: "right" });
+  check(await tid(page, "confirm-yes").count() === 1, "right-clicking a scene in the strip asks to delete it", "no dialog");
+  await tid(page, "confirm-yes").click();
+  await page.waitForFunction((i) => !window.studioTest.engine.state().scenes.some((x) => x.id === i), spare);
+  check(!(await S()).ids.includes(spare), "and it is gone from the strip and the list", JSON.stringify(await S()));
+  const live = (await S()).program;
+  await tab(page, "Scenes");
+  await page.locator("[data-scenepick]").selectOption(live);
+  await tid(page, "scene-delete").click();
+  check((await page.locator("#confirm").textContent()).includes("on air"), "deleting the scene on air says it is on air", "no warning");
+  await tid(page, "confirm-yes").click();
+  await page.waitForFunction((i) => !window.studioTest.engine.state().scenes.some((x) => x.id === i), live);
+  const after = await S();
+  check(after.program && after.program !== live && after.ids.includes(after.program), "another scene is put on air first, so the stage is never empty", JSON.stringify(after));
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "scene-delete.png") });
+  await page.context().close();
+}
+
 // ---- edit timeline shows the titles that were on air
 if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const page = await open();

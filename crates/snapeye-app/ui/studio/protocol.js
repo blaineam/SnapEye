@@ -127,6 +127,7 @@ export function toRequest(id, arg, snap) {
   if (id.startsWith("layout:")) return press(id);
   switch (id) {
     case "set_preview": return press("preview:" + arg);
+    case "scene_delete": return press("source_remove", { id: arg });
     case "take": case "cut": case "record": return press(id);
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);

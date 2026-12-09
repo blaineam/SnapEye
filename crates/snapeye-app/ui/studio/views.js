@@ -155,7 +155,7 @@ views.scenes = {
     const li = clamp(ctx.ui.selection.layer ?? 0, 0, Math.max(0, sc.layers.length - 1)); ctx.ui.selection.layer = li;
     const L = sc.layers[li];
     return `<div class="grid split">
-      <div class="card"><h2>${sel("Scene", s.scenes.map((x) => [x.id, x.name, 1]), sc.id, 'data-scenepick style="width:auto"')}<span class="row"><button class="btn small" data-act="scene_add">New scene</button></span></h2>
+      <div class="card"><h2>${sel("Scene", s.scenes.map((x) => [x.id, x.name, 1]), sc.id, 'data-scenepick style="width:auto"')}<span class="row"><button class="btn small" data-act="scene_add">New scene</button><button class="btn small danger" data-act="delete_scene" data-arg="${esc(sc.id)}" data-testid="scene-delete">Delete scene</button></span></h2>
         <div class="canvas" id="canvas" data-testid="canvas">${sc.layers.map((l, i) => lyr(s, l, `data-i="${i}" tabindex="0" role="button" aria-label="${esc(srcName(s, l.source))}, layer ${i + 1}. Arrow keys move, Alt plus arrows resize" ${i === li ? 'data-sel="1"' : ""}`).replace('class="lyr', `class="lyr ${i === li ? "sel" : ""}`)).join("")}${L && L.visible ? "" : ""}</div>
         <p class="muted small">Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move, <kbd>Alt</kbd>+arrows resize, <kbd>Shift</kbd> for bigger steps.</p></div>
       <div class="card"><h2>Layers</h2><div class="stack">
