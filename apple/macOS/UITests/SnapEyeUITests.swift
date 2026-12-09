@@ -93,7 +93,13 @@ final class SnapEyeUITests: XCTestCase {
         scenesRail.click()
         // The layouts panel: every choice is there and one can be pressed.
         for layout in ["full-content", "pip-br", "side-by-side", "gallery-4"] {
-            XCTAssertTrue(studio.descendants(matching: .any)["studio-layout-" + layout].waitForExistence(timeout: 10), "layout choice \(layout)")
+            // The panel is a lazy scroll view and the sample card sits above the layouts: on a small window scroll them into the tree.
+            let choice = studio.descendants(matching: .any)["studio-layout-" + layout]
+            for _ in 0..<8 where !choice.waitForExistence(timeout: 2) {
+                let anchor = studio.descendants(matching: .any)["studio-clear-samples"]
+                if anchor.exists { anchor.scroll(byDeltaX: 0, deltaY: -240) }
+            }
+            XCTAssertTrue(choice.waitForExistence(timeout: 10), "layout choice \(layout)")
         }
         studio.descendants(matching: .any)["studio-layout-side-by-side"].click()
         let sample = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-' AND label CONTAINS[c] 'sample'")).firstMatch
