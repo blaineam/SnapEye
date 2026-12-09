@@ -132,6 +132,17 @@ function looksView(s, ctx) {
     <div class="mon-wrap"><div class="mon-head"><span>Preview</span></div><div class="slide" style="background:${esc(d.bg)};color:${esc(d.color)};font-family:${FONTS[d.font]}" data-testid="look-preview"><div class="slide-text" data-no-i18n>${esc(sample.text)}</div></div></div></div>`;
 }
 
+/** Slides in the Studio's rail: the clicker (what is on screen, what is next, Back and Next), without leaving the broadcast. */
+export const slidesView = {
+  render(s, ctx) {
+    const P = s.presentation; if (!P?.enabled) return `<div class="card"><div class="empty">Presentations are off. Turn them on in Setup.</div></div>`;
+    if (!P.playlist.length) return `<div class="card"><div class="empty" data-testid="slides-none">No slides yet. Import a deck in Media, then control it here.</div></div>`;
+    const flat = P.playlist.flatMap((it) => it.slides.map((_, i) => [it.id, i])), at = flat.findIndex(([a, b]) => a === P.live.item && b === P.live.slide);
+    const where = `<p class="muted small" data-testid="slides-where" style="margin:0 0 8px">${at >= 0 ? `<span data-no-i18n>${at + 1} / ${flat.length}</span>` : "Nothing on screen yet"}</p>`;
+    return `<div class="card" data-testid="slides-panel">${where}${runView(s, { ...ctx, remote: true })}</div>`;
+  },
+  mount(main, s, ctx) { presentationView.mount(main, s, ctx); },
+};
 export const presentationView = {
   render(s, ctx) {
     const P = s.presentation; if (!P?.enabled) return `<div class="card"><div class="empty">Presentations are off. Turn them on in Setup.</div></div>`;

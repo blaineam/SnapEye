@@ -1,0 +1,32 @@
+{
+ "Slides": {
+  "de": "Folien",
+  "es": "Diapositivas",
+  "fr": "Diapositives",
+  "it": "Diapositive",
+  "ja": "スライド",
+  "ko": "슬라이드",
+  "pt-BR": "Slides",
+  "zh-Hans": "幻灯片"
+ },
+ "No slides yet. Import a deck in Media, then control it here.": {
+  "de": "Noch keine Folien. Importiere eine Präsentation unter Medien und steuere sie dann hier.",
+  "es": "Aún no hay diapositivas. Importa una presentación en Medios y contrólala aquí.",
+  "fr": "Pas encore de diapositives. Importez une présentation dans Médias, puis pilotez-la ici.",
+  "it": "Ancora nessuna diapositiva. Importa una presentazione in Media e controllala da qui.",
+  "ja": "まだスライドがありません。「メディア」でスライドを読み込むと、ここで操作できます。",
+  "ko": "아직 슬라이드가 없습니다. 미디어에서 덱을 가져오면 여기서 제어할 수 있습니다.",
+  "pt-BR": "Ainda não há slides. Importe uma apresentação em Mídia e controle-a aqui.",
+  "zh-Hans": "还没有幻灯片。请在“媒体”中导入演示文稿，然后在这里控制。"
+ },
+ "Nothing on screen yet": {
+  "de": "Noch nichts auf dem Bildschirm",
+  "es": "Aún no hay nada en pantalla",
+  "fr": "Rien à l'écran pour l'instant",
+  "it": "Ancora nulla sullo schermo",
+  "ja": "まだ何も表示されていません",
+  "ko": "아직 화면에 아무것도 없습니다",
+  "pt-BR": "Ainda nada na tela",
+  "zh-Hans": "屏幕上暂无内容"
+ }
+}

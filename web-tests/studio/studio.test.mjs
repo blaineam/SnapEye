@@ -78,7 +78,7 @@ async function open(query = "", opts = {}) {
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Slides: "slides", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -1590,6 +1590,29 @@ if (want("scene-delete")) {
   const after = await S();
   check(after.program && after.program !== live && after.ids.includes(after.program), "another scene is put on air first, so the stage is never empty", JSON.stringify(after));
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "scene-delete.png") });
+  await page.context().close();
+}
+
+// ---- Slides in the rail: control the deck without leaving the broadcast
+if (want("slides-rail")) {
+  const page = await open();
+  check(await page.locator("#studio-rail-slides").count() === 0, "with presentations off there is no Slides button", "shown");
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
+  await page.waitForSelector("#studio-rail-slides");
+  await tab(page, "Slides");
+  const live = () => page.evaluate(() => window.studioTest.engine.state().presentation.live);
+  check(await tid(page, "slides-panel").count() === 1 && await tid(page, "clk-next").count() === 1 && await tid(page, "clk-prev").count() === 1, "the rail has the clicker: what is on screen, what is next, Back and Next", "missing");
+  await tid(page, "clk-next").click();
+  const a = await live();
+  await tid(page, "clk-next").click();
+  const b = await live();
+  check(a.item !== null && (b.slide !== a.slide || b.item !== a.item), "Next moves to the next slide", JSON.stringify([a, b]));
+  check((await tid(page, "slides-where").textContent()).includes("/"), "it says which slide is on screen of how many", await tid(page, "slides-where").textContent());
+  await tid(page, "clk-prev").click();
+  const c = await live();
+  check(c.slide === a.slide && c.item === a.item, "Back returns to the previous one", JSON.stringify([a, c]));
+  check(await page.locator("#stage .pgmwrap").count() > 0, "the program picture stays in view while the panel is open", "stage gone");
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "slides-rail.png") });
   await page.context().close();
 }
 

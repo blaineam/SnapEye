@@ -18,7 +18,7 @@ function wire(main, ctx, handlers = {}) {
   }));
 }
 
-import { presentationView } from "./presentation.js";
+import { presentationView, slidesView } from "./presentation.js";
 import { followView } from "./follow.js";
 import { phoneCard, mountPhone } from "./phone.js";
 import { mediaView, clipOfScene } from "./media.js";
@@ -32,6 +32,7 @@ import { projectsView } from "./projects.js";
 import { pictureView } from "./picture.js";
 export const views = {};
 views.presentation = presentationView;
+views.slides = slidesView;
 views.follow = followView;
 views.media = mediaView;
 views.brand = { render: (s, ctx) => brandCard(s, ctx) || `<div class="card"><div class="empty">This engine has no brand mark.</div></div>`, mount: (m, s, c) => mountBrand(m, s, c) };

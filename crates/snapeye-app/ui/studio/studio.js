@@ -24,6 +24,7 @@ const GROUPS = [
   { id: "audio", short: "Audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
   { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["picture", "Picture", true], ["captions", "Captions", true]] },
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
+  { id: "slides", short: "Slides", label: "Slides", subs: [["slides", "Slides", true]] },
   { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true]] },
   { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
   { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["setup", "Setup", false], ["support", "Support", false]] },
@@ -34,13 +35,14 @@ const ICONS = {
   audio: '<path d="M5 20V10M10 20V4M15 20v-7M20 20V8"/>',
   effects: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   media: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
+  slides: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
   rundown: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   destinations: '<path d="M4 12a8 8 0 0 1 16 0M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.2"/><path d="M12 13v7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
 };
 let panel = null; // the open group's id, or null: the picture alone
 let tab = null; // the open view inside the panel
-const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media) && (k !== "designer" || s.designer));
+const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "slides" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media) && (k !== "designer" || s.designer));
 const groupsOf = (s) => GROUPS.map((g) => ({ ...g, subs: subsOf(g, s) })).filter((g) => g.subs.length);
 const groupOfTab = (k) => GROUPS.find((g) => g.subs.some(([x]) => x === k));
 { const t0 = params.get("tab"), g0 = t0 && groupOfTab(t0); if (g0) { panel = g0.id; tab = t0; } }
