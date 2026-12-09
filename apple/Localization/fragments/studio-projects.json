@@ -648,5 +648,265 @@
   "ko": "위",
   "pt-BR": "Topo",
   "zh-Hans": "顶部"
+ },
+ "Overlays": {
+  "de": "Einblendungen",
+  "es": "Superposiciones",
+  "fr": "Incrustations",
+  "it": "Sovrapposizioni",
+  "ja": "オーバーレイ",
+  "ko": "오버레이",
+  "pt-BR": "Sobreposições",
+  "zh-Hans": "叠加层"
+ },
+ "Delete overlay": {
+  "de": "Einblendung löschen",
+  "es": "Eliminar superposición",
+  "fr": "Supprimer l'incrustation",
+  "it": "Elimina sovrapposizione",
+  "ja": "オーバーレイを削除",
+  "ko": "오버레이 삭제",
+  "pt-BR": "Excluir sobreposição",
+  "zh-Hans": "删除叠加层"
+ },
+ "Add an overlay": {
+  "de": "Einblendung hinzufügen",
+  "es": "Añadir una superposición",
+  "fr": "Ajouter une incrustation",
+  "it": "Aggiungi una sovrapposizione",
+  "ja": "オーバーレイを追加",
+  "ko": "오버레이 추가",
+  "pt-BR": "Adicionar uma sobreposição",
+  "zh-Hans": "添加叠加层"
+ },
+ "Choose a picture": {
+  "de": "Bild wählen",
+  "es": "Elegir imagen",
+  "fr": "Choisir une image",
+  "it": "Scegli immagine",
+  "ja": "画像を選ぶ",
+  "ko": "그림 선택",
+  "pt-BR": "Escolher imagem",
+  "zh-Hans": "选择图片"
+ },
+ "Time (minutes:seconds)": {
+  "de": "Zeit (Minuten:Sekunden)",
+  "es": "Tiempo (minutos:segundos)",
+  "fr": "Durée (minutes:secondes)",
+  "it": "Tempo (minuti:secondi)",
+  "ja": "時間(分:秒)",
+  "ko": "시간(분:초)",
+  "pt-BR": "Tempo (minutos:segundos)",
+  "zh-Hans": "时间(分:秒)"
+ },
+ "Take it down at zero": {
+  "de": "Bei Null ausblenden",
+  "es": "Quitarlo al llegar a cero",
+  "fr": "Le retirer à zéro",
+  "it": "Toglilo a zero",
+  "ja": "ゼロで消す",
+  "ko": "0이 되면 내리기",
+  "pt-BR": "Tirar ao chegar a zero",
+  "zh-Hans": "到零时撤下"
+ },
+ "We are live": {
+  "de": "Wir sind live",
+  "es": "Estamos en directo",
+  "fr": "Nous sommes en direct",
+  "it": "Siamo in diretta",
+  "ja": "ライブ中です",
+  "ko": "라이브 중입니다",
+  "pt-BR": "Estamos ao vivo",
+  "zh-Hans": "正在直播"
+ },
+ "Words at zero": {
+  "de": "Text bei Null",
+  "es": "Texto al llegar a cero",
+  "fr": "Texte à zéro",
+  "it": "Testo a zero",
+  "ja": "ゼロのときの文言",
+  "ko": "0이 되면 문구",
+  "pt-BR": "Texto em zero",
+  "zh-Hans": "归零时的文字"
+ },
+ "Wait for Start when it goes up": {
+  "de": "Beim Einblenden auf Start warten",
+  "es": "Esperar a Iniciar cuando aparezca",
+  "fr": "Attendre Démarrer à l'affichage",
+  "it": "Attendi Avvia quando compare",
+  "ja": "表示時は開始を待つ",
+  "ko": "표시될 때 시작을 기다림",
+  "pt-BR": "Esperar o Iniciar ao entrar",
+  "zh-Hans": "显示时等待开始"
+ },
+ "Starts counting when you show it, unless it waits for Start. Hide it to reset.": {
+  "de": "Zählt los, sobald du es einblendest, außer es wartet auf Start. Ausblenden setzt zurück.",
+  "es": "Empieza a contar al mostrarlo, salvo que espere a Iniciar. Ocúltalo para reiniciar.",
+  "fr": "Le décompte commence à l'affichage, sauf s'il attend Démarrer. Masquez-le pour le remettre à zéro.",
+  "it": "Parte quando lo mostri, a meno che non attenda Avvia. Nascondilo per azzerarlo.",
+  "ja": "表示するとカウントが始まります（開始待ちの場合を除く）。非表示にするとリセットされます。",
+  "ko": "표시하면 카운트가 시작됩니다(시작 대기 설정 시 제외). 숨기면 초기화됩니다.",
+  "pt-BR": "Começa a contar ao ser exibido, a menos que espere o Iniciar. Oculte para reiniciar.",
+  "zh-Hans": "显示后开始计时（设为等待开始时除外）。隐藏即重置。"
+ },
+ "Items, one per line": {
+  "de": "Einträge, einer pro Zeile",
+  "es": "Elementos, uno por línea",
+  "fr": "Éléments, un par ligne",
+  "it": "Voci, una per riga",
+  "ja": "項目(1行に1つ)",
+  "ko": "항목(한 줄에 하나)",
+  "pt-BR": "Itens, um por linha",
+  "zh-Hans": "条目,每行一个"
+ },
+ "Speed": {
+  "de": "Geschwindigkeit",
+  "es": "Velocidad",
+  "fr": "Vitesse",
+  "it": "Velocità",
+  "ja": "速さ",
+  "ko": "속도",
+  "pt-BR": "Velocidade",
+  "zh-Hans": "速度"
+ },
+ "Direction": {
+  "de": "Richtung",
+  "es": "Dirección",
+  "fr": "Sens",
+  "it": "Direzione",
+  "ja": "方向",
+  "ko": "방향",
+  "pt-BR": "Direção",
+  "zh-Hans": "方向"
+ },
+ "Right to left": {
+  "de": "Von rechts nach links",
+  "es": "De derecha a izquierda",
+  "fr": "De droite à gauche",
+  "it": "Da destra a sinistra",
+  "ja": "右から左",
+  "ko": "오른쪽에서 왼쪽",
+  "pt-BR": "Da direita para a esquerda",
+  "zh-Hans": "从右到左"
+ },
+ "Left to right": {
+  "de": "Von links nach rechts",
+  "es": "De izquierda a derecha",
+  "fr": "De gauche à droite",
+  "it": "Da sinistra a destra",
+  "ja": "左から右",
+  "ko": "왼쪽에서 오른쪽",
+  "pt-BR": "Da esquerda para a direita",
+  "zh-Hans": "从左到右"
+ },
+ "Text size": {
+  "de": "Textgröße",
+  "es": "Tamaño del texto",
+  "fr": "Taille du texte",
+  "it": "Dimensione del testo",
+  "ja": "文字サイズ",
+  "ko": "글자 크기",
+  "pt-BR": "Tamanho do texto",
+  "zh-Hans": "文字大小"
+ },
+ "Original look": {
+  "de": "Ursprüngliches Aussehen",
+  "es": "Aspecto original",
+  "fr": "Aspect d'origine",
+  "it": "Aspetto originale",
+  "ja": "元の見た目",
+  "ko": "원래 모양",
+  "pt-BR": "Aparência original",
+  "zh-Hans": "恢复原样"
+ },
+ "Take off air": {
+  "de": "Aus der Sendung nehmen",
+  "es": "Quitar del aire",
+  "fr": "Retirer de l’antenne",
+  "it": "Togli dall’onda",
+  "ja": "放送から外す",
+  "ko": "방송에서 내리기",
+  "pt-BR": "Tirar do ar",
+  "zh-Hans": "撤下"
+ },
+ "Show on air": {
+  "de": "Auf Sendung zeigen",
+  "es": "Mostrar en el aire",
+  "fr": "Afficher à l'antenne",
+  "it": "Mostra in onda",
+  "ja": "オンエアで表示",
+  "ko": "온에어로 표시",
+  "pt-BR": "Mostrar no ar",
+  "zh-Hans": "播出显示"
+ },
+ "Running": {
+  "de": "Läuft",
+  "es": "En marcha",
+  "fr": "En cours",
+  "it": "In corso",
+  "ja": "動作中",
+  "ko": "실행 중",
+  "pt-BR": "Em andamento",
+  "zh-Hans": "运行中"
+ },
+ "Stopped": {
+  "de": "Angehalten",
+  "es": "Detenido",
+  "fr": "Arrêté",
+  "it": "Fermo",
+  "ja": "停止中",
+  "ko": "정지됨",
+  "pt-BR": "Parado",
+  "zh-Hans": "已停止"
+ },
+ "At zero": {
+  "de": "Bei Null",
+  "es": "En cero",
+  "fr": "À zéro",
+  "it": "A zero",
+  "ja": "ゼロ",
+  "ko": "0",
+  "pt-BR": "Em zero",
+  "zh-Hans": "已归零"
+ },
+ "Text colour": {
+  "de": "Textfarbe",
+  "es": "Color del texto",
+  "fr": "Couleur du texte",
+  "it": "Colore del testo",
+  "ja": "文字色",
+  "ko": "글자 색",
+  "pt-BR": "Cor do texto",
+  "zh-Hans": "文字颜色"
+ },
+ "Background colour": {
+  "de": "Hintergrundfarbe",
+  "es": "Color de fondo",
+  "fr": "Couleur de fond",
+  "it": "Colore di sfondo",
+  "ja": "背景色",
+  "ko": "배경색",
+  "pt-BR": "Cor de fundo",
+  "zh-Hans": "背景颜色"
+ },
+ "No overlays yet. Add a ticker, a countdown or a banner below.": {
+  "de": "Noch keine Overlays. Füge unten einen Ticker, einen Countdown oder ein Banner hinzu.",
+  "es": "Aún no hay superposiciones. Añade abajo un teletipo, una cuenta atrás o un banner.",
+  "fr": "Aucune incrustation pour l'instant. Ajoutez ci-dessous un bandeau défilant, un compte à rebours ou une bannière.",
+  "it": "Ancora nessun overlay. Aggiungi qui sotto un ticker, un conto alla rovescia o un banner.",
+  "ja": "オーバーレイはまだありません。下からティッカー、カウントダウン、バナーを追加できます。",
+  "ko": "아직 오버레이가 없습니다. 아래에서 티커, 카운트다운 또는 배너를 추가하세요.",
+  "pt-BR": "Ainda não há sobreposições. Adicione abaixo um letreiro, uma contagem regressiva ou um banner.",
+  "zh-Hans": "还没有叠加层。请在下方添加滚动字幕、倒计时或横幅。"
+ },
+ "Delete this overlay?": {
+  "de": "Dieses Overlay löschen?",
+  "es": "¿Eliminar esta superposición?",
+  "fr": "Supprimer cette incrustation ?",
+  "it": "Eliminare questo overlay?",
+  "ja": "このオーバーレイを削除しますか？",
+  "ko": "이 오버레이를 삭제할까요?",
+  "pt-BR": "Excluir esta sobreposição?",
+  "zh-Hans": "要删除此叠加层吗？"
  }
 }

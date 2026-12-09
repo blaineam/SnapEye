@@ -620,6 +620,28 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(said("turned 0"), "reset puts it back")
     }
 
+    /// A countdown is added from the Titles panel, set up, started, and deleted after a question.
+    func testACountdownOverlayCanBeAddedStartedAndDeleted() {
+        launchStudio([])
+        openPanel("titles")
+        let add = app.buttons["studio-title-add-countdown-corner"]
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "a countdown can be added")
+        add.tap()
+        let left = app.staticTexts["studio-overlay-left-countdown"]
+        XCTAssertTrue(left.waitForExistence(timeout: 15), "its settings show, with the time left")
+        XCTAssertTrue(app.textFields["studio-overlay-time-countdown"].exists, "the time can be set")
+        let show = app.buttons["studio-overlay-toggle-countdown"]
+        show.tap()
+        app.buttons["studio-overlay-countdown_start-countdown"].tap()
+        let running = expectation(for: NSPredicate(format: "label != %@", "05:00"), evaluatedWith: left)
+        XCTAssertEqual(XCTWaiter().wait(for: [running], timeout: 20), .completed, "the clock counts down once started")
+        app.buttons["studio-overlay-delete-countdown"].tap()
+        XCTAssertTrue(app.buttons["Delete overlay"].waitForExistence(timeout: 10), "it asks first")
+        app.buttons["Delete overlay"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: left)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the countdown is gone")
+    }
+
     /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
     /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {

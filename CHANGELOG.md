@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone, iPad and Mac Studio: an Overlays card in the Titles panel for banners, news tickers, countdowns, pictures and handles: name, text, ticker items, speed and direction, countdown time with Start, Pause, Reset and Restart, colours, text size, position and size, show or take off air, and delete after a question.
+
 - iPhone, iPad and Mac Studio: a Picture card in the Scenes panel turns (quarter turns or any angle), mirrors and crops each video source, with a preview and Reset.
 
 - Security: serde_json moves to 1.0.157 (RUSTSEC-2026-0650/0649/0659) and serde to 1.0.230; the browser output server's query decoder no longer panics on multi-byte text. See `SECURITY-AUDIT.md`.

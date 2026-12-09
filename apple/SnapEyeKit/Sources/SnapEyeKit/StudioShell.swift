@@ -343,7 +343,7 @@ extension StudioView {
             VStack(spacing: 14) {
                 switch p {
                 case .scenes: scenes; cameraCard; PictureCard(model: model); sceneDeleteCard; projectsCard
-                case .titles: titles; brandMarkCard
+                case .titles: titles; OverlaysCard(model: model, chooseImage: chooseLogo); brandMarkCard
                 case .audio: mixer
                 case .media: mediaCard
                 case .rundown: cues; autopilot
