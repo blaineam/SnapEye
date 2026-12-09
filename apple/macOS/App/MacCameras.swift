@@ -71,7 +71,7 @@ final class MacCameras: NSObject, ObservableObject {
     /// Re-read the inputs (a camera was plugged in or removed): a removed one stops and leaves the list, a returning one that
     /// was on before comes back on, but only when the person has already allowed camera access (nothing asks at launch).
     func refresh() {
-        inputs = catalog.inputs()
+        inputs = Self.inputs(from: catalog.inputs().map { ($0.id, $0.name) })   // each once, by name
         let present = Set(inputs.map(\.id))
         for (id, capture) in running where !present.contains(id) {
             capture.stop(); running[id] = nil

@@ -28,7 +28,7 @@ final class MacCamerasTests: XCTestCase {
         let catalog = Changing()
         catalog.list = [VideoInput(id: "usb-1", name: "USB Webcam"), VideoInput(id: "card-1", name: "Cam Link 4K")]
         let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!)
-        XCTAssertEqual(cameras.cameras.map(\.name), ["USB Webcam", "Cam Link 4K"])
+        XCTAssertEqual(cameras.cameras.map(\.name), ["Cam Link 4K", "USB Webcam"], "by name")
         XCTAssertTrue(cameras.cameras.allSatisfy { !$0.on })
         // The engine accepts each as an external source: each arrives with its own scene.
         let model = StudioModel(transport: host)
@@ -58,5 +58,42 @@ final class MacCamerasTests: XCTestCase {
         let px = [UInt8](repeating: 128, count: 8 * 4 * 4)
         px.withUnsafeBytes { XCTAssertTrue(host.pushFrame(source: "cam-rot", width: 8, height: 4, bytesPerRow: 32, bgra: $0.baseAddress!, rotation: 90)) }
         px.withUnsafeBytes { XCTAssertTrue(host.pushFrame(source: "cam-rot", width: 8, height: 4, bytesPerRow: 32, bgra: $0.baseAddress!)) }
+    }
+
+    /// A camera plugged in while the app runs appears in the list at once (and one unplugged leaves it).
+    func testAHotPluggedCameraAppearsAndLeaves() {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let catalog = Changing()
+        let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!)
+        XCTAssertTrue(cameras.cameras.isEmpty)
+        catalog.list = [VideoInput(id: "usb-1", name: "Logitech BRIO")]
+        cameras.refresh()
+        XCTAssertEqual(cameras.cameras.map(\.name), ["Logitech BRIO"])
+        catalog.list = [VideoInput(id: "usb-1", name: "Logitech BRIO"), VideoInput(id: "cc-1", name: "Blaine’s iPhone Camera")]
+        cameras.refresh()
+        XCTAssertEqual(cameras.cameras.map(\.name), ["Blaine’s iPhone Camera", "Logitech BRIO"])
+        catalog.list = []
+        cameras.refresh()
+        XCTAssertTrue(cameras.cameras.isEmpty)
+    }
+
+    /// The meter reads the sound that is fed in: a quiet room reads quiet and a loud voice reads loud, never an animated demo.
+    func testTheMixerMeterFollowsTheRealInputLevel() async throws {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let model = StudioModel(transport: host)
+        func peak(amplitude: Float) async -> Double {
+            var best = -100.0
+            for round in 0..<60 {
+                let block = (0..<480).map { amplitude * sinf(Float($0 + round * 480) * 0.0654) }   // about 200 Hz, 10 ms
+                _ = host.feedAudio(input: "mic1", mono48k: block)
+                try? await Task.sleep(for: .milliseconds(10))
+                if round % 10 == 9 { await model.refresh(); best = max(best, model.state.channels.first { $0.itemID == "mic1" }?.peakDB ?? -100) }
+            }
+            return best
+        }
+        let quiet = await peak(amplitude: 0.0005)
+        XCTAssertLessThan(quiet, -50, "a quiet room reads quiet, got \(quiet) dB")
+        let loud = await peak(amplitude: 0.5)
+        XCTAssertGreaterThan(loud, -20, "a loud voice reads loud, got \(loud) dB")
     }
 }
