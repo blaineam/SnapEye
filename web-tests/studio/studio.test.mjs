@@ -1536,6 +1536,9 @@ if (want("mixer-inputs-listen")) {
   const first = page.locator('[data-ch="mic1"] [data-chsolo]'), other = await page.evaluate(() => window.studioTest.engine.state().mixer.channels.map((c) => c.mute));
   await first.click();
   check((await page.evaluate(() => window.studioTest.engine.state().mixer.channels.map((c) => c.mute))).join() === other.join(), "listening to one channel mutes no other", "muted others");
+  await page.locator("[data-monout]").selectOption("hp");
+  await page.waitForFunction(() => window.studioTest.engine.state().mixer.monitorOutput.value === "hp");
+  check(await page.locator("[data-monout] option").count() === 3, "the headphone output can be chosen from the engine's list", "no picker");
   await tid(page, "listen-program").check();
   await page.waitForFunction(() => window.studioTest.engine.state().mixer.listenProgram === true);
   check(true, "Listen to program can be switched on", "");

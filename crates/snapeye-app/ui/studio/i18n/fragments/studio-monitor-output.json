@@ -1,0 +1,22 @@
+{
+ "Headphone output": {
+  "de": "Kopfhörerausgang",
+  "es": "Salida de auriculares",
+  "fr": "Sortie casque",
+  "it": "Uscita cuffie",
+  "ja": "ヘッドホン出力",
+  "ko": "헤드폰 출력",
+  "pt-BR": "Saída de fones",
+  "zh-Hans": "耳机输出"
+ },
+ "Default output": {
+  "de": "Standardausgabe",
+  "es": "Salida predeterminada",
+  "fr": "Sortie par défaut",
+  "it": "Uscita predefinita",
+  "ja": "既定の出力",
+  "ko": "기본 출력",
+  "pt-BR": "Saída padrão",
+  "zh-Hans": "默认输出"
+ }
+}

@@ -111,7 +111,7 @@ export function toSnapshot(sv, ctx = {}) {
     cues, cueIndex: items.findIndex((i) => i.kind === "cue" && i.current) < 0 ? -1 : cues.findIndex((c) => c.id === items.find((i) => i.kind === "cue" && i.current).id),
     titleTemplates: controls.filter((c) => c.id.startsWith("title:") && c.id !== "title_off").map((c) => ({ id: c.id.slice(6), name: c.label, fields: [{ id: "name", label: "Name", default: "" }, { id: "role", label: "Role", default: "" }, { id: "text", label: "Text", default: "" }] })),
     titlesOn: ctx.titlesOn ?? [],
-    mixer: { channels, master, listenProgram: opts.monitor_program ? !!opts.monitor_program.value : null, ...(channels.some((c) => c.deviceState) ? { editable: true, devices, plugins: catalog ?? [] } : {}) },
+    mixer: { channels, master, monitorOutput: (() => { const o = opts.monitor_output; return o ? { value: o.value ?? "", choices: (o.choices ?? []).map((c) => Array.isArray(c) ? [c[0], c[1]] : [c.value ?? c.id ?? "", c.label ?? c.name ?? c.value ?? c.id ?? ""]) } : null; })(), listenProgram: opts.monitor_program ? !!opts.monitor_program.value : null, ...(channels.some((c) => c.deviceState) ? { editable: true, devices, plugins: catalog ?? [] } : {}) },
     director: { on: !!pv.auto?.on, pace: opts.pace?.value ?? 50, speaking: {}, holdMs: 0, holdTotal: 15000, lastShot: 0, lastReason: pv.auto?.on ? "Auto-director is on" : "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: pv.voice?.pending ? { kind: "standby", phrase: "(spoken phrase)", confidence: 1, until: now + 3000, total: 3000 } : null, active: !!standby?.active || !!pv.voice?.standby, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: !!sv.live, phase: items.find((i) => i.kind === "recording")?.phase ?? (sv.live ? "recording" : "idle"), startedAt: ctx.recStart ?? now, isos: [] },
@@ -162,6 +162,7 @@ export function toRequest(id, arg, snap) {
     case "mixer_gain": return { op: "set_option", id: (arg.id === "master" ? "busgain:" + (snap.mixer.master.bus ?? "master") : "gain:" + arg.id), value: arg.db };
     case "mixer_solo": return press("solo:" + arg.id);
     case "mixer_pan": return { op: "set_option", id: "pan:" + arg.id, value: +arg.pan };
+    case "mixer_monitor_output": return { op: "set_option", id: "monitor_output", value: arg.id };
     case "mixer_listen_program": return { op: "set_option", id: "monitor_program", value: !!arg.on };
     case "mixer_monitor": return { op: "set_option", id: "monitor:" + arg.id, value: !!arg.on };
     case "channel_add": case "channel_remove": case "channel_rename": case "channel_input": return press(id, arg);

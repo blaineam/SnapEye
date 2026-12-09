@@ -245,7 +245,7 @@ export function createFakeEngine(opts = {}) {
   if (opts.inputs) { s.cues.at(-1).scene = "";   // a cue that leaves the scene alone
     Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned", source: i < 2 ? "input" : "unassigned", inputName: i === 0 ? "USB interface" : i === 1 ? "gone" : "" }));
     if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
-    s.mixer.listenProgram = false; }
+    s.mixer.listenProgram = false; s.mixer.monitorOutput = { value: "", choices: [["", ""], ["hp", "Headphones"], ["usb", "USB headset"]] }; }
   s.projects = opts.noprojects ? null : { list: [], current: null, launch: "last", firstRun: !!opts.firstrun, hasLast: false };
   s.pictures = s.sources.filter((x) => x.kind === "camera" || x.kind === "phone" || x.kind === "screen").map((x) => ({ id: x.id, name: x.name, turn: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }));
   s.overlays = { items: [], presets: [{ id: "banner-top", name: "Banner", kind: "banner" }, { id: "ticker-bottom", name: "News ticker", kind: "ticker" }, { id: "countdown-corner", name: "Countdown", kind: "countdown" }, { id: "countdown-centre", name: "Countdown, centre", kind: "countdown" }, { id: "image-corner", name: "Image or animation", kind: "image" }] };
@@ -537,6 +537,7 @@ export function createFakeEngine(opts = {}) {
         case "mixer_solo": ch(arg.id).solo = !ch(arg.id).solo; break;
         case "mixer_pan": ch(arg.id).pan = clamp(arg.pan, -100, 100); break;
         case "mixer_monitor": ch(arg.id).monitor = !!arg.on; break;
+        case "mixer_monitor_output": s.mixer.monitorOutput.value = arg.id; break;
         case "mixer_listen_program": s.mixer.listenProgram = !!arg.on; break;
         case "channel_add": s.mixer.channels.push({ id: arg.id, name: arg.name, gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, input: null, deviceState: "unassigned", removable: true }); break;
         case "channel_remove": ch(arg.id); s.mixer.channels = s.mixer.channels.filter((c) => c.id !== arg.id); break;
