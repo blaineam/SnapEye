@@ -1121,3 +1121,134 @@ fn a_decoder_process_that_stops_answering_is_noticed() {
         0
     );
 }
+
+/// A decoder with no spare, stuck once at `hang_at` in a call that only ends when it is cut short
+/// (a `gst-launch-1.0` that does not close its pipe at the end of a file).
+struct StuckOnce {
+    at: u64,
+    hang_at: Option<u64>,
+    cut: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl StuckOnce {
+    fn new(hang_at: u64) -> Box<StuckOnce> {
+        Box::new(StuckOnce {
+            at: 0,
+            hang_at: Some(hang_at),
+            cut: Default::default(),
+        })
+    }
+    fn stuck(&mut self) -> bool {
+        use std::sync::atomic::Ordering;
+        if self.hang_at.is_some_and(|h| self.at >= h) {
+            let t = Instant::now();
+            while !self.cut.load(Ordering::SeqCst) && t.elapsed() < Duration::from_secs(60) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            self.cut.store(false, Ordering::SeqCst);
+            self.hang_at = None;
+            return true;
+        }
+        false
+    }
+    fn handle(&self) -> studio_video::clip::AbortFn {
+        let c = self.cut.clone();
+        std::sync::Arc::new(move || c.store(true, std::sync::atomic::Ordering::SeqCst))
+    }
+}
+
+impl studio_video::clip::AudioDecoder for StuckOnce {
+    fn abort_handle(&self) -> Option<studio_video::clip::AbortFn> {
+        Some(self.handle())
+    }
+    fn seek(&mut self, frame: u64) {
+        self.at = frame;
+    }
+    fn next(&mut self) -> Option<Vec<f32>> {
+        if self.stuck() {
+            return None;
+        }
+        let out = (self.at..self.at + 960)
+            .flat_map(|i| [i as f32, i as f32])
+            .collect();
+        self.at += 960;
+        Some(out)
+    }
+}
+
+impl studio_video::clip::VideoDecoder for StuckOnce {
+    fn abort_handle(&self) -> Option<studio_video::clip::AbortFn> {
+        Some(self.handle())
+    }
+    fn seek(&mut self, to_us: u64) {
+        self.at = to_us / 40_000;
+    }
+    fn next(&mut self) -> Option<Frame> {
+        if self.stuck() {
+            return None;
+        }
+        let pts = self.at * 40_000;
+        self.at += 1;
+        Some(Frame::new(2, 2, vec![0; 16], pts))
+    }
+}
+
+#[test]
+fn a_seek_with_no_other_decoder_cuts_short_the_read_that_is_stuck() {
+    use studio_core::audio_track::ClipAudioSource;
+    let mut audio = studio_video::clip::ClipAudio::new(StuckOnce::new(80_000), 400_000);
+    assert!(audio.wait_ready(72_000, 30_000));
+    let mut buf = vec![0f32; 960];
+    while audio.read(20_000, &mut buf) < 480 {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    std::thread::sleep(Duration::from_millis(200)); // it reads on, into the hang
+    let jumped = Instant::now();
+    while audio.read(300_000, &mut buf) < 480 {
+        assert!(
+            jumped.elapsed() < Duration::from_secs(5),
+            "no sound after the seek: {}",
+            audio.debug_state()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(buf[0], 300_000.0, "sound from the wrong place");
+}
+
+#[test]
+fn a_seek_with_no_other_decoder_cuts_short_the_picture_read_that_is_stuck() {
+    let info = studio_video::clip::ClipInfo {
+        duration_us: 2_000 * 40_000,
+        width: 2,
+        height: 2,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    };
+    let mut video = studio_video::clip::ClipVideo::new(StuckOnce::new(8), info, None);
+    let began = Instant::now();
+    while video.frame_at(0).is_none() {
+        assert!(
+            began.elapsed() < Duration::from_secs(30),
+            "no first picture"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::thread::sleep(Duration::from_millis(200)); // it reads on, into the hang
+    let jumped = Instant::now();
+    let mut seen = None;
+    loop {
+        if let Some(f) = video.frame_at(1_000 * 40_000) {
+            seen = Some(f.pts / 40_000);
+            if f.pts == 1_000 * 40_000 {
+                break;
+            }
+        }
+        assert!(
+            jumped.elapsed() < Duration::from_secs(5),
+            "no picture after the seek (last seen {seen:?})"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

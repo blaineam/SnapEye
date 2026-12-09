@@ -213,6 +213,8 @@ struct VState {
     carry: Option<(u64, u64)>,
     /// When the seek still waiting in `seek_to` was asked for.
     asked: std::time::Instant,
+    /// The decoder in the window was cut short for the seek waiting in `seek_to`.
+    aborted: bool,
     /// Which threads are waiting for work with a decoder in hand.
     idle: [bool; 2],
     /// A picture has been decoded at least once.
@@ -379,6 +381,7 @@ impl ClipVideo {
                 main: 0,
                 carry: None,
                 asked: std::time::Instant::now(),
+                aborted: false,
                 idle: [false; 2],
                 had: false,
                 landing: None,
@@ -471,6 +474,14 @@ impl ClipVideo {
             st.head_eof = false;
             st.head_epoch += 1;
             cv.notify_all();
+        } else if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && !st.aborted {
+            // No other decoder to make it, and this one is still inside a read (one that waits for
+            // the end of a file a decoder process is slow to close): cut the read short, so the
+            // seek is made as soon as it returns.
+            st.aborted = true;
+            if let Some(cut) = st.aborts.get(st.main) {
+                cut();
+            }
         }
         let first = st.frames.front().map(|f| f.pts);
         let last = st.frames.back().map(|f| f.pts);
@@ -523,6 +534,7 @@ impl ClipVideo {
             st.frames.clear();
             if st.seek_to.is_none() {
                 st.asked = std::time::Instant::now();
+                st.aborted = false;
             }
             st.seek_to = Some(pos_us);
             st.landing = Some(pos_us);
@@ -688,6 +700,8 @@ struct AState {
     carry: Option<(u64, u64)>,
     /// When the seek still waiting in `seek_to` was asked for.
     asked: std::time::Instant,
+    /// The decoder in the window was cut short for the seek waiting in `seek_to`.
+    aborted: bool,
     /// Which threads are waiting for work with a decoder in hand.
     idle: [bool; 2],
     /// The last of the window before a head swap, so a read just behind the new position (a
@@ -824,6 +838,7 @@ impl ClipAudio {
                 main: 0,
                 carry: None,
                 asked: std::time::Instant::now(),
+                aborted: false,
                 idle: [false; 2],
                 prev: Vec::new(),
                 prev_base: 0,
@@ -966,6 +981,12 @@ impl ClipAudioSource for ClipAudio {
             st.head_eof = false;
             st.head_epoch += 1;
             cv.notify_all();
+        } else if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && !st.aborted {
+            // As for the pictures: with no other decoder to make the seek, cut the stuck read short.
+            st.aborted = true;
+            if let Some(cut) = st.aborts.get(st.main) {
+                cut();
+            }
         }
         let have_from = st.base;
         let have_to = st.base + (st.samples.len() / 2) as u64;
@@ -1008,6 +1029,7 @@ impl ClipAudioSource for ClipAudio {
             st.end = start_frame;
             if st.seek_to.is_none() {
                 st.asked = std::time::Instant::now();
+                st.aborted = false;
             }
             st.seek_to = Some(start_frame);
             st.epoch += 1;
