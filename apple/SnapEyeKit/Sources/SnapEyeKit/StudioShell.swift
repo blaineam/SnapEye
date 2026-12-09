@@ -358,6 +358,8 @@ extension StudioView {
                 }
             }.padding(SE.s2)
         }
+        // One scroll view per panel: each panel opens at its own top, not at the offset the last (taller) panel was scrolled to.
+        .id(p)
         .background(SE.bg)
     }
 

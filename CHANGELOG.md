@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Mac and iPad Studio: each side panel opens at its own top; switching from a scrolled panel no longer leaves the next one scrolled out of sight.
+
 - Mac and iPad Studio: a side panel (Scenes, Titles, Audio and the others) is now as tall as the window and scrolls from its top. Before, a tall panel could be centred and cut off at both ends, so its first buttons (Clear samples, Layouts) were out of reach in a small window.
 - Studio: a jump in a clip no longer waits behind a decoder that is stuck reading the end of the file when there is no second decoder to take over: after half a second the stuck read is cut short and the seek is made (sound and picture). This was the occasional silent jump seen on Linux runners; reproduced 2 times in 80 under load, with the decoder state at the failure (seek waiting, both threads busy) matching, and fixed with a test for each of sound and picture.
 
