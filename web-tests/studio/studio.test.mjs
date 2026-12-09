@@ -1726,11 +1726,13 @@ if (want("focus")) {
     check(now && now.inMain && now.tag === picked.tag && now.label === picked.label, `${name}: focus stays on the same control after a redraw (${picked.tag} ${picked.label})`, `was ${JSON.stringify(picked)} now ${JSON.stringify(now)}`);
   }
   // a text field keeps its caret too
-  await tab(page, "Titles");
-  await page.locator('[data-field="name"]').fill("Dana Reyes"); await page.locator('[data-field="name"]').evaluate((e) => { e.focus(); e.setSelectionRange(2, 4); });
+  await page.evaluate(() => window.studioTest.engine.press("overlay_add", { preset: "banner-top", id: "banner-top-1" }));
+  await tab(page, "Overlays");
+  const field = page.locator('[data-ofield="text"]');
+  await field.fill("Dana Reyes"); await field.evaluate((e) => { e.focus(); e.setSelectionRange(2, 4); });
   await page.evaluate(() => window.studioTest.engine.press("set_duration", 777)); await page.waitForTimeout(60);
-  const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-field"), e.selectionStart, e.selectionEnd, e.value]; });
-  check(caret[0] === "name" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
+  const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-ofield"), e.selectionStart, e.selectionEnd, e.value]; });
+  check(caret[0] === "text" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
   await page.context().close();
 }
 
