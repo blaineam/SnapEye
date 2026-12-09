@@ -997,6 +997,100 @@ mod tests {
         }
     }
 
+    /// The Picture panel's press, through the real host: a feed that arrives, the press that turns
+    /// and trims it, and the program picture that results.
+    #[test]
+    fn source_orient_turns_and_crops_the_program_picture_through_the_host() {
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let added = call(
+            h,
+            r#"{"op":"press","id":"source_add","arg":{"id":"orient1","name":"Cam","kind":"external"}}"#,
+        );
+        assert_eq!(added["ok"], true, "{added}");
+        // Red top left, green top right, blue bottom left, magenta bottom right (as BGRA).
+        let (w, hh) = (160usize, 90usize);
+        let mut bgra = Vec::new();
+        for y in 0..hh {
+            for x in 0..w {
+                bgra.extend_from_slice(&match (x < w / 2, y < hh / 2) {
+                    (true, true) => [0, 0, 255, 255],
+                    (false, true) => [0, 255, 0, 255],
+                    (true, false) => [255, 0, 0, 255],
+                    (false, false) => [255, 0, 255, 255],
+                });
+            }
+        }
+        let id = CString::new("orient1").unwrap();
+        let feed = || {
+            // SAFETY: h is live, id is NUL-terminated and bgra holds w*4*hh bytes.
+            unsafe {
+                snapeye_studio_source_frame_bgra(h, id.as_ptr(), 160, 90, 160 * 4, bgra.as_ptr(), 1)
+            }
+        };
+        assert_eq!(feed(), 1);
+        for (press, arg) in [
+            ("preview:orient1", "null"),
+            ("cut", "null"),
+            (
+                "source_orient",
+                r#"{"source":"orient1","turn_by":90,"crop":{"left":0.5}}"#,
+            ),
+        ] {
+            let r = call(
+                h,
+                &format!(r#"{{"op":"press","id":"{press}","arg":{arg}}}"#),
+            );
+            assert_eq!(r["ok"], true, "{press}: {r}");
+        }
+        let state = call(h, r#"{"op":"state"}"#);
+        let item = state["state"]["items"]
+            .as_array()
+            .and_then(|a| {
+                a.iter()
+                    .find(|i| i["kind"] == "source_orient" && i["id"] == "orient1")
+            })
+            .unwrap_or_else(|| panic!("no source_orient item in {state}"));
+        assert_eq!(item["turn_deg"], 90.0);
+        assert_eq!(item["crop"]["left"], 0.5);
+        // The picture: the right half of the frame (green over magenta) turned a quarter, so the
+        // left of the program is magenta and the right green. A machine with no graphics adapter
+        // makes no pictures, and then only the state above is checked.
+        let mut buf = vec![0u8; 1920 * 1080 * 4];
+        let (mut pw, mut ph) = (0u32, 0u32);
+        let mut seen = false;
+        for _ in 0..100 {
+            feed();
+            // SAFETY: h is live; pw, ph and buf are valid.
+            let got = unsafe {
+                snapeye_studio_frame(h, 0, &mut pw, &mut ph, buf.as_mut_ptr(), buf.len())
+            };
+            if got == 1 && pw > 0 {
+                let at = |fx: f32, fy: f32| {
+                    let (x, y) = ((fx * pw as f32) as usize, (fy * ph as f32) as usize);
+                    let i = (y * pw as usize + x) * 4;
+                    [buf[i], buf[i + 1], buf[i + 2]]
+                };
+                // The frame is RGBA or BGRA; magenta and green read the same either way round
+                // for the channel that is 0 in green, so compare the green channel.
+                let (l, r) = (at(0.25, 0.25), at(0.75, 0.25));
+                let (l2, r2) = (at(0.25, 0.75), at(0.75, 0.75));
+                if l[1] < 40 && l[0] > 200 && l[2] > 200 && r[1] > 200 && r[0] < 40 && r[2] < 40 {
+                    assert!(l2[1] < 40 && l2[0] > 200 && l2[2] > 200, "{l2:?}");
+                    assert!(r2[1] > 200 && r2[0] < 40 && r2[2] < 40, "{r2:?}");
+                    seen = true;
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        eprintln!("source_orient picture checked: {seen} ({pw}x{ph})");
+        if pw > 0 {
+            assert!(seen, "the program never showed the turned, cropped picture");
+        }
+        // SAFETY: h is live and freed once.
+        unsafe { snapeye_studio_free(h) };
+    }
+
     extern "C" fn fake_create(
         _: *mut c_void,
         _: *const c_char,
