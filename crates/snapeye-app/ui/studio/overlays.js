@@ -5,18 +5,24 @@ import { ANCHORS } from "./designer.js";
 
 const KIND_LABEL = { banner: "Banner", ticker: "News ticker", countdown: "Countdown", image: "Image or animation", comment: "Viewer comment", lower_third: "Lower third", social: "Social handle" };
 
+const clockText = (c) => { const t = Math.max(0, Math.ceil((c?.left_ms ?? 0) / 1000)); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 function settings(o) {
   const f = o.fields ?? {};
   const words = (key, label) => `<label class="f">${label}<input type="text" data-ofield="${key}" value="${esc(f[key] ?? "")}" data-no-i18n-value></label>`;
   let more = "";
   if (o.kind === "banner") more = words("text", "Text");
   else if (o.kind === "ticker") more = `<label class="f">Items, one per line<textarea rows="4" data-oticker="items" data-no-i18n-value>${esc((o.ticker?.items ?? []).join("\n"))}</textarea></label>
-    <label class="f">Speed <input type="range" min="2" max="40" step="1" value="${o.ticker?.speed_pct ?? 12}" data-oticker="speed_pct"></label>`;
+    <label class="f">Speed <input type="range" min="2" max="40" step="1" value="${o.ticker?.speed_pct ?? 12}" data-oticker="speed_pct"></label>
+    <label class="f">Direction ${sel("Direction", [["left", "Right to left"], ["right", "Left to right"]], o.ticker?.direction ?? "left", 'data-oticker="direction"')}</label>`;
   else if (o.kind === "countdown") {
     const ms = o.countdown?.duration_ms ?? 300000, time = `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}`;
     more = `${words("label", "Label")}<label class="f">Time (minutes:seconds) <input type="text" inputmode="numeric" value="${time}" data-ocount style="width:90px" data-no-i18n-value></label>
       <label class="row small"><input type="checkbox" data-ohide0 ${o.countdown?.hide_at_zero ? "checked" : ""}> Take it down at zero</label>
-      <p class="muted small" style="margin:0">Starts counting when you show it. Hide it to reset.</p>`;
+      <label class="f">Words at zero <input type="text" data-ozero value="${esc(o.countdown?.zero_text ?? "")}" placeholder="We are live" data-no-i18n-value></label>
+      <label class="row small"><input type="checkbox" data-omanual ${o.countdown?.manual_start ? "checked" : ""}> Wait for Start when it goes up</label>
+      <div class="row wrap" data-testid="countdown-clock"><b data-no-i18n data-testid="countdown-left">${clockText(o.clock)}</b><span class="muted small">${o.clock?.paused ? "Paused" : o.clock?.at_zero ? "At zero" : o.clock?.running ? "Running" : "Stopped"}</span>
+        <button class="btn small" data-oclock="countdown_start">Start</button><button class="btn small" data-oclock="countdown_pause">Pause</button><button class="btn small" data-oclock="countdown_reset">Reset</button><button class="btn small" data-oclock="countdown_restart">Restart</button></div>
+      <p class="muted small" style="margin:0">Starts counting when you show it, unless it waits for Start. Hide it to reset.</p>`;
   } else if (o.kind === "image") more = `<div class="row"><button class="btn small" data-opick>Choose a picture</button><span class="small muted" data-no-i18n>${esc((o.image ?? "").split(/[\\/]/).pop())}</span></div>`;
   else more = Object.keys(f).map((k) => words(k, esc(k))).join("");
   return `${more}<div class="row wrap"><label class="f">Position ${sel("Position", ANCHORS, o.anchor ?? "bottom_left", "data-oanchor")}</label>
@@ -48,13 +54,16 @@ export const overlaysView = {
       q("[data-odelete]").onclick = () => send("overlay_delete", { id });
       q("[data-oname]").onchange = (e) => e.target.value.trim() && edit({ name: e.target.value });
       card.querySelectorAll("[data-ofield]").forEach((i) => (i.onchange = () => edit({ fields: { [i.dataset.ofield]: i.value } })));
-      const ticker = () => ({ items: q('[data-oticker="items"]').value.split("\n").map((x) => x.trim()).filter(Boolean), speed_pct: +q('[data-oticker="speed_pct"]').value });
+      const ticker = () => ({ items: q('[data-oticker="items"]').value.split("\n").map((x) => x.trim()).filter(Boolean), speed_pct: +q('[data-oticker="speed_pct"]').value, direction: q('[data-oticker="direction"]').value });
       card.querySelectorAll("[data-oticker]").forEach((i) => (i.onchange = () => edit({ ticker: ticker() })));
       // "2:30", "90" (seconds) or "1:02:03" are all understood
       const seconds = (t) => String(t).trim().split(":").reduce((a, p) => a * 60 + (+p || 0), 0);
       const count = () => ({ duration_ms: seconds(q("[data-ocount]").value) * 1000, hide_at_zero: q("[data-ohide0]").checked });
       q("[data-ocount]")?.addEventListener("change", () => edit({ countdown: count() }));
       q("[data-ohide0]")?.addEventListener("change", () => edit({ countdown: count() }));
+      q("[data-ozero]")?.addEventListener("change", (e) => edit({ countdown: { zero_text: e.target.value.trim() || null } }));
+      q("[data-omanual]")?.addEventListener("change", (e) => edit({ countdown: { manual_start: e.target.checked } }));
+      card.querySelectorAll("[data-oclock]").forEach((b) => (b.onclick = () => send(b.dataset.oclock, { id })));
       q("[data-oanchor]").onchange = (e) => edit({ anchor: e.target.value });
       q("[data-osize]").onchange = (e) => edit({ size_pct: +e.target.value });
       q("[data-opick]")?.addEventListener("click", async () => { try { const [p] = (await chooseFile("image")) ?? []; if (p) edit({ image: p }); } catch (e) { ctx.fail(e); } });

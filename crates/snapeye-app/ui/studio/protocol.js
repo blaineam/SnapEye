@@ -51,7 +51,9 @@ export function toSnapshot(sv, ctx = {}) {
   const gallery = items.find((i) => i.kind === "titles")?.gallery ?? [];
   const overlays = gallery.some((g) => g.source === "overlay_preset") ? {
     items: items.filter((i) => i.kind === "overlay" && i.overlay_kind !== "design").map((o) => ({ id: o.id, name: o.name, kind: o.overlay_kind, on: !!o.on, fields: o.fields ?? {}, anchor: o.anchor, size_pct: o.size_pct, image: o.image ?? null,
-      ticker: o.ticker ? { items: o.ticker.items ?? [], speed_pct: o.ticker.speed_pct } : null, countdown: o.countdown ? { duration_ms: (o.countdown.duration_us ?? 0) / 1000, hide_at_zero: !!o.countdown.hide_at_zero } : null })),
+      ticker: o.ticker ? { items: o.ticker.items ?? [], speed_pct: o.ticker.speed_pct, direction: o.ticker.direction ?? "left" } : null,
+      countdown: o.countdown ? { duration_ms: (o.countdown.duration_us ?? 0) / 1000, hide_at_zero: !!o.countdown.hide_at_zero, zero_text: o.countdown.zero_text ?? "", manual_start: !!o.countdown.manual_start, state: o.countdown.state?.state ?? "auto" } : null,
+      clock: o.countdown_clock ? { running: !!o.countdown_clock.running, paused: !!o.countdown_clock.paused, left_ms: Math.round((o.countdown_clock.left_us ?? 0) / 1000), at_zero: !!o.countdown_clock.at_zero } : null })),
     presets: gallery.filter((g) => g.source === "overlay_preset").map((g) => ({ id: g.id, name: g.name, kind: g.type })),
   } : null;
   const now = ctx.now ?? 0;
@@ -165,6 +167,7 @@ export function toRequest(id, arg, snap) {
     case "plugin_bypass": case "plugin_remove": return press(id, { channel: arg.id, slot: +arg.plugin });
     case "source_orient": return press(id, arg);
     case "project_save": case "project_open": case "project_new": case "project_delete": case "project_launch": case "project_first_run": return press(id, arg);
+    case "countdown_start": case "countdown_pause": case "countdown_reset": case "countdown_restart": return press(id, arg);
     case "overlay_add": case "overlay_edit": case "overlay_delete": case "overlay_show": case "overlay_hide": return press(id, arg);
     case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);
     case "cue_scene": { const c = snap.cues[+arg.index]; return press("cue_set_actions", { id: c.id, actions: [...(arg.scene ? [{ type: "scene", scene: arg.scene }] : []), ...(c.actions ?? []).filter((a) => a.type !== "scene")] }); }

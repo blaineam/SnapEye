@@ -1443,6 +1443,18 @@ if (want("overlays-panel")) {
   await count.locator('[data-testid="overlay-toggle"]').click();
   await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').fill("Back in five"); await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').press("Tab");
   check((await O()).find((o) => o.id === "banner-top-1").fields.text === "Back in five", "a banner's words can be set", "no text");
+  await ticker.locator('[data-oticker="direction"]').selectOption("right");
+  check((await O()).find((o) => o.id === "ticker-bottom-1").ticker.direction === "right", "a ticker can run left to right", JSON.stringify((await O()).find((o) => o.id === "ticker-bottom-1").ticker));
+  await count.locator("[data-ozero]").fill("We are live"); await count.locator("[data-ozero]").press("Tab");
+  await count.locator("[data-omanual]").check();
+  const cz = (await O()).find((o) => o.id === "countdown-corner-1").countdown;
+  check(cz.zero_text === "We are live" && cz.manual_start === true, "a countdown's words at zero and wait-for-Start can be set", JSON.stringify(cz));
+  for (const [btn, id] of [["Start", "countdown_start"], ["Pause", "countdown_pause"], ["Reset", "countdown_reset"], ["Restart", "countdown_restart"]]) {
+    await count.locator(`[data-oclock="${id}"]`).click();
+    const k = (await O()).find((o) => o.id === "countdown-corner-1").clock;
+    const want = { countdown_start: k.running && !k.paused, countdown_pause: k.paused && !k.running, countdown_reset: !k.running && !k.paused, countdown_restart: k.running && !k.paused }[id];
+    check(want === true, `the countdown's ${btn} button does what it says`, JSON.stringify(k));
+  }
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "overlays-panel.png") });
   for (const id of ["ticker-bottom-1", "countdown-corner-1", "banner-top-1"]) await page.locator(`[data-overlay="${id}"] [data-testid="overlay-delete"]`).click();
   await page.waitForFunction(() => window.studioTest.engine.state().overlays.items.length === 0);

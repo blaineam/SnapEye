@@ -1,0 +1,132 @@
+{
+ "Direction": {
+  "de": "Richtung",
+  "es": "Dirección",
+  "fr": "Sens",
+  "it": "Direzione",
+  "ja": "方向",
+  "ko": "방향",
+  "pt-BR": "Direção",
+  "zh-Hans": "方向"
+ },
+ "Right to left": {
+  "de": "Von rechts nach links",
+  "es": "De derecha a izquierda",
+  "fr": "De droite à gauche",
+  "it": "Da destra a sinistra",
+  "ja": "右から左",
+  "ko": "오른쪽에서 왼쪽",
+  "pt-BR": "Da direita para a esquerda",
+  "zh-Hans": "从右到左"
+ },
+ "Left to right": {
+  "de": "Von links nach rechts",
+  "es": "De izquierda a derecha",
+  "fr": "De gauche à droite",
+  "it": "Da sinistra a destra",
+  "ja": "左から右",
+  "ko": "왼쪽에서 오른쪽",
+  "pt-BR": "Da esquerda para a direita",
+  "zh-Hans": "从左到右"
+ },
+ "Words at zero": {
+  "de": "Text bei Null",
+  "es": "Texto al llegar a cero",
+  "fr": "Texte à zéro",
+  "it": "Testo a zero",
+  "ja": "ゼロのときの文言",
+  "ko": "0이 되면 문구",
+  "pt-BR": "Texto em zero",
+  "zh-Hans": "归零时的文字"
+ },
+ "Wait for Start when it goes up": {
+  "de": "Beim Einblenden auf Start warten",
+  "es": "Esperar a Iniciar cuando aparezca",
+  "fr": "Attendre Démarrer à l'affichage",
+  "it": "Attendi Avvia quando compare",
+  "ja": "表示時は開始を待つ",
+  "ko": "표시될 때 시작을 기다림",
+  "pt-BR": "Esperar o Iniciar ao entrar",
+  "zh-Hans": "显示时等待开始"
+ },
+ "Paused": {
+  "de": "Pausiert",
+  "es": "En pausa",
+  "fr": "En pause",
+  "it": "In pausa",
+  "ja": "一時停止中",
+  "ko": "일시정지됨",
+  "pt-BR": "Pausado",
+  "zh-Hans": "已暂停"
+ },
+ "At zero": {
+  "de": "Bei Null",
+  "es": "En cero",
+  "fr": "À zéro",
+  "it": "A zero",
+  "ja": "ゼロ",
+  "ko": "0",
+  "pt-BR": "Em zero",
+  "zh-Hans": "已归零"
+ },
+ "Running": {
+  "de": "Läuft",
+  "es": "En marcha",
+  "fr": "En cours",
+  "it": "In corso",
+  "ja": "動作中",
+  "ko": "실행 중",
+  "pt-BR": "Em andamento",
+  "zh-Hans": "运行中"
+ },
+ "Stopped": {
+  "de": "Angehalten",
+  "es": "Detenido",
+  "fr": "Arrêté",
+  "it": "Fermo",
+  "ja": "停止中",
+  "ko": "정지됨",
+  "pt-BR": "Parado",
+  "zh-Hans": "已停止"
+ },
+ "Start": {
+  "de": "Start",
+  "es": "Iniciar",
+  "fr": "Démarrer",
+  "it": "Avvia",
+  "ja": "開始",
+  "ko": "시작",
+  "pt-BR": "Iniciar",
+  "zh-Hans": "开始"
+ },
+ "Pause": {
+  "de": "Pause",
+  "es": "Pausar",
+  "fr": "Pause",
+  "it": "Pausa",
+  "ja": "一時停止",
+  "ko": "일시정지",
+  "pt-BR": "Pausar",
+  "zh-Hans": "暂停"
+ },
+ "Restart": {
+  "de": "Neu starten",
+  "es": "Reiniciar",
+  "fr": "Redémarrer",
+  "it": "Riavvia",
+  "ja": "やり直す",
+  "ko": "다시 시작",
+  "pt-BR": "Reiniciar",
+  "zh-Hans": "重新开始"
+ },
+ "Starts counting when you show it, unless it waits for Start. Hide it to reset.": {
+  "de": "Zählt los, sobald du es einblendest, außer es wartet auf Start. Ausblenden setzt zurück.",
+  "es": "Empieza a contar al mostrarlo, salvo que espere a Iniciar. Ocúltalo para reiniciar.",
+  "fr": "Le décompte commence à l'affichage, sauf s'il attend Démarrer. Masquez-le pour le remettre à zéro.",
+  "it": "Parte quando lo mostri, a meno che non attenda Avvia. Nascondilo per azzerarlo.",
+  "ja": "表示するとカウントが始まります（開始待ちの場合を除く）。非表示にするとリセットされます。",
+  "ko": "표시하면 카운트가 시작됩니다(시작 대기 설정 시 제외). 숨기면 초기화됩니다.",
+  "pt-BR": "Começa a contar ao ser exibido, a menos que espere o Iniciar. Oculte para reiniciar.",
+  "zh-Hans": "显示后开始计时（设为等待开始时除外）。隐藏即重置。"
+ }
+}

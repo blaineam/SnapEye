@@ -526,6 +526,9 @@ export function createFakeEngine(opts = {}) {
         case "project_delete": s.projects.list = s.projects.list.filter((p) => p.id !== arg.id); if (s.projects.current?.id === arg.id) s.projects.current = null; if (s.projects.launch === arg.id) s.projects.launch = "last"; break;
         case "project_launch": s.projects.launch = arg.id; break;
         case "project_first_run": s.projects.firstRun = !(arg?.done ?? true); break;
+        case "countdown_start": case "countdown_pause": case "countdown_reset": case "countdown_restart": { const o = overlay(arg.id); const full = o.countdown?.duration_ms ?? 0; o.clock ??= { running: false, paused: false, left_ms: full, at_zero: false };
+          if (id === "countdown_start") Object.assign(o.clock, { running: true, paused: false }); if (id === "countdown_pause") Object.assign(o.clock, { running: false, paused: true });
+          if (id === "countdown_reset") o.clock = { running: false, paused: false, left_ms: full, at_zero: false }; if (id === "countdown_restart") o.clock = { running: true, paused: false, left_ms: full, at_zero: false }; break; }
         case "overlay_show": overlay(arg.id).on = true; break;
         case "overlay_hide": overlay(arg.id).on = false; break;
         case "overlay_delete": overlay(arg.id); s.overlays.items = s.overlays.items.filter((o) => o.id !== arg.id); break;
