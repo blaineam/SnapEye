@@ -1318,3 +1318,14 @@ Press `source_orient {source, turn_deg? | turn_by?, mirror? (true | false | "tog
 `turn_by` adds (use 90 and -90 for Rotate right and left), `turn_deg` sets any angle, values wrap
 into 0 to 360, an unmentioned crop side keeps its value, and a crop that leaves under a tenth of
 the picture is refused. A source with nothing set carries nothing in the project file.
+
+
+## Overlay colours and text size
+
+Every `overlay` state item also carries `text_color` (`#rrggbb` or `#rgb`, null when the preset's own),
+`bg_color` (the same, for the box or strip behind the words) and `text_scale` (0.5 to 2, 1 when unset).
+`overlay_edit {id, text_color?, bg_color?, text_scale?}` sets them; null puts the preset's own look
+back, and anything that is not a colour or a size in range is refused. They apply to lower thirds,
+banners, tickers, countdowns and the social and comment cards (not to image and design overlays,
+whose colours are their own). A bigger `text_scale` makes the ticker's strip taller, and the other
+boxes grow around their words.

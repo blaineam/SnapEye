@@ -192,6 +192,44 @@ fn one() -> f32 {
     1.0
 }
 
+/// The colours and type size a person picks for a banner, ticker, countdown or lower third.
+/// Unset, the look of its preset stands.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverlayStyle {
+    /// The words, `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<String>,
+    /// The box behind the words, `#rrggbb` (its see-through-ness is the preset's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg_color: Option<String>,
+    /// How big the words are against the preset's, 0.5 to 2 (1 when unset).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_scale: Option<f32>,
+}
+
+impl OverlayStyle {
+    pub fn is_default(&self) -> bool {
+        *self == OverlayStyle::default()
+    }
+    pub fn scale(&self) -> f32 {
+        self.text_scale.unwrap_or(1.0).clamp(0.5, 2.0)
+    }
+}
+
+/// `#rrggbb` (or `#rgb`) as three bytes; anything else is not a colour.
+pub fn parse_hex_colour(s: &str) -> Option<[u8; 3]> {
+    let h = s.strip_prefix('#')?;
+    if !h.is_ascii() {
+        return None;
+    }
+    let v = |a: &str| u8::from_str_radix(a, 16).ok();
+    match h.len() {
+        6 => Some([v(&h[0..2])?, v(&h[2..4])?, v(&h[4..6])?]),
+        3 => Some([v(&h[0..1])? * 17, v(&h[1..2])? * 17, v(&h[2..3])? * 17]),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Overlay {
     pub id: Id,
@@ -234,6 +272,9 @@ pub struct Overlay {
     /// The layers and animations of a `design` overlay.
     #[serde(default)]
     pub design: Option<crate::design::Design>,
+    /// Text and box colour and text size, when the person changed them.
+    #[serde(default, skip_serializing_if = "OverlayStyle::is_default")]
+    pub style: OverlayStyle,
 }
 
 impl Overlay {
@@ -513,6 +554,7 @@ impl Overlay {
                 speed_pct: speed(),
             }),
             design: None,
+            style: Default::default(),
         })
     }
 }
@@ -547,6 +589,7 @@ impl Overlay {
             countdown: None,
             ticker: None,
             design: Some(design),
+            style: Default::default(),
         };
         o.sync_anims();
         Some(o)

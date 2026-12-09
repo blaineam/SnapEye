@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use studio_core::overlay::{OverlayDraw, OverlayKind};
+use studio_core::overlay::{parse_hex_colour, OverlayDraw, OverlayKind, OverlayStyle};
 
 use crate::bug::{blend, premultiplied_linear, scale, BugPainter, Scaled};
 use crate::frame::Frame;
@@ -22,70 +22,98 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// The person's text colour as CSS, if they chose one.
+fn text_colour(st: &OverlayStyle) -> Option<String> {
+    let [r, g, b] = st.text_color.as_deref().and_then(parse_hex_colour)?;
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+/// A box colour as CSS at `alpha` (or the preset's own when they chose none).
+fn box_colour(st: &OverlayStyle, alpha: f32, preset: &str) -> String {
+    match st.bg_color.as_deref().and_then(parse_hex_colour) {
+        Some([r, g, b]) => format!("rgba({r},{g},{b},{alpha})"),
+        None => preset.to_string(),
+    }
+}
+
 /// The overlay's look as HTML for a box `w` pixels wide. Type scales with the width, so an
-/// overlay looks the same on any canvas.
-fn html_for(kind: OverlayKind, lines: &[String], w: f32) -> String {
+/// overlay looks the same on any canvas; `st` is what the person changed.
+fn html_for(kind: OverlayKind, lines: &[String], w: f32, st: &OverlayStyle) -> String {
     let line = |i: usize| esc(lines.get(i).map_or("", String::as_str));
     let px = |f: f32| format!("{:.1}px", w * f);
+    // Type sizes follow the person's scale; the box's own measures do not.
+    let tx = |f: f32| format!("{:.1}px", w * f * st.scale());
+    let tc = text_colour(st);
+    let main = tc.clone().unwrap_or_else(|| "#ffffff".into());
+    let soft = tc.clone().unwrap_or_else(|| "#cbd5e1".into());
+    let accent = tc.unwrap_or_else(|| "#7dd3fc".into());
+    let dark = box_colour(st, 0.92, "rgba(15,23,42,0.92)");
     match kind {
-        OverlayKind::LowerThird => format!(
-            r#"<div style="display:flex;width:{w:.0}px;background:linear-gradient(90deg,rgba(15,23,42,0.94),rgba(15,23,42,0.80));border-radius:{r}">
+        OverlayKind::LowerThird => {
+            let back = box_colour(
+                st,
+                0.94,
+                "linear-gradient(90deg,rgba(15,23,42,0.94),rgba(15,23,42,0.80))",
+            );
+            format!(
+                r#"<div style="display:flex;width:{w:.0}px;background:{back};border-radius:{r}">
 <div style="width:{bar};background:#38bdf8;border-radius:{r}"></div>
 <div style="padding:{pad} {pad2}">
-<div style="font-size:{t};font-weight:bold;color:#ffffff">{title}</div>
-<div style="font-size:{s};color:#cbd5e1;margin-top:{gap}">{sub}</div></div></div>"#,
-            bar = px(0.014),
-            r = px(0.012),
-            pad = px(0.028),
-            pad2 = px(0.04),
-            t = px(0.066),
-            s = px(0.042),
-            gap = px(0.006),
-            title = line(0),
-            sub = line(1),
-        ),
+<div style="font-size:{t};font-weight:bold;color:{main}">{title}</div>
+<div style="font-size:{s};color:{soft};margin-top:{gap}">{sub}</div></div></div>"#,
+                bar = px(0.014),
+                r = px(0.012),
+                pad = px(0.028),
+                pad2 = px(0.04),
+                t = tx(0.066),
+                s = tx(0.042),
+                gap = px(0.006),
+                title = line(0),
+                sub = line(1),
+            )
+        }
         OverlayKind::Banner => format!(
-            r#"<div style="width:{w:.0}px;background:rgba(15,23,42,0.92);border-radius:{r};padding:{pad} {pad2};text-align:center">
-<div style="font-size:{t};font-weight:bold;color:#ffffff">{text}</div></div>"#,
+            r#"<div style="width:{w:.0}px;background:{dark};border-radius:{r};padding:{pad} {pad2};text-align:center">
+<div style="font-size:{t};font-weight:bold;color:{main}">{text}</div></div>"#,
             r = px(0.014),
             pad = px(0.026),
             pad2 = px(0.04),
-            t = px(0.05),
+            t = tx(0.05),
             text = line(0),
         ),
         OverlayKind::Countdown => format!(
-            r#"<div style="width:{w:.0}px;background:rgba(15,23,42,0.92);border-radius:{r};padding:{pad} {pad2};text-align:center">
-<div style="font-size:{s};color:#cbd5e1">{label}</div>
-<div style="font-size:{t};font-weight:bold;color:#ffffff">{clock}</div></div>"#,
+            r#"<div style="width:{w:.0}px;background:{dark};border-radius:{r};padding:{pad} {pad2};text-align:center">
+<div style="font-size:{s};color:{soft}">{label}</div>
+<div style="font-size:{t};font-weight:bold;color:{main}">{clock}</div></div>"#,
             r = px(0.03),
             pad = px(0.05),
             pad2 = px(0.06),
-            s = px(0.07),
-            t = px(0.22),
+            s = tx(0.07),
+            t = tx(0.22),
             label = line(0),
             clock = line(1),
         ),
         OverlayKind::Social => format!(
-            r#"<div style="width:{w:.0}px;background:rgba(15,23,42,0.92);border-radius:{r};padding:{pad} {pad2}">
-<div style="font-size:{t};font-weight:bold;color:#ffffff">{handle}</div>
-<div style="font-size:{s};color:#7dd3fc">{platform}</div></div>"#,
+            r#"<div style="width:{w:.0}px;background:{dark};border-radius:{r};padding:{pad} {pad2}">
+<div style="font-size:{t};font-weight:bold;color:{main}">{handle}</div>
+<div style="font-size:{s};color:{accent}">{platform}</div></div>"#,
             r = px(0.05),
             pad = px(0.05),
             pad2 = px(0.09),
-            t = px(0.11),
-            s = px(0.07),
+            t = tx(0.11),
+            s = tx(0.07),
             handle = line(0),
             platform = line(1),
         ),
         OverlayKind::Comment => format!(
-            r#"<div style="width:{w:.0}px;background:rgba(15,23,42,0.92);border-radius:{r};padding:{pad} {pad2}">
-<div style="font-size:{s};font-weight:bold;color:#7dd3fc">{author}</div>
-<div style="font-size:{t};color:#ffffff;margin-top:{gap}">{text}</div></div>"#,
+            r#"<div style="width:{w:.0}px;background:{dark};border-radius:{r};padding:{pad} {pad2}">
+<div style="font-size:{s};font-weight:bold;color:{accent}">{author}</div>
+<div style="font-size:{t};color:{main};margin-top:{gap}">{text}</div></div>"#,
             r = px(0.03),
             pad = px(0.04),
             pad2 = px(0.05),
-            s = px(0.05),
-            t = px(0.058),
+            s = tx(0.05),
+            t = tx(0.058),
             gap = px(0.012),
             author = line(1),
             text = line(0),
@@ -123,12 +151,13 @@ impl OverlayPainter {
             &format!("{:?}", d.overlay.kind),
             &w.to_string(),
             &d.lines.join("\u{1e}"),
+            &format!("{:?}", d.overlay.style),
         ]);
         if !self.text.contains_key(&k) {
             if self.text.len() > 64 {
                 self.text.clear(); // a countdown makes a new one each second
             }
-            let html = html_for(d.overlay.kind, &d.lines, w as f32);
+            let html = html_for(d.overlay.kind, &d.lines, w as f32, &d.overlay.style);
             let canvas_h = (w as f32 * 1.5) as u32;
             let r = crate::htmltitle::render(&html, w.max(8), canvas_h.max(8), None)?;
             let img = Img {
@@ -142,8 +171,8 @@ impl OverlayPainter {
     }
 
     /// The ticker's text as one strip `h` pixels high.
-    fn strip(&mut self, text: &str, h: u32) -> Option<&Scaled> {
-        let k = key(&[text, &h.to_string()]);
+    fn strip(&mut self, text: &str, h: u32, st: &OverlayStyle) -> Option<&Scaled> {
+        let k = key(&[text, &h.to_string(), &format!("{st:?}")]);
         if !self.strips.contains_key(&k) {
             if self.strips.len() > 8 {
                 self.strips.clear();
@@ -151,8 +180,10 @@ impl OverlayPainter {
             let size = h as f32 * 0.52;
             let width = (text.chars().count() as f32 * size * 0.75 + size * 4.0).ceil() as u32;
             let html = format!(
-                r#"<div style="width:{width}px;height:{h}px;background:rgba(15,23,42,0.92)"><div style="font-size:{size:.1}px;font-weight:bold;color:#ffffff;padding:{pad:.1}px {side:.1}px">{}</div></div>"#,
+                r#"<div style="width:{width}px;height:{h}px;background:{back}"><div style="font-size:{size:.1}px;font-weight:bold;color:{fore};padding:{pad:.1}px {side:.1}px">{}</div></div>"#,
                 esc(text),
+                back = box_colour(st, 0.92, "rgba(15,23,42,0.92)"),
+                fore = text_colour(st).unwrap_or_else(|| "#ffffff".into()),
                 pad = h as f32 * 0.2,
                 side = size,
             );
@@ -208,8 +239,10 @@ impl OverlayPainter {
                     let Some(text) = d.ticker_text.clone() else {
                         continue;
                     };
-                    let bar_h = ((box_w as f32) * 0.09).round().max(8.0) as u32;
-                    let Some(strip) = self.strip(&text, bar_h) else {
+                    let bar_h = ((box_w as f32) * 0.09 * d.overlay.style.scale())
+                        .round()
+                        .max(8.0) as u32;
+                    let Some(strip) = self.strip(&text, bar_h, &d.overlay.style) else {
                         continue;
                     };
                     // A window `box_w` wide, `scroll` widths along the strip (which repeats).

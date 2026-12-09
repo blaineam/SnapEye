@@ -5,6 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - iPhone and iPad Studio: the camera's turn is handed to the engine (as on the Mac), so the person's own rotate and crop sit on top of it; the monitor bus plays on headphones, a USB or Bluetooth output or AirPlay (never on the built-in speaker, where the microphone would hear it), and the mixer captures the input device a channel is bound to. Headphones, USB interfaces and real cameras need a real device to prove.
+- Studio overlays: banners, lower thirds, tickers, countdowns and the social and comment cards take their own text colour, box colour and text size (`overlay_edit` `text_color`, `bg_color` as `#rrggbb`, `text_scale` 0.5 to 2; null puts the preset's look back), saved with the project and drawn on every output. A bigger text size makes a taller ticker strip.
 
 ### Added
 - Mac Studio: every video input (built-in, USB, capture cards, virtual cameras, Continuity Camera) is a camera source by its own name, upright from the system's own orientation, remembered between launches. The iPhone app on a Mac lists them the same way (no Front/Back), has no overlap between the Studio/Slides switch and the tab bar, says "This Mac as a camera", and hides the Capture tab.

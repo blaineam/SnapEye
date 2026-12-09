@@ -1630,6 +1630,7 @@ impl Surface for Studio {
                 "fields": o.fields, "image": o.image,
                 "anchor": serde_json::to_value(o.anchor).unwrap_or(Value::Null),
                 "margin_pct": o.margin_pct, "size_pct": o.size_pct, "opacity": o.opacity,
+                "text_color": o.style.text_color, "bg_color": o.style.bg_color, "text_scale": o.style.scale(),
                 "anim_in": {"kind": o.anim_in.kind, "duration_ms": o.anim_in.duration_us / 1000},
                 "anim_out": {"kind": o.anim_out.kind, "duration_ms": o.anim_out.duration_us / 1000},
                 "hold_ms": o.hold_us.map(|h| h / 1000),
@@ -4757,6 +4758,34 @@ impl Studio {
         }
         if let Some(v) = num("size_pct") {
             o.size_pct = v as f32;
+        }
+        // Colours (`#rrggbb`, null for the preset's own) and the size of the words.
+        for (key, slot) in [
+            ("text_color", &mut o.style.text_color),
+            ("bg_color", &mut o.style.bg_color),
+        ] {
+            match a.get(key) {
+                None => {}
+                Some(Value::Null) => *slot = None,
+                Some(v) => {
+                    let c = v.as_str().unwrap_or("");
+                    if crate::overlay::parse_hex_colour(c).is_none() {
+                        return Err(format!("{key} is a colour like #ffcc00"));
+                    }
+                    *slot = Some(c.to_string());
+                }
+            }
+        }
+        match a.get("text_scale") {
+            None => {}
+            Some(Value::Null) => o.style.text_scale = None,
+            Some(v) => {
+                let v = v.as_f64().ok_or("text_scale is a number from 0.5 to 2")?;
+                if !(0.5..=2.0).contains(&v) {
+                    return Err("text_scale is a number from 0.5 to 2".into());
+                }
+                o.style.text_scale = Some(v as f32);
+            }
         }
         // Free placement: x and y put the box anywhere; null, or naming an anchor, goes back.
         if a.get("anchor").is_some() || a.get("x") == Some(&Value::Null) {

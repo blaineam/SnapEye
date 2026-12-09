@@ -49,6 +49,7 @@ fn overlay(id: &str, kind: OverlayKind, fields: &[(&str, &str)]) -> Overlay {
         countdown: None,
         ticker: None,
         design: None,
+        style: Default::default(),
     }
 }
 

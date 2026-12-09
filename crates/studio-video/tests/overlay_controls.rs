@@ -93,3 +93,130 @@ fn a_countdown_draws_its_words_at_zero_and_holds_a_paused_time() {
     let b = draw(&s, secs(150));
     assert_eq!(a.rgba, b.rgba, "a paused clock stands still");
 }
+
+fn count(f: &Frame, near: [u8; 3]) -> usize {
+    f.rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[..3].iter().zip(&near).all(|(a, b)| a.abs_diff(*b) <= 12))
+        .count()
+}
+
+fn shown(preset: &str, add: serde_json::Value) -> Studio {
+    let mut s = studio();
+    let mut a = add;
+    a["preset"] = json!(preset);
+    a["id"] = json!("o");
+    press(&mut s, 0, "overlay_add", a);
+    press(&mut s, secs(10), "overlay_show", json!({"id": "o"}));
+    s
+}
+
+#[test]
+fn a_banner_takes_the_box_and_text_colours_it_is_given() {
+    let mut s = shown(
+        "banner-top",
+        json!({"fields": {"text": "Back in five minutes"}}),
+    );
+    let t = secs(20);
+    let plain = draw(&s, t);
+    assert_eq!(count(&plain, [255, 0, 0]), 0);
+    press(
+        &mut s,
+        secs(11),
+        "overlay_edit",
+        json!({"id": "o", "bg_color": "#ff0000", "text_color": "#00ff00"}),
+    );
+    let styled = draw(&s, t);
+    assert!(count(&styled, [255, 0, 0]) > 5_000, "the box is red");
+    assert!(count(&styled, [0, 255, 0]) > 200, "the words are green");
+    // Null puts the preset's own look back.
+    press(
+        &mut s,
+        secs(12),
+        "overlay_edit",
+        json!({"id": "o", "bg_color": null, "text_color": null}),
+    );
+    assert_eq!(draw(&s, t).rgba, plain.rgba);
+}
+
+#[test]
+fn bigger_words_make_a_bigger_box_and_a_taller_ticker() {
+    let mut s = shown(
+        "banner-top",
+        json!({"fields": {"text": "Back in five minutes"}}),
+    );
+    let t = secs(20);
+    let grey = |f: &Frame| count(f, [60, 60, 60]);
+    let normal = grey(&draw(&s, t));
+    press(
+        &mut s,
+        secs(11),
+        "overlay_edit",
+        json!({"id": "o", "text_scale": 1.6}),
+    );
+    assert!(
+        grey(&draw(&s, t)) < normal,
+        "more of the picture is covered"
+    );
+
+    let mut s = shown(
+        "ticker-bottom",
+        json!({"ticker": {"items": ["Headline one", "Headline two"], "speed_pct": 10}}),
+    );
+    let normal = grey(&draw(&s, t));
+    press(
+        &mut s,
+        secs(11),
+        "overlay_edit",
+        json!({"id": "o", "text_scale": 1.5, "bg_color": "#0000ff", "text_color": "#ffffff"}),
+    );
+    let big = draw(&s, t);
+    assert!(grey(&big) < normal, "a taller strip covers more");
+    assert!(count(&big, [0, 0, 255]) > 5_000, "and it is blue");
+}
+
+#[test]
+fn a_style_that_is_not_a_colour_or_a_size_is_refused_and_it_is_saved() {
+    let mut s = shown(
+        "countdown-centre",
+        json!({"countdown": {"duration_ms": 60_000}}),
+    );
+    for bad in [
+        json!({"id": "o", "bg_color": "red"}),
+        json!({"id": "o", "text_color": "#12"}),
+        json!({"id": "o", "text_color": "#12\"><b>"}),
+        json!({"id": "o", "text_scale": 5}),
+        json!({"id": "o", "text_scale": "big"}),
+    ] {
+        let r = dispatch(
+            &mut s,
+            0,
+            &json!({"op": "press", "id": "overlay_edit", "arg": bad}),
+        );
+        assert_ne!(r["ok"], true, "{bad}");
+    }
+    press(
+        &mut s,
+        secs(12),
+        "overlay_edit",
+        json!({"id": "o", "bg_color": "#102030", "text_color": "#abc", "text_scale": 0.8}),
+    );
+    let item = studio_core::ui::Surface::state(&s)
+        .items
+        .into_iter()
+        .find(|i| i["kind"] == "overlay" && i["id"] == "o")
+        .unwrap();
+    assert_eq!(item["bg_color"], "#102030");
+    assert_eq!(item["text_color"], "#abc");
+    assert!((item["text_scale"].as_f64().unwrap() - 0.8).abs() < 1e-6);
+    let saved = serde_json::to_string(s.project()).unwrap();
+    let back: Project = serde_json::from_str(&saved).unwrap();
+    assert_eq!(back.overlays[0].style.bg_color.as_deref(), Some("#102030"));
+    // Nothing changed, nothing saved.
+    let plain = shown("banner-top", json!({}));
+    assert!(!serde_json::to_string(plain.project())
+        .unwrap()
+        .contains("text_scale"));
+}
