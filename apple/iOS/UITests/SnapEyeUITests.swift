@@ -28,6 +28,9 @@ final class SnapEyeUITests: XCTestCase {
 
     /// On any failed assertion, print the element tree and every accessibility id found, so a CI log says what exists.
     override func record(_ issue: XCTIssue) {
+        // The system's priority-inversion notes are not failures, and reading the whole tree while the app is busy can itself fail
+        // (an element goes away between listing and reading); leave them as they are.
+        if issue.compactDescription.contains("Thread running at") { super.record(issue); return }
         let ids = Set(app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map { $0.identifier }.filter { !$0.isEmpty }).sorted()
         print("UITREE-ON-FAILURE: \(issue.compactDescription)\nids found (\(ids.count)): \(ids.joined(separator: ", "))\n\(app.debugDescription)")
         let note = XCTAttachment(string: app.debugDescription); note.name = "element tree"; note.lifetime = .keepAlways
@@ -582,8 +585,9 @@ final class SnapEyeUITests: XCTestCase {
         let victim = trash.element(boundBy: trash.count - 1)
         let victimID = victim.identifier.replacingOccurrences(of: "studio-scene-delete-", with: "")
         victim.tap()
-        XCTAssertTrue(app.buttons["Delete scene"].waitForExistence(timeout: 10), "it asks first")
-        app.buttons["Delete scene"].firstMatch.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete scene' AND NOT identifier BEGINSWITH 'studio-scene-delete-'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "it asks first")
+        confirm.tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-strip-" + victimID])
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "the scene is gone from the strip")
         XCTAssertEqual(strip.count, before - 1)
@@ -656,7 +660,7 @@ final class SnapEyeUITests: XCTestCase {
         let circle = app.buttons["studio-title-layer-kind-circle"]
         XCTAssertTrue(circle.waitForExistence(timeout: 10), "the engine offers a circle")
         circle.tap()
-        XCTAssertTrue(app.buttons["studio-title-shape"].waitForExistence(timeout: 20) || app.otherElements["studio-title-shape"].exists || app.staticTexts["Circle"].waitForExistence(timeout: 10), "the new part is selected and shows its shape")
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-shape"].waitForExistence(timeout: 90), "the new part is selected and shows its shape")
     }
 
     /// Slides are stepped from inside the Studio: the position follows Next and Back and the broadcast stays on screen.

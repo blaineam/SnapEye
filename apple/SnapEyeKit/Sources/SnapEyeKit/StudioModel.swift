@@ -11,6 +11,9 @@ public final class StudioModel: ObservableObject {
     /// When the state last arrived, so a playing clip's position can be extrapolated between polls.
     @Published public private(set) var stateStamp = Date()
     private let client: StudioClient
+    /// The engine draws one design picture at a time: the editor's own, the gallery's cards and the screenshots all take turns,
+    /// instead of several threads rendering at once (which also starves the engine's tick on a slow machine).
+    private let previewGate = PreviewGate()
     private var poll: Task<Void, Never>?
 
     public init(transport: StudioTransport) { client = StudioClient(transport: transport) }
@@ -112,6 +115,7 @@ public final class StudioModel: ObservableObject {
         guard JSONSerialization.isValidJSONObject(obj) else { return nil }
         let payload = UncheckedBox(obj)
         let transport = client.transport
+        await previewGate.enter(); defer { previewGate.leave() }
         let result: (width: Int, height: Int, rgba: Data)? = await Task.detached {
             guard let data = try? JSONSerialization.data(withJSONObject: payload.value) else { return nil }
             return transport.designPreview(String(decoding: data, as: UTF8.self))
@@ -136,6 +140,7 @@ public final class StudioModel: ObservableObject {
         if transparent { body["bg"] = "none" }
         let payload = UncheckedBox(body)
         let transport = client.transport
+        await previewGate.enter(); defer { previewGate.leave() }
         let result: (width: Int, height: Int, rgba: Data)? = await Task.detached {
             guard let data = try? JSONSerialization.data(withJSONObject: payload.value) else { return nil }
             return transport.designPreview(String(decoding: data, as: UTF8.self))
@@ -145,5 +150,20 @@ public final class StudioModel: ObservableObject {
         return CGImage(width: result.width, height: result.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: result.width * 4,
                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+}
+
+
+/// A turn-taking gate for design pictures (main actor only).
+@MainActor
+final class PreviewGate {
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    func enter() async {
+        if !busy { busy = true; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+    func leave() {
+        if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
 }

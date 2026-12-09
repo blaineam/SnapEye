@@ -30,7 +30,7 @@ struct TitlesPanel: View {
                     let ownPresets = entries("design_preset").filter { $0["own"]?.bool == true }
                     let shipped = entries("design_preset").filter { $0["own"]?.bool != true }
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: SE.s1) { ForEach(Array((ownPresets + shipped).enumerated()), id: \.offset) { _, e in presetChip(e) } }
+                        LazyHStack(spacing: SE.s1) { ForEach(Array((ownPresets + shipped).enumerated()), id: \.offset) { _, e in presetChip(e) } }
                     }.accessibilityIdentifier("studio-title-presets")
                 }
                 let inShow = entries("design") + entries("overlay") + entries("template") + entries("bug")
