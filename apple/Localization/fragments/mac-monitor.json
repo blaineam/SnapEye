@@ -1,0 +1,74 @@
+{
+ "Displays": {
+  "en": "Displays",
+  "de": "Bildschirme",
+  "es": "Pantallas",
+  "fr": "Écrans",
+  "it": "Schermi",
+  "ja": "ディスプレイ",
+  "ko": "디스플레이",
+  "pt-BR": "Telas",
+  "zh-Hans": "显示器",
+  "manual": true
+ },
+ "Program monitor": {
+  "en": "Program monitor",
+  "de": "Programm-Monitor",
+  "es": "Monitor de programa",
+  "fr": "Moniteur du programme",
+  "it": "Monitor del programma",
+  "ja": "プログラムモニター",
+  "ko": "프로그램 모니터",
+  "pt-BR": "Monitor do programa",
+  "zh-Hans": "节目监视器",
+  "manual": true
+ },
+ "Program monitor window": {
+  "en": "Program monitor window",
+  "de": "Programm-Monitorfenster",
+  "es": "Ventana del monitor de programa",
+  "fr": "Fenêtre du moniteur du programme",
+  "it": "Finestra del monitor del programma",
+  "ja": "プログラムモニターのウインドウ",
+  "ko": "프로그램 모니터 창",
+  "pt-BR": "Janela do monitor do programa",
+  "zh-Hans": "节目监视器窗口",
+  "manual": true
+ },
+ "Show on": {
+  "en": "Show on",
+  "de": "Anzeigen auf",
+  "es": "Mostrar en",
+  "fr": "Afficher sur",
+  "it": "Mostra su",
+  "ja": "表示先",
+  "ko": "표시할 위치",
+  "pt-BR": "Mostrar em",
+  "zh-Hans": "显示在",
+  "manual": true
+ },
+ "This window": {
+  "en": "This window",
+  "de": "Dieses Fenster",
+  "es": "Esta ventana",
+  "fr": "Cette fenêtre",
+  "it": "Questa finestra",
+  "ja": "このウインドウ",
+  "ko": "이 창",
+  "pt-BR": "Esta janela",
+  "zh-Hans": "此窗口",
+  "manual": true
+ },
+ "Shows what is going out. Choose a display to send it there full screen.": {
+  "en": "Shows what is going out. Choose a display to send it there full screen.",
+  "de": "Zeigt, was gerade gesendet wird. Wähle einen Bildschirm, um es dort im Vollbild anzuzeigen.",
+  "es": "Muestra lo que está saliendo. Elige una pantalla para enviarlo allí a pantalla completa.",
+  "fr": "Affiche ce qui est diffusé. Choisissez un écran pour l’y envoyer en plein écran.",
+  "it": "Mostra ciò che sta andando in onda. Scegli uno schermo per inviarlo lì a schermo intero.",
+  "ja": "配信中の映像を表示します。ディスプレイを選ぶと、そこにフルスクリーンで表示します。",
+  "ko": "송출 중인 화면을 보여줍니다. 디스플레이를 선택하면 그곳에 전체 화면으로 보냅니다.",
+  "pt-BR": "Mostra o que está saindo. Escolha uma tela para enviá-lo para lá em tela cheia.",
+  "zh-Hans": "显示正在输出的画面。选择一个显示器,即可在其上全屏显示。",
+  "manual": true
+ }
+}
