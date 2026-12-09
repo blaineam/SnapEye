@@ -10,6 +10,7 @@ struct TitlesPanel: View {
     var initialEditing: String? = nil
     @State private var editing: String?
     @State private var presetName = ""
+    @State private var deleting: (id: String, name: String, press: String)?
     var s: StudioState { model.state }
     private var gallery: [JSONValue] { s.items("titles").first?.raw["gallery"]?.array ?? [] }
     private func entries(_ source: String) -> [JSONValue] { gallery.filter { $0["source"]?.string == source } }
@@ -57,6 +58,10 @@ struct TitlesPanel: View {
                 DisclosureGroup("Quick titles") { quick }.padding(.horizontal, 4).accessibilityIdentifier("studio-title-quick")
             }
             .accessibilityElement(children: .contain)
+            .confirmationDialog("Delete this title?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+                Button("Delete title", role: .destructive) { if let d = deleting { Task { await model.press(d.press, arg: ["id": d.id]) } }; deleting = nil }
+                Button("Cancel", role: .cancel) { deleting = nil }
+            } message: { Text(deleting?.name ?? "") }
         }
     }
 
@@ -101,6 +106,8 @@ struct TitlesPanel: View {
                     Button { editing = id } label: { Image(systemName: "slider.horizontal.3") }
                         .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Edit").accessibilityIdentifier("studio-title-edit-" + id)
                 }
+                Button { deleting = (id, e["name"]?.string ?? id, e["source"]?.string == "design" ? "design_delete" : "overlay_delete") } label: { Image(systemName: "trash") }
+                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Delete").accessibilityIdentifier("studio-title-delete-" + id)
                 Button(on ? "Hide" : "Show") { Task { await press(on ? e["hide"] : e["show"]) } }
                     .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-title-show-" + id)
                     .accessibilityValue(on ? tr("on air") : tr("off"))

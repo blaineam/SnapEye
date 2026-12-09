@@ -33,6 +33,17 @@ public struct StudioView: View {
     /// Removes the sample production (items whose id starts `demo-`); nil where a host has no samples.
     var clearSamples: (() -> Void)?
     var editingTitle: String?
+    /// Loads the sample production (first run's "Load the sample project"); nil where a host has none, which also hides the welcome.
+    var loadSamples: (() -> Void)?
+    /// A project was opened or a blank one begun: the engine started over, so the host puts its live sources back.
+    var projectChanged: (() -> Void)?
+    @State var projectName = ""
+    @State var renamingProject: StudioProjects.Saved?
+    @State var renameText = ""
+    @State var deletingProject: StudioProjects.Saved?
+    @State var confirmNewProject = false
+    @State var showHow = false
+    @State var deletingScene: StudioItem?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     var wide: Bool { sizeClass == .regular }
@@ -53,7 +64,8 @@ public struct StudioView: View {
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil) {
+        self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle
         _previewMode = State(initialValue: previewMode)
         self.clearSamples = clearSamples

@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ## [Unreleased]
 
 - Security: serde_json moves to 1.0.157 (RUSTSEC-2026-0650/0649/0659) and serde to 1.0.230; the browser output server's query decoder no longer panics on multi-byte text. See `SECURITY-AUDIT.md`.
+- iPhone, iPad and Mac Studio: a first-run welcome (sample studio or blank, with a How Studio works help for red, green and cues); saved projects in the Scenes panel (save, open, rename, delete, what opens at launch, new blank project); delete a scene (long-press a tile or the Scenes panel) or a title or overlay, each after a question. iOS no longer forces a blank start.
+
 - Release: the macOS DMG build fails when the Finder window styling fails (it used to warn and ship a plain window), and the DMG check fails if the background image or the saved Finder layout is missing. `SNAPEYE_ALLOW_UNSTYLED_DMG=1` builds without a GUI session on purpose.
 - Android: a first-run welcome explains the app in plain words (each tab in a sentence, that nothing goes to us, and that what is saved can be removed), shown once and kept under About as How SnapEye works, in nine languages.
 

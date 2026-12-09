@@ -511,6 +511,94 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "no sample scene is left")
     }
 
+    private func launchStudio(_ extra: [String]) {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST"] + extra
+        app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"; app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"
+        app.launch()
+        openTab("Studio")
+    }
+
+    /// First launch: the welcome offers the sample studio or a blank one, in words; the choice is made once.
+    func testFirstLaunchOffersASampleOrABlankStudio() {
+        launchStudio(["-SNAPEYE_FIRST_RUN"])
+        XCTAssertTrue(app.buttons["studio-welcome-samples"].waitForExistence(timeout: 30), "the welcome shows on a first launch")
+        XCTAssertTrue(app.buttons["studio-welcome-blank"].exists)
+        app.buttons["studio-welcome-help"].tap()
+        XCTAssertTrue(app.staticTexts["On air and next"].waitForExistence(timeout: 10), "the help explains red and green")
+        XCTAssertTrue(app.staticTexts["Cues"].exists, "and cues")
+        app.buttons["studio-how-done"].tap()
+        app.buttons["studio-welcome-samples"].tap()
+        let samples = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
+        XCTAssertTrue(samples.firstMatch.waitForExistence(timeout: 60), "choosing the sample studio loads it")
+        XCTAssertFalse(app.buttons["studio-welcome-blank"].exists, "the welcome is gone once chosen")
+    }
+
+    func testABlankChoiceLeavesNoSamplesAndNoWelcome() {
+        launchStudio(["-SNAPEYE_FIRST_RUN"])
+        XCTAssertTrue(app.buttons["studio-welcome-blank"].waitForExistence(timeout: 30))
+        app.buttons["studio-welcome-blank"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-welcome-blank"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).count, 0)
+    }
+
+    /// Save a project under a name, rename it, choose what opens at launch, open it again and delete it.
+    func testProjectsCanBeSavedRenamedOpenedAndDeleted() {
+        launchStudio([])
+        openPanel("scenes")
+        let name = app.textFields["studio-project-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 30), "the projects card is in the Scenes panel")
+        name.tap(); name.typeText("Friday show")
+        app.buttons["studio-project-save"].tap()
+        let row = app.buttons["studio-project-open-friday-show"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the saved project is listed")
+        XCTAssertTrue(app.staticTexts["studio-project-current"].waitForExistence(timeout: 5))
+        app.buttons["studio-project-more-friday-show"].tap()
+        app.buttons["Rename"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText(" two")
+        app.alerts.buttons["Rename"].tap()
+        XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 10), "the new name shows")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 20), "opening keeps the project")
+        app.buttons["studio-project-more-friday-show"].tap()
+        app.buttons["Delete"].tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Nothing saved yet."].waitForExistence(timeout: 10), "the deleted project is gone")
+    }
+
+    /// A scene and a title can each be deleted after a question; both leave at once.
+    func testASceneAndATitleCanBeDeleted() {
+        launchStudio(["-SNAPEYE_DEMO_STUDIO"])
+        let strip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
+        XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 60))
+        let before = strip.count
+        openPanel("scenes")
+        let trash = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-delete-demo-'"))
+        XCTAssertTrue(trash.firstMatch.waitForExistence(timeout: 15), "each scene has a delete button")
+        let victim = trash.element(boundBy: trash.count - 1)
+        let victimID = victim.identifier.replacingOccurrences(of: "studio-scene-delete-", with: "")
+        victim.tap()
+        XCTAssertTrue(app.buttons["Delete scene"].waitForExistence(timeout: 10), "it asks first")
+        app.buttons["Delete scene"].firstMatch.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-strip-" + victimID])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "the scene is gone from the strip")
+        XCTAssertEqual(strip.count, before - 1)
+
+        openPanel("titles")
+        let titles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-delete-'"))
+        XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 15), "each title in the show has a delete button")
+        let n = titles.count
+        titles.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Delete title"].waitForExistence(timeout: 10), "it asks first")
+        app.buttons["Delete title"].tap()
+        let fewer = expectation(for: NSPredicate(format: "count == %d", n - 1), evaluatedWith: titles)
+        XCTAssertEqual(XCTWaiter().wait(for: [fewer], timeout: 30), .completed, "the title is gone from the list")
+    }
+
     /// Every layout works on the engine's starting scene and on a sample scene: no banner refuses it (the owner's report was
     /// "scene 'wide' has no slots filled in"; the engine now fills the positions itself).
     func testEveryLayoutAppliesToAStartingSceneAndASampleScene() {

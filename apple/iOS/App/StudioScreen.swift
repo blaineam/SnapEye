@@ -114,12 +114,6 @@ final class StudioController: ObservableObject {
     }()
     private var demoLoaded = false
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
-    /// UI tests start from the plain engine (their scenes are the engine's own) unless they ask for the samples.
-    private var wantsDemo: Bool {
-        let a = ProcessInfo.processInfo.arguments
-        return a.contains("-SNAPEYE_DEMO_STUDIO") || !a.contains("-SNAPEYE_UITEST")
-    }
-
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
     static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
@@ -144,12 +138,6 @@ final class StudioController: ObservableObject {
         var keys = support?.appendingPathComponent("studio-keys.json")
         if Self.uiTest { keys = fm.temporaryDirectory.appendingPathComponent("snapeye-test-" + UUID().uuidString, isDirectory: true).appendingPathComponent("studio-keys.json") }
         if let dir = keys?.deletingLastPathComponent() { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
-        // The engine can reopen the last session at launch, but this app has no panel for projects yet (save, open, choose what opens), so
-        // until it has one every launch starts fresh, as before. A choice made later (project_launch) is kept: this only writes the default.
-        if let dir = keys?.deletingLastPathComponent().appendingPathComponent("Studio projects", isDirectory: true) {
-            let settings = dir.appendingPathComponent("settings.json")
-            if !fm.fileExists(atPath: settings.path) { try? fm.createDirectory(at: dir, withIntermediateDirectories: true); try? Data("{\"launch\":\"blank\"}".utf8).write(to: settings) }
-        }
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
         reportOutputs()
@@ -254,10 +242,34 @@ final class StudioController: ObservableObject {
         }
     }
 
+    /// The first-run choice "Load the sample project", and what a UI test or capture asking for the samples does at start.
+    func loadSamples() {
+        for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        if demoLoaded { demo.startFeeding() } else if demo.load() { demoLoaded = true }
+        Task { await model.refresh() }
+    }
+
+    /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
+    func projectChanged() {
+        Task { @MainActor in
+            for (id, _) in running {
+                guard let cam = cameras.first(where: { $0.id == id }) else { continue }
+                await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
+            }
+            await model.refresh()
+        }
+    }
+
     func start() {
-        if wantsDemo {
-            if demoLoaded { demo.startFeeding() }
-            else if demo.shouldLoad, demo.load() { demoLoaded = true; Task { await model.refresh() } }
+        let a = ProcessInfo.processInfo.arguments
+        let firstRunDone: () -> Void = { [host] in _ = host.dispatch(["op": "press", "id": "project_first_run", "arg": ["done": true]]) }
+        if demoLoaded { demo.startFeeding() }
+        else if a.contains("-SNAPEYE_DEMO_STUDIO") { firstRunDone(); loadSamples() }       // in step with the first request, as a capture or test expects
+        // UI tests start from the plain engine, without the welcome, unless they ask for it
+        else if Self.uiTest && !a.contains("-SNAPEYE_FIRST_RUN") { firstRunDone() }
+        else {
+            // a session the engine reopened that holds the samples gets its pictures back
+            Task { @MainActor in await model.refresh(); if demo.resumeIfRestored() { demoLoaded = true } }
         }
         model.startPolling()
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
@@ -324,7 +336,8 @@ struct StudioScreen: View {
     var body: some View {
         NavigationStack {
             StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
-                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() })
+                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
+                       loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() })
                 .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in

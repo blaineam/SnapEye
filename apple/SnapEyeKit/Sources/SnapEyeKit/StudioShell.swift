@@ -71,6 +71,11 @@ extension StudioView {
             if isWide { wideShell } else { compactShell }
         }
         .background(Color.black)
+        .overlay { if wantsWelcome { welcome } }
+        .confirmationDialog("Delete this scene?", isPresented: Binding(get: { deletingScene != nil }, set: { if !$0 { deletingScene = nil } }), titleVisibility: .visible) {
+            Button("Delete scene", role: .destructive) { if let sc = deletingScene { deleteSceneNow(sc) }; deletingScene = nil }
+            Button("Cancel", role: .cancel) { deletingScene = nil }
+        } message: { Text((deletingScene?.name ?? "") + (sceneDeleteNote.isEmpty ? "" : "\n" + sceneDeleteNote)) }
         .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-root"))   // a background: an id on the container would override every child's id
         .confirmationDialog("End the show?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End the show", role: .destructive) { Task { await model.press("stream_stop") } }
@@ -337,7 +342,7 @@ extension StudioView {
         ScrollView {
             VStack(spacing: 14) {
                 switch p {
-                case .scenes: scenes; cameraCard
+                case .scenes: scenes; cameraCard; sceneDeleteCard; projectsCard
                 case .titles: titles; brandMarkCard
                 case .audio: mixer
                 case .media: mediaCard
@@ -416,6 +421,7 @@ extension StudioView {
             }.frame(width: 96)
         }
         .buttonStyle(.plain)
+        .contextMenu { Button("Delete scene", role: .destructive) { askDelete(scene: sc) } }
         .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
         .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
         .accessibilityIdentifier("studio-strip-" + sc.itemID)

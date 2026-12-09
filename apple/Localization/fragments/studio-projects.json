@@ -1,0 +1,432 @@
+{
+ "Welcome to SnapEye Studio": {
+  "de": "Willkommen bei SnapEye Studio",
+  "es": "Te damos la bienvenida a SnapEye Studio",
+  "fr": "Bienvenue dans SnapEye Studio",
+  "it": "Benvenuto in SnapEye Studio",
+  "ja": "SnapEye Studioへようこそ",
+  "ko": "SnapEye Studio에 오신 것을 환영합니다",
+  "pt-BR": "Boas-vindas ao SnapEye Studio",
+  "zh-Hans": "欢迎使用 SnapEye Studio"
+ },
+ "Load the sample project": {
+  "de": "Beispielprojekt laden",
+  "es": "Cargar el proyecto de ejemplo",
+  "fr": "Charger le projet d'exemple",
+  "it": "Carica il progetto di esempio",
+  "ja": "サンプルプロジェクトを読み込む",
+  "ko": "샘플 프로젝트 불러오기",
+  "pt-BR": "Carregar o projeto de exemplo",
+  "zh-Hans": "加载示例项目"
+ },
+ "Start a blank studio": {
+  "de": "Mit leerem Studio beginnen",
+  "es": "Empezar con un estudio en blanco",
+  "fr": "Commencer avec un studio vierge",
+  "it": "Inizia con uno studio vuoto",
+  "ja": "空のスタジオで始める",
+  "ko": "빈 스튜디오로 시작",
+  "pt-BR": "Começar com um estúdio em branco",
+  "zh-Hans": "从空白工作室开始"
+ },
+ "Projects": {
+  "de": "Projekte",
+  "es": "Proyectos",
+  "fr": "Projets",
+  "it": "Progetti",
+  "ja": "プロジェクト",
+  "ko": "프로젝트",
+  "pt-BR": "Projetos",
+  "zh-Hans": "项目"
+ },
+ "This project": {
+  "de": "Dieses Projekt",
+  "es": "Este proyecto",
+  "fr": "Ce projet",
+  "it": "Questo progetto",
+  "ja": "このプロジェクト",
+  "ko": "이 프로젝트",
+  "pt-BR": "Este projeto",
+  "zh-Hans": "当前项目"
+ },
+ "This studio has not been saved as a project yet.": {
+  "de": "Dieses Studio wurde noch nicht als Projekt gespeichert.",
+  "es": "Este estudio aún no se ha guardado como proyecto.",
+  "fr": "Ce studio n'a pas encore été enregistré comme projet.",
+  "it": "Questo studio non è ancora stato salvato come progetto.",
+  "ja": "このスタジオはまだプロジェクトとして保存されていません。",
+  "ko": "이 스튜디오는 아직 프로젝트로 저장되지 않았습니다.",
+  "pt-BR": "Este estúdio ainda não foi salvo como projeto.",
+  "zh-Hans": "此工作室尚未保存为项目。"
+ },
+ "Saving keeps the scenes, sources, titles, audio and outputs.": {
+  "de": "Gespeichert werden Szenen, Quellen, Titel, Audio und Ausgänge.",
+  "es": "Al guardar se conservan las escenas, fuentes, títulos, audio y salidas.",
+  "fr": "L'enregistrement conserve les scènes, sources, titres, l'audio et les sorties.",
+  "it": "Il salvataggio conserva scene, sorgenti, titoli, audio e uscite.",
+  "ja": "シーン、ソース、タイトル、オーディオ、出力が保存されます。",
+  "ko": "장면, 소스, 제목, 오디오, 출력이 저장됩니다.",
+  "pt-BR": "Ao salvar, ficam guardados cenas, fontes, títulos, áudio e saídas.",
+  "zh-Hans": "保存内容包括场景、来源、标题、音频和输出。"
+ },
+ "Name of the project": {
+  "de": "Name des Projekts",
+  "es": "Nombre del proyecto",
+  "fr": "Nom du projet",
+  "it": "Nome del progetto",
+  "ja": "プロジェクト名",
+  "ko": "프로젝트 이름",
+  "pt-BR": "Nome do projeto",
+  "zh-Hans": "项目名称"
+ },
+ "Project name": {
+  "de": "Projektname",
+  "es": "Nombre del proyecto",
+  "fr": "Nom du projet",
+  "it": "Nome del progetto",
+  "ja": "プロジェクト名",
+  "ko": "프로젝트 이름",
+  "pt-BR": "Nome do projeto",
+  "zh-Hans": "项目名称"
+ },
+ "Save project": {
+  "de": "Projekt speichern",
+  "es": "Guardar proyecto",
+  "fr": "Enregistrer le projet",
+  "it": "Salva progetto",
+  "ja": "プロジェクトを保存",
+  "ko": "프로젝트 저장",
+  "pt-BR": "Salvar projeto",
+  "zh-Hans": "保存项目"
+ },
+ "Saved projects": {
+  "de": "Gespeicherte Projekte",
+  "es": "Proyectos guardados",
+  "fr": "Projets enregistrés",
+  "it": "Progetti salvati",
+  "ja": "保存済みプロジェクト",
+  "ko": "저장된 프로젝트",
+  "pt-BR": "Projetos salvos",
+  "zh-Hans": "已保存的项目"
+ },
+ "Nothing saved yet.": {
+  "de": "Noch nichts gespeichert.",
+  "es": "Aún no hay nada guardado.",
+  "fr": "Rien d'enregistré pour le moment.",
+  "it": "Ancora nulla di salvato.",
+  "ja": "まだ何も保存されていません。",
+  "ko": "아직 저장된 것이 없습니다.",
+  "pt-BR": "Nada salvo ainda.",
+  "zh-Hans": "尚未保存任何项目。"
+ },
+ "New blank project": {
+  "de": "Neues leeres Projekt",
+  "es": "Nuevo proyecto en blanco",
+  "fr": "Nouveau projet vierge",
+  "it": "Nuovo progetto vuoto",
+  "ja": "新しい空のプロジェクト",
+  "ko": "새 빈 프로젝트",
+  "pt-BR": "Novo projeto em branco",
+  "zh-Hans": "新建空白项目"
+ },
+ "When Studio starts": {
+  "de": "Beim Start von Studio",
+  "es": "Al iniciar Studio",
+  "fr": "Au démarrage de Studio",
+  "it": "All'avvio di Studio",
+  "ja": "Studioの起動時",
+  "ko": "Studio를 시작할 때",
+  "pt-BR": "Ao iniciar o Studio",
+  "zh-Hans": "Studio 启动时"
+ },
+ "The one I had open last": {
+  "de": "Das zuletzt geöffnete",
+  "es": "El que tenía abierto por última vez",
+  "fr": "Celui que j'avais ouvert en dernier",
+  "it": "Quello aperto per ultimo",
+  "ja": "最後に開いていたもの",
+  "ko": "마지막으로 열었던 것",
+  "pt-BR": "O que eu tinha aberto por último",
+  "zh-Hans": "上次打开的项目"
+ },
+ "A blank studio": {
+  "de": "Ein leeres Studio",
+  "es": "Un estudio en blanco",
+  "fr": "Un studio vierge",
+  "it": "Uno studio vuoto",
+  "ja": "空のスタジオ",
+  "ko": "빈 스튜디오",
+  "pt-BR": "Um estúdio em branco",
+  "zh-Hans": "空白工作室"
+ },
+ "Open": {
+  "de": "Öffnen",
+  "es": "Abrir",
+  "fr": "Ouvrir",
+  "it": "Apri",
+  "ja": "開く",
+  "ko": "열기",
+  "pt-BR": "Abrir",
+  "zh-Hans": "打开"
+ },
+ "A cue is one step of your show. Go runs the next one. Red is the cue you are on, green is the next.": {
+  "de": "Ein Cue ist ein Schritt deiner Sendung. „Los“ startet den nächsten. Rot ist der aktuelle Cue, Grün der nächste.",
+  "es": "Una pista es un paso de tu programa. Ir ejecuta la siguiente. El rojo es la pista actual y el verde la siguiente.",
+  "fr": "Un repère est une étape de votre émission. Go exécute le suivant. Le rouge est le repère en cours, le vert le suivant.",
+  "it": "Un cue è un passo del tuo programma. Vai esegue il successivo. Il rosso è il cue attuale, il verde il successivo.",
+  "ja": "キューは番組の1ステップです。「進む」で次を実行します。赤は現在のキュー、緑は次のキューです。",
+  "ko": "큐는 방송의 한 단계입니다. \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
+  "pt-BR": "Uma deixa é uma etapa do seu programa. Ir executa a próxima. O vermelho é a deixa atual e o verde a próxima.",
+  "zh-Hans": "提示点是节目中的一个步骤。“执行”会运行下一个。红色是当前提示点,绿色是下一个。"
+ },
+ "Rename project": {
+  "de": "Projekt umbenennen",
+  "es": "Renombrar proyecto",
+  "fr": "Renommer le projet",
+  "it": "Rinomina progetto",
+  "ja": "プロジェクト名を変更",
+  "ko": "프로젝트 이름 변경",
+  "pt-BR": "Renomear projeto",
+  "zh-Hans": "重命名项目"
+ },
+ "Delete this project?": {
+  "de": "Dieses Projekt löschen?",
+  "es": "¿Eliminar este proyecto?",
+  "fr": "Supprimer ce projet ?",
+  "it": "Eliminare questo progetto?",
+  "ja": "このプロジェクトを削除しますか？",
+  "ko": "이 프로젝트를 삭제할까요?",
+  "pt-BR": "Excluir este projeto?",
+  "zh-Hans": "要删除此项目吗？"
+ },
+ "The saved project is removed. What is on screen now is not changed.": {
+  "de": "Das gespeicherte Projekt wird entfernt. Was jetzt auf dem Bildschirm ist, bleibt unverändert.",
+  "es": "Se elimina el proyecto guardado. Lo que hay ahora en pantalla no cambia.",
+  "fr": "Le projet enregistré est supprimé. Ce qui est à l'écran ne change pas.",
+  "it": "Il progetto salvato viene rimosso. Ciò che è ora sullo schermo non cambia.",
+  "ja": "保存したプロジェクトが削除されます。いま画面にあるものは変わりません。",
+  "ko": "저장된 프로젝트가 삭제됩니다. 지금 화면에 있는 것은 바뀌지 않습니다.",
+  "pt-BR": "O projeto salvo será removido. O que está na tela agora não muda.",
+  "zh-Hans": "已保存的项目会被删除。当前屏幕上的内容不会改变。"
+ },
+ "Start a blank project?": {
+  "de": "Ein leeres Projekt beginnen?",
+  "es": "¿Empezar un proyecto en blanco?",
+  "fr": "Commencer un projet vierge ?",
+  "it": "Iniziare un progetto vuoto?",
+  "ja": "空のプロジェクトを始めますか？",
+  "ko": "빈 프로젝트를 시작할까요?",
+  "pt-BR": "Começar um projeto em branco?",
+  "zh-Hans": "要开始空白项目吗？"
+ },
+ "The studio on screen is replaced. It is kept as the last session, and saved projects are not touched.": {
+  "de": "Das Studio auf dem Bildschirm wird ersetzt. Es bleibt als letzte Sitzung erhalten, gespeicherte Projekte bleiben unberührt.",
+  "es": "Se sustituye el estudio que hay en pantalla. Se conserva como última sesión y los proyectos guardados no se tocan.",
+  "fr": "Le studio à l'écran est remplacé. Il est conservé comme dernière session, et les projets enregistrés ne sont pas touchés.",
+  "it": "Lo studio sullo schermo viene sostituito. Resta come ultima sessione e i progetti salvati non vengono toccati.",
+  "ja": "画面のスタジオが置き換わります。直前のセッションとして残り、保存したプロジェクトには手を加えません。",
+  "ko": "화면의 스튜디오가 교체됩니다. 마지막 세션으로 남으며, 저장된 프로젝트는 건드리지 않습니다.",
+  "pt-BR": "O estúdio na tela é substituído. Ele fica guardado como a última sessão, e os projetos salvos não são alterados.",
+  "zh-Hans": "屏幕上的工作室会被替换。它会保留为上一次会话，已保存的项目不受影响。"
+ },
+ "Start with a ready-made sample project to look around, or begin with a blank studio of your own. You can load the samples later or remove them at any time, and the ? button explains how Studio works.": {
+  "de": "Starte mit einem fertigen Beispielprojekt, um dich umzusehen, oder mit einem leeren Studio. Die Beispiele kannst du später laden oder jederzeit entfernen. Die Taste ? erklärt, wie Studio funktioniert.",
+  "es": "Empieza con un proyecto de ejemplo para echar un vistazo, o con un estudio en blanco. Puedes cargar los ejemplos más tarde o quitarlos en cualquier momento, y el botón ? explica cómo funciona Studio.",
+  "fr": "Commencez avec un projet d'exemple pour découvrir, ou avec un studio vierge. Vous pourrez charger les exemples plus tard ou les retirer à tout moment, et le bouton ? explique le fonctionnement de Studio.",
+  "it": "Inizia con un progetto di esempio per dare un'occhiata, oppure con uno studio vuoto. Puoi caricare gli esempi più tardi o rimuoverli in qualsiasi momento; il pulsante ? spiega come funziona Studio.",
+  "ja": "まずはサンプルプロジェクトで中を見てみるか、空のスタジオから始められます。サンプルは後から読み込んだり、いつでも削除したりできます。「?」ボタンでStudioの使い方を確認できます。",
+  "ko": "샘플 프로젝트로 먼저 둘러보거나 빈 스튜디오로 시작할 수 있습니다. 샘플은 나중에 불러오거나 언제든 지울 수 있으며, ? 버튼에서 Studio 사용법을 볼 수 있습니다.",
+  "pt-BR": "Comece com um projeto de exemplo para conhecer, ou com um estúdio em branco. Você pode carregar os exemplos depois ou removê-los quando quiser, e o botão ? explica como o Studio funciona.",
+  "zh-Hans": "可以先用现成的示例项目看看，也可以从空白工作室开始。示例以后可以再加载，也可以随时移除；点击 ? 按钮可了解 Studio 的用法。"
+ },
+ "How Studio works": {
+  "de": "So funktioniert Studio",
+  "es": "Cómo funciona Studio",
+  "fr": "Comment fonctionne Studio",
+  "it": "Come funziona Studio",
+  "ja": "Studioの使い方",
+  "ko": "Studio 사용 방법",
+  "pt-BR": "Como o Studio funciona",
+  "zh-Hans": "Studio 的使用方法"
+ },
+ "On air and next": {
+  "de": "Auf Sendung und als Nächstes",
+  "es": "En el aire y siguiente",
+  "fr": "À l'antenne et suivant",
+  "it": "In onda e prossimo",
+  "ja": "放送中と次",
+  "ko": "방송 중과 다음",
+  "pt-BR": "No ar e próximo",
+  "zh-Hans": "直播中与下一个"
+ },
+ "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the shot picked next; it is not on air yet.": {
+  "de": "Das große Bild ist auf Sendung: Es sehen die Zuschauer, es wird aufgezeichnet und gestreamt. Ein roter Rahmen markiert, was auf Sendung ist. Ein grüner Rahmen markiert die nächste gewählte Einstellung; sie ist noch nicht auf Sendung.",
+  "es": "La imagen grande está en el aire: es lo que reciben los espectadores, la grabación y la transmisión. Un contorno rojo marca lo que está en el aire. Un contorno verde marca el plano elegido como siguiente; todavía no está en el aire.",
+  "fr": "La grande image est à l'antenne : c'est ce que reçoivent les spectateurs, l'enregistrement et la diffusion. Un contour rouge marque ce qui est à l'antenne. Un contour vert marque le plan choisi pour la suite ; il n'est pas encore à l'antenne.",
+  "it": "L'immagine grande è in onda: è ciò che ricevono gli spettatori, la registrazione e la diretta. Un contorno rosso indica ciò che è in onda. Un contorno verde indica l'inquadratura scelta per dopo; non è ancora in onda.",
+  "ja": "大きな映像が放送中の映像で、視聴者・録画・配信に届くものです。赤い枠は放送中、緑の枠は次に選んだ映像で、まだ放送されていません。",
+  "ko": "큰 화면이 방송 중인 화면이며 시청자, 녹화, 스트림에 전달됩니다. 빨간 테두리는 방송 중, 초록 테두리는 다음으로 고른 화면이며 아직 방송되지 않습니다.",
+  "pt-BR": "A imagem grande está no ar: é o que os espectadores, a gravação e a transmissão recebem. Um contorno vermelho marca o que está no ar. Um contorno verde marca a cena escolhida como próxima; ela ainda não está no ar.",
+  "zh-Hans": "大画面就是正在播出的画面,观众、录制和直播得到的都是它。红色边框表示正在播出,绿色边框表示选作下一个的画面,尚未播出。"
+ },
+ "Take and Cut": {
+  "de": "Überblenden und Schnitt",
+  "es": "Transición y corte",
+  "fr": "Transition et coupe",
+  "it": "Transizione e taglio",
+  "ja": "テイクとカット",
+  "ko": "테이크와 컷",
+  "pt-BR": "Transição e corte",
+  "zh-Hans": "切换与直切"
+ },
+ "Take brings the green shot on air with the transition you chose. Cut does it at once, with no transition.": {
+  "de": "Überblenden bringt die grüne Einstellung mit dem gewählten Übergang auf Sendung. Schnitt tut das sofort, ohne Übergang.",
+  "es": "Transición lleva el plano verde al aire con la transición elegida. Corte lo hace al instante, sin transición.",
+  "fr": "Transition amène le plan vert à l'antenne avec la transition choisie. Coupe le fait aussitôt, sans transition.",
+  "it": "Transizione porta in onda l'inquadratura verde con la transizione scelta. Taglio lo fa subito, senza transizione.",
+  "ja": "テイクは緑の映像を選んだトランジションで放送に出します。カットはトランジションなしですぐに切り替えます。",
+  "ko": "테이크는 초록 화면을 선택한 전환 효과로 방송에 내보냅니다. 컷은 전환 효과 없이 즉시 바꿉니다.",
+  "pt-BR": "Transição leva a cena verde ao ar com a transição escolhida. Corte faz isso na hora, sem transição.",
+  "zh-Hans": "“切换”会用你选的转场把绿色画面送上播出;“直切”则立即切换,没有转场。"
+ },
+ "Cues": {
+  "de": "Cues",
+  "es": "Pistas",
+  "fr": "Repères",
+  "it": "Cue",
+  "ja": "キュー",
+  "ko": "큐",
+  "pt-BR": "Deixas",
+  "zh-Hans": "提示点"
+ },
+ "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
+  "de": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Einstellung wechseln, einen Titel zeigen oder einen Clip starten. Mit der Leertaste oder „Los“ im Ablauf läuft der nächste Cue. Rot markiert den aktuellen Cue, Grün den nächsten.",
+  "es": "Una pista es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar el plano, mostrar un título o iniciar un clip. Pulsa Espacio, o Ir en la escaleta, para ejecutar la siguiente. El rojo marca la pista actual y el verde la siguiente.",
+  "fr": "Un repère est une étape de votre émission, comme « Accueil » ou « Entretien ». Il peut changer le plan, afficher un titre ou lancer un clip. Appuyez sur Espace, ou sur Go dans le conducteur, pour exécuter le suivant. Le rouge marque le repère en cours, le vert le suivant.",
+  "it": "Un cue è un passo del tuo programma, come «Benvenuto» o «Intervista». Può cambiare l'inquadratura, mostrare un titolo o avviare un clip. Premi Spazio, o Vai nella scaletta, per eseguire il successivo. Il rosso indica il cue attuale, il verde il successivo.",
+  "ja": "キューは「オープニング」や「インタビュー」のような番組の1ステップです。映像の切り替え、タイトルの表示、クリップの再生ができます。スペースキー、または進行表の「進む」で次のキューを実行します。赤は現在のキュー、緑は次のキューです。",
+  "ko": "큐는 \"오프닝\"이나 \"인터뷰\"처럼 방송의 한 단계입니다. 화면을 바꾸거나 제목을 보여 주거나 클립을 재생할 수 있습니다. 스페이스바 또는 진행표의 \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
+  "pt-BR": "Uma deixa é uma etapa do seu programa, como \"Boas-vindas\" ou \"Entrevista\". Ela pode trocar a cena, mostrar um título ou iniciar um clipe. Pressione Espaço, ou Ir no roteiro, para executar a próxima. O vermelho marca a deixa atual e o verde a próxima.",
+  "zh-Hans": "提示点是节目中的一个步骤,例如“欢迎”或“访谈”。它可以切换画面、显示标题或播放片段。按空格键,或在节目单中点“执行”,即可运行下一个提示点。红色表示当前提示点,绿色表示下一个。"
+ },
+ "Record and Go live": {
+  "de": "Aufnehmen und Live gehen",
+  "es": "Grabar y salir en directo",
+  "fr": "Enregistrer et passer en direct",
+  "it": "Registra e vai in diretta",
+  "ja": "録画とライブ配信",
+  "ko": "녹화와 라이브 시작",
+  "pt-BR": "Gravar e entrar ao vivo",
+  "zh-Hans": "录制与开播"
+ },
+ "Record saves the show to a file on this computer. Go live sends it to the streaming service you set up. Stream + Record does both. Choose at the top. Nothing leaves this computer until you press one.": {
+  "de": "„Aufnehmen“ speichert die Sendung als Datei auf diesem Computer. „Live gehen“ sendet sie an den eingerichteten Streamingdienst. „Stream + Aufnahme“ macht beides. Die Wahl triffst du oben. Nichts verlässt diesen Computer, bevor du eine Taste drückst.",
+  "es": "Grabar guarda el programa en un archivo en este equipo. Salir en directo lo envía al servicio de transmisión que configuraste. Transmisión + grabación hace ambas cosas. Elige arriba. Nada sale de este equipo hasta que pulses una.",
+  "fr": "Enregistrer sauvegarde l'émission dans un fichier sur cet ordinateur. Passer en direct l'envoie au service de diffusion configuré. Diffusion + enregistrement fait les deux. Choisissez en haut. Rien ne quitte cet ordinateur avant que vous appuyiez.",
+  "it": "Registra salva il programma in un file su questo computer. Vai in diretta lo invia al servizio di streaming configurato. Diretta + registrazione fa entrambe le cose. Scegli in alto. Niente lascia questo computer finché non premi.",
+  "ja": "「録画」は番組をこのコンピュータにファイルとして保存します。「ライブ配信」は設定した配信サービスに送ります。「配信+録画」は両方を行います。上部で選べます。どれかを押すまで、何もこのコンピュータの外へ出ません。",
+  "ko": "\"녹화\"는 방송을 이 컴퓨터에 파일로 저장합니다. \"라이브 시작\"은 설정한 스트리밍 서비스로 보냅니다. \"스트림 + 녹화\"는 둘 다 합니다. 위쪽에서 고르세요. 버튼을 누르기 전에는 아무것도 이 컴퓨터 밖으로 나가지 않습니다.",
+  "pt-BR": "Gravar salva o programa em um arquivo neste computador. Entrar ao vivo envia para o serviço de transmissão configurado. Transmissão + gravação faz os dois. Escolha no alto. Nada sai deste computador até você pressionar um.",
+  "zh-Hans": "“录制”会把节目保存为这台电脑上的文件;“开播”会把它发送到你设置的直播服务;“直播+录制”两者都做。在顶部选择。在你按下之前,没有任何内容会离开这台电脑。"
+ },
+ "Bring the shot picked next on air, with the transition you chose": {
+  "de": "Bringt die als Nächstes gewählte Einstellung mit dem gewählten Übergang auf Sendung",
+  "es": "Lleva al aire el plano elegido como siguiente, con la transición elegida",
+  "fr": "Amène à l'antenne le plan choisi pour la suite, avec la transition choisie",
+  "it": "Porta in onda l'inquadratura scelta per dopo, con la transizione scelta",
+  "ja": "次に選んだ映像を、選んだトランジションで放送に出します",
+  "ko": "다음으로 고른 화면을 선택한 전환 효과로 방송에 내보냅니다",
+  "pt-BR": "Leva ao ar a cena escolhida como próxima, com a transição escolhida",
+  "zh-Hans": "用你选的转场把选作下一个的画面送上播出"
+ },
+ "Bring it on air at once, with no transition": {
+  "de": "Sofort auf Sendung, ohne Übergang",
+  "es": "Llevarlo al aire al instante, sin transición",
+  "fr": "L'amener aussitôt à l'antenne, sans transition",
+  "it": "Portarla subito in onda, senza transizione",
+  "ja": "トランジションなしですぐに放送に出します",
+  "ko": "전환 효과 없이 즉시 방송에 내보냅니다",
+  "pt-BR": "Levar ao ar na hora, sem transição",
+  "zh-Hans": "立即播出,不使用转场"
+ },
+ "Delete this scene?": {
+  "de": "Diese Szene löschen?",
+  "es": "¿Eliminar esta escena?",
+  "fr": "Supprimer cette scène ?",
+  "it": "Eliminare questa scena?",
+  "ja": "このシーンを削除しますか？",
+  "ko": "이 장면을 삭제할까요?",
+  "pt-BR": "Excluir esta cena?",
+  "zh-Hans": "删除此场景？"
+ },
+ "Delete scene": {
+  "de": "Szene löschen",
+  "es": "Eliminar escena",
+  "fr": "Supprimer la scène",
+  "it": "Elimina scena",
+  "ja": "シーンを削除",
+  "ko": "장면 삭제",
+  "pt-BR": "Excluir cena",
+  "zh-Hans": "删除场景"
+ },
+ "It is on air. Studio puts another scene on air first.": {
+  "de": "Sie ist auf Sendung. Studio schaltet zuerst eine andere Szene auf Sendung.",
+  "es": "Está en el aire. Studio pone primero otra escena en el aire.",
+  "fr": "Elle est à l'antenne. Studio met d'abord une autre scène à l'antenne.",
+  "it": "È in onda. Studio mette prima in onda un'altra scena.",
+  "ja": "放送中です。先に別のシーンを放送に切り替えます。",
+  "ko": "방송 중입니다. 먼저 다른 장면을 방송에 올립니다.",
+  "pt-BR": "Está no ar. O Studio coloca outra cena no ar primeiro.",
+  "zh-Hans": "该场景正在播出。Studio 会先切换到另一个场景。"
+ },
+ "It is picked next. Studio picks another scene first.": {
+  "de": "Sie ist als Nächstes gewählt. Studio wählt zuerst eine andere Szene.",
+  "es": "Está elegida como siguiente. Studio elige primero otra escena.",
+  "fr": "Elle est choisie comme suivante. Studio en choisit d'abord une autre.",
+  "it": "È scelta come successiva. Studio ne sceglie prima un'altra.",
+  "ja": "次に選ばれています。先に別のシーンを選びます。",
+  "ko": "다음으로 선택되어 있습니다. 먼저 다른 장면을 선택합니다.",
+  "pt-BR": "Está escolhida como próxima. O Studio escolhe outra cena primeiro.",
+  "zh-Hans": "该场景已被选为下一个。Studio 会先选另一个场景。"
+ },
+ "Add another scene first: the stage can't be left empty.": {
+  "de": "Füge zuerst eine weitere Szene hinzu: Die Bühne darf nicht leer bleiben.",
+  "es": "Añade primero otra escena: el escenario no puede quedar vacío.",
+  "fr": "Ajoutez d'abord une autre scène : l'écran ne peut pas rester vide.",
+  "it": "Aggiungi prima un'altra scena: lo schermo non può restare vuoto.",
+  "ja": "先に別のシーンを追加してください。画面を空にはできません。",
+  "ko": "먼저 다른 장면을 추가하세요. 화면을 비워 둘 수 없습니다.",
+  "pt-BR": "Adicione antes outra cena: a tela não pode ficar vazia.",
+  "zh-Hans": "请先添加另一个场景：画面不能空着。"
+ },
+ "Delete a scene": {
+  "de": "Eine Szene löschen",
+  "es": "Eliminar una escena",
+  "fr": "Supprimer une scène",
+  "it": "Elimina una scena",
+  "ja": "シーンを削除",
+  "ko": "장면 삭제",
+  "pt-BR": "Excluir uma cena",
+  "zh-Hans": "删除场景"
+ },
+ "Delete title": {
+  "de": "Titel löschen",
+  "es": "Eliminar título",
+  "fr": "Supprimer le titre",
+  "it": "Elimina titolo",
+  "ja": "タイトルを削除",
+  "ko": "타이틀 삭제",
+  "pt-BR": "Excluir título",
+  "zh-Hans": "删除标题"
+ },
+ "Delete this title?": {
+  "de": "Diesen Titel löschen?",
+  "es": "¿Eliminar este título?",
+  "fr": "Supprimer ce titre ?",
+  "it": "Eliminare questo titolo?",
+  "ja": "このタイトルを削除しますか？",
+  "ko": "이 타이틀을 삭제할까요?",
+  "pt-BR": "Excluir este título?",
+  "zh-Hans": "要删除此标题吗？"
+ }
+}
