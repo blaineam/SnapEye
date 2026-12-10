@@ -132,11 +132,11 @@ extension StudioView {
                         Spacer()
                         Button("Open") { Task { await model.press("project_open", arg: ["id": sp.id]); if model.message == nil { projectChanged?() } } }
                             .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-project-open-" + sp.id)
-                        Menu {
-                            Button("Rename") { renamingProject = sp; renameText = sp.name }
-                            Button("Delete", role: .destructive) { deletingProject = sp }
-                        } label: { Image(systemName: "ellipsis.circle").font(.title3) }
-                            .accessibilityLabel("More").accessibilityIdentifier("studio-project-more-" + sp.id)
+// Two buttons, not a pop-up menu (a menu's items cannot be reached by tests or by some assistive tools).
+                        Button { renamingProject = sp; renameText = sp.name } label: { Image(systemName: "pencil").font(.title3) }
+                            .buttonStyle(.plain).accessibilityLabel("Rename").accessibilityIdentifier("studio-project-rename-" + sp.id)
+                        Button { deletingProject = sp } label: { Image(systemName: "trash").font(.title3) }
+                            .buttonStyle(.plain).foregroundStyle(SE.rec).accessibilityLabel("Delete").accessibilityIdentifier("studio-project-delete-" + sp.id)
                     }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("studio-project-" + sp.id)
                 }

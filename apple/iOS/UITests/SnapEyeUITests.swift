@@ -32,9 +32,9 @@ final class SnapEyeUITests: XCTestCase {
         // The system's priority-inversion notes are not failures, and reading the whole tree while the app is busy can itself fail
         // (an element goes away between listing and reading); leave them as they are.
         if issue.compactDescription.contains("Thread running at") { super.record(issue); return }
-        let ids = Set(app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map { $0.identifier }.filter { !$0.isEmpty }).sorted()
-        print("UITREE-ON-FAILURE: \(issue.compactDescription)\nids found (\(ids.count)): \(ids.joined(separator: ", "))\n\(app.debugDescription)")
-        let note = XCTAttachment(string: app.debugDescription); note.name = "element tree"; note.lifetime = .keepAlways
+        let tree = app.debugDescription
+        print("UITREE-ON-FAILURE: \(issue.compactDescription)\n\(tree)")
+        let note = XCTAttachment(string: tree); note.name = "element tree"; note.lifetime = .keepAlways
         add(note)
         super.record(issue)
     }
@@ -559,8 +559,7 @@ final class SnapEyeUITests: XCTestCase {
         let row = app.buttons["studio-project-open-friday-show"]
         XCTAssertTrue(row.waitForExistence(timeout: 15), "the saved project is listed")
         XCTAssertTrue(app.staticTexts["studio-project-current"].waitForExistence(timeout: 5))
-        app.buttons["studio-project-more-friday-show"].tap()
-        app.buttons["Rename"].tap()
+        app.buttons["studio-project-rename-friday-show"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText(" two")
@@ -568,9 +567,10 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 10), "the new name shows")
         row.tap()
         XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 20), "opening keeps the project")
-        app.buttons["studio-project-more-friday-show"].tap()
-        app.buttons["Delete"].tap()
-        app.buttons["Delete"].firstMatch.tap()
+        app.buttons["studio-project-delete-friday-show"].tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'Delete' AND NOT identifier BEGINSWITH 'studio-project-'")).firstMatch
+        XCTAssertTrue(sure.waitForExistence(timeout: 10), "it asks first")
+        sure.tap()
         XCTAssertTrue(app.staticTexts["Nothing saved yet."].waitForExistence(timeout: 10), "the deleted project is gone")
     }
 
