@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- iPhone and iPad Studio: title Parts, Mirror, and project Rename/Delete are plain buttons (system pop-up menus could not be reached by UI tests or assistive tools); every UI test now has a 15-minute cap so a stuck test can never hang CI.
+
 - Mac and iPad Studio: each side panel opens at its own top; switching from a scrolled panel no longer leaves the next one scrolled out of sight.
 
 - Mac and iPad Studio: a side panel (Scenes, Titles, Audio and the others) is now as tall as the window and scrolls from its top. Before, a tall panel could be centred and cut off at both ends, so its first buttons (Clear samples, Layouts) were out of reach in a small window.
