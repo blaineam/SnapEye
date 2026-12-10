@@ -618,7 +618,7 @@ final class SnapEyeUITests: XCTestCase {
         }
         right.tap()
         XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
-        app.switches["studio-picture-mirror"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        app.buttons["studio-picture-mirror"].tap()
         XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
         let reset = app.buttons["studio-picture-reset"]
         reset.tap()
@@ -657,10 +657,8 @@ final class SnapEyeUITests: XCTestCase {
         let parts = app.buttons["studio-title-tab-parts"]
         XCTAssertTrue(parts.waitForExistence(timeout: 30), "the designer opens")
         parts.tap()
-        app.buttons["studio-title-layer-add"].tap()
         let circle = app.buttons["studio-title-layer-kind-circle"]
         XCTAssertTrue(circle.waitForExistence(timeout: 30), "the engine offers a circle")
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: circle)], timeout: 60), .completed, "the open menu's circle can be tapped")
         circle.tap()
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-shape"].waitForExistence(timeout: 90), "the new part is selected and shows its shape")
     }

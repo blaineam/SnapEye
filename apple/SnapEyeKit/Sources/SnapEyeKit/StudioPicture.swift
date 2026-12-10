@@ -38,7 +38,10 @@ struct PictureCard: View {
                     Button { send(o.id, ["turn_by": 90]) } label: { Label("Rotate right", systemImage: "rotate.right") }
                         .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-picture-right")
                 }
-                Toggle("Mirror", isOn: Binding(get: { o.mirror }, set: { _ in send(o.id, ["mirror": "toggle"]) })).accessibilityIdentifier("studio-picture-mirror")
+                Button { send(o.id, ["mirror": "toggle"]) } label: {
+                    HStack(spacing: 6) { Image(systemName: o.mirror ? "checkmark.square.fill" : "square"); Text("Mirror"); Spacer() }.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(o.mirror ? .isSelected : []).accessibilityIdentifier("studio-picture-mirror")
                 HStack {
                     Text("Angle").font(.subheadline)
                     Slider(value: Binding(get: { editingAngle ? angle : ((o.turn + 540).truncatingRemainder(dividingBy: 360)) - 180 }, set: { angle = $0 }), in: -180...180, step: 1) { on in

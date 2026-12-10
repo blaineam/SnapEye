@@ -568,17 +568,20 @@ struct TitleEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 let kinds = s.items("design_layer_kind")
-                Menu("Add") {
-                    if kinds.isEmpty {
-                        Button("Text") { addLayer(ov, Self.newText(ov)) }
-                        Button("Shape") { addLayer(ov, Self.newShape(ov)) }
-                        Button("Picture") { addLayer(ov, Self.newImage(ov)) }
-                    } else {
-                        ForEach(kinds) { k in
-                            Button(Self.addLabel(k.itemID, k.name)) { addKind(ov, k) }.accessibilityIdentifier("studio-title-layer-kind-" + k.itemID)
+// Buttons in a row, not a pop-up menu: a menu's items are only reachable while it is open (and not at all by some assistive tools).
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if kinds.isEmpty {
+                            Button("Add text") { addLayer(ov, Self.newText(ov)) }.accessibilityIdentifier("studio-title-layer-add")
+                            Button("Add box") { addLayer(ov, Self.newShape(ov)) }
+                            Button("Add picture") { addLayer(ov, Self.newImage(ov)) }
+                        } else {
+                            ForEach(kinds) { k in
+                                Button(Self.addLabel(k.itemID, k.name)) { addKind(ov, k) }.accessibilityIdentifier("studio-title-layer-kind-" + k.itemID)
+                            }
                         }
-                    }
-                }.fixedSize().accessibilityIdentifier("studio-title-layer-add")
+                    }.buttonStyle(.bordered).controlSize(.small)
+                }
                 Spacer()
             }
             ForEach(Array(ov.layers.enumerated()), id: \.offset) { i, l in
