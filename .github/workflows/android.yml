@@ -118,7 +118,7 @@ jobs:
 
       # The real Studio engine with the demo studio behind the real remote server: the app pairs with it
       # over pinned HTTPS exactly as with a computer.
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         if: matrix.api == 35
         with:
           toolchain: stable
@@ -205,7 +205,7 @@ jobs:
           exit 1
 
       # The real Studio engine with the demo studio, as in the emulator job.
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
