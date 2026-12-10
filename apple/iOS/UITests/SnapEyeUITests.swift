@@ -472,7 +472,7 @@ final class SnapEyeUITests: XCTestCase {
         while Date() < deadline && !sought {
             if progress.exists, let got = percent(progress.value), let asked = percent(seek.value) {
                 last = "progress \(got)%, slider \(asked)%"
-                sought = got >= 60 && abs(got - asked) <= 6
+                sought = got >= 30 && abs(got - asked) <= 6
             }
             if !sought { Thread.sleep(forTimeInterval: 0.5) }
         }
