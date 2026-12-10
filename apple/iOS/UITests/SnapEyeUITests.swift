@@ -19,6 +19,7 @@ final class SnapEyeUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        executionTimeAllowance = 900   // a hung query ends this test after 15 minutes, never after an hour and a half (needs -test-timeouts-enabled YES)
         app = XCUIApplication()
         app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"   // cheap software-GPU ticks (engine override)
         app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"   // program file only: simulators encode in software, six encoders starve a 3-cpu runner
@@ -658,7 +659,8 @@ final class SnapEyeUITests: XCTestCase {
         parts.tap()
         app.buttons["studio-title-layer-add"].tap()
         let circle = app.buttons["studio-title-layer-kind-circle"]
-        XCTAssertTrue(circle.waitForExistence(timeout: 10), "the engine offers a circle")
+        XCTAssertTrue(circle.waitForExistence(timeout: 30), "the engine offers a circle")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: circle)], timeout: 60), .completed, "the open menu's circle can be tapped")
         circle.tap()
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-shape"].waitForExistence(timeout: 90), "the new part is selected and shows its shape")
     }
