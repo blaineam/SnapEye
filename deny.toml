@@ -4,6 +4,10 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    # Unmaintained notice only (no vulnerability). Pulled in by fontdue (slide text rendering); revisit when fontdue moves off ttf-parser.
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained, no known vulnerability; transitive via fontdue" },
+]
 
 [licenses]
 version = 2
