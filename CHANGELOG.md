@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
 - iPhone and iPad Studio: title Parts, Mirror, and project Rename/Delete are plain buttons (system pop-up menus could not be reached by UI tests or assistive tools); every UI test now has a 15-minute cap so a stuck test can never hang CI.
 
 - Mac and iPad Studio: each side panel opens at its own top; switching from a scrolled panel no longer leaves the next one scrolled out of sight.
@@ -102,6 +104,102 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - iPhone, iPad and Mac apps: the whole interface and the permission prompts are localised in the nine languages (en, de, es, fr, it, ja, ko, pt-BR, zh-Hans). One shared catalog (`apple/Localization/Localizable.xcstrings`) plus `InfoPlist.xcstrings` per app; text built at run time goes through `tr()`/`trf()`. `LocalizationTests` fails when any key lacks a language, and `apple/scripts/l10n.py report` lists untranslated and stale keys. Every new string needs its nine translations (fragments in `apple/Localization/fragments/`, then `l10n.py merge`).
 - Studio layouts: pressing a layout on a scene with no slots filled no longer fails with "has no slots filled in". The press can carry `slots` (the sources for its positions, applied together with the layout); without them the scene's own sources and then the project's others fill the positions in a stated order. A refusal now carries a stable `code` for the UIs to translate.
 - Studio recording: a file writer that fails ends the recording at once (the files that can be finished are finished, the reason is in the manifest and the note) instead of leaving the page on "recording".
+
+### Commits in this release
+### Changed
+- deny: acknowledge ttf-parser unmaintained notice (RUSTSEC-2026-0192), transitive via fontdue
+- iPad UI: seek check compares progress to the slider, not a fixed 60%
+- CI: pin codeql-action to the v4 commit, not the tag object
+- CI: re-pin rust-toolchain and codeql-action so version comments match (clears zizmor ref-version-mismatch)
+- Changelog: Studio buttons and per-test cap
+- Studio projects: Rename and Delete are buttons; UI failure dump is one tree read (no per-element queries that hang)
+- Studio: layer kinds and Mirror are plain buttons (reachable by tests and assistive tools)
+- CI iPhone UI: preset chips not lazy, circle wait, 15-minute cap per test
+- Mac UI test: the panel-in-window test launches with --studio and measures the Studio window; the layout report names the window
+- Mac UI test: report the frames on success too (stderr)
+- Mac UI test: say where the window, rail, sample card and layouts are when a layout choice is missing
+- Mac UI test: self.add for the screenshot (a local named add shadows it)
+- Mac UI test: log whether the layouts are reachable without scrolling, with a screenshot
+- Mac UI test: scroll the layouts into view on a small window
+- Soren: mac-app suite runs the native Mac unit and UI tests in the Tart guest (scripts/fast/mac-ci.sh), not on the host
+- Mac Studio window takes the shared panels: Slides in the rail, first-run welcome (load samples), saved projects reopening; launch follows the saved choice
+- Mac Studio starts fresh at launch like the iPhone app: tests use a key folder of their own, every launch writes the default launch=blank
+- Studio: each side panel has its own scroll view, so it opens at its top
+- Studio clips: a seek cuts short a decoder that is stuck in a read when no second decoder can take over (sound and picture), with tests; the Linux silent-jump failure
+- studio-video clip tests: say why a clip could not be written and rewrite it when the writer reports losing the last pictures; the sound test says where the decoder stands when a jump gets no sound
+- Studio: side panels fill the window height and scroll from the top; Mac UI test
+- slim_state test: a clean-up item's detected source is live, so it is not compared between two reads
+- Studio tests: two flaky checks fixed (meter width measured before layout; Hold click on a redrawing button)
+- ios-ci guest lane: IOS_CI_DEVICE picks the simulator (iPad runs)
+- Soren: web-studio and web-i18n suites, both required for release
+- Studio: design pictures render one at a time; lazy preset cards; steadier UI tests on iPad
+- Studio (iPhone, iPad): Slides panel in the Studio rail (on screen, next, Back, Next, Black, Stop); UI test
+- Studio (iPhone, iPad, Mac): title preset previews, parts from the engine's list, shape picker; UI test
+- Studio (iPhone, iPad, Mac): Overlays card (ticker, countdown with clock controls, banner, look, placement, delete); UI test
+- Studio (iPhone, iPad, Mac): Picture card to turn, mirror and crop a source; UI test
+- Studio (iPhone, iPad, Mac): first-run welcome and help, saved projects, delete scenes and titles; iOS honours the engine's launch choice
+- Mac cameras: the live list is sorted by name; tests for hot-plug and for the mixer meter following the real input level
+- Mac: the phone camera section says "Connect a phone camera" (nine languages)
+- security: changelog entry for the 2026-12-09 audit [ci skip]
+- security: correct audited commit sha in SECURITY-AUDIT.md
+- security: add SECURITY-AUDIT.md (2026-12-09 audit)
+- security: bump serde_json to 1.0.157 (RUSTSEC-2026-0650/0649/0659) and serde 1.0.230 (yanked); percent_decode no longer panics on multibyte input [ci skip]
+- Android: a first-run welcome that explains the app, kept in About
+- Android: delete a recording from the Capture list
+- Android: a real microphone choice and a real level meter (camera and recordings)
+- Android phone camera: stood upright from the real sensor, not the screen
+- Overlays panel: entrance and exit movement, time on air, opacity (the rest of overlay_edit)
+- Studio titles: pick a preset to see a larger live preview, then Add this title
+- Studio Picture: drag the crop edges (pointer and arrow keys), with a drag test
+- design: behaviour and copy spec of the Studio panels for the native apps
+- Studio: the panel sits beside the picture from 761px up (the Take bar was hidden under it at 900px); test that top bar, picture, rail, panel and controls never overlap at four sizes
+- Studio: rename saved projects; Saved panel to save, use and delete rundowns, shows and looks
+- iOS tests: fill the test picture through typed Data subscripts (the byte subscript was ambiguous on CI's Xcode)
+- Studio: Slides in the rail (what is on screen and next, Back/Next, clear) without leaving the broadcast
+- Translations for the displays and program monitor strings (nine languages)
+- iOS: launch fresh despite the engine's saved last session; sample loader copes with a restored session; test
+- Studio i18n test: add title parts by the engine's layer kinds; drop the retired Add shape string
+- Studio overlays: text colour, box colour and text size (overlay_edit text_color, bg_color, text_scale), drawn by the renderer
+- iOS Studio: monitor bus on private audio routes with output_devices reported to the engine; the mixer captures the input a channel is bound to; tests
+- iOS cameras: the engine stands the picture upright (rotated frame API, as on the Mac) with a test that sends a half-turned frame and reads the program; drops .deskViewCamera, which does not exist on iOS and broke the iOS build on main
+- Changelog: Mac cameras, sound, displays, program monitor
+- Capture tab hidden when the iPhone app runs on a Mac; AirPlay answer for several outputs; camera hub design and size estimate (not built)
+- Mac displays and program monitor: any number of displays can show the audience picture at once; Studio's Mac outputs card lists displays and has a Program monitor window that can go full screen on a chosen display
+- Mixer: headphone output picker from the engine's monitor_output list
+- Mixer sound on the Mac: every device a channel is bound to is captured (not only the sheet's), the monitor plays on the output the person picks (output devices reported to the engine, falls back to the default)
+- Sideways cameras on the Mac: phone frames are stood upright from WebRTC's rotation; Mac cameras hand their orientation to the engine (rotated frame API) instead of turning pixels
+- Overlays panel: text colour, background colour and text size, Original look
+- Title designer: parts from the engine's layer kinds (box, circle, line, ...), shape choice, new part selected
+- Overlays panel: countdown Start/Pause/Reset/Restart, words at zero, wait-for-start, ticker direction
+- Picture panel: wire-format test against source_orient items
+- source_orient host test: wait for the engine to take the feed, skip where there is none
+- source_orient through the real host: a feed, the press and the turned, cropped program picture; Picture items only for sources with a picture
+- Studio: turn, mirror and crop any source before layout, at any angle (source_orient), with GPU render tests
+- Fix the older overlay render test for the new countdown and ticker fields
+- Studio overlays: countdown start, pause, reset and restart, words at zero, wait-for-Start; ticker direction; the countdown clock survives a re-render
+- Studio: the engine stands up a camera picture that arrives on its side (source_frame_bgra_rotated takes the sender's rotation), tested with a sideways frame
+- Studio titles: circle, oval and line shapes, six more animations, eight more designed presets, and a list of the layer kinds to add
+- studio-host listening test: count blocks of audio, not seconds (a slow runner renders a picture for over a second and the mixer waits with it)
+- Studio tests: the focus test's caret check uses an overlay text field (Quick titles are gone)
+- Studio: delete scenes (strip right-click and Scenes panel, on-air scene replaced first), Picture strings
+- Studio Picture panel: rotate, free angle, mirror, crop with live preview, reset
+- Mixer panel: input name, sample channels take a real input, Listen and Listen to program
+- Studio projects: clippy fix
+- Format projects module
+- Studio projects: save, open, launch choice, first-run sample or blank
+- Studio titles and overlays, owner feedback D9 D10 D12 D13: the sample titles are real designs (edit, move, delete), the old Quick titles panel is gone (Titles = presets with previews + my titles), a new Overlays panel gives every banner, news ticker and countdown its settings, on/off and Delete; engine test shows a deleted title leaves the list and the stage
+- Cameras on the Mac: every video input by name (built-in, USB, capture cards, virtual, Continuity), Studio switch no longer overlaps the tab bar, Mac wording for the Camera tab
+- App Review notes and a reply explain why the Mac app listens (com.apple.security.network.server) [ci skip]
+- Studio listening: solo is a listen on the monitor bus and never changes the program; monitor_program; apps report their output devices for the monitor
+- iOS Studio cameras: upright picture however the phone is held (rotation coordinator), plugged-in USB cameras and capture cards listed
+- Studio mixer: a real input takes over a sample channel; rows say input_name and source
+- Studio explains itself in place: how on air, next, Take, Cut, cues, Record and Go live work (red and green are what is drawn), in the help and the Rundown; nine languages
+- iOS UI tests: a lost tab tap is repeated until the tab reports it is selected (an iPad run stayed on Camera)
+- store-finish: print the head of the Play plan with awk (head closed the pipe under pipefail)
+- App Review notes, reply and recording list answer the seven Guideline 2.1 questions one by one [ci skip]
+- site: download links for v1.0.0 [ci skip]
+- studio-io broadcast test: wait for the sound to reach the server as well as the picture (a Linux run read the sound's format before its first packet arrived)
+- studio-host tests: wait for the first picture and for the widened choice as events, not for 5 s or a single read (a starved Windows runner took 5.4 s to render its first frame)
 
 ## [1.0.0] - 2026-12-06
 
