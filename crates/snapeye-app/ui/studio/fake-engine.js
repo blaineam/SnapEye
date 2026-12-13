@@ -297,7 +297,7 @@ export function createFakeEngine(opts = {}) {
       if (s.recording.phase === "preparing" && now >= recStartAt) startRecording();
       if (s.phone && s.phone.pictureAgeMs != null) s.phone.pictureAgeMs += ms;
       if (s.follow) { const F = s.follow; if (F.undoUntilMs && now >= F.undoUntilMs) F.undoUntilMs = 0; if (F.state === "paused" && now >= F.resumeAtMs) F.state = "armed"; }
-      { const A = s.presentation.autopilot, P = s.presentation; A.holdMs = Math.max(0, A.holdMs - ms);
+      { const A = s.presentation.autopilot, P = s.presentation; if (A.holdMs > 0) A.holdMs = Math.max(0, A.holdMs - ms);   // -1 is "held until continued": time does not release it
         if (A.undo && now >= A.undo.until) A.undo = null;
         A.status = !A.armed ? "disarmed" : A.holdMs > 0 ? "paused" : P.live.item ? "listening" : "waiting";
         while (A.armed && A.nextIdx < AUTO_SCRIPT.length && A.armedAt + AUTO_SCRIPT[A.nextIdx][0] <= now) {
