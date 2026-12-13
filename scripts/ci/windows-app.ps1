@@ -565,6 +565,7 @@ if ($up) {
     Check ((Req POST '/api/press' $auth '{"id":"replay"}').StatusCode -eq 200) 'pressing the replay button is accepted' 'the replay press failed'
     $rp = Wait-NewMp4 $known
     Check ($null -ne $rp) 'and the replay is saved' 'no replay file was saved from the phone'
+    if (-not $rp) { Write-Host '--- app.log (no replay from the phone)'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host }
     if ($rp) {
         Copy-Item $rp.FullName "$OutDir/app-replay-phone.mp4"
         $pr = (& $probe $rp.FullName '--fps' '60' '--min-length' '6' '--max-length' '8.5' 2>&1 | Out-String).Trim()
@@ -576,6 +577,7 @@ if ($up) {
     & $synth key ctrl+shift+7
     $rp2 = Wait-NewMp4 $known
     Check ($null -ne $rp2) 'Ctrl+Shift+7 saves the replay' 'the replay shortcut saved nothing'
+    if (-not $rp2) { Write-Host '--- app.log (the replay shortcut saved nothing)'; Get-Content (Join-Path $data 'app.log') -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host }
     if ($rp2) {
         Copy-Item $rp2.FullName "$OutDir/app-replay-hotkey.mp4"
         $pr = (& $probe $rp2.FullName '--fps' '60' '--min-length' '6' '--max-length' '8.5' 2>&1 | Out-String).Trim()
