@@ -6080,7 +6080,7 @@ mod tests {
             ("stream_ndi", json!({"on": true})),
             ("vcam_on", json!(true)),
             ("vmic_on", json!(true)),
-            ("pres_output", json!({"output": {"id": "x", "on": true}})),
+            ("pres_output", json!({"id": "x", "on": true})),
         ] {
             let r = press(&s, id, arg);
             assert!(paid(&r) && r["feature"] == "live", "{id}: {r}");

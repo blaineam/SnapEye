@@ -146,7 +146,7 @@ pub fn gate(id: &str, arg: &Value, recording_started: bool) -> Option<Feature> {
         "vcam_on" | "vmic_on" => (arg.as_bool() != Some(false)).then_some(Feature::Live),
         // Slides to a display, a cast device or a browser go to an audience, so they are an
         // output; the slide rail and the preview inside the app are not.
-        "pres_output" => (arg["output"]["on"].as_bool() == Some(true)).then_some(Feature::Live),
+        "pres_output" => (arg["on"].as_bool() == Some(true)).then_some(Feature::Live),
         _ => None,
     }
 }
@@ -316,7 +316,7 @@ mod tests {
             "a bare toggle may start"
         );
         assert_eq!(gate("vmic_on", &json!(true), false), Some(Feature::Live));
-        let on = json!({"output": {"id": "screen-2", "on": true}});
+        let on = json!({"id": "screen-2", "on": true});
         assert_eq!(gate("pres_output", &on, false), Some(Feature::Live));
         // Everything else is the free preview: cameras, scenes, titles, overlays, slides in the app.
         for id in [
@@ -363,10 +363,10 @@ mod tests {
         assert_eq!(gate("stream_ndi", &json!({"on": false}), false), None);
         assert_eq!(gate("vcam_on", &json!(false), false), None);
         assert_eq!(gate("vmic_on", &json!(false), false), None);
-        let off = json!({"output": {"id": "screen-2", "on": false}});
+        let off = json!({"id": "screen-2", "on": false});
         assert_eq!(gate("pres_output", &off, false), None);
         // Changing what a running slide output shows, without turning it on, is not a start.
-        let role = json!({"output": {"id": "screen-2", "content": "stage"}});
+        let role = json!({"id": "screen-2", "content": "stage"});
         assert_eq!(gate("pres_output", &role, false), None);
     }
 

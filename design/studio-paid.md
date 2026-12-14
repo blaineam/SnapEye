@@ -37,7 +37,7 @@ displays free, remove the `pres_output` line in `gate`; it is one line.)
 | `stream_ndi` | `arg.on` is not `false` | `live` |
 | `vcam_on` | `arg` is not `false` (a bare toggle counts as a start) | `live` |
 | `vmic_on` | `arg` is not `false` | `live` |
-| `pres_output` | `arg.output.on == true` | `live` |
+| `pres_output` | `arg.on == true` (the flat shape `{id, on}` the page sends) | `live` |
 
 Everything else is free, including setting up a destination (`stream_dest_save`, `stream_key`,
 `stream_select`, `stream_backup`), `stream_stop`, and turning any output off. Clients that turn the
@@ -213,7 +213,7 @@ Decision: **A**, with the gate as built. B and C stay recorded here only as what
 
 ## 5. Decisions (2026-12-13; no open questions)
 
-1. **Slides to another screen, cast or browser stay gated** (`pres_output` with `output.on == true`):
+1. **Slides to another screen, cast or browser stay gated** (`pres_output` with `{id, on: true}`):
    they put the program in front of an audience. The slide rail and in-app preview stay free.
 2. **Licence: option A**, keep AGPL-3.0-or-later, `LICENSE` unchanged (section 4).
 3. **Lifetime price** is not set. The apps show the store's own price string and never type a
