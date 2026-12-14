@@ -133,6 +133,41 @@ pub unsafe extern "C" fn snapeye_studio_dispatch(
     CString::new(reply.to_string()).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
+/// Tell the engine what the platform proved about the Studio subscription (see
+/// `design/studio-paid.md`). `grant` is JSON text: `{"plan":"active"|"trial"|"free","expires_at":
+/// <unix seconds or null>,"source":"storekit"|"licensing"}`, or `null` for none. Returns 1 when the
+/// grant was read, 0 for NULL or text that is not a grant. Only the app embedding the engine can
+/// call this; a request through `snapeye_studio_dispatch` cannot grant anything. The gate is off
+/// until this has been called once (with `null` for no subscription), then on.
+///
+/// # Safety
+/// `h` must come from `snapeye_studio_new` and not be freed; `grant` must be NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_set_entitlement(
+    h: *mut StudioHost,
+    grant: *const c_char,
+) -> i32 {
+    if h.is_null() || grant.is_null() {
+        return 0;
+    }
+    // SAFETY: caller contract above.
+    let (host, text) = unsafe { (&*h, CStr::from_ptr(grant)) };
+    let Ok(v) = text
+        .to_str()
+        .map_err(|_| ())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t).map_err(|_| ()))
+    else {
+        return 0;
+    };
+    match studio_host::entitlement::Grant::from_json(&v) {
+        Ok(g) => {
+            host.0.set_entitlement(g);
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
 /// Free a reply from `snapeye_studio_dispatch`.
 ///
 /// # Safety
