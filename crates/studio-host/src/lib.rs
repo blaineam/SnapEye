@@ -6056,6 +6056,48 @@ mod tests {
         assert_eq!(r["ok"], true);
     }
     #[test]
+    fn a_state_answer_returns_with_and_without_a_grant_and_reports_the_plan() {
+        let _h = heavy();
+        // Run off-thread with a deadline: a lock taken twice would hang, not fail.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let s = StudioState::new(HostConfig::default());
+            let item = |s: &StudioState| {
+                let r = handle(s, &json!({"op": "state"}));
+                r["state"]["items"]
+                    .as_array()
+                    .and_then(|a| a.iter().find(|i| i["kind"] == "entitlement"))
+                    .cloned()
+                    .unwrap_or(Value::Null)
+            };
+            let before = item(&s);
+            s.set_entitlement(None);
+            let free = item(&s);
+            s.set_entitlement(Some(entitlement::Grant {
+                trial: false,
+                expires_at: None,
+                source: "test".into(),
+            }));
+            let paid = item(&s);
+            tx.send((before, free, paid)).ok();
+        });
+        let (before, free, paid) = rx
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("a state answer must return");
+        assert_eq!(before["enforced"], false);
+        assert_eq!(before["locked"], json!([]));
+        assert_eq!(
+            (free["plan"].clone(), free["enforced"].clone()),
+            (json!("free"), json!(true))
+        );
+        assert_eq!(free["locked"], json!(["recording", "live"]));
+        assert_eq!(
+            (paid["plan"].clone(), paid["paid"].clone()),
+            (json!("active"), json!(true))
+        );
+        assert_eq!(paid["locked"], json!([]));
+    }
+    #[test]
     fn recording_and_going_live_are_refused_without_the_plan_and_the_wire_cannot_grant_it() {
         let _h = heavy();
         let s = StudioState::new(HostConfig::default());
