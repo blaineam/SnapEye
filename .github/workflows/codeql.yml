@@ -2,7 +2,7 @@ name: CodeQL
 on:
   push:
     branches: [main]
-    paths: ["crates/**", "Cargo.*", ".github/workflows/codeql.yml"]
+    paths: ["crates/**", "web-tests/**", "Cargo.*", ".github/workflows/codeql.yml"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, actions] # actions = the workflows themselves
+        language: [rust, javascript-typescript, actions] # actions = the workflows themselves; javascript-typescript = the Studio UI and web tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
