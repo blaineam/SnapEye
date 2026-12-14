@@ -165,17 +165,23 @@ pub fn refusal(feature: Feature, plan: Plan) -> Value {
 
 /// The state item every interface reads to show what is locked.
 pub fn item(plan: Plan, grant: Option<&Grant>) -> Value {
-    json!({
+    // Small on purpose: this rides in every state answer, which has a byte budget
+    // (tests/slim_state.rs). The sentence is `REASON`, which interfaces translate by code;
+    // `source` and `expires_at` appear only when there is a grant to describe.
+    let mut v = json!({
         "kind": "entitlement",
         "id": "entitlement",
         "plan": plan.name(),
         "paid": plan.paid(),
-        "source": grant.map(|g| g.source.as_str()),
-        "expires_at": grant.and_then(|g| g.expires_at),
-        "grace_days": GRACE_DAYS,
         "locked": if plan.paid() { json!([]) } else { json!(["recording", "live"]) },
-        "reason": REASON,
-    })
+    });
+    if let Some(g) = grant {
+        v["source"] = json!(g.source);
+        if let Some(e) = g.expires_at {
+            v["expires_at"] = json!(e);
+        }
+    }
+    v
 }
 
 /// The grant the host gave, shared by the engine and the gate.
@@ -437,6 +443,9 @@ mod tests {
             item(Plan::Free, None)["locked"],
             json!(["recording", "live"])
         );
-        assert_eq!(item(Plan::Free, None)["reason"], REASON);
+        assert!(
+            item(Plan::Free, None).get("reason").is_none(),
+            "the sentence is not in every poll"
+        );
     }
 }

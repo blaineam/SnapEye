@@ -63,11 +63,12 @@ translate it by `code` and choose the button by `plan`: `free` is "Try free for 
 
 ```json
 {"kind": "entitlement", "id": "entitlement", "plan": "free", "paid": false,
- "source": null, "expires_at": null, "grace_days": 7,
- "locked": ["recording", "live"], "enforced": true,
- "reason": "Recording and going live need SnapEye Studio. You can try everything else."}
+ "locked": ["recording", "live"], "enforced": true}
+// with a grant it also carries "source" and, unless it is a lifetime, "expires_at" (unix seconds)
 ```
 
+The item is kept small because it rides in every state answer (the poll has a byte budget). The
+sentence is the refusal's `error` / `entitlement::REASON`, not in the item; the grace period is 7 days.
 `locked` is empty when the plan works (`trial`, `active`, `grace`).
 
 ### The UI states (every platform, the same)
