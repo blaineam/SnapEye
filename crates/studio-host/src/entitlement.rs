@@ -212,8 +212,11 @@ impl Entitlements {
         plan_at(g.as_deref().and_then(Option::as_ref), now)
     }
     pub fn item(&self) -> Value {
+        // One lock for both reads: `plan()` takes the same lock, and a std mutex taken twice by one
+        // thread never returns (every state answer hung, so the engine looked dead).
         let g = self.grant.lock().ok();
-        let mut v = item(self.plan(), g.as_deref().and_then(Option::as_ref));
+        let grant = g.as_deref().and_then(Option::as_ref);
+        let mut v = item(plan_at(grant, unix_now()), grant);
         v["enforced"] = json!(self.enforced());
         // A host that has not spoken is not gated, so nothing is drawn locked.
         if !self.enforced() {
@@ -252,6 +255,29 @@ fn unix_now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_state_item_can_be_read_with_and_without_a_grant() {
+        // Reading the item twice took the grant lock twice on one thread and hung for good.
+        let e = Entitlements::default();
+        assert_eq!(e.item()["plan"], "free");
+        assert_eq!(
+            e.item()["locked"],
+            json!([]),
+            "not enforced until the host speaks"
+        );
+        e.set(None);
+        assert_eq!(e.item()["locked"], json!(["recording", "live"]));
+        e.set(Some(Grant {
+            trial: false,
+            expires_at: None,
+            source: "t".into(),
+        }));
+        assert_eq!(
+            (e.item()["plan"].clone(), e.item()["paid"].clone()),
+            (json!("active"), json!(true))
+        );
+    }
 
     fn g(trial: bool, end: Option<i64>) -> Grant {
         Grant {
