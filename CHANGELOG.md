@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio (engine): starting a recording and going live (streaming, SRT, NDI, the virtual camera and microphone, slides sent to another screen) are decided in one place, `crates/studio-host/src/entitlement.rs`; everything else in Studio stays playable. The app tells the engine what the platform proved (`set_entitlement`, C `snapeye_studio_set_entitlement`, one generic grant that standalone, lifetime, Miller Suite and Ultimate all produce); without it those presses answer `code: paid_feature` with one sentence for every platform, stopping is never refused, nothing already made is touched, and no request on the wire can grant a plan. The state carries an `entitlement` item for drawing locks. The design, product ids, gated press list and per-platform proof are in `design/studio-paid.md`; the gate stays off until an app calls `set_entitlement` (even with none), so builds behave as before until each platform is wired.
+
 - iPhone and iPad Studio: title Parts, Mirror, and project Rename/Delete are plain buttons (system pop-up menus could not be reached by UI tests or assistive tools); every UI test now has a 15-minute cap so a stuck test can never hang CI.
 
 - Mac and iPad Studio: each side panel opens at its own top; switching from a scrolled panel no longer leaves the next one scrolled out of sight.

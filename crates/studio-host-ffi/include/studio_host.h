@@ -16,6 +16,11 @@ SnapEyeStudio *snapeye_studio_new_monitored(const char *recordings_dir, const ch
                                             SnapEyeMonitorFn monitor, void *user);
 // One request against the engine. Returns NULL for NULL/invalid input; free the reply with snapeye_studio_string_free.
 char *snapeye_studio_dispatch(SnapEyeStudio *h, const char *request);
+// What the platform proved about the Studio subscription (design/studio-paid.md): JSON
+// {"plan":"active"|"trial"|"free","expires_at":<unix seconds|null>,"source":"storekit"|"licensing"} or null.
+// Returns 1 when read, 0 for NULL or text that is not a grant. dispatch can never grant a plan. Recording and
+// going live are gated only after this has been called once (pass "null" for no subscription).
+int32_t snapeye_studio_set_entitlement(SnapEyeStudio *h, const char *grant);
 void snapeye_studio_string_free(char *s);
 // Copy the newest program picture (RGBA, top row first) into out. Returns 1 and sets *width/*height when copied,
 // 0 when there is none yet or out_len is too small, -1 for bad arguments. preview != 0 asks for the preview picture

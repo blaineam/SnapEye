@@ -17,6 +17,7 @@ mod chat;
 mod clips;
 mod cues;
 pub mod demo;
+pub mod entitlement;
 mod extras;
 mod guests;
 pub mod playback;
@@ -1293,9 +1294,18 @@ pub struct Rig {
     recordings: Arc<dyn Fn() -> Result<std::path::PathBuf, String> + Send + Sync>,
     /// The adapter in use, `None` without video; software rendering is said so.
     adapter: Option<(String, bool)>,
+    /// What the subscription allows; recording is checked again where the files are opened.
+    entitlements: Arc<entitlement::Entitlements>,
 }
 
 impl Rig {
+    /// A recording is under way or being prepared (stopping or cancelling it is always allowed).
+    fn recording_started(&self) -> bool {
+        self.video.as_ref().is_some_and(|v| {
+            v.studio.recording()
+                || v.recording_phase() != studio_video::engine::RecordingPhase::Idle
+        }) || self.pending.is_some()
+    }
     fn studio(&self) -> &Studio {
         match &self.video {
             Some(v) => &v.studio,
@@ -1330,6 +1340,14 @@ impl Rig {
             self.pending = None;
             self.note = "Recording cancelled".into();
             return Ok(());
+        }
+        // Cancelling and stopping are above; a new recording needs the plan (the press gate refuses
+        // earlier, this is the door the files are opened at).
+        if self.entitlements.enforced() && !self.entitlements.plan().paid() {
+            return Err(PressError::Coded {
+                code: "paid_feature".into(),
+                message: entitlement::REASON.into(),
+            });
         }
         let dir = (self.recordings)().map_err(refuse)?;
         std::fs::create_dir_all(&dir)
@@ -1849,6 +1867,9 @@ pub struct StudioState {
     autosaved: Mutex<Option<Instant>>,
     /// A project is being put in place: the half-built set-up is not saved as "last session".
     restoring: std::sync::atomic::AtomicBool,
+    /// What the host proved about the subscription (see `entitlement`); the engine reads it,
+    /// the wire protocol cannot write it.
+    entitlements: Arc<entitlement::Entitlements>,
 }
 
 impl StudioState {
@@ -1861,7 +1882,18 @@ impl StudioState {
             launched: std::sync::atomic::AtomicBool::new(false),
             autosaved: Mutex::new(None),
             restoring: std::sync::atomic::AtomicBool::new(false),
+            entitlements: Arc::new(entitlement::Entitlements::default()),
         }
+    }
+
+    /// Tell the engine what the platform proved about the subscription: `None` for none. Only the
+    /// embedding app calls this (StoreKit, the licensing service); a client of `handle` cannot.
+    pub fn set_entitlement(&self, grant: Option<entitlement::Grant>) {
+        self.entitlements.set(grant);
+    }
+    /// The plan now, for the host's own screens.
+    pub fn plan(&self) -> entitlement::Plan {
+        self.entitlements.plan()
     }
 
     /// The running engine's project as JSON; `None` before Studio has started.
@@ -2135,7 +2167,11 @@ fn scale_within((mw, mh): (u32, u32), w: u32, h: u32) -> (u32, u32) {
     ((width & !1).max(2), (height & !1).max(2))
 }
 
-fn start(config: &HostConfig, project: Option<Project>) -> Running {
+fn start(
+    config: &HostConfig,
+    project: Option<Project>,
+    entitlements: Arc<entitlement::Entitlements>,
+) -> Running {
     let log = config.log.clone();
     let mut project = project.unwrap_or_else(starter_project);
     apply_env_overrides(&mut project);
@@ -2208,6 +2244,7 @@ fn start(config: &HostConfig, project: Option<Project>) -> Running {
         clock: phone_start,
         recordings: config.recordings.clone(),
         adapter,
+        entitlements,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
     // A monitor bus only where something will play it: a switch that makes no sound is not offered.
@@ -3005,7 +3042,11 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
         log("studio: starting the engine");
         let t = Instant::now();
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            start(&state.config, state.next_start.lock().unwrap().take())
+            start(
+                &state.config,
+                state.next_start.lock().unwrap().take(),
+                state.entitlements.clone(),
+            )
         })) {
             Ok(r) => {
                 log(&format!("studio: engine started in {:?}", t.elapsed()));
@@ -3023,6 +3064,17 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
         }
     }
     let running = guard.as_mut().expect("the engine is running");
+    // The one place recording and going live are decided: every press, from the page, the phone
+    // remote or the host, passes here. A refusal is an answer like any other
+    // (`code: paid_feature`); stopping is never refused.
+    if request["op"] == "press" {
+        if let Some(id) = request["id"].as_str() {
+            let recording = running.rig.lock().is_ok_and(|r| r.recording_started());
+            if let Some(no) = state.entitlements.refuse(id, &request["arg"], recording) {
+                return no;
+            }
+        }
+    }
     let now = running.start.elapsed().as_micros() as u64;
     let began = Instant::now();
     let answer = dispatch(&mut running.surface, now, request);
@@ -3032,6 +3084,7 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
     let mut answer = answer;
     if let Some(items) = answer["state"]["items"].as_array_mut() {
         items.push(projects::item(state));
+        items.push(state.entitlements.item());
     }
     if waited + took > Duration::from_millis(100) {
         let ph = guard.as_ref().map_or([0; 4], |r| {
@@ -6001,5 +6054,87 @@ mod tests {
         // and it starts again from scratch when Studio is reopened
         let r = handle(&s, &json!({"op": "state"}));
         assert_eq!(r["ok"], true);
+    }
+    #[test]
+    fn recording_and_going_live_are_refused_without_the_plan_and_the_wire_cannot_grant_it() {
+        let _h = heavy();
+        let s = StudioState::new(HostConfig::default());
+        let press = |s: &StudioState, id: &str, arg: Value| {
+            handle(s, &json!({"op": "press", "id": id, "arg": arg}))
+        };
+        let paid = |r: &Value| r["code"] == "paid_feature";
+        // An engine whose app has not spoken about the subscription is not gated at all.
+        assert!(!paid(&press(&s, "stream_start", Value::Null)));
+        assert!(!paid(&press(&s, "vcam_on", json!(true))));
+        // The app speaks (no subscription): the free preview. Record and go live are refused
+        // with the one sentence and the feature named.
+        s.set_entitlement(None);
+        let r = press(&s, "record", Value::Null);
+        assert!(
+            paid(&r) && r["feature"] == "recording" && r["plan"] == "free",
+            "{r}"
+        );
+        assert_eq!(r["error"], entitlement::REASON);
+        for (id, arg) in [
+            ("stream_start", Value::Null),
+            ("stream_ndi", json!({"on": true})),
+            ("vcam_on", json!(true)),
+            ("vmic_on", json!(true)),
+            ("pres_output", json!({"output": {"id": "x", "on": true}})),
+        ] {
+            let r = press(&s, id, arg);
+            assert!(paid(&r) && r["feature"] == "live", "{id}: {r}");
+        }
+        // Everything else works: titles, overlays, scenes, more than one camera, slides.
+        let cam = |n: &str| json!({"id": n, "name": n, "kind": {"type": "phone", "peer": n}});
+        for (id, arg) in [
+            ("take", Value::Null),
+            ("overlay_add", json!({"name": "Lower third"})),
+            ("source_add", cam("cam-a")),
+            ("source_add", cam("cam-b")),
+        ] {
+            assert!(!paid(&press(&s, id, arg.clone())), "{id} is free");
+        }
+        // Turning things off is never refused.
+        assert!(!paid(&press(&s, "stream_stop", Value::Null)));
+        assert!(!paid(&press(&s, "vcam_on", json!(false))));
+        // The state says what is locked and why.
+        let st = handle(&s, &json!({"op": "state"}));
+        let item = st["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "entitlement")
+            .cloned()
+            .expect("the state carries the entitlement item");
+        assert_eq!(item["plan"], "free");
+        assert_eq!(item["locked"], json!(["recording", "live"]));
+        // Nothing on the wire grants a plan.
+        for attempt in [
+            json!({"op": "press", "id": "entitlement_set", "arg": {"plan": "active"}}),
+            json!({"op": "set_option", "id": "entitlement", "value": "active"}),
+            json!({"op": "press", "id": "plan", "arg": {"plan": "active"}}),
+        ] {
+            assert_eq!(handle(&s, &attempt)["ok"], false);
+        }
+        assert_eq!(s.plan(), entitlement::Plan::Free);
+        // The host proves a subscription: the same presses are no longer refused for the plan.
+        s.set_entitlement(Some(entitlement::Grant {
+            trial: false,
+            expires_at: None,
+            source: "test".into(),
+        }));
+        assert_eq!(s.plan(), entitlement::Plan::Active);
+        assert!(!paid(&press(&s, "stream_ndi", json!({"on": true}))));
+        // It lapses: going live stops again; what was made stays and stopping still works.
+        s.set_entitlement(Some(entitlement::Grant {
+            trial: false,
+            expires_at: Some(1),
+            source: "test".into(),
+        }));
+        assert_eq!(s.plan(), entitlement::Plan::Expired);
+        assert!(paid(&press(&s, "vcam_on", json!(true))));
+        assert!(!paid(&press(&s, "stream_stop", Value::Null)));
+        assert!(!paid(&press(&s, "overlay_add", json!({"name": "x"}))));
     }
 }
