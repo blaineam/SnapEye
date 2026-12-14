@@ -29,9 +29,11 @@ html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overf
 <script>
 // Plain ES5 so older smart-TV and streaming-stick browsers run it.
 (function () {
-  var q = Object.create(null); // no prototype: a query name like "__proto__" or "constructor" is just a key
+  // Only the two names the page uses are read; any other name in the address is ignored, so no property is ever named by the address.
+  var q = { t: "", view: "" };
   location.search.replace(/^\?/, "").split("&").forEach(function (kv) {
-    var p = kv.split("="); if (p[0]) q[p[0]] = decodeURIComponent(p[1] || "");
+    var p = kv.split("="), v = decodeURIComponent(p[1] || "");
+    if (p[0] === "t") q.t = v; else if (p[0] === "view") q.view = v;
   });
   var img = document.getElementById("shot"), chip = document.getElementById("chip");
   var dot = document.getElementById("dot"), state = document.getElementById("state");
