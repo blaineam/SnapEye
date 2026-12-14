@@ -423,3 +423,8 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 
 .dbig { width: 100%; max-width: 640px; border-radius: 8px; background: var(--surface-2, #0002); aspect-ratio: 16 / 9; object-fit: contain; display: block; margin-bottom: 8px; }
 .dpreset[aria-pressed="true"] { outline: 2px solid var(--ok, #1a9d6f); outline-offset: 2px; }
+
+/* The plan: the lock beside a gated control, the free-preview mark and the paywall */
+.lock { display: inline-flex; vertical-align: -2px; margin-left: 4px; opacity: .85; } .lockic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.freemark { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 3px 10px; } .freemark[hidden] { display: none; }
+#paywall { max-width: min(480px, 92vw); } #paywall .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }

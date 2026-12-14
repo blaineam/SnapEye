@@ -29,7 +29,7 @@ export function httpEngine(token) {
 /** What a refusal says to the person. Where it carries a code, our own translated words lead and the
  *  engine's text (which names what to install) follows. */
 export const refusal = (r) => (r.code === "media_support_missing" ? `This computer can't read this video yet: ${r.error}` : r.error || "That didn't work");
-const unwrap = (r) => { if (!r.ok) throw new Error(refusal(r)); return r.state; };
+const unwrap = (r) => { if (!r.ok) throw Object.assign(new Error(refusal(r)), { code: r.code, feature: r.feature, plan: r.plan }); return r.state; };
 /** Wraps a wire-format caller (Tauri or HTTP) in the page's engine shape via protocol.js. */
 function remoteLike(fullCall, raw) {
   const call = slimCaller(fullCall, raw);
@@ -79,7 +79,7 @@ function remoteLike(fullCall, raw) {
 
 /** The fake engine; with ?clock=manual the test advances time, otherwise it runs in real time. */
 export function fakeEngine(params) {
-  const eng = createFakeEngine({ samplech: params.has("samplech"), firstrun: params.has("firstrun"), wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs"), designer: params.has("designer") });
+  const eng = createFakeEngine({ plan: params.get("plan") || undefined, samplech: params.has("samplech"), firstrun: params.has("firstrun"), wizardDone: params.get("wizard") === "done", keys: params.has("keys"), editReal: params.has("editreal"), slowStart: params.has("slowstart"), phone: params.has("phone"), media: params.has("media"), bug: params.has("bug"), stream: params.has("stream"), noNdiPlatform: params.has("noNdiPlatform"), sessionKeys: params.has("sessionKeys"), follow: params.get("follow") || false, inputs: params.has("inputs"), designer: params.has("designer") });
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };

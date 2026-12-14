@@ -65,6 +65,7 @@ export function toSnapshot(sv, ctx = {}) {
     designer, overlays,
     library: { rundowns: items.filter((i) => i.kind === "rundown"), shows: items.filter((i) => i.kind === "show"), presets: items.filter((i) => i.kind === "preset") },
     pictures: items.filter((i) => i.kind === "source_orient").map((i) => ({ id: i.id, name: i.name ?? i.id, turn: i.turn_deg ?? 0, mirror: !!i.mirror, crop: { left: i.crop?.left ?? 0, top: i.crop?.top ?? 0, right: i.crop?.right ?? 0, bottom: i.crop?.bottom ?? 0 } })),
+    plan: (() => { const e = items.find((i) => i.kind === "entitlement"); return e ? { plan: e.plan, paid: !!e.paid, source: e.source ?? null, expires_at: e.expires_at ?? null, locked: e.locked ?? [], enforced: e.enforced !== false, reason: e.reason ?? "" } : null; })(),
     projects: (() => { const p = items.find((i) => i.kind === "projects"); return p?.available ? { list: p.list ?? [], current: p.current ? { id: p.current[0], name: p.current[1] } : null, launch: p.launch ?? "last", firstRun: !!p.first_run, hasLast: !!p.has_last } : null; })(),
     media: (() => {
       const pool = items.filter((i) => i.kind === "media_item");

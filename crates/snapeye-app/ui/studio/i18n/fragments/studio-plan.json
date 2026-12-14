@@ -1,0 +1,252 @@
+{
+ "Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way.": {
+  "de": "Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person in der Freizeit entwickelt und gepflegt, neben mehr als vierundzwanzig weiteren Apps, und trägt sich nicht von selbst. Wenn du es nützlich findest, freue ich mich über deine Unterstützung. Die kostenlose App bleibt in jedem Fall kostenlos.",
+  "es": "Las funciones de pago son totalmente opcionales. Tu apoyo financia nuevas funciones y las correcciones que exige cada dispositivo o actualización del sistema operativo. SnapEye lo crea y mantiene una sola persona, en su tiempo libre, junto a más de veinticuatro apps más, y no da lo suficiente para vivir. Si te resulta útil, tu apoyo se agradece. La app gratuita sigue siendo gratuita en cualquier caso.",
+  "fr": "Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne, sur son temps libre, en plus de plus de vingt-quatre autres apps, et ne rapporte pas de quoi vivre. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.",
+  "it": "Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona, nel tempo libero, insieme a più di ventiquattro altre app, e non rende abbastanza per vivere. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.",
+  "ja": "有料機能はあくまで任意です。ご支援は、新機能の開発と、新しい端末やOSのアップデートのたびに必要となる修正に充てられます。SnapEye は、他の24本以上のアプリと並行して、ひとりが空き時間に作り、保守しており、生活できるほどの収益はありません。お役に立てたなら、ご支援をいただけるとうれしいです。 無料のアプリはこれからも無料です。",
+  "ko": "유료 기능은 전적으로 선택 사항입니다. 후원금은 새로운 기능과 새 기기·운영체제 업데이트마다 필요한 수정에 쓰입니다. SnapEye는 24개가 넘는 다른 앱과 함께 한 사람이 여가 시간에 만들고 관리하며, 생계를 꾸릴 만큼의 수익은 나지 않습니다. 유용하게 쓰셨다면 응원해 주시면 감사하겠습니다. 무료 앱은 어떤 경우에도 무료입니다.",
+  "pt-BR": "Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa, no tempo livre, junto com mais de vinte e quatro outros apps, e não rende o suficiente para viver. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.",
+  "zh-Hans": "付费功能完全是可选的。你的支持将用于开发新功能，以及每一款新设备或系统更新所需的修复。SnapEye 由一个人在业余时间开发和维护，同时还维护着另外二十四个以上的应用，收入不足以维持生计。如果你觉得它有用，感谢你的支持。 免费应用无论如何都保持免费。"
+ },
+ "Free preview": {
+  "de": "Gratis-Vorschau",
+  "es": "Vista previa gratis",
+  "fr": "Aperçu gratuit",
+  "it": "Anteprima gratuita",
+  "ja": "無料プレビュー",
+  "ko": "무료 미리보기",
+  "pt-BR": "Prévia grátis",
+  "zh-Hans": "免费预览"
+ },
+ "Needs SnapEye Studio": {
+  "de": "Benötigt SnapEye Studio",
+  "es": "Requiere SnapEye Studio",
+  "fr": "Nécessite SnapEye Studio",
+  "it": "Richiede SnapEye Studio",
+  "ja": "SnapEye Studioが必要です",
+  "ko": "SnapEye Studio가 필요합니다",
+  "pt-BR": "Requer o SnapEye Studio",
+  "zh-Hans": "需要 SnapEye Studio"
+ },
+ "Recording and going live need SnapEye Studio. You can try everything else.": {
+  "de": "Aufnehmen und Live-Gehen erfordern SnapEye Studio. Alles andere kannst du ausprobieren.",
+  "es": "Grabar y emitir en directo requieren SnapEye Studio. Puedes probar todo lo demás.",
+  "fr": "L’enregistrement et la diffusion en direct nécessitent SnapEye Studio. Vous pouvez essayer tout le reste.",
+  "it": "Registrare e andare in diretta richiedono SnapEye Studio. Puoi provare tutto il resto.",
+  "ja": "録画とライブ配信にはSnapEye Studioが必要です。それ以外はすべてお試しいただけます。",
+  "ko": "녹화와 라이브 송출에는 SnapEye Studio가 필요합니다. 그 밖의 모든 기능은 써 볼 수 있습니다.",
+  "pt-BR": "Gravar e transmitir ao vivo exigem o SnapEye Studio. Você pode testar todo o resto.",
+  "zh-Hans": "录制和直播需要 SnapEye Studio。其他功能都可以免费试用。"
+ },
+ "Subscribe": {
+  "de": "Abonnieren",
+  "es": "Suscribirse",
+  "fr": "S’abonner",
+  "it": "Abbonati",
+  "ja": "購読する",
+  "ko": "구독하기",
+  "pt-BR": "Assinar",
+  "zh-Hans": "订阅"
+ },
+ "Renew": {
+  "de": "Verlängern",
+  "es": "Renovar",
+  "fr": "Renouveler",
+  "it": "Rinnova",
+  "ja": "更新する",
+  "ko": "갱신하기",
+  "pt-BR": "Renovar",
+  "zh-Hans": "续订"
+ },
+ "Restore purchases": {
+  "de": "Käufe wiederherstellen",
+  "es": "Restaurar compras",
+  "fr": "Restaurer les achats",
+  "it": "Ripristina acquisti",
+  "ja": "購入を復元",
+  "ko": "구입 복원",
+  "pt-BR": "Restaurar compras",
+  "zh-Hans": "恢复购买"
+ },
+ "Manage": {
+  "de": "Verwalten",
+  "es": "Administrar",
+  "fr": "Gérer",
+  "it": "Gestisci",
+  "ja": "管理",
+  "ko": "관리",
+  "pt-BR": "Gerenciar",
+  "zh-Hans": "管理"
+ },
+ "Keep trying everything else": {
+  "de": "Alles andere weiter ausprobieren",
+  "es": "Seguir probando todo lo demás",
+  "fr": "Continuer à essayer le reste",
+  "it": "Continua a provare il resto",
+  "ja": "ほかの機能を引き続き試す",
+  "ko": "나머지 기능 계속 써 보기",
+  "pt-BR": "Continuar testando o resto",
+  "zh-Hans": "继续试用其他功能"
+ },
+ "Purchases are handled by the app you installed. This page can't open the store itself.": {
+  "de": "Käufe werden über die installierte App abgewickelt. Diese Seite kann den Store nicht selbst öffnen.",
+  "es": "Las compras las gestiona la app que instalaste. Esta página no puede abrir la tienda por sí misma.",
+  "fr": "Les achats passent par l’app que vous avez installée. Cette page ne peut pas ouvrir la boutique elle-même.",
+  "it": "Gli acquisti sono gestiti dall’app che hai installato. Questa pagina non può aprire lo store da sola.",
+  "ja": "購入はインストールしたアプリで行います。このページからストアを開くことはできません。",
+  "ko": "구입은 설치한 앱에서 처리됩니다. 이 페이지에서는 스토어를 직접 열 수 없습니다.",
+  "pt-BR": "As compras são feitas pelo app que você instalou. Esta página não consegue abrir a loja sozinha.",
+  "zh-Hans": "购买由你安装的应用处理。此页面无法直接打开商店。"
+ },
+ "Every part of Studio is open in this build.": {
+  "de": "In dieser Version ist jeder Teil von Studio freigeschaltet.",
+  "es": "En esta versión está abierta cada parte de Studio.",
+  "fr": "Toutes les parties de Studio sont ouvertes dans cette version.",
+  "it": "In questa versione ogni parte di Studio è aperta.",
+  "ja": "このビルドではStudioのすべての機能が使えます。",
+  "ko": "이 빌드에서는 Studio의 모든 기능을 쓸 수 있습니다.",
+  "pt-BR": "Todas as partes do Studio estão abertas nesta versão.",
+  "zh-Hans": "此版本中 Studio 的所有功能均已开放。"
+ },
+ "Your plan": {
+  "de": "Dein Tarif",
+  "es": "Tu plan",
+  "fr": "Votre formule",
+  "it": "Il tuo piano",
+  "ja": "ご利用プラン",
+  "ko": "내 플랜",
+  "pt-BR": "Seu plano",
+  "zh-Hans": "你的方案"
+ },
+ "Plan": {
+  "de": "Tarif",
+  "es": "Plan",
+  "fr": "Formule",
+  "it": "Piano",
+  "ja": "プラン",
+  "ko": "플랜",
+  "pt-BR": "Plano",
+  "zh-Hans": "方案"
+ },
+ "Source:": {
+  "de": "Quelle:",
+  "es": "Origen:",
+  "fr": "Source :",
+  "it": "Origine:",
+  "ja": "取得元:",
+  "ko": "출처:",
+  "pt-BR": "Origem:",
+  "zh-Hans": "来源："
+ },
+ "Ends:": {
+  "de": "Endet:",
+  "es": "Termina:",
+  "fr": "Se termine :",
+  "it": "Termina:",
+  "ja": "終了日:",
+  "ko": "종료일:",
+  "pt-BR": "Termina em:",
+  "zh-Hans": "到期："
+ },
+ "never": {
+  "de": "nie",
+  "es": "nunca",
+  "fr": "jamais",
+  "it": "mai",
+  "ja": "なし",
+  "ko": "없음",
+  "pt-BR": "nunca",
+  "zh-Hans": "永不"
+ },
+ "App Store": {
+  "de": "App Store",
+  "es": "App Store",
+  "fr": "App Store",
+  "it": "App Store",
+  "ja": "App Store",
+  "ko": "App Store",
+  "pt-BR": "App Store",
+  "zh-Hans": "App Store"
+ },
+ "Licence": {
+  "de": "Lizenz",
+  "es": "Licencia",
+  "fr": "Licence",
+  "it": "Licenza",
+  "ja": "ライセンス",
+  "ko": "라이선스",
+  "pt-BR": "Licença",
+  "zh-Hans": "许可证"
+ },
+ "Miller Suite": {
+  "de": "Miller Suite",
+  "es": "Miller Suite",
+  "fr": "Miller Suite",
+  "it": "Miller Suite",
+  "ja": "Miller Suite",
+  "ko": "Miller Suite",
+  "pt-BR": "Miller Suite",
+  "zh-Hans": "Miller Suite"
+ },
+ "Trial": {
+  "de": "Testzeitraum",
+  "es": "Prueba",
+  "fr": "Essai",
+  "it": "Prova",
+  "ja": "お試し",
+  "ko": "체험",
+  "pt-BR": "Teste",
+  "zh-Hans": "试用"
+ },
+ "Grace period": {
+  "de": "Kulanzfrist",
+  "es": "Periodo de gracia",
+  "fr": "Période de grâce",
+  "it": "Periodo di tolleranza",
+  "ja": "猶予期間",
+  "ko": "유예 기간",
+  "pt-BR": "Período de carência",
+  "zh-Hans": "宽限期"
+ },
+ "Expired": {
+  "de": "Abgelaufen",
+  "es": "Caducado",
+  "fr": "Expiré",
+  "it": "Scaduto",
+  "ja": "期限切れ",
+  "ko": "만료됨",
+  "pt-BR": "Expirado",
+  "zh-Hans": "已过期"
+ },
+ "What the plan covers": {
+  "de": "Was der Tarif abdeckt",
+  "es": "Qué cubre el plan",
+  "fr": "Ce que couvre la formule",
+  "it": "Cosa copre il piano",
+  "ja": "プランの対象",
+  "ko": "플랜에 포함되는 것",
+  "pt-BR": "O que o plano cobre",
+  "zh-Hans": "方案涵盖的内容"
+ },
+ "Recording and going live (streaming, NDI, the virtual camera and microphone, and slides sent to another screen) need the plan. Everything else works without it.": {
+  "de": "Aufnehmen und Live-Gehen (Streaming, NDI, die virtuelle Kamera und das virtuelle Mikrofon sowie Folien auf einem zweiten Bildschirm) erfordern den Tarif. Alles andere funktioniert auch ohne.",
+  "es": "Grabar y emitir en directo (streaming, NDI, la cámara y el micrófono virtuales y las diapositivas enviadas a otra pantalla) requieren el plan. Todo lo demás funciona sin él.",
+  "fr": "L’enregistrement et la diffusion en direct (streaming, NDI, la caméra et le micro virtuels, et les diapositives envoyées vers un autre écran) nécessitent la formule. Tout le reste fonctionne sans elle.",
+  "it": "Registrare e andare in diretta (streaming, NDI, la fotocamera e il microfono virtuali e le diapositive inviate a un altro schermo) richiedono il piano. Tutto il resto funziona senza.",
+  "ja": "録画とライブ配信（ストリーミング、NDI、仮想カメラ・仮想マイク、別の画面へ送るスライド）にはプランが必要です。それ以外はプランなしで使えます。",
+  "ko": "녹화와 라이브 송출(스트리밍, NDI, 가상 카메라·마이크, 다른 화면으로 보내는 슬라이드)에는 플랜이 필요합니다. 그 밖의 기능은 플랜 없이 쓸 수 있습니다.",
+  "pt-BR": "Gravar e transmitir ao vivo (streaming, NDI, a câmera e o microfone virtuais e os slides enviados a outra tela) exigem o plano. Todo o resto funciona sem ele.",
+  "zh-Hans": "录制和直播（串流、NDI、虚拟摄像头和麦克风，以及发送到另一块屏幕的幻灯片）需要方案。其他功能无需方案即可使用。"
+ },
+ "Nothing you made is ever removed: recordings, projects, edits and exports stay open and editable whatever the plan.": {
+  "de": "Nichts, was du erstellt hast, wird je entfernt: Aufnahmen, Projekte, Schnitte und Exporte bleiben in jedem Tarif offen und bearbeitbar.",
+  "es": "Nada de lo que creaste se elimina nunca: las grabaciones, los proyectos, las ediciones y las exportaciones siguen abiertos y editables sea cual sea el plan.",
+  "fr": "Rien de ce que vous avez créé n’est jamais supprimé : enregistrements, projets, montages et exports restent ouverts et modifiables, quelle que soit la formule.",
+  "it": "Nulla di ciò che hai creato viene mai rimosso: registrazioni, progetti, modifiche ed esportazioni restano aperti e modificabili con qualsiasi piano.",
+  "ja": "作成したものが削除されることはありません。録画、プロジェクト、編集、書き出しは、どのプランでも開いて編集できます。",
+  "ko": "만든 것은 절대 삭제되지 않습니다. 녹화, 프로젝트, 편집, 내보내기는 어떤 플랜이든 열고 편집할 수 있습니다.",
+  "pt-BR": "Nada do que você criou é removido: gravações, projetos, edições e exportações continuam abertos e editáveis em qualquer plano.",
+  "zh-Hans": "你创建的内容绝不会被删除：无论哪种方案，录制、项目、剪辑和导出都可以随时打开和编辑。"
+ }
+}

@@ -1,6 +1,7 @@
 // Presentation mode: slides, songs and reference text, outputs, presenter screen, looks and a phone clicker.
 // Optional: the tab exists only when it has been turned on in Setup.
 import { esc, fmtTime } from "./ui-lib.js";
+import { lockMark } from "./plan.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KINDS = { announce: "Announcement", song: "Song", scripture: "Reference text", deck: "Deck", media: "Media" };
@@ -90,7 +91,7 @@ function outputsView(s) {
     <div class="grid cols2" data-testid="outputs">${P.outputs.map((o) => `<div class="card" data-out="${o.id}"><h2><span ${o.kind === "display" ? "data-no-i18n" : ""}>${esc(o.name)}</span> <span class="pill ${o.on ? "ok" : ""}" data-testid="out-state-${o.id}"><i></i>${o.on ? "On" : "Off"}</span></h2><div class="stack">
       <div class="muted small"><span>${OUT_KIND[o.kind] ?? o.kind}</span>${o.address ? ` · <code>${esc(o.address)}</code>` : ""}</div>
       ${o.content === "stage" ? stageThumb(P, o.role) : thumb(P, liveSlide(P)?.slide, { live: true, key: o.content === "key" })}
-      <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.content === "stage" ? sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), o.role, `data-outrole="${o.id}"`) : ""}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
+      <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output${lockMark(s, "live")}</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.content === "stage" ? sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), o.role, `data-outrole="${o.id}"`) : ""}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
       ${o.note ? `<div class="muted small" data-testid="out-note-${o.id}">${esc(o.note)}</div>` : ""}${o.problem ? `<div class="banner warn" style="margin:0" role="status" data-testid="out-problem-${o.id}">${esc(o.problem)}</div>` : ""}
       ${o.identify ? `<div class="banner info" style="margin:0" data-testid="ident-banner" role="status">The number ${esc(o.id.replace("o", ""))} is on that screen for a moment.</div>` : ""}</div></div>`).join("")}</div></div>`;
 }

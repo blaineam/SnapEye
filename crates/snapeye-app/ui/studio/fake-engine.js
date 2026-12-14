@@ -254,8 +254,26 @@ export function createFakeEngine(opts = {}) {
     presets: [{ id: "lower-third-bar", name: "Lower third", group: "lower_third", own: false }, { id: "headline", name: "Headline", group: "headline", own: false }],
     fonts: ["Inter", "Montserrat", "Lora"].map((family) => ({ family })), anims: Object.entries({ cut: "Cut", fade: "Fade", slide_left: "Slide from left", slide_right: "Slide from right", slide_up: "Slide from bottom", slide_down: "Slide from top", wipe_left: "Wipe from left", wipe_right: "Wipe from right", wipe_up: "Wipe from bottom", wipe_down: "Wipe from top", scale: "Scale up" }).map(([id, label]) => ({ id, label })), easings: Object.entries({ linear: "Linear", ease_in: "Ease in", ease_out: "Ease out", ease_in_out: "Ease in and out", back: "Overshoot" }).map(([id, label]) => ({ id, label })) } : null;
   s.follow = opts.follow ? { loaded: false, hasModel: opts.follow !== "nomodel", canInstall: true, install: { phase: "idle", item: "", done: 0, total: 0, error: "" }, mode: "songs", state: "off", listening: false, shown: 0, total: 0, stage: 0, audienceInMs: 0, believed: 0, line: "", confidence: 0, sensitivity: 0.5, undoUntilMs: 0, resumeAtMs: 0, lastMove: null, refusal: "", heardWords: "", error: "" } : null;
+  // The plan, as the engine's `entitlement` item says it: not enforced until the app has spoken (opts.plan).
+  const REASON = "Recording and going live need SnapEye Studio. You can try everything else.";
+  const planFor = (plan, source = null, expires_at = null) => ({ plan, paid: ["trial", "active", "grace"].includes(plan), source, expires_at, locked: ["free", "expired"].includes(plan) ? ["recording", "live"] : [], enforced: true, reason: REASON });
+  s.plan = opts.plan ? planFor(opts.plan, opts.plan === "free" || opts.plan === "expired" ? null : "licence") : null;
+  // The gated presses, exactly as `entitlement::gate` lists them (design/studio-paid.md).
+  const gateOf = (id, arg) => {
+    if (!s.plan?.enforced || !s.plan.locked.length) return null;
+    switch (id) {
+      case "record": return s.recording.on || s.recording.phase === "preparing" ? null : "recording";
+      case "stream_start": return "live";
+      case "stream_ndi": return arg?.on !== false ? "live" : null;
+      case "vcam_on": case "vmic_on": return arg !== false ? "live" : null;
+      case "pres_output": return arg?.on === true || arg?.output?.on === true ? "live" : null;
+      default: return null;
+    }
+  };
   const api = {
     state: () => JSON.parse(JSON.stringify(s)),
+    /** Test hook: what the embedding app hands the engine (a grant, or null for none). */
+    setGrant(g) { s.plan = g ? planFor(g.plan, g.source ?? "licence", g.expires_at ?? null) : planFor("free"); subs.forEach((f) => f()); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     tick(ms) {
       now += ms; const d = s.director;
@@ -318,6 +336,7 @@ export function createFakeEngine(opts = {}) {
     },
     async setOption(id, v) { return api.press("opt:" + id, v); },
     async press(id, arg) {
+      { const f = gateOf(id, arg); if (f) throw Object.assign(new Error(REASON), { code: "paid_feature", feature: f, plan: s.plan.plan }); }
       switch (id) {
         case "key": {
           const c = normaliseChord(arg?.chord ?? arg), b = s.keys.bindings.find((x) => x.chord === c);

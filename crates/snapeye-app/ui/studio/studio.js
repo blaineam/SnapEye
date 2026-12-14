@@ -5,6 +5,7 @@ import { pickEngine } from "./transports.js";
 import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive } from "./views.js";
 import { esc } from "./ui-lib.js";
+import { openPaywall, lockEl, locked, planOf } from "./plan.js";
 import { chordOf, bound, what } from "./keys.js";
 import { start as startI18n } from "./i18n/i18n.js";
 
@@ -27,7 +28,7 @@ const GROUPS = [
   { id: "slides", short: "Slides", label: "Slides", subs: [["slides", "Slides", true]] },
   { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true], ["library", "Saved", false]] },
   { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
-  { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["setup", "Setup", false], ["support", "Support", false]] },
+  { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["plan", "Plan", false], ["setup", "Setup", false], ["support", "Support", false]] },
 ];
 const ICONS = {
   scenes: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
@@ -98,7 +99,11 @@ function restoreFocus(main, key) {
 const picks = (el) => !!el.closest("#stage .scenes button, #stage [role=radio]");
 
 function send(id, arg) {
-  return Promise.resolve(engine.press(id, arg)).catch((e) => { ui.error = e.message || String(e); showError(); });
+  return Promise.resolve(engine.press(id, arg)).catch((e) => {
+    // A refusal because of the plan opens the paywall (not an error banner); the page is redrawn so a control the person just flipped goes back.
+    if (e.code === "paid_feature") { openPaywall(engine.state(), e.feature); render(true); return; }
+    ui.error = e.message || String(e); showError();
+  });
 }
 /** Ask before something is removed: resolves true on the red button. */
 function ask(title, name, note, yes) {
@@ -167,11 +172,13 @@ function renderChrome(s) {
     return b;
   };
   const kids = [];
-  if (mode !== "stream") kids.push(ctl(`btn ${rec ? "danger" : ""}`, "studio-record", "record", "rec-top", rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record", { "aria-pressed": String(rec) }));
+  const lockOn = (b, feature) => { const l = !rec && !live && lockEl(s, feature); if (l) { b.append(" ", l); b.dataset.locked = feature; } return b; };
+  if (mode !== "stream") kids.push(lockOn(ctl(`btn ${rec ? "danger" : ""}`, "studio-record", "record", "rec-top", rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record", { "aria-pressed": String(rec) }), "recording"));
   else kids.push(document.createElement("span"));
   if (live || rec || s.pause?.paused) kids.push(ctl(`btn ${s.pause?.paused ? "primary" : ""}`, "studio-pause", "pause", "pause", s.pause?.paused ? "Resume" : "Pause", { "aria-pressed": String(!!s.pause?.paused), title: "Pause: put the holding card on air (Ctrl+H)" }));
-  if (mode !== "record") kids.push(ctl(`btn big golive ${live ? "danger" : "primary"}`, "studio-golive", "stream", "golive-bar", live ? "End stream" : "Go live"));
+  if (mode !== "record") kids.push(lockOn(ctl(`btn big golive ${live ? "danger" : "primary"}`, "studio-golive", "stream", "golive-bar", live ? "End stream" : "Go live"), "live"));
   $("#recctl").replaceChildren(...kids);
+  const fm = $("#freemark"), pl = planOf(s); fm.hidden = !(pl && pl.enforced && !pl.paid);
 }
 
 function renderBanners(s) {

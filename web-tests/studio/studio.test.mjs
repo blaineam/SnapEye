@@ -79,7 +79,7 @@ const open_ = (w, h) => open("", { viewport: { width: w, height: h } });
 const state = (page) => page.evaluate(() => window.studioTest.engine.state());
 const advance = (page, ms) => page.evaluate((m) => window.studioTest.advance(m), ms);
 // The page has no tab strip any more: the right-hand rail opens a panel, small tabs inside it pick a view.
-const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Saved: "rundown", Slides: "slides", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
+const GROUP_OF = { Scenes: "scenes", Layouts: "scenes", "Auto-director": "scenes", Titles: "titles", Designer: "titles", Overlays: "titles", Projects: "settings", Plan: "settings", Saved: "rundown", Slides: "slides", Picture: "effects", "Brand mark": "titles", Mixer: "audio", Cameras: "effects", Captions: "effects", Media: "media", Presentation: "media", Rundown: "rundown", Autopilot: "rundown", "Record & stream": "destinations", Edit: "destinations", Setup: "settings", Support: "settings" };
 const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
@@ -2293,6 +2293,68 @@ if (want("dark-mode-and-reduced-motion")) {
   const dur = await page.evaluate(() => getComputedStyle(document.querySelector(".pill.onair i")).animationName);
   check(dur === "none", "reduced motion turns off the pulsing", `animation ${dur}`);
   await page.screenshot({ path: join(shots, "switcher-dark.png") });
+  await page.context().close();
+}
+// ---- the paid plan: recording and going live are locked in the free preview, everything else works
+if (want("paid-studio")) {
+  const REASON = "Recording and going live need SnapEye Studio. You can try everything else.";
+  const E = (page, f, ...a) => page.evaluate(([f, a]) => window.studioTest.engine[f](...a), [f, a]);
+  const S = (page) => page.evaluate(() => window.studioTest.engine.state());
+  // an app that has not spoken yet draws no locks and refuses nothing
+  let page = await open("&stream=1");
+  check(await page.locator("[data-lock]").count() === 0 && await tid(page, "free-preview").isHidden(), "before the app speaks there are no locks and no Free preview mark", "locks drawn too early");
+  await page.context().close();
+  // the free preview
+  page = await open("&stream=1&plan=free");
+  check(await tid(page, "free-preview").isVisible(), "the free preview is marked in the header", "no mark");
+  check(await tid(page, "rec-top").getAttribute("data-locked") === "recording" && await tid(page, "golive-bar").getAttribute("data-locked") === "live", "Record and Go live are drawn locked, not hidden", "not locked");
+  check(await tid(page, "rec-top").isEnabled() && await tid(page, "golive-bar").isEnabled(), "and stay enabled, so pressing one explains", "disabled");
+  await tid(page, "rec-top").click();
+  check(await tid(page, "paywall").isVisible() && (await tid(page, "paywall-reason").textContent()) === REASON, "pressing Record opens the paywall with the refusal's sentence", "no paywall");
+  check(await page.locator("#notices .banner.warn").count() === 0 && !(await S(page)).recording.on, "not an error banner, and nothing started", "banner or recording");
+  check((await tid(page, "paywall-support").textContent()).includes("Paid features are completely optional") && await tid(page, "paywall-subscribe").isVisible() && await tid(page, "paywall-restore").isVisible() && await tid(page, "paywall-close").isVisible(), "the paywall has the optional-support line, Subscribe, Restore purchases and Keep trying everything else", "paywall content");
+  await tid(page, "paywall-subscribe").click();
+  check((await tid(page, "paywall-note").textContent()).includes("can't open the store"), "with no store hook Subscribe says so in words", await tid(page, "paywall-note").textContent());
+  await tid(page, "paywall-close").click();
+  check(await tid(page, "paywall").isHidden(), "Keep trying everything else closes it", "still open");
+  await tid(page, "golive-bar").click();
+  check(await tid(page, "paywall").isVisible(), "Go live opens the paywall too", "no paywall");
+  await tid(page, "paywall-close").click();
+  // the other live outputs carry the lock and the same paywall
+  await tab(page, "Record & stream");
+  check(await page.locator('[data-lock="live"]').count() >= 2 && await page.locator('[data-lock="recording"]').count() === 1, "the stream, NDI and Record controls show the lock", "locks missing in Record & stream");
+  await page.locator("[data-ndi-on]").check({ force: true });
+  check(await tid(page, "paywall").isVisible() && !(await S(page)).streamOut.ndi.on, "NDI is refused with the paywall and stays off", JSON.stringify((await S(page)).streamOut.ndi));
+  await tid(page, "paywall-close").click();
+  // free things stay free: saving a project, switching scenes
+  await tab(page, "Projects"); await page.locator("[data-pname]").fill("Free project"); await page.locator("[data-psave]").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().projects?.list.length === 1);
+  check(await page.locator("#notices .banner.warn").count() === 0 && await tid(page, "paywall").isHidden(), "saving a project works in the free preview", "project save refused");
+  // the plan item in settings
+  await tab(page, "Plan");
+  check((await tid(page, "plan-name").textContent()) === "Free preview" && (await tid(page, "plan-reason").textContent()) === REASON && await tid(page, "plan-subscribe").isVisible() && await tid(page, "plan-restore").isVisible(), "Settings > Plan shows the free preview with Subscribe and Restore", "plan card");
+  // a store hook: Subscribe grants, the locks go away, and Record works
+  await page.evaluate(() => { window.snapeyePlan = { price: "$4.99 a month", subscribe: async () => window.studioTest.engine.setGrant({ plan: "active", source: "storekit", expires_at: null }), restore: async () => { window.__restored = true; }, manage: async () => {} }; });
+  await tid(page, "plan-restore").click();
+  check(await page.evaluate(() => window.__restored === true), "Restore purchases calls the platform's restore", "restore not called");
+  await tid(page, "plan-subscribe").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().plan.paid);
+  check(await tid(page, "free-preview").isHidden() && await page.locator("[data-lock]").count() === 0, "after a grant the locks and the Free preview mark are gone", "locks remain");
+  check((await tid(page, "plan-name").textContent()) === "SnapEye Studio" && (await tid(page, "plan-source").textContent()) === "App Store" && (await tid(page, "plan-ends").textContent()) === "never" && await tid(page, "plan-manage").isVisible(), "Plan shows the name, the source and that a lifetime never ends", "plan after grant");
+  await tid(page, "rec-top").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().recording.on || window.studioTest.engine.state().recording.phase === "preparing");
+  check(true === ((await S(page)).recording.on || (await S(page)).recording.phase === "preparing"), "with the plan Record starts", JSON.stringify((await S(page)).recording));
+  // the plan lapses while recording: nothing is cut, only a new start is refused
+  await E(page, "setGrant", null);
+  check((await S(page)).recording.on || (await S(page)).recording.phase === "preparing", "a lapse while recording does not cut the recording", JSON.stringify((await S(page)).recording));
+  check(await tid(page, "rec-top").getAttribute("data-locked") === null, "and the Stop button is not locked", "stop locked");
+  await tid(page, "rec-top").click();
+  await page.waitForFunction(() => !window.studioTest.engine.state().recording.on && window.studioTest.engine.state().recording.phase !== "preparing");
+  check(await tid(page, "rec-top").getAttribute("data-locked") === "recording", "once it ends Record is locked again", "not locked after");
+  // expired says Renew
+  await E(page, "setGrant", { plan: "expired", source: "licence", expires_at: 1 });
+  check((await tid(page, "plan-subscribe").textContent()).includes("Renew"), "an expired plan is offered Renew", "no renew");
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "plan-settings.png") });
   await page.context().close();
 }
 // no yellow, gold or amber: scan the stylesheet for hues in that band

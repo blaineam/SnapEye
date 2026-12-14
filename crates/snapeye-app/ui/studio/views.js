@@ -29,6 +29,7 @@ import { supportCard, mountSupport, fundingAllowed, pickLanguage } from "./suppo
 import { designerView } from "./designer.js";
 import { overlaysView } from "./overlays.js";
 import { projectsView } from "./projects.js";
+import { planView, lockMark } from "./plan.js";
 import { libraryView } from "./library.js";
 import { pictureView } from "./picture.js";
 export const views = {};
@@ -266,6 +267,7 @@ function paintChroma(el, L, view) {
 views.designer = designerView;
 views.overlays = overlaysView;
 views.projects = projectsView;
+views.plan = planView;
 views.library = libraryView;
 views.picture = pictureView;
 
@@ -633,19 +635,19 @@ function vcamCard(s) {
   const V = s.vcam, m = V.mic, on = V.enabled && V.state === "serving", wait = V.approval && V.enabled;
   return `<div class="card" data-testid="vcam-card"><h2>Virtual camera <span class="pill ${on ? "onair" : ""}" data-testid="vcam-light"><i></i>${wait ? "Waiting for approval" : on ? "In use" : "Off"}</span></h2><div class="stack">
     <p class="muted small" style="margin:0" data-testid="vcam-status">${esc(V.capabilityText)}</p>
-    <label class="row"><input type="checkbox" data-vcamon ${V.enabled ? "checked" : ""} ${V.available ? "" : "disabled"}> <b>Offer SnapEye as a camera</b> <span class="muted small">for Zoom, Teams, Meet, OBS and browsers</span></label>
+    <label class="row"><input type="checkbox" data-vcamon ${V.enabled ? "checked" : ""} ${V.available ? "" : "disabled"}> <b>Offer SnapEye as a camera</b>${lockMark(s, "live")} <span class="muted small">for Zoom, Teams, Meet, OBS and browsers</span></label>
     ${V.available ? `<div class="row"><label class="row small muted">Sends ${sel("What it sends", [["program", "The program"], ["preview", "The preview"], ["layout", "A saved layout"], ["slides", "Slides only"]], V.source, "data-vcamsrc")}</label>${V.source === "layout" ? sel("Layout", s.layouts.map((l) => [l.id, l.name, l.custom]), V.layout, "data-vcamlayout") : ""}<label class="row small muted">Size ${sel("Size", V.formats, V.format, "data-vcamfmt")}</label></div>
     <div class="row"><label class="row small"><input type="checkbox" data-vcammirror ${V.mirror ? "checked" : ""}> Mirror</label><label class="row small"><input type="checkbox" data-vcamflip ${V.flip ? "checked" : ""}> Flip upside down</label></div>
     ${wait ? `<div class="banner info" style="margin:0" role="status" data-testid="vcam-approval">macOS is waiting for you to approve the SnapEye camera extension in System Settings.</div>` : ""}
     <h3 class="h3">Virtual microphone</h3>
-    ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b></label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b data-no-i18n>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
+    ${m.mode === "switch" ? `<label class="row"><input type="checkbox" data-vmicon ${m.on ? "checked" : ""}> <b>Offer the program sound as a microphone</b>${lockMark(s, "live")}</label>` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b data-no-i18n>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
 }
 views.stream = {
   render(s, ctx) {
     const r = s.recording, st = s.stream, b = s.backup;
     return `<div class="grid cols2">${vcamCard(s)}<div class="card" data-testid="record-card"><h2>Record <span class="pill ${r.on ? "onair" : ""}" data-testid="rec-state"><i></i>${r.on ? "Recording" : r.phase === "preparing" ? "Starting…" : "Not recording"}</span></h2><div class="stack">
       <div class="timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums" data-rectime>${r.on ? "" : "0:00"}</div>
-      <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>
+      <button class="btn big ${r.on ? "danger" : "primary"}" data-act="record" data-testid="record">${r.on ? "Stop recording" : r.phase === "preparing" ? "Starting… (cancel)" : "Record"}${r.on ? "" : lockMark(s, "recording")}</button>
       <p class="muted small" style="margin:0">Records the program and every camera as its own file, plus the log of every switch, so the show can be edited afterwards.</p>
       ${r.on ? `<div class="small">Also saving: <span data-no-i18n>${r.isos.map((id) => esc(srcName(s, id))).join(", ")}</span></div>` : ""}</div></div>
     ${s.streamOut ? streamCard(s, ctx) : `<div class="card" data-testid="stream-card"><h2>Stream <span class="pill ${st.live ? "onair" : ""}" data-testid="stream-pill"><i></i>${st.live ? "On air" : "Not streaming"}</span></h2><div class="stack">
