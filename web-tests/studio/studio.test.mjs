@@ -2323,7 +2323,7 @@ if (want("paid-studio")) {
   // the other live outputs carry the lock and the same paywall
   await tab(page, "Record & stream");
   check(await page.locator('#panel [data-lock="live"]').count() >= 2 && await page.locator('#panel [data-lock="recording"]').count() === 1, "the stream, NDI and Record controls show the lock", `live ${await page.locator('#panel [data-lock="live"]').count()}, recording ${await page.locator('#panel [data-lock="recording"]').count()}`);
-  await page.locator("[data-ndi-on]").check({ force: true });
+  await page.locator("[data-ndi-on]").click(); await tid(page, "paywall").waitFor({ state: "visible" });
   check(await tid(page, "paywall").isVisible() && !(await S(page)).streamOut.ndi.on, "NDI is refused with the paywall and stays off", JSON.stringify((await S(page)).streamOut.ndi));
   await tid(page, "paywall-close").click();
   // free things stay free: saving a project, switching scenes
