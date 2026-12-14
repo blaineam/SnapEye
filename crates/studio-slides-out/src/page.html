@@ -29,7 +29,7 @@ html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); overf
 <script>
 // Plain ES5 so older smart-TV and streaming-stick browsers run it.
 (function () {
-  var q = {};
+  var q = Object.create(null); // no prototype: a query name like "__proto__" or "constructor" is just a key
   location.search.replace(/^\?/, "").split("&").forEach(function (kv) {
     var p = kv.split("="); if (p[0]) q[p[0]] = decodeURIComponent(p[1] || "");
   });
