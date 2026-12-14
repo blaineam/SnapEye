@@ -186,14 +186,14 @@ and fixes for new operating system releases, and one person makes all of it. Cap
 preview say so too. Remove "free, no in-app purchases" from every listing (the drafts in
 `appstore-metadata*.md` and the store notes still carry it).
 
-## 4. The licence question (the owner decides; `LICENSE` is unchanged)
+## 4. The licence question (decided 2026-12-13: option A; `LICENSE` is unchanged)
 
 Facts: the repository is AGPL-3.0-or-later and the owner is its only copyright holder (1,293 of
 1,293 human commits). v1.0.0 is already published under the AGPL with Studio free; those 1.0.0
 sources and builds stay free and AGPL for ever and cannot be recalled. The gate is small and in
 open code, so it is removable by anyone who builds from source.
 
-- **A. Keep the AGPL, sell the official builds and the convenience (recommended).** The gate and
+- **A. Keep the AGPL, sell the official builds and the convenience (DECIDED by the owner).** The gate and
   the engine stay open. People pay for the signed, notarized, store-delivered builds, updates,
   support and the licence service. Anyone may build from source and remove the gate, as the AGPL
   allows, and a fork must stay open too. Cost: no real enforcement, and the listing can no longer
@@ -209,15 +209,16 @@ open code, so it is removable by anyone who builds from source.
   repository built into the official apps only. Strongest protection and the largest change (CI,
   and the public Flathub, AUR and Homebrew builds would ship without Studio).
 
-Recommendation: **A for the first paid release**, with the gate as built. If forks selling Studio
-appear, move to B for later versions.
+Decision: **A**, with the gate as built. B and C stay recorded here only as what was considered.
 
-## 5. Open questions (defaults chosen, the owner may change them)
+## 5. Decisions (2026-12-13; no open questions)
 
-1. **Slides to another screen** is treated as an output (needs the plan); see section 1.
-2. **Lifetime price** is not set. The apps show the store's own price string and never type a
+1. **Slides to another screen, cast or browser stay gated** (`pres_output` with `output.on == true`):
+   they put the program in front of an audience. The slide rail and in-app preview stay free.
+2. **Licence: option A**, keep AGPL-3.0-or-later, `LICENSE` unchanged (section 4).
+3. **Lifetime price** is not set. The apps show the store's own price string and never type a
    number, so nothing in the apps changes when it is set.
-3. **Captions, autopilot and director** are free because they were not listed.
+4. **Captions, autopilot and director** are free because they were not listed.
 
 ## 6. Work for each platform (each owner; none started)
 
