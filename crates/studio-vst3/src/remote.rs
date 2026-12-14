@@ -165,6 +165,10 @@ impl RemotePlugin {
             }
             silence.add(slice, began.elapsed());
             if silence.expired() {
+                // One last look: a worker that died while this thread was waiting is a crash, not a hang.
+                if matches!(self.child.try_wait(), Ok(Some(_))) {
+                    return Err(self.die("the plugin crashed"));
+                }
                 return Err(self.die("the plugin stopped responding"));
             }
         }

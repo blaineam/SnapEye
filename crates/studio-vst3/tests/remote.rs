@@ -140,6 +140,26 @@ fn a_plugin_that_crashes_cannot_take_down_the_stream() {
 }
 
 #[test]
+fn a_crash_is_reported_as_a_crash_every_time_not_as_a_hang() {
+    // Repeated, because the old report depended on how fast the system cleaned up the dead worker.
+    for round in 0..5 {
+        let mut h = host("crash-repeat");
+        h.scan();
+        let spec = ChainSpec {
+            slots: vec![slot(&crash(), 0.0, 2, false)],
+        };
+        let mut c = Chain::build(&spec, &mut h, 48_000);
+        for _ in 0..6 {
+            c.process(&mut vec![1.0f32; 32]);
+        }
+        let p = c.problems();
+        assert_eq!(p.len(), 1, "round {round}: {p:?}");
+        let why = p[0].error.to_string();
+        assert!(why.contains("crash"), "round {round}: {why}");
+    }
+}
+
+#[test]
 fn a_crash_inside_the_engine_leaves_the_mix_running() {
     let mut h = host("engine");
     h.scan();

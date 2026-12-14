@@ -21,6 +21,18 @@ extern "system" {
     fn SetErrorMode(mode: u32) -> u32;
 }
 
+#[cfg(all(unix, target_pointer_width = "64"))]
+#[repr(C)]
+struct RLimit {
+    cur: u64,
+    max: u64,
+}
+
+#[cfg(all(unix, target_pointer_width = "64"))]
+extern "C" {
+    fn setrlimit(resource: i32, limit: *const RLimit) -> i32;
+}
+
 fn main() {
     // A plugin that crashes takes only this process down, quickly and silently: no "has stopped
     // working" box on stage, and no waiting for the system's crash report before the engine learns
@@ -32,6 +44,14 @@ fn main() {
         const SEM_NOGPFAULTERRORBOX: u32 = 0x2;
         const SEM_NOOPENFILEERRORBOX: u32 = 0x8000;
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    }
+    // The same on Unix: no core dump. A system that pipes dumps to a crash reporter keeps a dying
+    // process alive for seconds, so the engine saw a silent worker (a "hang") instead of a crash.
+    #[cfg(all(unix, target_pointer_width = "64"))]
+    // SAFETY: setrlimit reads one initialised struct; resource 4 is RLIMIT_CORE on Linux and macOS.
+    unsafe {
+        const RLIMIT_CORE: i32 = 4;
+        setrlimit(RLIMIT_CORE, &RLimit { cur: 0, max: 0 });
     }
     let args: Vec<String> = std::env::args().collect();
     let code = match args.get(1).map(String::as_str) {
