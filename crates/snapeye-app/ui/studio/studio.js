@@ -160,9 +160,18 @@ function renderChrome(s) {
   $("#outmode").innerHTML = OUT_MODES.map(([k, l]) => `<button role="radio" aria-checked="${ui.outMode === k}" data-outmode="${k}" tabindex="${ui.outMode === k ? 0 : -1}">${l}</button>`).join("");
   const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""} data-no-i18n>${esc(x.name)}</option>`).join("");
   const phase = s.recording.phase, mode = ui.outMode;
-  $("#recctl").innerHTML = (mode !== "stream" ? `<button class="btn ${rec ? "danger" : ""}" id="studio-record" data-act="record" aria-pressed="${rec}" data-testid="rec-top">${rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record"}</button>` : `<span></span>`) +
-    ((live || rec || s.pause?.paused) ? `<button class="btn ${s.pause?.paused ? "primary" : ""}" id="studio-pause" data-act="pause" aria-pressed="${!!s.pause?.paused}" data-testid="pause" title="Pause: put the holding card on air (Ctrl+H)">${s.pause?.paused ? "Resume" : "Pause"}</button>` : "") +
-    (mode !== "record" ? `<button class="btn big golive ${live ? "danger" : "primary"}" id="studio-golive" data-act="stream" data-testid="golive-bar">${live ? "End stream" : "Go live"}</button>` : "");
+  const ctl = (cls, id, act, testid, text, attrs = {}) => {
+    const b = document.createElement("button");
+    b.className = cls; b.id = id; b.dataset.act = act; b.dataset.testid = testid; b.textContent = text;
+    for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v);
+    return b;
+  };
+  const kids = [];
+  if (mode !== "stream") kids.push(ctl(`btn ${rec ? "danger" : ""}`, "studio-record", "record", "rec-top", rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record", { "aria-pressed": String(rec) }));
+  else kids.push(document.createElement("span"));
+  if (live || rec || s.pause?.paused) kids.push(ctl(`btn ${s.pause?.paused ? "primary" : ""}`, "studio-pause", "pause", "pause", s.pause?.paused ? "Resume" : "Pause", { "aria-pressed": String(!!s.pause?.paused), title: "Pause: put the holding card on air (Ctrl+H)" }));
+  if (mode !== "record") kids.push(ctl(`btn big golive ${live ? "danger" : "primary"}`, "studio-golive", "stream", "golive-bar", live ? "End stream" : "Go live"));
+  $("#recctl").replaceChildren(...kids);
 }
 
 function renderBanners(s) {
@@ -176,7 +185,18 @@ function renderBanners(s) {
   if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Autopilot moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small primary" data-act="auto_undo">Undo</button></div>`);
   if (engine.demo && s.scenes.some((x) => /^(c-)?demo-/.test(x.id))) parts.push(`<div class="banner info" data-testid="demo-samples"><span class="grow">Sample set-up: these cameras, titles and sounds are examples.</span><button class="btn small" data-act="demo_clear" data-testid="demo-clear">Clear samples</button></div>`);
   const key = JSON.stringify(parts);
-  if (key !== lastBanner) { lastBanner = key; $("#notices").innerHTML = parts.join("") + s.notices.slice(-1).map((n) => `<div class="banner" data-testid="notice"><span class="grow">${esc(n.text)}</span><button class="btn small quiet" data-act="dismiss_notice" data-arg="${n.id}">OK</button></div>`).join(""); lastNoticeId = s.notices.at(-1)?.id; }
+  if (key !== lastBanner) {
+    lastBanner = key;
+    const box = $("#notices");
+    box.innerHTML = parts.join("");
+    for (const n of s.notices.slice(-1)) {
+      const row = document.createElement("div"); row.className = "banner"; row.dataset.testid = "notice";
+      const msg = document.createElement("span"); msg.className = "grow"; msg.textContent = String(n.text);
+      const ok = document.createElement("button"); ok.className = "btn small quiet"; ok.dataset.act = "dismiss_notice"; ok.dataset.arg = String(n.id); ok.textContent = "OK";
+      row.append(msg, ok); box.append(row);
+    }
+    lastNoticeId = s.notices.at(-1)?.id;
+  }
   else if (s.notices.at(-1)?.id !== lastNoticeId) { lastBanner = ""; renderBanners(s); }
 }
 let lastNoticeId;

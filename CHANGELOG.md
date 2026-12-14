@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio: the record/pause/go-live buttons and the notice banner are now built with DOM calls and text content instead of HTML strings (closes two code-scanning XSS-through-DOM alerts; the screen looks and behaves the same). The i18n guard test's local file server also refuses paths outside the UI folder.
+
 - iPhone and iPad Studio: title Parts, Mirror, and project Rename/Delete are plain buttons (system pop-up menus could not be reached by UI tests or assistive tools); every UI test now has a 15-minute cap so a stuck test can never hang CI.
 
 - Mac and iPad Studio: each side panel opens at its own top; switching from a scrolled panel no longer leaves the next one scrolled out of sight.

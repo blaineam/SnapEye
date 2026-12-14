@@ -4,7 +4,7 @@
 import { chromium } from "playwright-core";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -28,7 +28,10 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 </script></body></html>`;
 const server = http.createServer(async (req, res) => {
   if (req.url.startsWith("/page")) { res.writeHead(200, { "content-type": "text/html" }); return res.end(page); }
-  try { const b = await readFile(join(ui, req.url.split("?")[0])); res.writeHead(200, { "content-type": req.url.endsWith(".js") ? "text/javascript" : "application/json" }); res.end(b); }
+  try {
+    const file = resolve(ui, "." + decodeURIComponent(req.url.split("?")[0]));
+    if (!file.startsWith(resolve(ui) + sep)) { res.writeHead(403); return res.end(); }
+    const b = await readFile(file); res.writeHead(200, { "content-type": req.url.endsWith(".js") ? "text/javascript" : "application/json" }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
 }).listen(0);
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
