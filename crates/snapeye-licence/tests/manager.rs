@@ -39,11 +39,15 @@ fn revocation(iat: i64, ids: &[&str]) -> String {
     )
 }
 
+/// (method, path, bearer, body) of a call, and (path, status, body) of a scripted answer.
+type Seen = (String, String, Option<String>, Option<String>);
+type Answer = (String, u16, String);
+
 /// Answers from a script, in order of the (method, path) asked; unlisted calls are a network failure.
 #[derive(Clone, Default)]
 struct Script {
-    answers: Arc<Mutex<VecDeque<(String, u16, String)>>>,
-    seen: Arc<Mutex<Vec<(String, String, Option<String>, Option<String>)>>>,
+    answers: Arc<Mutex<VecDeque<Answer>>>,
+    seen: Arc<Mutex<Vec<Seen>>>,
 }
 impl Script {
     fn on(&self, path: &str, status: u16, body: impl ToString) {
