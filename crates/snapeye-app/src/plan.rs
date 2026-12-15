@@ -98,7 +98,9 @@ static POLLING: AtomicBool = AtomicBool::new(false);
 pub fn plan_subscribe(app: AppHandle, plan: String) -> Result<(), String> {
     let m = manager(&app)?;
     let url = m.begin_checkout(&plan)?;
-    if url.bytes().any(|b| !b.is_ascii_graphic() || matches!(b, b'"' | b'^' | b'<' | b'>' | b'|' | b'`' | b'\\')) {
+    if url.bytes().any(|b| {
+        !b.is_ascii_graphic() || matches!(b, b'"' | b'^' | b'<' | b'>' | b'|' | b'`' | b'\\')
+    }) {
         return Err("untrusted_checkout_address".into());
     }
     crate::studio::open_browser(&url)?;

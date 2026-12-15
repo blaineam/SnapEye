@@ -16,7 +16,11 @@ const PRODUCT: &str = "snapeye";
 const PREFIX: &str = "SNP1";
 /// The standalone plans, in the order the page lists them. Suite and Ultimate are bought in their
 /// own place; their licences carry the same `studio` feature.
-const PLANS: [&str; 3] = ["snapeye-studio-monthly", "snapeye-studio-yearly", "snapeye-studio-lifetime"];
+const PLANS: [&str; 3] = [
+    "snapeye-studio-monthly",
+    "snapeye-studio-yearly",
+    "snapeye-studio-lifetime",
+];
 /// Ask for a fresh licence when fewer than this many seconds of the current one remain (licences
 /// are 14 days long, so this is the second half of their life).
 const REFRESH_BEFORE: i64 = 7 * 86_400;
@@ -40,7 +44,9 @@ impl Config {
             app: app.to_string(),
             success_url: "https://wemiller.com/tools/snapeye/?plan=thanks".into(),
             cancel_url: "https://wemiller.com/tools/snapeye/?plan=cancelled".into(),
-            environment: std::env::var("LICENSING_ENV").ok().filter(|e| !e.is_empty()),
+            environment: std::env::var("LICENSING_ENV")
+                .ok()
+                .filter(|e| !e.is_empty()),
         }
     }
 }
@@ -126,7 +132,11 @@ fn endpoint_config(environment: Option<&str>) -> Result<(String, Vec<String>), S
         .or_else(|| v["active"].as_str())
         .ok_or("no environment")?;
     let e = &v["environments"][env];
-    let base = e["baseUrl"].as_str().ok_or("no baseUrl")?.trim_end_matches('/').to_string();
+    let base = e["baseUrl"]
+        .as_str()
+        .ok_or("no baseUrl")?
+        .trim_end_matches('/')
+        .to_string();
     let keys = e["publicKeys"]
         .as_array()
         .ok_or("no publicKeys")?
@@ -200,7 +210,11 @@ impl Manager {
             verifier,
             http,
             store,
-            state: Mutex::new(State { saved, revocations, told: None }),
+            state: Mutex::new(State {
+                saved,
+                revocations,
+                told: None,
+            }),
             on_change,
             now,
         })))
@@ -212,7 +226,11 @@ impl Manager {
 
     fn status(&self, st: &State) -> Option<Status> {
         let token = st.saved.licence.as_deref()?;
-        Some(self.0.verifier.verify(token, self.now(), None, &st.revocations.ids))
+        Some(
+            self.0
+                .verifier
+                .verify(token, self.now(), None, &st.revocations.ids),
+        )
     }
 
     /// The grant the stored licence gives now, as the engine reads it.
@@ -226,7 +244,9 @@ impl Manager {
     fn apply(&self) {
         let grant = self.grant();
         let changed = {
-            let Ok(mut st) = self.0.state.lock() else { return };
+            let Ok(mut st) = self.0.state.lock() else {
+                return;
+            };
             let changed = st.told.as_ref() != Some(&grant);
             st.told = Some(grant.clone());
             changed
@@ -273,18 +293,33 @@ impl Manager {
         self.apply();
     }
 
-    fn call(&self, method: &str, path: &str, bearer: Option<&str>, body: Option<Value>) -> Result<Response, String> {
+    fn call(
+        &self,
+        method: &str,
+        path: &str,
+        bearer: Option<&str>,
+        body: Option<Value>,
+    ) -> Result<Response, String> {
         let url = format!("{}{}", self.0.base, path);
         let text = body.map(|b| b.to_string());
-        self.0.http.send(&Request { method, url: &url, bearer, json: text.as_deref() })
+        self.0.http.send(&Request {
+            method,
+            url: &url,
+            bearer,
+            json: text.as_deref(),
+        })
     }
 
     fn fetch_revocations(&self) {
-        let Ok(r) = self.call("GET", &format!("/v1/revocations/{PRODUCT}"), None, None) else { return };
+        let Ok(r) = self.call("GET", &format!("/v1/revocations/{PRODUCT}"), None, None) else {
+            return;
+        };
         if r.status != 200 {
             return;
         }
-        let Ok(mut st) = self.0.state.lock() else { return };
+        let Ok(mut st) = self.0.state.lock() else {
+            return;
+        };
         if st.revocations.accept(&r.body) {
             st.saved.revocations = Some(r.body.trim().to_string());
             let _ = self.0.store.save(&st.saved);
@@ -294,9 +329,13 @@ impl Manager {
     fn refresh_if_due(&self) {
         let (token, due) = {
             let Ok(st) = self.0.state.lock() else { return };
-            let Some(token) = st.saved.licence.clone() else { return };
+            let Some(token) = st.saved.licence.clone() else {
+                return;
+            };
             let due = match self.status(&st) {
-                Some(Status::Active(c)) => c.expires != 0 && self.now() > c.expires - REFRESH_BEFORE,
+                Some(Status::Active(c)) => {
+                    c.expires != 0 && self.now() > c.expires - REFRESH_BEFORE
+                }
                 Some(Status::Grace(..)) | Some(Status::Invalid(Reason::Expired, _)) => true,
                 _ => false,
             };
@@ -305,7 +344,12 @@ impl Manager {
         if !due {
             return;
         }
-        let Ok(r) = self.call("POST", "/v1/licence/refresh", Some(&token), Some(json!({"app": self.0.cfg.app}))) else {
+        let Ok(r) = self.call(
+            "POST",
+            "/v1/licence/refresh",
+            Some(&token),
+            Some(json!({"app": self.0.cfg.app})),
+        ) else {
             return; // offline: the stored licence keeps working until its own end and grace
         };
         if r.status == 200 {
@@ -328,7 +372,10 @@ impl Manager {
         let token = token.trim();
         {
             let st = self.0.state.lock().map_err(|_| Outcome::Invalid)?;
-            let status = self.0.verifier.verify(token, self.now(), None, &st.revocations.ids);
+            let status = self
+                .0
+                .verifier
+                .verify(token, self.now(), None, &st.revocations.ids);
             if grant_json(&status).is_none() {
                 return Err(Outcome::Invalid);
             }
@@ -397,7 +444,13 @@ impl Manager {
             return Err("untrusted_checkout_address".into());
         }
         let started = self.now();
-        self.save(|s| s.pending = Some(Pending { session_id: session.to_string(), plan: plan.to_string(), started }));
+        self.save(|s| {
+            s.pending = Some(Pending {
+                session_id: session.to_string(),
+                plan: plan.to_string(),
+                started,
+            })
+        });
         Ok(url.to_string())
     }
 
@@ -408,7 +461,13 @@ impl Manager {
 
     /// Claim the licence for a checkout that was started here (a Checkout session is good for 7 days).
     pub fn claim_pending(&self) -> Outcome {
-        let Some(p) = self.0.state.lock().ok().and_then(|s| s.saved.pending.clone()) else {
+        let Some(p) = self
+            .0
+            .state
+            .lock()
+            .ok()
+            .and_then(|s| s.saved.pending.clone())
+        else {
             return Outcome::Nothing;
         };
         if self.now() - p.started > 7 * 86_400 {
@@ -438,7 +497,12 @@ impl Manager {
     }
 
     fn install_id(&self) -> String {
-        let existing = self.0.state.lock().ok().and_then(|s| s.saved.install_id.clone());
+        let existing = self
+            .0
+            .state
+            .lock()
+            .ok()
+            .and_then(|s| s.saved.install_id.clone());
         existing.unwrap_or_else(|| {
             let id = random_id();
             self.save(|s| s.install_id = Some(id.clone()));
@@ -477,7 +541,9 @@ impl Manager {
             return self.claim(json!({"session_id": t, "app": self.0.cfg.app}));
         }
         let install = self.install_id();
-        self.claim(json!({"code": t, "app": self.0.cfg.app, "install_id": install, "label": "SnapEye"}))
+        self.claim(
+            json!({"code": t, "app": self.0.cfg.app, "install_id": install, "label": "SnapEye"}),
+        )
     }
 
     /// For tests and the settings page: is a stored licence on file at all.
@@ -498,6 +564,10 @@ impl Manager {
 
     /// Ids revoked by the newest signed list (for tests).
     pub fn revoked(&self) -> HashSet<String> {
-        self.0.state.lock().map(|s| s.revocations.ids.clone()).unwrap_or_default()
+        self.0
+            .state
+            .lock()
+            .map(|s| s.revocations.ids.clone())
+            .unwrap_or_default()
     }
 }

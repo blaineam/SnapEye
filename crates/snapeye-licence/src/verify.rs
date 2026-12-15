@@ -48,8 +48,11 @@ pub struct Verifier {
 pub const DEFAULT_GRACE_SECONDS: i64 = 7 * 86_400;
 
 fn sig_ok(keys: &[[u8; 32]], payload: &str, sig: &[u8]) -> bool {
-    keys.iter()
-        .any(|k| UnparsedPublicKey::new(&ED25519, k).verify(payload.as_bytes(), sig).is_ok())
+    keys.iter().any(|k| {
+        UnparsedPublicKey::new(&ED25519, k)
+            .verify(payload.as_bytes(), sig)
+            .is_ok()
+    })
 }
 
 pub fn parse_keys(keys: &[String]) -> Result<Vec<[u8; 32]>, String> {
@@ -64,7 +67,12 @@ pub fn parse_keys(keys: &[String]) -> Result<Vec<[u8; 32]>, String> {
 
 impl Verifier {
     /// `public_keys` are raw 32-byte Ed25519 keys as base64url (more than one during a rotation).
-    pub fn new(public_keys: &[String], prefix: &str, product: &str, grace_seconds: i64) -> Result<Self, String> {
+    pub fn new(
+        public_keys: &[String],
+        prefix: &str,
+        product: &str,
+        grace_seconds: i64,
+    ) -> Result<Self, String> {
         Ok(Self {
             keys: parse_keys(public_keys)?,
             prefix: prefix.to_string(),
@@ -141,7 +149,11 @@ fn parse_claims(b64: &str) -> Option<Claims> {
         features: o
             .get("f")
             .and_then(|f| f.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default(),
         holder: s("h").unwrap_or_default(),
     })
@@ -178,18 +190,26 @@ impl RevocationStore {
         if !sig_ok(&self.keys, &format!("{}.{}", p[0], p[1]), &sig) {
             return false;
         }
-        let Some(body) = decode_strict(p[1]) else { return false };
+        let Some(body) = decode_strict(p[1]) else {
+            return false;
+        };
         let Ok(v) = serde_json::from_slice::<serde_json::Value>(&body) else {
             return false;
         };
         let Some(ids) = v.get("ids").and_then(|i| i.as_array()) else {
             return false;
         };
-        let Some(ids) = ids.iter().map(|x| x.as_str().map(str::to_owned)).collect::<Option<HashSet<_>>>()
+        let Some(ids) = ids
+            .iter()
+            .map(|x| x.as_str().map(str::to_owned))
+            .collect::<Option<HashSet<_>>>()
         else {
             return false;
         };
-        let iat = v.get("iat").and_then(|x| x.as_f64()).map_or(0, |f| f.trunc() as i64);
+        let iat = v
+            .get("iat")
+            .and_then(|x| x.as_f64())
+            .map_or(0, |f| f.trunc() as i64);
         if iat <= self.issued {
             return false;
         }

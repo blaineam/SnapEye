@@ -50,12 +50,18 @@ mod tests {
     #[test]
     fn round_trips_every_length() {
         for n in 0..40u8 {
-            let data: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37).wrapping_add(250)).collect();
+            let data: Vec<u8> = (0..n)
+                .map(|i| i.wrapping_mul(37).wrapping_add(250))
+                .collect();
             if data.is_empty() {
                 assert_eq!(decode_strict(&encode(&data)), None);
                 continue;
             }
-            assert_eq!(decode_strict(&encode(&data)).as_deref(), Some(&data[..]), "len {n}");
+            assert_eq!(
+                decode_strict(&encode(&data)).as_deref(),
+                Some(&data[..]),
+                "len {n}"
+            );
         }
     }
 

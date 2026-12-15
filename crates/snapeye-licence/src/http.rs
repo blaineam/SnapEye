@@ -52,12 +52,17 @@ fn tls_config() -> Arc<rustls::ClientConfig> {
 
 /// `https://host[:port]/path` into its parts; anything else (http, userinfo, no host) is refused.
 pub fn split_url(url: &str) -> Result<(String, u16, String), String> {
-    let rest = url.strip_prefix("https://").ok_or("only https links are used")?;
+    let rest = url
+        .strip_prefix("https://")
+        .ok_or("only https links are used")?;
     let (authority, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
         None => (rest, "/"),
     };
-    if authority.is_empty() || authority.contains('@') || url.bytes().any(|b| b <= b' ' || b == 0x7f) {
+    if authority.is_empty()
+        || authority.contains('@')
+        || url.bytes().any(|b| b <= b' ' || b == 0x7f)
+    {
         return Err("bad address".into());
     }
     let (host, port) = match authority.rsplit_once(':') {
@@ -78,7 +83,8 @@ impl Http for Https {
         let tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|e| e.to_string())?;
         tcp.set_read_timeout(Some(TIMEOUT)).ok();
         tcp.set_write_timeout(Some(TIMEOUT)).ok();
-        let name = rustls::pki_types::ServerName::try_from(host.clone()).map_err(|_| "bad host name")?;
+        let name =
+            rustls::pki_types::ServerName::try_from(host.clone()).map_err(|_| "bad host name")?;
         let conn = rustls::ClientConnection::new(tls_config(), name).map_err(|e| e.to_string())?;
         let mut tls = rustls::StreamOwned::new(conn, tcp);
         let mut head = format!(
@@ -90,7 +96,10 @@ impl Http for Https {
         }
         let body = req.json.unwrap_or("");
         if req.json.is_some() {
-            head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len()));
+            head.push_str(&format!(
+                "Content-Type: application/json\r\nContent-Length: {}\r\n",
+                body.len()
+            ));
         }
         head.push_str("\r\n");
         tls.write_all(head.as_bytes()).map_err(|e| e.to_string())?;
@@ -141,13 +150,19 @@ pub fn parse_response(raw: &[u8]) -> Result<Response, String> {
             body.to_vec()
         }
     };
-    Ok(Response { status, body: String::from_utf8_lossy(&bytes).into_owned() })
+    Ok(Response {
+        status,
+        body: String::from_utf8_lossy(&bytes).into_owned(),
+    })
 }
 
 fn dechunk(mut b: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     loop {
-        let eol = b.windows(2).position(|w| w == b"\r\n").ok_or("the answer was cut off")?;
+        let eol = b
+            .windows(2)
+            .position(|w| w == b"\r\n")
+            .ok_or("the answer was cut off")?;
         let size_text = String::from_utf8_lossy(&b[..eol]);
         let size = usize::from_str_radix(size_text.split(';').next().unwrap_or("").trim(), 16)
             .map_err(|_| "bad chunk")?;
@@ -169,9 +184,22 @@ mod tests {
 
     #[test]
     fn only_https_addresses_are_used() {
-        assert_eq!(split_url("https://licensed.wemiller.com/v1/keys").unwrap(), ("licensed.wemiller.com".into(), 443, "/v1/keys".into()));
-        assert_eq!(split_url("https://h:8443").unwrap(), ("h".into(), 8443, "/".into()));
-        for bad in ["http://licensed.wemiller.com/", "https://u@h/", "https:///x", "https://h/a b", "ftp://h/", "https://h:99999/"] {
+        assert_eq!(
+            split_url("https://licensed.wemiller.com/v1/keys").unwrap(),
+            ("licensed.wemiller.com".into(), 443, "/v1/keys".into())
+        );
+        assert_eq!(
+            split_url("https://h:8443").unwrap(),
+            ("h".into(), 8443, "/".into())
+        );
+        for bad in [
+            "http://licensed.wemiller.com/",
+            "https://u@h/",
+            "https:///x",
+            "https://h/a b",
+            "ftp://h/",
+            "https://h:99999/",
+        ] {
             assert!(split_url(bad).is_err(), "{bad}");
         }
     }
@@ -183,7 +211,10 @@ mod tests {
         let r = parse_response(b"HTTP/1.1 202 Accepted\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n").unwrap();
         assert_eq!((r.status, r.body.as_str()), (202, "abcde"));
         assert!(parse_response(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort").is_err());
-        assert!(parse_response(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab").is_err());
+        assert!(
+            parse_response(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab")
+                .is_err()
+        );
         assert!(parse_response(b"garbage").is_err());
     }
 }

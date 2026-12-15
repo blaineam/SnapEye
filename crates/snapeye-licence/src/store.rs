@@ -46,7 +46,9 @@ impl Store {
 
     /// Write through a temporary file and rename, so a crash never leaves half a licence.
     pub fn save(&self, saved: &Saved) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }

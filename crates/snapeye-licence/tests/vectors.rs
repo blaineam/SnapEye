@@ -9,7 +9,11 @@ fn vectors() -> Value {
 }
 
 fn strs(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
 }
 
 #[test]
@@ -19,22 +23,45 @@ fn every_licence_vector_matches() {
     assert!(cases.len() >= 30);
     for c in cases {
         let name = c["name"].as_str().unwrap();
-        let verifier = Verifier::new(&strs(&c["keys"]), c["prefix"].as_str().unwrap(), c["product"].as_str().unwrap(), c["graceSeconds"].as_i64().unwrap()).unwrap();
+        let verifier = Verifier::new(
+            &strs(&c["keys"]),
+            c["prefix"].as_str().unwrap(),
+            c["product"].as_str().unwrap(),
+            c["graceSeconds"].as_i64().unwrap(),
+        )
+        .unwrap();
         let revoked: HashSet<String> = strs(&c["revoked"]).into_iter().collect();
-        let status = verifier.verify(c["token"].as_str().unwrap(), c["now"].as_i64().unwrap(), c["expectedAccount"].as_str(), &revoked);
+        let status = verifier.verify(
+            c["token"].as_str().unwrap(),
+            c["now"].as_i64().unwrap(),
+            c["expectedAccount"].as_str(),
+            &revoked,
+        );
         let e = &c["expect"];
         match (&status, e["status"].as_str().unwrap()) {
             (Status::Active(cl), "active") | (Status::Grace(cl, _), "grace") => {
-                for (k, got) in [("id", &cl.id), ("account", &cl.account), ("holder", &cl.holder)] {
+                for (k, got) in [
+                    ("id", &cl.id),
+                    ("account", &cl.account),
+                    ("holder", &cl.holder),
+                ] {
                     if let Some(want) = e[k].as_str() {
                         assert_eq!(got, want, "{name}: {k}");
                     }
                 }
                 if let Some(f) = e["features"].as_array() {
-                    assert_eq!(cl.features, strs(&Value::Array(f.clone())), "{name}: features");
+                    assert_eq!(
+                        cl.features,
+                        strs(&Value::Array(f.clone())),
+                        "{name}: features"
+                    );
                 }
                 if let Status::Grace(_, end) = &status {
-                    assert_eq!(*end, e["graceEndsAt"].as_i64().unwrap(), "{name}: grace end");
+                    assert_eq!(
+                        *end,
+                        e["graceEndsAt"].as_i64().unwrap(),
+                        "{name}: grace end"
+                    );
                 }
             }
             (Status::Invalid(r, _), "invalid") => {
@@ -61,7 +88,11 @@ fn the_revocation_list_sequence_matches() {
     let mut store = RevocationStore::new(&strs(&r["keys"]), r["prefix"].as_str().unwrap()).unwrap();
     for step in r["steps"].as_array().unwrap() {
         let name = step["name"].as_str().unwrap();
-        assert_eq!(store.accept(step["text"].as_str().unwrap()), step["accepted"].as_bool().unwrap(), "{name}");
+        assert_eq!(
+            store.accept(step["text"].as_str().unwrap()),
+            step["accepted"].as_bool().unwrap(),
+            "{name}"
+        );
         let mut ids: Vec<_> = store.ids.iter().cloned().collect();
         ids.sort();
         assert_eq!(ids, strs(&step["ids"]), "{name}");
@@ -76,7 +107,13 @@ fn the_pinned_keys_are_real_ed25519_keys() {
         let keys = strs(&v["environments"][env]["publicKeys"]);
         assert!(!keys.is_empty(), "{env} has a key");
         Verifier::new(&keys, "SNP1", "snapeye-windows", 0).unwrap();
-        assert!(v["environments"][env]["baseUrl"].as_str().unwrap().starts_with("https://"), "{env} is https");
+        assert!(
+            v["environments"][env]["baseUrl"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://"),
+            "{env} is https"
+        );
     }
     assert!(["test", "live"].contains(&v["active"].as_str().unwrap()));
 }
