@@ -11,15 +11,32 @@ public struct StudioPlanOption: Identifiable, Equatable {
     public var price: String
     /// The yearly plan's 7-day free trial, shown only while this person is still eligible for it.
     public var trial: Bool
-    fileprivate var product: Product
-    public static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.price == b.price && a.trial == b.trial }
+    public init(id: String, title: String, price: String, trial: Bool) { self.id = id; self.title = title; self.price = price; self.trial = trial }
+}
+
+/// What the paywall needs from a plan source. The App Store build uses `StudioPlanStore`; a build that proves its plan another way
+/// (the licence, for the download Mac build) conforms and is injected with `\.studioPlan`, so the paywall is shared.
+@MainActor
+public protocol StudioPlanProviding: ObservableObject {
+    var grant: StudioGrant { get }
+    var options: [StudioPlanOption] { get }
+    var busy: Bool { get }
+    var notice: String? { get }
+    /// The end of the paid period, nil for none or a lifetime purchase.
+    var ends: Date? { get }
+    /// Called once at launch: `apply` gets the grant JSON for `snapeye_studio_set_entitlement` at once ("null" for none) and on every change.
+    func start(apply: @escaping (String) -> Void)
+    func loadProducts() async
+    func purchase(_ option: StudioPlanOption) async
+    func restore() async
+    func manage()
 }
 
 /// The paid Studio plan on Apple's stores: reads `Transaction.currentEntitlements`, listens to `Transaction.updates`, sells the
 /// standalone products and hands every grant to the engine (`apply`). Opening Studio never needs the network or an account:
 /// the last proven grant is applied at launch, then StoreKit's own answer replaces it.
 @MainActor
-public final class StudioPlanStore: ObservableObject {
+public final class StudioPlanStore: StudioPlanProviding {
     @Published public private(set) var grant: StudioGrant
     @Published public private(set) var options: [StudioPlanOption] = []
     @Published public private(set) var busy = false
@@ -28,6 +45,7 @@ public final class StudioPlanStore: ObservableObject {
     public var ends: Date? { grant.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
 
     private var apply: (String) -> Void = { _ in }
+    private var products: [String: Product] = [:]
     private var updates: Task<Void, Never>?
     private let defaults: UserDefaults
     private static let savedKey = "studio.plan.lastGrant"
@@ -90,20 +108,22 @@ public final class StudioPlanStore: ObservableObject {
     public func loadProducts() async {
         guard fixed == nil, let found = try? await Product.products(for: StudioProducts.standalone) else { return }
         var out: [StudioPlanOption] = []
+        products = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
         for id in StudioProducts.standalone {
             guard let p = found.first(where: { $0.id == id }) else { continue }
             var trial = false
             if id == StudioProducts.yearly, let sub = p.subscription, sub.introductoryOffer?.paymentMode == .freeTrial { trial = await sub.isEligibleForIntroOffer }
             let title = id == StudioProducts.monthly ? tr("Monthly") : id == StudioProducts.yearly ? tr("Yearly") : tr("Lifetime")
-            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial, product: p))
+            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial))
         }
         options = out
     }
 
     public func purchase(_ option: StudioPlanOption) async {
+        guard let product = products[option.id] else { return }
         busy = true; notice = nil; defer { busy = false }
         do {
-            switch try await option.product.purchase() {
+            switch try await product.purchase() {
             case .success(let result):
                 if case .verified(let t) = result { await t.finish(); await refresh() } else { notice = tr("The App Store could not confirm that purchase.") }
             case .pending: notice = tr("The purchase is waiting for approval.")
@@ -130,10 +150,10 @@ public final class StudioPlanStore: ObservableObject {
     }
 }
 
-private struct StudioPlanKey: EnvironmentKey { static let defaultValue: StudioPlanStore? = nil }
+private struct StudioPlanKey: EnvironmentKey { static let defaultValue: (any StudioPlanProviding)? = nil }
 public extension EnvironmentValues {
     /// The plan store of an app that sells Studio; nil in a view that shows another computer's Studio (that computer decides).
-    var studioPlan: StudioPlanStore? {
+    var studioPlan: (any StudioPlanProviding)? {
         get { self[StudioPlanKey.self] }
         set { self[StudioPlanKey.self] = newValue }
     }

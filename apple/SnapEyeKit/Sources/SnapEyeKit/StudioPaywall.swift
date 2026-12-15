@@ -24,6 +24,8 @@ struct StudioFreePreviewMark: View {
 
 /// Presents the paywall when the engine refuses a paid press, and the plan sheet when the header mark is tapped. Only an app that
 /// sells the plan injects a store; a view that shows another computer's Studio keeps the plain refusal message instead.
+@MainActor private func paywall<P: StudioPlanProviding>(_ store: P, _ request: StudioPaywallRequest?) -> AnyView { AnyView(StudioPaywall(store: store, request: request)) }
+
 struct StudioPlanPresenter: ViewModifier {
     @ObservedObject var model: StudioModel
     @Environment(\.studioPlan) private var store
@@ -32,16 +34,16 @@ struct StudioPlanPresenter: ViewModifier {
         content
             .onChange(of: model.paywall) { _, p in if p != nil, store != nil { model.clearMessage() } }
             .sheet(item: Binding(get: { store == nil ? nil : model.paywall }, set: { model.paywall = $0 })) { request in
-                if let store { StudioPaywall(store: store, request: request) }
+                if let store { paywall(store, request) }
             }
-            .sheet(isPresented: $showPlan) { if let store { StudioPaywall(store: store, request: nil) } }
+            .sheet(isPresented: $showPlan) { if let store { paywall(store, nil) } }
     }
 }
 
 /// The paywall (`request` set: a press was refused) and the plan sheet (`request` nil): the sentence, what the plan costs (the
 /// store's own prices), the optional-support line, Subscribe or Renew, Restore purchases, and a way back to everything free.
-struct StudioPaywall: View {
-    @ObservedObject var store: StudioPlanStore
+struct StudioPaywall<Store: StudioPlanProviding>: View {
+    @ObservedObject var store: Store
     let request: StudioPaywallRequest?
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: String?
