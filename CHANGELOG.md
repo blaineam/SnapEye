@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+- Studio engine C header: `studio_host.h` now includes `stdint.h` (the entitlement function added `int32_t`, which made the StudioHostC Swift module fail to build for the iOS and Mac apps).
 - Studio page: the paid plan (design/studio-paid.md). A "Free preview" mark; Record, Go live, the stream, NDI, virtual camera and microphone and slide-output controls are drawn with a lock and stay pressable; a press the engine refuses with `paid_feature` opens a paywall (the refusal sentence, the optional-support line, Subscribe or Renew, Restore purchases, Keep trying everything else) instead of an error banner; Settings > Plan shows the plan, its source and end date. Subscribe, Restore and Manage call `window.snapeyePlan` (a stub until each platform wires its store or licence); nothing already made is ever hidden or removed. Nine languages.
 
 - Studio: the record/pause/go-live buttons and the notice banner are now built with DOM calls and text content instead of HTML strings (closes two code-scanning XSS-through-DOM alerts; the screen looks and behaves the same). The i18n guard test's local file server also refuses paths outside the UI folder.

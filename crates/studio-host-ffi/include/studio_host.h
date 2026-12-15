@@ -3,6 +3,7 @@
 #ifndef SNAPEYE_STUDIO_H
 #define SNAPEYE_STUDIO_H
 #include <stddef.h>   // size_t (the monitor callback)
+#include <stdint.h>   // int32_t (set_entitlement) and the fixed-width types below
 typedef struct SnapEyeStudio SnapEyeStudio;
 // Start the engine. Either path may be NULL (recordings go to the temp folder; key bindings are not saved).
 SnapEyeStudio *snapeye_studio_new(const char *recordings_dir, const char *keys_file);
@@ -131,7 +132,8 @@ void snapeye_studio_set_view_size(unsigned width, unsigned height);
 void snapeye_studio_free(SnapEyeStudio *h);
 
 // ---- Slides (presentation mode): open a deck, draw slide N, stage info ----
-#include <stddef.h>
+#include <stddef.h>   // size_t (the monitor callback)
+#include <stdint.h>   // int32_t (set_entitlement) and the fixed-width types below
 #include <stdint.h>
 typedef struct SeDeck SeDeck;
 typedef struct { uint8_t *ptr; size_t len; } SeBuf;   // owned by Rust; free with se_buf_free; len 0 = failure
