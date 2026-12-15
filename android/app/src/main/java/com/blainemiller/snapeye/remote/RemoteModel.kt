@@ -17,6 +17,8 @@ sealed interface RemoteUi {
     data class Connected(
         val host: String, val state: RemoteState?, val busy: String? = null, val error: String? = null,
         val sample: Boolean = false, val unreachable: Boolean = false,
+        /** Set when the computer refused a press for want of the plan: the screen then shows the paywall. */
+        val paywall: PaidFeatureRequired? = null,
     ) : RemoteUi
 }
 
@@ -140,12 +142,22 @@ class RemoteModel(
 
     private suspend fun send(request: JSONObject) {
         val a = api ?: return
-        try { a.studio(request) } catch (e: RemoteException) {
+        try { a.studio(request) } catch (e: PaidFeatureRequired) {
+            showPaywall(e)
+            return
+        } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(error = e.message) ?: it }
             return
         }
         refresh()
     }
+
+    /** A refused press is the paywall, not an error banner. */
+    private fun showPaywall(e: PaidFeatureRequired) {
+        _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = null, paywall = e) ?: it }
+    }
+
+    fun dismissPaywall() { _ui.update { (it as? RemoteUi.Connected)?.copy(paywall = null) ?: it } }
 
     private fun dropPictures() {
         versions.clear(); watchedAt = null; thumbnailsAt = null
@@ -208,7 +220,10 @@ class RemoteModel(
     suspend fun press(id: String) {
         val a = api ?: return
         _ui.update { (it as? RemoteUi.Connected)?.copy(busy = id, error = null) ?: it }
-        try { a.press(id) } catch (e: RemoteException) {
+        try { a.press(id) } catch (e: PaidFeatureRequired) {
+            showPaywall(e)
+            return
+        } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = e.message) ?: it }
             return
         }
@@ -217,7 +232,10 @@ class RemoteModel(
 
     suspend fun pressComputer(id: String) {
         val a = api ?: return
-        try { a.pressComputer(id) } catch (e: RemoteException) {
+        try { a.pressComputer(id) } catch (e: PaidFeatureRequired) {
+            showPaywall(e)
+            return
+        } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(error = e.message) ?: it }
             return
         }

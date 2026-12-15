@@ -216,4 +216,25 @@
     <string name="input_usb">USB-Mikrofon</string>
     <string name="input_bluetooth">Bluetooth-Headset</string>
     <string name="input_level">Mikrofonpegel</string>
+    <string name="plan_free_preview">Gratis-Vorschau</string>
+    <string name="plan_title">Dein Plan</string>
+    <string name="plan_name_free">Gratis-Vorschau</string>
+    <string name="plan_name_trial">Testzeit</string>
+    <string name="plan_name_active">SnapEye Studio</string>
+    <string name="plan_name_grace">Kulanzzeit</string>
+    <string name="plan_name_expired">Abgelaufen</string>
+    <string name="plan_source" formatted="true">Quelle: %1$s</string>
+    <string name="plan_ends" formatted="true">Endet: %1$s</string>
+    <string name="plan_never">nie</string>
+    <string name="plan_src_licence">Lizenz</string>
+    <string name="plan_src_play">Google Play</string>
+    <string name="plan_src_storekit">App Store</string>
+    <string name="plan_src_suite">Miller Suite</string>
+    <string name="plan_held">Der Plan gehört zu SnapEye Studio auf dem Computer. Dieses Telefon zeigt ihn nur an und kann ihn nicht kaufen; mit dem Plan auf dem Computer steuert dieses Telefon alles.</string>
+    <string name="plan_nothing_removed">Nichts, was du gemacht hast, wird entfernt: Aufnahmen und Projekte bleiben, egal welcher Plan.</string>
+    <string name="paywall_title">SnapEye Studio</string>
+    <string name="paywall_reason">Aufnehmen und Livegehen brauchen SnapEye Studio. Alles andere kannst du ausprobieren.</string>
+    <string name="paywall_keep">Weiter alles andere ausprobieren</string>
+    <string name="lock_needs">Braucht SnapEye Studio</string>
+    <string name="paywall_optional">Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person in der Freizeit entwickelt und gepflegt, neben mehr als vierundzwanzig weiteren Apps, und trägt sich nicht von selbst. Wenn du es nützlich findest, freue ich mich über deine Unterstützung. Die kostenlose App bleibt in jedem Fall kostenlos.</string>
 </resources>

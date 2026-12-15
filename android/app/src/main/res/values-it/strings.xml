@@ -218,4 +218,25 @@
     <string name="input_usb">Microfono USB</string>
     <string name="input_bluetooth">Cuffie Bluetooth</string>
     <string name="input_level">Livello del microfono</string>
+    <string name="plan_free_preview">Anteprima gratuita</string>
+    <string name="plan_title">Il tuo piano</string>
+    <string name="plan_name_free">Anteprima gratuita</string>
+    <string name="plan_name_trial">Prova</string>
+    <string name="plan_name_active">SnapEye Studio</string>
+    <string name="plan_name_grace">Periodo di tolleranza</string>
+    <string name="plan_name_expired">Scaduto</string>
+    <string name="plan_source" formatted="true">Origine: %1$s</string>
+    <string name="plan_ends" formatted="true">Termina: %1$s</string>
+    <string name="plan_never">mai</string>
+    <string name="plan_src_licence">Licenza</string>
+    <string name="plan_src_play">Google Play</string>
+    <string name="plan_src_storekit">App Store</string>
+    <string name="plan_src_suite">Miller Suite</string>
+    <string name="plan_held">Il piano appartiene a SnapEye Studio sul computer. Questo telefono lo mostra ma non può acquistarlo; con il piano sul computer, questo telefono controlla tutto.</string>
+    <string name="plan_nothing_removed">Niente di ciò che hai creato viene mai rimosso: registrazioni e progetti restano, qualunque sia il piano.</string>
+    <string name="paywall_title">SnapEye Studio</string>
+    <string name="paywall_reason">Registrare e andare in diretta richiedono SnapEye Studio. Tutto il resto puoi provarlo.</string>
+    <string name="paywall_keep">Continua a provare tutto il resto</string>
+    <string name="lock_needs">Richiede SnapEye Studio</string>
+    <string name="paywall_optional">Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona, nel tempo libero, insieme a più di ventiquattro altre app, e non rende abbastanza per vivere. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.</string>
 </resources>

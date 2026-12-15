@@ -7,6 +7,31 @@ import org.json.JSONObject
 
 open class RemoteException(message: String) : Exception(message)
 
+/**
+ * The computer's Studio refused a press that needs the paid plan (`code: paid_feature`, design/studio-paid.md).
+ * `feature` is `recording` or `live`; `plan` is what the computer holds (`free`, `expired`, …).
+ */
+class PaidFeatureRequired(message: String, val feature: String, val plan: String) : RemoteException(message)
+
+/**
+ * What the computer's Studio says about its plan (the `entitlement` state item). The computer holds the plan
+ * and the engine there decides; this phone only shows it. `enforced` is false until the computer's app has
+ * spoken, and then nothing is drawn locked.
+ */
+data class Plan(
+    val plan: String, val paid: Boolean, val source: String?, val expiresAt: Long?, val locked: List<String>, val enforced: Boolean,
+) {
+    fun locks(feature: String) = enforced && feature in locked
+    /** Free preview: the plan is not running (free or expired). */
+    val preview get() = enforced && !paid
+}
+
+/** The refusal body of the engine, or null when [text] is some other answer. */
+fun paidFeatureRefusal(text: String): PaidFeatureRequired? = try {
+    val o = JSONObject(text)
+    if (o.optString("code") == "paid_feature") PaidFeatureRequired(o.optString("error"), o.optString("feature"), o.optString("plan")) else null
+} catch (_: JSONException) { null }
+
 /** The computer no longer knows this phone: the pairing is of no more use. */
 class RemovedFromComputer(message: String) : RemoteException(message)
 
@@ -41,6 +66,8 @@ data class RemoteState(
     val program: String? = null, val previewScene: String? = null,
     /** The computer's own buttons, shown beside Studio while Studio is open. */
     val computer: List<Control> = emptyList(),
+    /** The computer's plan; null from a computer that does not say (an older one, or its own plain buttons). */
+    val plan: Plan? = null,
 ) {
     val channels get() = items.filter { it.kind == "channel" }
     val buses get() = items.filter { it.kind == "bus" }
@@ -91,12 +118,24 @@ data class RemoteState(
             return RemoteState(
                 o.optString("title", "SnapEye"), o.optString("status"), o.optBoolean("live"), controls, items, options,
                 pv?.optString("program")?.ifEmpty { null }, pv?.optString("preview")?.ifEmpty { null },
+                plan = o.optJSONArray("items").objects().firstOrNull { it.optString("kind") == "entitlement" }?.let { parsePlan(it) },
             )
         }
     }
 }
 
 private fun org.json.JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
+
+internal fun parsePlan(o: JSONObject): Plan? {
+    val plan = o.optString("plan")
+    if (plan.isEmpty()) return null
+    val locked = o.optJSONArray("locked")
+    return Plan(
+        plan, o.optBoolean("paid"), o.optString("source").ifEmpty { null },
+        if (o.has("expires_at") && !o.isNull("expires_at")) o.optLong("expires_at") else null,
+        (0 until (locked?.length() ?: 0)).map { locked!!.optString(it) }, o.optBoolean("enforced"),
+    )
+}
 
 private fun parseItem(o: JSONObject): Item? {
     val kind = o.optString("kind")
@@ -195,6 +234,7 @@ class RemoteClient(private val paired: Paired) : RemoteApi {
         val body = JSONObject().put("id", id).toString()
         call("POST", "/api/press", body) { code, text ->
             if (code == 422) {
+                paidFeatureRefusal(text)?.let { throw it }
                 val reason = try { JSONObject(text).optString("error") } catch (_: JSONException) { "" }
                 throw RemoteException(reason.ifEmpty { Say.t(R.string.err_cannot_do) })
             }
@@ -206,6 +246,7 @@ class RemoteClient(private val paired: Paired) : RemoteApi {
     override suspend fun studio(request: JSONObject) {
         call("POST", "/api/studio", JSONObject(request.toString()).put("slim", true).toString()) { code, text ->
             if (code == 422) {
+                paidFeatureRefusal(text)?.let { throw it }
                 val reason = try { JSONObject(text).optString("error") } catch (_: JSONException) { "" }
                 throw RemoteException(reason.ifEmpty { Say.t(R.string.err_cannot_do) })
             }

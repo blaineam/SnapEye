@@ -218,4 +218,25 @@
     <string name="input_usb">Microfone USB</string>
     <string name="input_bluetooth">Fone Bluetooth</string>
     <string name="input_level">Nível do microfone</string>
+    <string name="plan_free_preview">Prévia gratuita</string>
+    <string name="plan_title">Seu plano</string>
+    <string name="plan_name_free">Prévia gratuita</string>
+    <string name="plan_name_trial">Teste</string>
+    <string name="plan_name_active">SnapEye Studio</string>
+    <string name="plan_name_grace">Período de carência</string>
+    <string name="plan_name_expired">Expirado</string>
+    <string name="plan_source" formatted="true">Origem: %1$s</string>
+    <string name="plan_ends" formatted="true">Termina: %1$s</string>
+    <string name="plan_never">nunca</string>
+    <string name="plan_src_licence">Licença</string>
+    <string name="plan_src_play">Google Play</string>
+    <string name="plan_src_storekit">App Store</string>
+    <string name="plan_src_suite">Miller Suite</string>
+    <string name="plan_held">O plano pertence ao SnapEye Studio no computador. Este telefone o mostra, mas não pode comprá-lo; com o plano no computador, este telefone controla tudo.</string>
+    <string name="plan_nothing_removed">Nada do que você fez é removido: gravações e projetos ficam, qualquer que seja o plano.</string>
+    <string name="paywall_title">SnapEye Studio</string>
+    <string name="paywall_reason">Gravar e entrar ao vivo precisam do SnapEye Studio. Todo o resto você pode experimentar.</string>
+    <string name="paywall_keep">Continuar experimentando o resto</string>
+    <string name="lock_needs">Precisa do SnapEye Studio</string>
+    <string name="paywall_optional">Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa, no tempo livre, junto com mais de vinte e quatro outros apps, e não rende o suficiente para viver. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.</string>
 </resources>

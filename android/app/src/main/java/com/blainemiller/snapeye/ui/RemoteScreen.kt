@@ -29,8 +29,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,6 +67,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.remote.GalleryEntry
 import com.blainemiller.snapeye.remote.Item
+import com.blainemiller.snapeye.remote.PaidFeatureRequired
+import com.blainemiller.snapeye.remote.Plan
 import com.blainemiller.snapeye.remote.Press
 import com.blainemiller.snapeye.remote.RemoteModel
 import com.blainemiller.snapeye.remote.RemoteState
@@ -110,6 +115,7 @@ fun RemoteScreen(model: RemoteModel, scan: @Composable (onResult: (String) -> Un
                 onComputer = { scope.launch { model.pressComputer(it) } },
                 onForget = { scope.launch { model.forget() } },
                 onAddress = model::useAddress,
+                onDismissPaywall = model::dismissPaywall,
             )
         }
     }
@@ -172,13 +178,20 @@ private fun Connected(
     onComputer: (String) -> Unit,
     onForget: () -> Unit,
     onAddress: (String) -> Unit,
+    onDismissPaywall: () -> Unit,
 ) {
     val s = u.state
     if (u.sample) Surface(
         Modifier.fillMaxWidth().testTag("sample-banner"), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondary,
     ) { Text(stringResource(R.string.sample_banner), Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSecondary) }
+    u.paywall?.let { Paywall(it, onDismissPaywall) }
     Card {
         Text(s?.title ?: stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
+        // Always visible while the plan is not running, so the lock on Record is never a surprise.
+        if (s?.plan?.preview == true) Text(
+            stringResource(R.string.plan_free_preview), Modifier.testTag("plan-mark"),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        )
         Text(
             s?.status ?: stringResource(R.string.remote_connecting, u.host),
             color = if (s?.live == true) Snap.Rec else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -244,6 +257,7 @@ private fun Switching(u: RemoteUi.Connected, s: RemoteState, pictures: Pictures,
     if (studio) {
         Rundown(u, s, onPress)
         Recorder(u, s, onPress)
+        PlanCard(s.plan)
         More(u, s, onPress, onComputer)
     } else {
         val others = s.controls.filter { c -> c.id !in shown && PLACED.none { c.id.startsWith(it) } && c.id != "title_off" }
@@ -255,14 +269,15 @@ private fun Switching(u: RemoteUi.Connected, s: RemoteState, pictures: Pictures,
 }
 
 @Composable
-private fun ControlButton(u: RemoteUi.Connected, c: Control, onPress: (String) -> Unit, modifier: Modifier) {
+private fun ControlButton(u: RemoteUi.Connected, c: Control, onPress: (String) -> Unit, modifier: Modifier, locked: Boolean = false) {
+    val needs = stringResource(R.string.lock_needs)
     val colors = if (c.active) ButtonDefaults.buttonColors(containerColor = Snap.Rec, contentColor = Color.White)
     else if (c.primary) ButtonDefaults.buttonColors()
     else ButtonDefaults.filledTonalButtonColors()
     Button(
-        { onPress(c.id) }, modifier.testTag("control-${c.id}").semantics { contentDescription = c.label },
+        { onPress(c.id) }, modifier.testTag("control-${c.id}").semantics { contentDescription = if (locked) "${c.label}, $needs" else c.label },
         enabled = u.busy == null && !c.disabled, colors = colors, shape = RoundedCornerShape(14.dp),
-    ) { Text(c.label, style = MaterialTheme.typography.titleSmall) }
+    ) { Text(if (locked) "\uD83D\uDD12 ${c.label}" else c.label, style = MaterialTheme.typography.titleSmall) }
 }
 
 /** Where the show is: the cue that is on and the one next, with the buttons that move through them. */
@@ -298,7 +313,8 @@ private fun Recorder(u: RemoteUi.Connected, s: RemoteState, onPress: (String) ->
                 Modifier.weight(1f).testTag("record-state"), style = MaterialTheme.typography.titleMedium,
                 color = if (record.active) Snap.Rec else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ControlButton(u, record, onPress, Modifier.heightIn(min = 48.dp))
+            // Drawn locked and still pressable: pressing it opens the paywall. Stopping is never locked.
+            ControlButton(u, record, onPress, Modifier.heightIn(min = 48.dp), locked = !record.active && s.plan?.locks("recording") == true)
         }
     }
 }
@@ -455,4 +471,59 @@ private fun TitleRow(t: GalleryEntry, enabled: Boolean, onPress: (Press) -> Unit
         if (hide != null) OutlinedButton({ onPress(hide) }, Modifier.testTag("title-hide-${t.id}"), enabled = enabled) { Text(stringResource(R.string.remote_hide)) }
         else if (t.show != null) Button({ onPress(t.show) }, Modifier.testTag("title-${t.id}"), enabled = enabled) { Text(stringResource(R.string.remote_show)) }
     }
+}
+
+/** The refusal as a paywall: the one sentence, the optional-support line, and a way back to everything else. */
+@Composable
+private fun Paywall(refusal: PaidFeatureRequired, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss, modifier = Modifier.testTag("paywall"),
+        title = { Text(stringResource(R.string.paywall_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.paywall_reason), Modifier.testTag("paywall-reason"))
+                Text(stringResource(R.string.plan_held), Modifier.testTag("paywall-held"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.paywall_optional), Modifier.testTag("paywall-support"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onDismiss, Modifier.testTag("paywall-keep")) { Text(stringResource(R.string.paywall_keep)) } },
+    )
+}
+
+/** The computer's plan: its name, where it comes from, when it ends. Shown only while the computer enforces one. */
+@Composable
+private fun PlanCard(plan: Plan?) {
+    if (plan == null || !plan.enforced) return
+    Card(Modifier.testTag("plan-card")) {
+        Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium)
+        Text(planName(plan.plan), Modifier.testTag("plan-name"), style = MaterialTheme.typography.titleSmall)
+        if (plan.paid) {
+            Text(stringResource(R.string.plan_source, planSource(plan.source)), Modifier.testTag("plan-source"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val ends = plan.expiresAt?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it * 1000)) } ?: stringResource(R.string.plan_never)
+            Text(stringResource(R.string.plan_ends, ends), Modifier.testTag("plan-ends"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(stringResource(R.string.plan_held), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan_nothing_removed), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.paywall_optional), Modifier.testTag("plan-support"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun planName(plan: String): String = stringResource(
+    when (plan) {
+        "trial" -> R.string.plan_name_trial
+        "active" -> R.string.plan_name_active
+        "grace" -> R.string.plan_name_grace
+        "expired" -> R.string.plan_name_expired
+        else -> R.string.plan_name_free
+    },
+)
+
+@Composable
+private fun planSource(source: String?): String = when (source) {
+    "licence" -> stringResource(R.string.plan_src_licence)
+    "play" -> stringResource(R.string.plan_src_play)
+    "storekit" -> stringResource(R.string.plan_src_storekit)
+    "suite" -> stringResource(R.string.plan_src_suite)
+    else -> source.orEmpty()
 }

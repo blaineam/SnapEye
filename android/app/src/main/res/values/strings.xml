@@ -217,4 +217,25 @@
     <string name="input_usb">USB microphone</string>
     <string name="input_bluetooth">Bluetooth headset</string>
     <string name="input_level">Microphone level</string>
+    <string name="plan_free_preview">Free preview</string>
+    <string name="plan_title">Your plan</string>
+    <string name="plan_name_free">Free preview</string>
+    <string name="plan_name_trial">Trial</string>
+    <string name="plan_name_active">SnapEye Studio</string>
+    <string name="plan_name_grace">Grace period</string>
+    <string name="plan_name_expired">Expired</string>
+    <string name="plan_source" formatted="true">Source: %1$s</string>
+    <string name="plan_ends" formatted="true">Ends: %1$s</string>
+    <string name="plan_never">never</string>
+    <string name="plan_src_licence">Licence</string>
+    <string name="plan_src_play">Google Play</string>
+    <string name="plan_src_storekit">App Store</string>
+    <string name="plan_src_suite">Miller Suite</string>
+    <string name="plan_held">The plan belongs to SnapEye Studio on the computer. This phone shows it and cannot buy it; with the plan on the computer, this phone controls everything.</string>
+    <string name="plan_nothing_removed">Nothing you made is ever removed: recordings and projects stay whatever the plan.</string>
+    <string name="paywall_title">SnapEye Studio</string>
+    <string name="paywall_reason">Recording and going live need SnapEye Studio. You can try everything else.</string>
+    <string name="paywall_keep">Keep trying everything else</string>
+    <string name="lock_needs">Needs SnapEye Studio</string>
+    <string name="paywall_optional">Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way.</string>
 </resources>

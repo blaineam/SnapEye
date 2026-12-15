@@ -218,4 +218,25 @@
     <string name="input_usb">Microphone USB</string>
     <string name="input_bluetooth">Casque Bluetooth</string>
     <string name="input_level">Niveau du microphone</string>
+    <string name="plan_free_preview">Aperçu gratuit</string>
+    <string name="plan_title">Votre formule</string>
+    <string name="plan_name_free">Aperçu gratuit</string>
+    <string name="plan_name_trial">Essai</string>
+    <string name="plan_name_active">SnapEye Studio</string>
+    <string name="plan_name_grace">Période de grâce</string>
+    <string name="plan_name_expired">Expirée</string>
+    <string name="plan_source" formatted="true">Source : %1$s</string>
+    <string name="plan_ends" formatted="true">Se termine : %1$s</string>
+    <string name="plan_never">jamais</string>
+    <string name="plan_src_licence">Licence</string>
+    <string name="plan_src_play">Google Play</string>
+    <string name="plan_src_storekit">App Store</string>
+    <string name="plan_src_suite">Miller Suite</string>
+    <string name="plan_held">La formule appartient à SnapEye Studio sur l’ordinateur. Ce téléphone l’affiche mais ne peut pas l’acheter ; avec la formule sur l’ordinateur, ce téléphone commande tout.</string>
+    <string name="plan_nothing_removed">Rien de ce que vous avez fait n’est jamais supprimé : les enregistrements et les projets restent, quelle que soit la formule.</string>
+    <string name="paywall_title">SnapEye Studio</string>
+    <string name="paywall_reason">Enregistrer et passer en direct demandent SnapEye Studio. Vous pouvez essayer tout le reste.</string>
+    <string name="paywall_keep">Continuer à essayer tout le reste</string>
+    <string name="lock_needs">Demande SnapEye Studio</string>
+    <string name="paywall_optional">Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne, sur son temps libre, en plus de plus de vingt-quatre autres apps, et ne rapporte pas de quoi vivre. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.</string>
 </resources>
