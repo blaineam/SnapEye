@@ -91,7 +91,7 @@ final class DirectStudioPlan: StudioPlanProviding {
     func purchase(_ option: StudioPlanOption) async {
         busy = true; notice = nil; defer { busy = false }
         let id = option.id
-        guard let r = await call({ id.withCString { p in snapeye_licence_checkout($0, p) } }) else { notice = tr("Could not reach the licensing service. Check your connection and try again."); return }
+        guard let r = await call({ h in id.withCString { snapeye_licence_checkout(h, $0) } }) else { notice = tr("Could not reach the licensing service. Check your connection and try again."); return }
         guard let s = r.url, let url = URL(string: s), url.scheme == "https" else { notice = say("offline"); return }
         NSWorkspace.shared.open(url)
         notice = say("checkout")

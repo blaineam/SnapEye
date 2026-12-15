@@ -178,6 +178,25 @@
       }
     },
     {
+      "name": "revoked never-expiring licence (exp 0) is revoked",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjowLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.B86DbYfjePZnKCBIPnfN44rUNWgUcECSsZT2aZ0SxIshQJeSdVDXT7XDCDfKmItO60XRn7zjFKGF4TK7BtjeBQ",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 10800000000,
+      "expectedAccount": null,
+      "revoked": [
+        "lic_0001"
+      ],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "revoked"
+      }
+    },
+    {
       "name": "tampered claims (account swapped) fail signature",
       "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X2F0dGFja2VyIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDEyMDk2MDAsImgiOiJqKioqQGV4YW1wbGUuY29tIn0.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
       "prefix": "SFL1",
