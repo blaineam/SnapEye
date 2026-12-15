@@ -238,3 +238,38 @@ Decision: **A**, with the gate as built. B and C stay recorded here only as what
   translated; a grant unlocks; a lapse locks again without cutting a recording in progress;
   projects stay openable; restore works; offline launch uses the stored grant; a lifetime grant
   never lapses.
+
+## 7. Windows, Linux and the direct Mac: how the licence reaches the engine (built)
+
+`crates/snapeye-licence` is the one implementation (Rust, no UI): `verify` (the SNP1 format, strict
+base64url, Ed25519 through `ring`, the revocation list; the Licensing repository's shared vectors
+run in its tests), `grant` (licence to `{plan, expires_at, source: "licence"}`), `store` (one small
+file beside the settings: licence, newest revocation list, install id, a checkout waiting),
+`http` (HTTPS only, the computer's own trusted roots) and `service::Manager`.
+
+- **At launch** the app builds the manager, which reads the stored licence, verifies it offline and
+  calls `set_entitlement` straight away, with `None` when there is nothing; the gate is on from that
+  moment. No network is needed.
+- **Grant:** the licence's `exp` is the grant's `expires_at` (`0` becomes `null`, never) and no
+  second grace is added; the engine's 7 days are the licence verifier's offline grace. A licence
+  past its grace still maps to a grant with its past date, so the page says Renew. A licence for
+  another app, without the `studio` feature, forged, or revoked gives no plan. Nothing is ever
+  deleted when a plan lapses.
+- **Background:** only someone with a stored licence or a purchase waiting is ever contacted (plain
+  capture and the free preview make no call). Every 30 minutes: the signed revocation list, a
+  refresh when under 7 days of the licence's 14 remain, and the claim of a waiting checkout. A
+  failed call changes nothing.
+- **Buying:** `POST /v1/checkout` for `snapeye` and the chosen plan, open the returned Stripe page
+  (the address must be on `checkout.stripe.com`), remember the session, poll `POST /v1/claim`
+  until the payment lands (a Checkout session is good for 7 days). Prices and the trial come from
+  `GET /v1/plans/snapeye`; only the yearly plan carries `free_trial_days`.
+- **Restoring:** a pasted `SNP1.` key is verified offline and kept; any other text is sent as a
+  sign-in code (`/v1/claim {code, app, install_id}`); `cs_...` is a Checkout session; empty re-checks
+  what is stored. Manage opens the site's FAQ (the service's billing portal is for backends only).
+- **The page:** `ui/studio/plan-host.js` sets `window.snapeyePlan` only inside the app's own window
+  (never in a phone or browser remote, which can only be refused); `plan.js` shows one button per
+  plan with the service's price, the trial on the yearly plan only, and a key or code field.
+- **Tests:** the crate's tests (vectors, grant mapping read back through the engine's own
+  `Grant::from_json` and `plan_at`, refresh, lapse, revocation, restore, checkout, offline launch)
+  run in CI; `SNAPEYE_TEST_PLAN=active|trial|expired|free` stands in for a licence in the scripted
+  Windows runs that record from Studio.
