@@ -185,18 +185,23 @@ pub fn studio_open_url(url: String) -> Result<(), String> {
     if !url_allowed(&url) {
         return Err(t("That link is not one this app opens"));
     }
+    open_browser(&url)
+}
+
+/// Hand an address to the system browser. The caller has decided the address is one to open.
+pub(crate) fn open_browser(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     let mut cmd = {
         use std::os::windows::process::CommandExt;
         let mut c = std::process::Command::new("rundll32.exe");
-        c.args(["url.dll,FileProtocolHandler", &url])
+        c.args(["url.dll,FileProtocolHandler", url])
             .creation_flags(0x0800_0000);
         c
     };
     #[cfg(all(unix, not(target_os = "macos")))]
     let mut cmd = {
         let mut c = std::process::Command::new("xdg-open");
-        c.arg(&url);
+        c.arg(url);
         c
     };
     cmd.spawn()

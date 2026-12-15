@@ -16,6 +16,7 @@ $data = Join-Path $env:RUNNER_TEMP 'store-data'
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data
 $env:SNAPEYE_LANG = $Lang
+$env:SNAPEYE_TEST_PLAN = 'active'  # the store pictures show Studio with its plan
 $sfx = if ($Lang) { ".$Lang" } else { '' }
 # Window titles are translated: look them up in the app's own table.
 $words = if ($Lang) { Get-Content (Join-Path $PSScriptRoot "../../crates/snapeye-app/ui/studio/i18n/$Lang.json") -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable } else { @{} }

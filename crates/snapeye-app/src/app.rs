@@ -257,6 +257,10 @@ pub fn run() {
             crate::studio::studio_open_url,
             crate::studio::studio_support_info,
             crate::studio::studio_demo,
+            crate::plan::plan_plans,
+            crate::plan::plan_subscribe,
+            crate::plan::plan_restore,
+            crate::plan::plan_manage,
             crate::pick::studio_pick_file,
             crate::edit::markup_state,
             crate::edit::markup_set,
@@ -284,6 +288,8 @@ pub fn run() {
         ])
         .setup(move |app| {
             log_line("setup: starting");
+            // The engine learns the plan now, with none if there is none: the gate is on from launch.
+            crate::plan::start(app.handle());
             build_tray(app.handle())?;
             log_line("setup: tray built");
             start_hotkeys(app.handle().clone());

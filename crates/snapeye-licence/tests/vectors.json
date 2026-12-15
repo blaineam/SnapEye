@@ -1,0 +1,615 @@
+{
+  "format": 1,
+  "note": "TEST VECTORS. Keys are derived from public test labels and protect nothing.",
+  "testPublicKey": "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU",
+  "otherPublicKey": "_No_QLxAQB6SV_6ln6Q2TuuvZd99t-oTbUd9eqHlgOM",
+  "licences": [
+    {
+      "name": "active inside its term",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active",
+        "id": "lic_0001",
+        "account": "acct_test_0001",
+        "features": [
+          "member"
+        ],
+        "holder": "j***@example.com"
+      }
+    },
+    {
+      "name": "active, account matches",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": "acct_test_0001",
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active",
+        "id": "lic_0001"
+      }
+    },
+    {
+      "name": "account mismatch",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": "acct_other",
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "account_mismatch"
+      }
+    },
+    {
+      "name": "last second before expiry is active",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801209599,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active"
+      }
+    },
+    {
+      "name": "expiry second enters grace",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801209600,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "grace",
+        "graceEndsAt": 1801814400
+      }
+    },
+    {
+      "name": "inside grace",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801468800,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "grace",
+        "graceEndsAt": 1801814400
+      }
+    },
+    {
+      "name": "grace ends, expired",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801814400,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "expired"
+      }
+    },
+    {
+      "name": "long expired",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1832745600,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "expired"
+      }
+    },
+    {
+      "name": "zero grace, expired at expiry",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801209600,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 0,
+      "expect": {
+        "status": "invalid",
+        "reason": "expired"
+      }
+    },
+    {
+      "name": "never-expiring gift (exp 0) stays active",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjowLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.B86DbYfjePZnKCBIPnfN44rUNWgUcECSsZT2aZ0SxIshQJeSdVDXT7XDCDfKmItO60XRn7zjFKGF4TK7BtjeBQ",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 10800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active"
+      }
+    },
+    {
+      "name": "tampered claims (account swapped) fail signature",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X2F0dGFja2VyIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDEyMDk2MDAsImgiOiJqKioqQGV4YW1wbGUuY29tIn0.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "signature"
+      }
+    },
+    {
+      "name": "tampered expiry fails signature",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAyMjA5NTk5LCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1801209700,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "signature"
+      }
+    },
+    {
+      "name": "tampered signature",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDA",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "signature"
+      }
+    },
+    {
+      "name": "signed by another key",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ET6FSMIwEBHOpVc9lyaTZ-NTyMh8QvVgpVjXLIIR6i-nk8MjuSwAtbjGXEr96nEjS5-M2xbOVBardeBozV6eAw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "signature"
+      }
+    },
+    {
+      "name": "other key accepted during rotation",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ET6FSMIwEBHOpVc9lyaTZ-NTyMh8QvVgpVjXLIIR6i-nk8MjuSwAtbjGXEr96nEjS5-M2xbOVBardeBozV6eAw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU",
+        "_No_QLxAQB6SV_6ln6Q2TuuvZd99t-oTbUd9eqHlgOM"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active"
+      }
+    },
+    {
+      "name": "right key, wrong product",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6ImVudGVyLXNwYWNlLXdpbmRvd3MiLCJmIjpbIm1lbWJlciJdLCJhIjoiYWNjdF90ZXN0XzAwMDEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMTIwOTYwMCwiaCI6ImoqKipAZXhhbXBsZS5jb20ifQ.xAgu_ZcM_LKIajWUzw7AqMnczFvf4RXzhpgjYcc6FSOzozLbOIsIPAg9-FmB6Te8E9JWcd1jjMokkAyfQfg7Aw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "product"
+      }
+    },
+    {
+      "name": "revoked id",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [
+        "lic_0001"
+      ],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "revoked"
+      }
+    },
+    {
+      "name": "another id revoked, this one fine",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [
+        "lic_9999"
+      ],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active"
+      }
+    },
+    {
+      "name": "wrong prefix is malformed",
+      "token": "ESL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "verifier prefix mismatch is malformed",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "LPL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "empty token",
+      "token": "",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "two parts",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "four parts",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw.x",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "padded signature rejected",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw=",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "standard-alphabet signature rejected",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9+CZMwJhTui65AhnXI5qvqSqVQ+BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "short signature",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSq",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "missing account claim (validly signed) is malformed",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.pGNl5oBOexBnkRwfD9EDZCHjfK6G6a-dYJZZve_fnfAWvkXxiFP8GbFpGhiftlNHBMLZAm-2AJPpWdmHjPbTDg",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000000,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "unknown extra claims are ignored",
+      "token": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSIsInp6IjoiZnV0dXJlIiwicGxhbiI6IngifQ.Rn-sbfcQE7R3DJhZdsSjEIjAR0OmMwBmRSpHn3SUK0RCI12OvrezKbiQLqlTPR3RTCU87VpujNmKqAWewREcBg",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active",
+        "id": "lic_0001"
+      }
+    },
+    {
+      "name": "claims version 2 is refused",
+      "token": "SFL1.eyJ2IjoyLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.NYFXfKDN3uYoYBwNoPJUTR2RNcME5kPpBBXmpRszZ_hOuTLzUFl9f6vVaxsxOJhF3anXQGftZJ8Wba_InCwgBA",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "invalid",
+        "reason": "malformed"
+      }
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "token": "  SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw\n",
+      "prefix": "SFL1",
+      "product": "shoutfetti-android",
+      "keys": [
+        "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+      ],
+      "now": 1800000100,
+      "expectedAccount": null,
+      "revoked": [],
+      "graceSeconds": 604800,
+      "expect": {
+        "status": "active"
+      }
+    }
+  ],
+  "revocations": {
+    "prefix": "SFL1",
+    "keys": [
+      "Vm9CkHIWteNDzwhIZj_z6BUEJYKYklywPBhOTdOQiPU"
+    ],
+    "steps": [
+      {
+        "name": "first list accepted",
+        "text": "SFLR1.eyJpYXQiOjEwMCwiaWRzIjpbImEiXX0.mN_T8fBEYNZIiO7yVaD1K43itEvFOwE37n9gnY-cNr9JS-bFpQwHI4vEJSv_4dMSt25PqgZO09EDtHxJ3Gu5CA",
+        "accepted": true,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "older list never un-revokes",
+        "text": "SFLR1.eyJpYXQiOjUwLCJpZHMiOltdfQ.xzLkcXLP1VsWqCb3XHhcBClGNwPGtYXIg1iYbGw00R_syyKnlyELz1PM6Pe7niKP5fjwKtHUmFtztk9SnJWuCQ",
+        "accepted": false,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "same-age list is not newer",
+        "text": "SFLR1.eyJpYXQiOjEwMCwiaWRzIjpbXX0.4lTc0GgHCmDMKB9OqoacFqgyb7Dcws9Kem5jGccPuEEIWLWp_72uiVvv4eedA6f7S94pYcUiAQOb5n83Q0XzAw",
+        "accepted": false,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "list signed by another key",
+        "text": "SFLR1.eyJpYXQiOjkwMDAsImlkcyI6WyJ4Il19.O5aArom1IwTTHfRHC8_HYqGwOFAcadme5P3h5y4TeqYTGYlTM5bmCr5CR73AR7kx0WwAgfwmKJkJhtS-bTCADA",
+        "accepted": false,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "garbage",
+        "text": "garbage",
+        "accepted": false,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "licence token is not a list",
+        "text": "SFL1.eyJ2IjoxLCJpZCI6ImxpY18wMDAxIiwicCI6InNob3V0ZmV0dGktYW5kcm9pZCIsImYiOlsibWVtYmVyIl0sImEiOiJhY2N0X3Rlc3RfMDAwMSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAxMjA5NjAwLCJoIjoiaioqKkBleGFtcGxlLmNvbSJ9.ks385TUG7mPcZc8A9-CZMwJhTui65AhnXI5qvqSqVQ-BFkbfTTdaLEzH0BFZIyB_FYaIwCR3LZi87__tkbktDw",
+        "accepted": false,
+        "ids": [
+          "a"
+        ],
+        "issued": 100
+      },
+      {
+        "name": "newer list replaces",
+        "text": "SFLR1.eyJpYXQiOjIwMCwiaWRzIjpbImEiLCJiIl19.ql09L1tQix6lPRQG7BbXInq-HsOW_NXBSH0r9CJrHI1nDM-Xk3_LCs4p_dfyM6aVNm-PyJeOn9ghfpoSW7RHAg",
+        "accepted": true,
+        "ids": [
+          "a",
+          "b"
+        ],
+        "issued": 200
+      },
+      {
+        "name": "replayed older list after newer",
+        "text": "SFLR1.eyJpYXQiOjEwMCwiaWRzIjpbImEiXX0.mN_T8fBEYNZIiO7yVaD1K43itEvFOwE37n9gnY-cNr9JS-bFpQwHI4vEJSv_4dMSt25PqgZO09EDtHxJ3Gu5CA",
+        "accepted": false,
+        "ids": [
+          "a",
+          "b"
+        ],
+        "issued": 200
+      },
+      {
+        "name": "tampered ids fail signature",
+        "text": "SFLR1.eyJpYXQiOjMwMCwiaWRzIjpbXX0.lVkPi3dSaCgusZuoUa8Dn_0_FMGPEwgvFxivs0Jv6ADn-p-gbbyPQgAg8AJjyjGLML7EnzUC_CaIe3YZVkkyDg",
+        "accepted": false,
+        "ids": [
+          "a",
+          "b"
+        ],
+        "issued": 200
+      }
+    ]
+  }
+}

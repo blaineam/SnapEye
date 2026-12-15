@@ -26,6 +26,7 @@ snapeye-output = { path = "../snapeye-output" }
 snapeye-remote = { path = "../snapeye-remote" }
 studio-io = { path = "../studio-io" }
 studio-host = { path = "../studio-host" }
+snapeye-licence = { path = "../snapeye-licence" }
 studio-core = { path = "../studio-core" }
 studio-auto = { path = "../studio-auto" }
 studio-audio = { path = "../studio-audio" }

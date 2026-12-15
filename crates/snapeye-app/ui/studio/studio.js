@@ -6,6 +6,7 @@ import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive } from "./views.js";
 import { esc } from "./ui-lib.js";
 import { openPaywall, lockEl, locked, planOf } from "./plan.js";
+import { installPlanHost } from "./plan-host.js";
 import { chordOf, bound, what } from "./keys.js";
 import { start as startI18n } from "./i18n/i18n.js";
 
@@ -14,6 +15,7 @@ await startI18n();
 
 const params = new URLSearchParams(location.search);
 const remote = params.has("remote");
+if (!remote) installPlanHost();
 const engine = pickEngine(params);
 document.body.classList.toggle("remote", remote);
 

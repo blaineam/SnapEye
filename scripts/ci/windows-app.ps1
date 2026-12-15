@@ -13,6 +13,7 @@ Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data      # settings live here, not in the runner profile
 $env:SNAPEYE_NO_DEMO = '1'         # the Studio checks expect the engine's own starting scenes
 $env:SNAPEYE_NO_DIALOG = '1'       # no message boxes
+$env:SNAPEYE_TEST_PLAN = 'active'  # Studio records here, so it needs a plan (the gate itself is tested in the engine and the page)
 
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;

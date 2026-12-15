@@ -1,0 +1,21 @@
+[package]
+name = "snapeye-licence"
+description = "SnapEye Studio plan on Windows, Linux and the direct Mac build: the licensing service's signed licence, verified offline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+rustls-native-certs = "0.8"
+
+[dev-dependencies]
+studio-host = { path = "../studio-host" }
+
+[lints]
+workspace = true

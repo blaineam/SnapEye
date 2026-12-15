@@ -5709,6 +5709,7 @@ dependencies = [
  "serde_json",
  "snapeye-captions",
  "snapeye-core",
+ "snapeye-licence",
  "snapeye-output",
  "snapeye-platform",
  "snapeye-remote",
@@ -5778,6 +5779,18 @@ name = "snapeye-gst-record"
 version = "1.0.0"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "snapeye-licence"
+version = "1.0.0"
+dependencies = [
+ "ring",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "studio-host",
 ]
 
 [[package]]

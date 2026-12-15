@@ -15,6 +15,8 @@ mod install;
 mod install;
 #[cfg(any(windows, target_os = "linux"))]
 mod pick;
+#[cfg(any(windows, target_os = "linux"))]
+mod plan;
 #[cfg(windows)]
 mod quick_vcam;
 #[cfg(any(windows, target_os = "linux"))]

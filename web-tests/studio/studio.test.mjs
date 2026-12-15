@@ -2357,6 +2357,45 @@ if (want("paid-studio")) {
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "plan-settings.png") });
   await page.context().close();
 }
+// the desktop plan hook: plans and prices from the service, the trial only on the yearly plan, restore by key
+{
+  const tid = (page, id) => page.getByTestId(id);
+  const page = await open("&plan=free");
+  await page.evaluate(() => {
+    window.__calls = [];
+    window.snapeyePlan = {
+      restoreByKey: true,
+      loadPlans: async () => [{ id: "snapeye-studio-monthly", period: "month", price: "$4.99", trial_days: null }, { id: "snapeye-studio-yearly", period: "year", price: "$39.99", trial_days: 7 }, { id: "snapeye-studio-lifetime", period: "lifetime", price: "$99.99", trial_days: null }],
+      subscribe: async (plan) => { window.__calls.push(["subscribe", plan]); return "checkout"; },
+      restore: async (key) => { window.__calls.push(["restore", key]); return key === "bad" ? "invalid" : key === "wait" ? "pending" : "active"; },
+      manage: async () => {},
+    };
+  });
+  await tid(page, "rec-top").click();
+  await tid(page, "paywall-plan-year").waitFor();
+  check(await tid(page, "paywall-plan-month").isVisible() && await tid(page, "paywall-plan-lifetime").isVisible() && (await tid(page, "paywall-plan-year").textContent()).includes("$39.99"), "the paywall lists the service's plans with the service's prices", "plans missing");
+  check((await tid(page, "paywall-plan-year").textContent()).includes("7-day free trial") && !(await tid(page, "paywall-plan-month").textContent()).includes("trial") && !(await tid(page, "paywall-plan-lifetime").textContent()).includes("trial"), "the 7-day trial is shown on the yearly plan only", "trial text on the wrong plan");
+  check(await tid(page, "paywall-subscribe").isHidden(), "the single Subscribe button gives way to the plans", "Subscribe still shown");
+  await tid(page, "paywall-plan-year").click();
+  await page.waitForFunction(() => window.__calls.length === 1);
+  check(JSON.stringify(await page.evaluate(() => window.__calls[0])) === '["subscribe","snapeye-studio-yearly"]' && (await tid(page, "paywall-note").textContent()).includes("Finish the purchase in your browser"), "choosing a plan buys that plan and says to finish in the browser", await tid(page, "paywall-note").textContent());
+  await tid(page, "paywall-key").fill("bad"); await tid(page, "paywall-restore").click();
+  await page.waitForFunction(() => window.__calls.length === 2);
+  check(JSON.stringify(await page.evaluate(() => window.__calls[1])) === '["restore","bad"]' && (await tid(page, "paywall-note").textContent()) === "That key or code was not accepted.", "restore sends the typed key and says when it is not accepted", await tid(page, "paywall-note").textContent());
+  await tid(page, "paywall-key").fill("wait"); await tid(page, "paywall-restore").click();
+  await page.waitForFunction(() => window.__calls.length === 3);
+  check((await tid(page, "paywall-note").textContent()).startsWith("The payment is still going through"), "a payment still landing says so", await tid(page, "paywall-note").textContent());
+  await tid(page, "paywall-close").click();
+  // Settings > Plan: Subscribe opens the paywall when the platform lists plans
+  await tab(page, "Plan");
+  await tid(page, "plan-key").fill("ABCD");
+  await tid(page, "plan-restore").click();
+  await page.waitForFunction(() => window.__calls.length === 4);
+  check(JSON.stringify(await page.evaluate(() => window.__calls[3])) === '["restore","ABCD"]', "Settings > Plan restores with the typed key too", "no key sent");
+  await tid(page, "plan-subscribe").click();
+  check(await tid(page, "paywall").isVisible(), "Subscribe in Settings opens the paywall with the plans", "no paywall");
+  await page.context().close();
+}
 // no yellow, gold or amber: scan the stylesheet for hues in that band
 {
   const css = await readFile(join(root, "studio", "studio.css"), "utf8");
