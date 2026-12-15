@@ -150,7 +150,7 @@ fn a_crash_is_reported_as_a_crash_every_time_not_as_a_hang() {
         };
         let mut c = Chain::build(&spec, &mut h, 48_000);
         for _ in 0..6 {
-            c.process(&mut vec![1.0f32; 32]);
+            c.process(&mut [1.0f32; 32]);
         }
         let p = c.problems();
         assert_eq!(p.len(), 1, "round {round}: {p:?}");
