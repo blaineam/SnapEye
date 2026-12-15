@@ -12,6 +12,8 @@ extension StudioHost: StudioTransport { func send(_ request: String) -> String? 
 final class StudioController: ObservableObject {
     static let shared = StudioController()
     let host: StudioHost
+    /// The paid Studio plan (App Store build). The download build proves its plan with the licence instead and starts no store.
+    let plan = StudioPlanStore()
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
     lazy var demo = DemoStudioLoader(host: host)
     private var stateWatch: AnyCancellable?
@@ -87,6 +89,7 @@ final class StudioController: ObservableObject {
         if let support { try? fm.createDirectory(at: support, withIntermediateDirectories: true) }
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        if BuildFlavour.current == .macAppStore { plan.start { [host] grant in host.setEntitlement(grant) } }
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
         mic.onBuffer = { [speech] buffer in speech.append(buffer) }
         speech.onWords = { [model] words in Task { await model.hear(words) } }
@@ -235,6 +238,7 @@ struct StudioWindowContent: View {
                    clearSamples: controller.demo.available ? { controller.clearSamples() } : nil,
                    loadSamples: controller.demo.available ? { controller.loadSamples() } : nil, projectChanged: { controller.projectChanged() },
                    slides: PresenterController.shared.model)
+            .environment(\.studioPlan, BuildFlavour.current == .macAppStore ? controller.plan : nil)
             .onAppear { controller.start() }
     }
 }

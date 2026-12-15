@@ -120,6 +120,11 @@ public struct StudioState: Equatable, Sendable, Decodable {
     }
     public var recording: Bool { recordingPhase == "recording" }
     public var preparingRecording: Bool { recordingPhase == "preparing" }
+    /// What the engine says about the paid plan (design/studio-paid.md, "The state item"); nil from an engine that has no gate.
+    public var entitlement: StudioEntitlementState? {
+        guard let e = items("entitlement").first else { return nil }
+        return StudioEntitlementState(plan: e.raw["plan"]?.string ?? "free", locked: (e.raw["locked"]?.array ?? []).compactMap(\.string), enforced: e.raw["enforced"]?.bool ?? false)
+    }
     public var programScene: String? { preview["program"]?.string }
     public var previewScene: String? { preview["preview"]?.string }
     /// The clean-up block for one mixer channel, if the engine offers it.
@@ -184,7 +189,12 @@ extension StudioState {
 
 public struct StudioError: Error, LocalizedError, Equatable {
     public var message: String
+    /// The engine's refusal code (`paid_feature` when recording or going live needs the plan), `feature` is `recording` or `live`.
+    public var code: String?
+    public var feature: String?
+    public var plan: String?
     public var errorDescription: String? { message }
+    public init(message: String, code: String? = nil, feature: String? = nil, plan: String? = nil) { self.message = message; self.code = code; self.feature = feature; self.plan = plan }
 }
 
 /// Typed face on the JSON protocol: `state`, `press` and `set_option`, each returning the new state.
@@ -209,11 +219,11 @@ public struct StudioClient: Sendable {
         let data = try JSONSerialization.data(withJSONObject: slim)
         guard var reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: tr("Studio did not answer.")) }
         reply = catalogs.expand(reply: reply, using: transport)
-        struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var state: StudioState? }
+        struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var feature: String?; var plan: String?; var state: StudioState? }
         let r: Reply
         do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
         catch { throw StudioError(message: tr("Studio sent something this app does not understand.")) }
-        guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error.map { tr($0) } ?? tr("Studio refused that.")) }
+        guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error.map { tr($0) } ?? tr("Studio refused that."), code: r.code, feature: r.feature, plan: r.plan) }
         guard let s = r.state else { throw StudioError(message: tr("Studio sent no state.")) }
         return s
     }
@@ -229,6 +239,7 @@ public enum StudioRefusal {
         case "layout_no_slots": return String(localized: "This scene has nothing placed in it yet, so it cannot take a layout.")
         case "layout_nothing_to_show": return String(localized: "Add a camera or a source first, then choose a layout.")
         case "bad_slots": return String(localized: "Those positions do not fit this layout.")
+        case "paid_feature": return tr("Recording and going live need SnapEye Studio. You can try everything else.")
         case "computer_only": return String(localized: "Set that up on the computer. From here you can run the show.")   // a paired computer refuses set-up from a phone
         default: return nil
         }
@@ -319,4 +330,13 @@ final class StudioCatalogs: @unchecked Sendable {
             }
         }
     }
+}
+
+/// The `entitlement` item of the state: which plan the engine runs, and which features it has locked (`recording`, `live`).
+public struct StudioEntitlementState: Equatable, Sendable {
+    public var plan: String
+    public var locked: [String]
+    public var enforced: Bool
+    public init(plan: String, locked: [String], enforced: Bool) { self.plan = plan; self.locked = locked; self.enforced = enforced }
+    public func isLocked(_ feature: String) -> Bool { enforced && locked.contains(feature) }
 }

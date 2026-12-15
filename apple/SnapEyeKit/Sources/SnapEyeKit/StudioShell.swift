@@ -461,7 +461,7 @@ extension StudioView {
             }
             Task { await model.press("record") }
         } label: {
-            Label(tr(label), systemImage: s.recording || stopping ? "stop.circle.fill" : "record.circle")
+            Label(tr(label), systemImage: recordLocked ? "lock.fill" : s.recording || stopping ? "stop.circle.fill" : "record.circle")
                 .font(.callout.weight(.semibold)).padding(.horizontal, SE.s2).frame(height: 40)
                 .background(s.recording || stopping ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
                 .opacity(stopping ? 0.8 : 1)
@@ -514,7 +514,7 @@ extension StudioView {
             else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage(tr("Add a destination first, then press Go Live.")) } }
             else { Task { await model.press("stream_start") } }
         } label: {
-            Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
+            HStack(spacing: 6) { if liveLocked && !isLive { StudioLockMark() }; Text(title) }.font(.headline).lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
                 .background(isLive ? AnyShapeStyle(SE.rec) : AnyShapeStyle(SE.goLiveGradient), in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.25)))
                 .foregroundStyle(.white).opacity(busy == nil ? 1 : 0.8)

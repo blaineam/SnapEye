@@ -74,6 +74,8 @@ struct PickedVideo: Transferable {
 @MainActor
 final class StudioController: ObservableObject {
     let host: StudioHost
+    /// The paid Studio plan: StoreKit's answer goes to the engine at launch and on every change.
+    let plan = StudioPlanStore()
     let model: StudioModel
     @Published var pictures = StudioPictures()
     @Published var cameras: [StudioCamera] = []
@@ -140,6 +142,7 @@ final class StudioController: ObservableObject {
         if let dir = keys?.deletingLastPathComponent() { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        plan.start { [host] grant in host.setEntitlement(grant) }
         reportOutputs()
         MonitorOutputs.watch { [weak self] in self?.monitorPlayer.routeChanged(); self?.reportOutputs() }
         speech.clockStart = Date()
@@ -340,6 +343,7 @@ struct StudioScreen: View {
                        mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
                        loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation)
                 .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
+                .environment(\.studioPlan, controller.plan)
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { Task { await controller.importVideo(url) } }

@@ -1,0 +1,86 @@
+{
+  "identifier": "5E3A0001",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "99.99",
+      "familyShareable": false,
+      "internalID": "5E3A0100",
+      "localizations": [
+        {
+          "description": "Studio recording and going live, once",
+          "displayName": "SnapEye Studio Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blainemiller.snapeye.studio.lifetime",
+      "referenceName": "Studio Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_askToBuyEnabled": false
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500000",
+      "localizations": [],
+      "name": "SnapEye Studio",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "5E3A0201",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Recording and going live in SnapEye Studio",
+              "displayName": "Studio Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.blainemiller.snapeye.studio.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Studio Monthly",
+          "subscriptionGroupID": "21500000",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "39.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "5E3A0202",
+          "introductoryOffer": {
+            "internalID": "7d00000001",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Recording and going live in SnapEye Studio",
+              "displayName": "Studio Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.blainemiller.snapeye.studio.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Studio Yearly",
+          "subscriptionGroupID": "21500000",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

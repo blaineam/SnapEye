@@ -28,7 +28,10 @@ schemes:
     build:
       targets:
         SnapEye: all
+    run:
+      storeKitConfiguration: ../SnapEye.storekit
     test:
+      storeKitConfiguration: ../SnapEye.storekit
       targets:
         - name: SnapEyeTests
           parallelizable: false
@@ -36,7 +39,10 @@ schemes:
     build:
       targets:
         SnapEye: all
+    run:
+      storeKitConfiguration: ../SnapEye.storekit
     test:
+      storeKitConfiguration: ../SnapEye.storekit
       targets:
         - name: SnapEyeUITests
           parallelizable: false

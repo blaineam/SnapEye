@@ -81,7 +81,12 @@ public struct StudioView: View {
     }
 
     var s: StudioState { model.state }
-    public var body: some View { shell }
+    @Environment(\.studioPlan) var plan
+    @State var showPlan = false
+    /// Record is drawn with a lock while the plan is missing (and nothing is recording or starting): pressing it opens the paywall.
+    var recordLocked: Bool { s.entitlement?.isLocked("recording") == true && !s.recording && !s.preparingRecording }
+    var liveLocked: Bool { s.entitlement?.isLocked("live") == true }
+    public var body: some View { shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan)) }
 
     // MARK: header and pictures
     private var header: some View {
@@ -92,8 +97,9 @@ public struct StudioView: View {
             }
             Spacer()
             if s.recording { Label("Recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(SE.rec) }
+            if plan != nil, s.entitlement?.locked.isEmpty == false { StudioFreePreviewMark { showPlan = true } }
             // Pressing it again while it is starting cancels the start. After Stop it says so until the files are finished.
-            Button(tr(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record")) {
+            Button {
                 if s.recording {
                     stopping = true
                     // "Stopping…" never outlasts the engine: if the phase does not change to idle (or the
@@ -101,6 +107,11 @@ public struct StudioView: View {
                     Task { try? await Task.sleep(for: .seconds(30)); stopping = false }
                 }
                 Task { await model.press("record") }
+            } label: {
+                HStack(spacing: 6) {
+                    if recordLocked { StudioLockMark() }
+                    Text(tr(stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record"))
+                }
             }
             .buttonStyle(SEPrimaryButtonStyle()).fixedSize().disabled(stopping).accessibilityIdentifier("studio-record")
             .accessibilityValue(stopping ? "stopping" : s.recordingPhase)

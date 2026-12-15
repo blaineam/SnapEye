@@ -32,6 +32,14 @@ final class StudioHost: @unchecked Sendable {
         return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
     }
 
+    /// What the store proved about the paid Studio plan (`StudioGrant.json`, or "null" for none). The engine refuses recording and going
+    /// live only after this has been called once, so every launch calls it, even with no plan; dispatch can never grant a plan.
+    @discardableResult
+    func setEntitlement(_ grant: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return snapeye_studio_set_entitlement(handle, grant) == 1
+    }
+
     /// The newest small picture of a scene asked for with `thumbnails_watch`, nil when there is none yet.
     func thumbnail(_ id: String) -> (width: Int, height: Int, rgba: Data)? {
         var w: UInt32 = 0, h: UInt32 = 0

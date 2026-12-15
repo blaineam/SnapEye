@@ -1,0 +1,202 @@
+{
+ "Recording and going live need SnapEye Studio. You can try everything else.": {
+  "de": "Aufnehmen und Livegehen brauchen SnapEye Studio. Alles andere kannst du ausprobieren.",
+  "es": "Grabar y emitir en directo requieren SnapEye Studio. Todo lo demás puedes probarlo.",
+  "fr": "Enregistrer et passer en direct nécessitent SnapEye Studio. Vous pouvez tout essayer le reste.",
+  "it": "Registrare e andare in diretta richiedono SnapEye Studio. Puoi provare tutto il resto.",
+  "ja": "録画とライブ配信には SnapEye Studio が必要です。それ以外はすべてお試しいただけます。",
+  "ko": "녹화와 라이브 방송에는 SnapEye Studio가 필요합니다. 나머지는 모두 사용해 볼 수 있습니다.",
+  "pt-BR": "Gravar e transmitir ao vivo exigem o SnapEye Studio. Você pode experimentar todo o resto.",
+  "zh-Hans": "录制和直播需要 SnapEye Studio。其他功能都可以免费试用。"
+ },
+ "Monthly": {
+  "de": "Monatlich",
+  "es": "Mensual",
+  "fr": "Mensuel",
+  "it": "Mensile",
+  "ja": "月額",
+  "ko": "월간",
+  "pt-BR": "Mensal",
+  "zh-Hans": "按月"
+ },
+ "Yearly": {
+  "de": "Jährlich",
+  "es": "Anual",
+  "fr": "Annuel",
+  "it": "Annuale",
+  "ja": "年額",
+  "ko": "연간",
+  "pt-BR": "Anual",
+  "zh-Hans": "按年"
+ },
+ "Lifetime": {
+  "de": "Lifetime",
+  "es": "De por vida",
+  "fr": "À vie",
+  "it": "A vita",
+  "ja": "買い切り",
+  "ko": "평생",
+  "pt-BR": "Vitalício",
+  "zh-Hans": "买断"
+ },
+ "The App Store could not confirm that purchase.": {
+  "de": "Der App Store konnte diesen Kauf nicht bestätigen.",
+  "es": "La App Store no pudo confirmar esa compra.",
+  "fr": "L’App Store n’a pas pu confirmer cet achat.",
+  "it": "L’App Store non ha potuto confermare questo acquisto.",
+  "ja": "App Store がこの購入を確認できませんでした。",
+  "ko": "App Store에서 이 구입을 확인하지 못했습니다.",
+  "pt-BR": "A App Store não conseguiu confirmar essa compra.",
+  "zh-Hans": "App Store 无法确认此次购买。"
+ },
+ "The purchase is waiting for approval.": {
+  "de": "Der Kauf wartet auf Genehmigung.",
+  "es": "La compra está pendiente de aprobación.",
+  "fr": "L’achat est en attente d’approbation.",
+  "it": "L’acquisto è in attesa di approvazione.",
+  "ja": "購入は承認待ちです。",
+  "ko": "구입이 승인을 기다리고 있습니다.",
+  "pt-BR": "A compra está aguardando aprovação.",
+  "zh-Hans": "购买正在等待批准。"
+ },
+ "Recording and going live are the paid parts of Studio. Capture and trying everything else are free.": {
+  "de": "Aufnehmen und Livegehen sind die kostenpflichtigen Teile von Studio. Aufnahmen vom Bildschirm und alles andere Ausprobieren sind kostenlos.",
+  "es": "Grabar y emitir en directo son las partes de pago de Studio. La captura y probar todo lo demás son gratis.",
+  "fr": "Enregistrer et passer en direct sont les parties payantes de Studio. La capture et l’essai de tout le reste sont gratuits.",
+  "it": "Registrare e andare in diretta sono le parti a pagamento di Studio. La cattura e provare tutto il resto sono gratuiti.",
+  "ja": "録画とライブ配信は Studio の有料部分です。キャプチャと、それ以外のお試しは無料です。",
+  "ko": "녹화와 라이브 방송은 Studio의 유료 기능입니다. 캡처와 나머지 기능 체험은 무료입니다.",
+  "pt-BR": "Gravar e transmitir ao vivo são as partes pagas do Studio. A captura e experimentar todo o resto são gratuitos.",
+  "zh-Hans": "录制和直播是 Studio 的付费部分。截取和试用其他功能都是免费的。"
+ },
+ "Free preview": {
+  "de": "Gratis-Vorschau",
+  "es": "Vista previa gratuita",
+  "fr": "Aperçu gratuit",
+  "it": "Anteprima gratuita",
+  "ja": "無料プレビュー",
+  "ko": "무료 미리보기",
+  "pt-BR": "Prévia gratuita",
+  "zh-Hans": "免费预览"
+ },
+ "Restore purchases": {
+  "de": "Käufe wiederherstellen",
+  "es": "Restaurar compras",
+  "fr": "Restaurer les achats",
+  "it": "Ripristina acquisti",
+  "ja": "購入を復元",
+  "ko": "구입 복원",
+  "pt-BR": "Restaurar compras",
+  "zh-Hans": "恢复购买"
+ },
+ "Manage subscription": {
+  "de": "Abo verwalten",
+  "es": "Gestionar suscripción",
+  "fr": "Gérer l’abonnement",
+  "it": "Gestisci abbonamento",
+  "ja": "サブスクリプションを管理",
+  "ko": "구독 관리",
+  "pt-BR": "Gerenciar assinatura",
+  "zh-Hans": "管理订阅"
+ },
+ "Keep trying everything else": {
+  "de": "Alles andere weiter ausprobieren",
+  "es": "Seguir probando todo lo demás",
+  "fr": "Continuer à tout essayer",
+  "it": "Continua a provare il resto",
+  "ja": "他の機能を引き続き試す",
+  "ko": "나머지 기능 계속 사용해 보기",
+  "pt-BR": "Continuar experimentando o resto",
+  "zh-Hans": "继续试用其他功能"
+ },
+ "7-day free trial": {
+  "de": "7 Tage gratis testen",
+  "es": "Prueba gratuita de 7 días",
+  "fr": "Essai gratuit de 7 jours",
+  "it": "Prova gratuita di 7 giorni",
+  "ja": "7日間の無料トライアル",
+  "ko": "7일 무료 체험",
+  "pt-BR": "Teste grátis de 7 dias",
+  "zh-Hans": "7 天免费试用"
+ },
+ "Free trial": {
+  "de": "Gratis-Testphase",
+  "es": "Prueba gratuita",
+  "fr": "Essai gratuit",
+  "it": "Prova gratuita",
+  "ja": "無料トライアル",
+  "ko": "무료 체험",
+  "pt-BR": "Teste grátis",
+  "zh-Hans": "免费试用"
+ },
+ "SnapEye Studio is on": {
+  "de": "SnapEye Studio ist aktiv",
+  "es": "SnapEye Studio está activo",
+  "fr": "SnapEye Studio est activé",
+  "it": "SnapEye Studio è attivo",
+  "ja": "SnapEye Studio は有効です",
+  "ko": "SnapEye Studio 사용 중",
+  "pt-BR": "O SnapEye Studio está ativo",
+  "zh-Hans": "SnapEye Studio 已启用"
+ },
+ "Renews or ends %@": {
+  "de": "Verlängert sich oder endet am %@",
+  "es": "Se renueva o termina el %@",
+  "fr": "Se renouvelle ou se termine le %@",
+  "it": "Si rinnova o termina il %@",
+  "ja": "%@ に更新または終了",
+  "ko": "%@에 갱신 또는 종료",
+  "pt-BR": "Renova ou termina em %@",
+  "zh-Hans": "于 %@ 续订或结束"
+ },
+ "Never ends": {
+  "de": "Läuft nie ab",
+  "es": "No termina nunca",
+  "fr": "Ne se termine jamais",
+  "it": "Non scade mai",
+  "ja": "終了しません",
+  "ko": "끝나지 않음",
+  "pt-BR": "Nunca termina",
+  "zh-Hans": "永不到期"
+ },
+ "Renew": {
+  "de": "Verlängern",
+  "es": "Renovar",
+  "fr": "Renouveler",
+  "it": "Rinnova",
+  "ja": "更新する",
+  "ko": "갱신",
+  "pt-BR": "Renovar",
+  "zh-Hans": "续订"
+ },
+ "Subscribe": {
+  "de": "Abonnieren",
+  "es": "Suscribirse",
+  "fr": "S’abonner",
+  "it": "Abbonati",
+  "ja": "購読する",
+  "ko": "구독",
+  "pt-BR": "Assinar",
+  "zh-Hans": "订阅"
+ },
+ "Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated.": {
+  "de": "Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person in der Freizeit entwickelt und gepflegt, neben mehr als vierundzwanzig weiteren Apps, und trägt sich nicht von selbst. Wenn du es nützlich findest, freue ich mich über deine Unterstützung.",
+  "es": "Las funciones de pago son totalmente opcionales. Tu apoyo financia nuevas funciones y las correcciones que exige cada dispositivo o actualización del sistema operativo. SnapEye lo crea y mantiene una sola persona, en su tiempo libre, junto a más de veinticuatro apps más, y no da lo suficiente para vivir. Si te resulta útil, tu apoyo se agradece.",
+  "fr": "Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne, sur son temps libre, en plus de plus de vingt-quatre autres apps, et ne rapporte pas de quoi vivre. Si vous le trouvez utile, votre soutien est apprécié.",
+  "it": "Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona, nel tempo libero, insieme a più di ventiquattro altre app, e non rende abbastanza per vivere. Se la trovi utile, il tuo sostegno è apprezzato.",
+  "ja": "有料機能はあくまで任意です。ご支援は、新機能の開発と、新しい端末やOSのアップデートのたびに必要となる修正に充てられます。SnapEye は、他の24本以上のアプリと並行して、ひとりが空き時間に作り、保守しており、生活できるほどの収益はありません。お役に立てたなら、ご支援をいただけるとうれしいです。",
+  "ko": "유료 기능은 전적으로 선택 사항입니다. 후원금은 새로운 기능과 새 기기·운영체제 업데이트마다 필요한 수정에 쓰입니다. SnapEye는 24개가 넘는 다른 앱과 함께 한 사람이 여가 시간에 만들고 관리하며, 생계를 꾸릴 만큼의 수익은 나지 않습니다. 유용하게 쓰셨다면 응원해 주시면 감사하겠습니다.",
+  "pt-BR": "Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa, no tempo livre, junto com mais de vinte e quatro outros apps, e não rende o suficiente para viver. Se você o acha útil, seu apoio é muito bem-vindo.",
+  "zh-Hans": "付费功能完全是可选的。你的支持将用于开发新功能，以及每一款新设备或系统更新所需的修复。SnapEye 由一个人在业余时间开发和维护，同时还维护着另外二十四个以上的应用，收入不足以维持生计。如果你觉得它有用，感谢你的支持。"
+ },
+ "The free app stays free either way.": {
+  "de": "Die kostenlose App bleibt in jedem Fall kostenlos.",
+  "es": "La app gratuita sigue siendo gratuita en cualquier caso.",
+  "fr": "L’app gratuite reste gratuite dans tous les cas.",
+  "it": "L’app gratuita resta gratuita in ogni caso.",
+  "ja": "無料のアプリはこれからも無料です。",
+  "ko": "무료 앱은 어떤 경우에도 무료입니다.",
+  "pt-BR": "O app gratuito continua gratuito de qualquer forma.",
+  "zh-Hans": "免费应用无论如何都保持免费。"
+ }
+}

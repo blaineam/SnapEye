@@ -102,5 +102,6 @@ targets:
 schemes:
   SnapEye:
     build: { targets: { SnapEye: all } }
-    test: { targets: [SnapEyeAppTests, SnapEyeUITests] }
+    run: { storeKitConfiguration: ../SnapEye.storekit }
+    test: { storeKitConfiguration: ../SnapEye.storekit, targets: [SnapEyeAppTests, SnapEyeUITests] }
     archive: { config: Release }

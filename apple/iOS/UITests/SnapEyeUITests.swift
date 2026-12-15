@@ -524,6 +524,20 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Studio")
     }
 
+    /// The paid plan (design/studio-paid.md): without it Studio is fully playable but Record opens the paywall instead of recording.
+    func testRecordWithoutThePlanOpensThePaywall() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
+        let record = app.buttons["studio-record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 30), "Record is drawn, not hidden")
+        record.tap()
+        XCTAssertTrue(app.staticTexts["studio-paywall-sentence"].waitForExistence(timeout: 20), "the paywall opens with the refusal sentence")
+        XCTAssertTrue(app.buttons["studio-restore"].exists, "Restore purchases is there")
+        XCTAssertTrue(app.staticTexts["studio-support-note"].exists, "so is the optional-support line")
+        app.buttons["studio-paywall-close"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["studio-paywall-sentence"])], timeout: 10) == .completed, "Keep trying everything else closes it")
+        XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
+    }
+
     /// First launch: the welcome offers the sample studio or a blank one, in words; the choice is made once.
     func testFirstLaunchOffersASampleOrABlankStudio() {
         launchStudio(["-SNAPEYE_FIRST_RUN"])

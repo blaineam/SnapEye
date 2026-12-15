@@ -23,6 +23,14 @@ final class StudioHost: @unchecked Sendable {
     }
     deinit { snapeye_studio_free(handle); monitor?.close() }
 
+    /// What the store proved about the paid Studio plan (`StudioGrant.json`, or "null" for none). The engine refuses recording and going
+    /// live only after this has been called once; dispatch can never grant a plan.
+    @discardableResult
+    func setEntitlement(_ grant: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return snapeye_studio_set_entitlement(handle, grant) == 1
+    }
+
     /// One request. Returns the reply object, or nil when the request was not valid JSON.
     /// A designed title for the editor's live preview (needs no running engine).
     func designPreview(_ request: String) -> (width: Int, height: Int, rgba: Data)? {

@@ -8,6 +8,8 @@ public final class StudioModel: ObservableObject {
     @Published public private(set) var state = StudioState.empty
     @Published public private(set) var message: String?
     @Published public private(set) var connected = false
+    /// Set when the engine refused recording or going live because the plan is missing; the view that sells the plan shows the paywall.
+    @Published public var paywall: StudioPaywallRequest?
     /// When the state last arrived, so a playing clip's position can be extrapolated between polls.
     @Published public private(set) var stateStamp = Date()
     private let client: StudioClient
@@ -45,6 +47,8 @@ public final class StudioModel: ObservableObject {
         let payload = UncheckedBox(["words": words.map { $0.json }] as [String: Any])
         await run { try client.press("follow_words", arg: payload.value) }
     }
+
+    public func clearMessage() { message = nil }
 
     /// Show a message the host itself produced (a file that could not be read), the way a refusal from the engine shows.
     public func showMessage(_ text: String) async { message = text }
@@ -105,7 +109,9 @@ public final class StudioModel: ObservableObject {
         let result: Result<StudioState, Error> = await Task.detached { Result { try work() } }.value
         switch result {
         case .success(let s): state = s; stateStamp = Date(); if !keepsMessage { message = nil }; connected = true
-        case .failure(let e): message = e.localizedDescription
+        case .failure(let e):
+            message = e.localizedDescription
+            if let e = e as? StudioError, e.code == "paid_feature" { paywall = StudioPaywallRequest(feature: e.feature ?? "recording", plan: e.plan ?? "free") }
         }
     }
 
@@ -166,4 +172,11 @@ final class PreviewGate {
     func leave() {
         if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
+}
+
+/// Why the paywall opened: the feature that was refused and the plan the engine was on (`free` or `expired`).
+public struct StudioPaywallRequest: Identifiable, Equatable {
+    public var id = UUID()
+    public var feature: String
+    public var plan: String
 }
