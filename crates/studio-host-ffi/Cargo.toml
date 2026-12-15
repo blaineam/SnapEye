@@ -21,6 +21,7 @@ studio-video = { path = "../studio-video" }
 studio-vcam = { path = "../studio-vcam" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+snapeye-licence = { path = "../snapeye-licence" }
 studio-vcam = { path = "../studio-vcam", features = ["cable-out"] }
 
 [dev-dependencies]

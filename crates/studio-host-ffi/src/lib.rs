@@ -10,6 +10,8 @@
 //! snapeye_studio_free(h);
 //! ```
 
+#[cfg(target_os = "macos")]
+pub mod licence;
 pub mod outputs;
 mod remote;
 pub mod slides;

@@ -1,0 +1,62 @@
+{
+ "Finish the purchase in your browser. Studio unlocks here when it is done.": {
+  "de": "Schließe den Kauf in deinem Browser ab. Studio schaltet sich hier frei, sobald er abgeschlossen ist.",
+  "es": "Termina la compra en tu navegador. Studio se desbloquea aquí cuando termine.",
+  "fr": "Terminez l'achat dans votre navigateur. Studio se déverrouille ici dès que c'est fait.",
+  "it": "Completa l'acquisto nel browser. Studio si sblocca qui appena finito.",
+  "ja": "ブラウザで購入を完了してください。完了するとここで Studio が使えるようになります。",
+  "ko": "브라우저에서 구매를 마치세요. 완료되면 여기서 Studio가 잠금 해제됩니다.",
+  "pt-BR": "Conclua a compra no navegador. O Studio é liberado aqui quando terminar.",
+  "zh-Hans": "请在浏览器中完成购买。完成后 Studio 会在此解锁。"
+ },
+ "Your plan is active.": {
+  "de": "Dein Tarif ist aktiv.",
+  "es": "Tu plan está activo.",
+  "fr": "Votre formule est active.",
+  "it": "Il tuo piano è attivo.",
+  "ja": "プランは有効です。",
+  "ko": "플랜이 활성화되었습니다.",
+  "pt-BR": "Seu plano está ativo.",
+  "zh-Hans": "你的方案已生效。"
+ },
+ "The payment is still going through. Try again in a moment.": {
+  "de": "Die Zahlung wird noch verarbeitet. Versuche es gleich noch einmal.",
+  "es": "El pago aún se está procesando. Inténtalo de nuevo en un momento.",
+  "fr": "Le paiement est encore en cours. Réessayez dans un instant.",
+  "it": "Il pagamento è ancora in corso. Riprova tra un momento.",
+  "ja": "お支払いはまだ処理中です。しばらくしてからもう一度お試しください。",
+  "ko": "결제가 아직 처리 중입니다. 잠시 후 다시 시도하세요.",
+  "pt-BR": "O pagamento ainda está sendo processado. Tente novamente em instantes.",
+  "zh-Hans": "付款仍在处理中，请稍后再试。"
+ },
+ "That key or code was not accepted.": {
+  "de": "Dieser Schlüssel oder Code wurde nicht akzeptiert.",
+  "es": "Esa clave o código no se aceptó.",
+  "fr": "Cette clé ou ce code n'a pas été accepté.",
+  "it": "Chiave o codice non accettato.",
+  "ja": "このキーまたはコードは受け付けられませんでした。",
+  "ko": "이 키 또는 코드가 허용되지 않았습니다.",
+  "pt-BR": "Essa chave ou código não foi aceito.",
+  "zh-Hans": "该密钥或代码未被接受。"
+ },
+ "Could not reach the licensing service. Check your connection and try again.": {
+  "de": "Der Lizenzdienst ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "es": "No se pudo conectar con el servicio de licencias. Revisa tu conexión e inténtalo de nuevo.",
+  "fr": "Le service de licences est injoignable. Vérifiez votre connexion et réessayez.",
+  "it": "Impossibile raggiungere il servizio licenze. Controlla la connessione e riprova.",
+  "ja": "ライセンスサービスに接続できませんでした。接続を確認してもう一度お試しください。",
+  "ko": "라이선스 서비스에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "pt-BR": "Não foi possível acessar o serviço de licenças. Verifique sua conexão e tente novamente.",
+  "zh-Hans": "无法连接到许可服务。请检查网络后重试。"
+ },
+ "Nothing to restore yet. Copy your licence key, then choose Restore purchases.": {
+  "de": "Noch nichts wiederherzustellen. Kopiere deinen Lizenzschlüssel und wähle dann „Käufe wiederherstellen“.",
+  "es": "Aún no hay nada que restaurar. Copia tu clave de licencia y elige «Restaurar compras».",
+  "fr": "Rien à restaurer pour l'instant. Copiez votre clé de licence, puis choisissez « Restaurer les achats ».",
+  "it": "Ancora nulla da ripristinare. Copia la chiave di licenza, poi scegli «Ripristina acquisti».",
+  "ja": "復元できるものはまだありません。ライセンスキーをコピーしてから「購入を復元」を選んでください。",
+  "ko": "아직 복원할 항목이 없습니다. 라이선스 키를 복사한 다음 '구입 복원'을 선택하세요.",
+  "pt-BR": "Nada para restaurar ainda. Copie sua chave de licença e escolha “Restaurar compras”.",
+  "zh-Hans": "暂无可恢复的内容。请先复制你的许可证密钥，然后选择“恢复购买”。"
+ }
+}

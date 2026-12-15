@@ -194,6 +194,41 @@ fn a_lifetime_licence_never_ends() {
 }
 
 #[test]
+fn a_never_expiring_licence_is_active_forever_offline_and_is_never_refreshed() {
+    let r = rig(Some(&saved_with(&licence("lic_life", APP, &["studio"], 0))));
+    r.mgr.start_once_for_test();
+    // Decades later, still offline (no answers scripted): no refresh is attempted, nothing changes.
+    *r.clock.lock().unwrap() = T0 + 60 * 365 * DAY;
+    r.mgr.maintain();
+    assert!(
+        r.script
+            .calls()
+            .iter()
+            .all(|c| !c.contains("licence/refresh")),
+        "exp 0 never asks for a refresh: {:?}",
+        r.script.calls()
+    );
+    let told = r.told.lock().unwrap();
+    let last = told.last().unwrap().clone().unwrap();
+    assert_eq!(last["plan"], "active");
+    assert_eq!(last["expires_at"], Value::Null);
+}
+
+#[test]
+fn a_revoked_never_expiring_licence_still_loses_the_plan() {
+    let r = rig(Some(&saved_with(&licence("lic_life", APP, &["studio"], 0))));
+    r.mgr.start_once_for_test();
+    r.script.on(
+        "/v1/revocations/snapeye",
+        200,
+        revocation(100, &["lic_life"]),
+    );
+    r.mgr.maintain();
+    assert!(r.told.lock().unwrap().last().unwrap().is_none());
+    assert!(r.mgr.has_licence(), "kept on disk; only the plan is off");
+}
+
+#[test]
 fn a_licence_for_another_app_or_without_studio_or_forged_gives_nothing() {
     for token in [
         licence("lic_1", "snapeye-linux", &["studio"], T0 + DAY * 20),

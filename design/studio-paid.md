@@ -273,3 +273,12 @@ file beside the settings: licence, newest revocation list, install id, a checkou
   `Grant::from_json` and `plan_at`, refresh, lapse, revocation, restore, checkout, offline launch)
   run in CI; `SNAPEYE_TEST_PLAN=active|trial|expired|free` stands in for a licence in the scripted
   Windows runs that record from Studio.
+- **The direct Mac:** `studio-host-ffi` exposes the crate on the macOS slice only
+  (`snapeye_licence_new|start|plans|checkout|claim_pending|restore|manage_url|free`, JSON in and out,
+  blocking calls never on the main thread). `DirectStudioPlan` (app id `snapeye-mac`, store
+  `~/Library/Application Support/SnapEye/studio-plan.json`) conforms to `StudioPlanProviding` and is
+  injected by `StudioController` for the download build; the App Store build keeps StoreKit. The
+  shared paywall has no text field, so Restore reads a licence key (or code-shaped text) from the
+  clipboard and sends nothing else. Return URLs are the same two wemiller.com pages as elsewhere.
+- **Lifetime:** `exp` 0 means never: active offline for good, no refresh is attempted, and only a
+  signed revocation takes it away (tests: `a_never_expiring_licence_*`, `a_revoked_never_expiring_*`).

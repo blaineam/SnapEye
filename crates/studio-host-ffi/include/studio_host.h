@@ -180,6 +180,21 @@ int32_t snapeye_remote_revoke(SnapEyeRemote *r, const char *device_id);
 int32_t snapeye_remote_remove_all(SnapEyeRemote *r);
 int32_t snapeye_remote_reset(SnapEyeRemote *r);     // a new key for this computer, and no paired phones
 
+// ---- The paid Studio plan of the download Mac build (macOS slice only; the App Store build uses StoreKit) ----
+// The licensing service's signed licence, verified offline (crates/snapeye-licence). Replies are JSON text freed with
+// snapeye_studio_string_free. The calls that say "blocks" use the network: never on the main thread.
+typedef struct SnapEyeLicence SnapEyeLicence;
+typedef void (*SnapEyeLicenceApplyFn)(void *user, const char *grant_json);   // any thread; "null" for no plan
+SnapEyeLicence *snapeye_licence_new(const char *app, const char *store_path, SnapEyeLicenceApplyFn apply, void *user);
+void snapeye_licence_start(SnapEyeLicence *l);        // apply gets the proven grant now (even "null") and on every change
+void snapeye_licence_free(SnapEyeLicence *l);
+char *snapeye_licence_plans(SnapEyeLicence *l);       // blocks: {"plans":[{"id","period","price","trial_days"}]} | {"error"}
+char *snapeye_licence_checkout(SnapEyeLicence *l, const char *plan);   // blocks: {"url"} (a Stripe page) | {"error"}
+char *snapeye_licence_claim_pending(SnapEyeLicence *l);                // blocks: {"outcome":"active|pending|nothing|invalid|offline"}
+char *snapeye_licence_restore(SnapEyeLicence *l, const char *input);   // blocks: key, sign-in code, or NULL to re-check
+int32_t snapeye_licence_has_pending(SnapEyeLicence *l);
+char *snapeye_licence_manage_url(void);
+
 #endif
 
 // ---- Screens: a native shell registers a display it can reach (see design/STUDIO-PROTOCOL.md "Screens") ----
