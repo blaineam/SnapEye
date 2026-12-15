@@ -81,7 +81,6 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
                     Button(tr("Keep trying everything else")) { dismiss() }.accessibilityIdentifier("studio-paywall-close")
                 }.padding(16).background(.bar)
             }
-            .accessibilityIdentifier("studio-paywall")
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 520)
