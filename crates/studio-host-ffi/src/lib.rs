@@ -1109,7 +1109,11 @@ mod tests {
         let mut buf = vec![0u8; 1920 * 1080 * 4];
         let (mut pw, mut ph) = (0u32, 0u32);
         let mut seen = false;
-        for _ in 0..100 {
+        // Wait on the clock, not on a count of tries: a loaded runner with a software graphics
+        // adapter (Windows CI) takes seconds per picture, and a fixed 5 s of tries ran out there.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let mut last = String::from("no picture was copied");
+        while std::time::Instant::now() < deadline {
             feed();
             // SAFETY: h is live; pw, ph and buf are valid.
             let got = unsafe {
@@ -1125,6 +1129,9 @@ mod tests {
                 // for the channel that is 0 in green, so compare the green channel.
                 let (l, r) = (at(0.25, 0.25), at(0.75, 0.25));
                 let (l2, r2) = (at(0.25, 0.75), at(0.75, 0.75));
+                last = format!(
+                    "{pw}x{ph} upper left {l:?} right {r:?}, lower left {l2:?} right {r2:?}"
+                );
                 if l[1] < 40 && l[0] > 200 && l[2] > 200 && r[1] > 200 && r[0] < 40 && r[2] < 40 {
                     assert!(l2[1] < 40 && l2[0] > 200 && l2[2] > 200, "{l2:?}");
                     assert!(r2[1] > 200 && r2[0] < 40 && r2[2] < 40, "{r2:?}");
@@ -1136,7 +1143,10 @@ mod tests {
         }
         eprintln!("source_orient picture checked: {seen} ({pw}x{ph})");
         if pw > 0 {
-            assert!(seen, "the program never showed the turned, cropped picture");
+            assert!(
+                seen,
+                "the program never showed the turned, cropped picture; last picture: {last}"
+            );
         }
         // SAFETY: h is live and freed once.
         unsafe { snapeye_studio_free(h) };
