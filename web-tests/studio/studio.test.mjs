@@ -639,10 +639,15 @@ if (want("stage")) {
   // hold until continued, and the engine's own words for the hold
   await page.getByRole("radio", { name: "Autopilot" }).click();
   await page.evaluate(() => window.studioTest.engine.press("auto_continue"));
-  // the click can land on a button the page is about to redraw; press again until the engine reports the hold
-  for (let i = 0; i < 6 && (await P()).autopilot.holdMs !== -1; i++) { await page.locator("[data-ahold]").click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(250); }
-  await page.locator("[data-ares]").waitFor({ timeout: 5000 }).catch(() => {});
-  check((await P()).autopilot.holdMs === -1 && (await page.locator("[data-ares]").textContent()).includes("Continue"), "Hold here keeps the autopilot where it is until you continue", "hold");
+  // the click can land on a button the page is about to redraw, and on a loaded runner the page can be slow to
+  // show Hold here after the engine let go: press again, on the clock, until the engine reports the hold
+  for (const t0 = Date.now(); Date.now() - t0 < 30000 && (await P()).autopilot.holdMs !== -1;) {
+    if (await page.locator("[data-ahold]").count()) await page.locator("[data-ahold]").click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  await page.locator("[data-ares]").waitFor({ timeout: 10000 }).catch(() => {});
+  const resText = (await page.locator("[data-ares]").count()) ? await page.locator("[data-ares]").textContent({ timeout: 3000 }).catch(() => "") : "";
+  check((await P()).autopilot.holdMs === -1 && resText.includes("Continue"), "Hold here keeps the autopilot where it is until you continue", `hold (holdMs ${(await P()).autopilot.holdMs}, button "${resText}")`);
   await page.locator("[data-ares]").click();
   check((await P()).autopilot.holdMs === 0, "Continue lets it follow again", "continue");
   // the page sends the file's bytes with an import
