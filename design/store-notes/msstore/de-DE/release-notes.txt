@@ -1,7 +1,5 @@
-SnapEye 1.0, die erste Version.
+SnapEye hat jetzt einen optionalen SnapEye-Studio-Tarif. Das Aufnehmen und Live gehen aus dem Studio nutzen den Tarif; alles andere bleibt kostenlos, auch Screenshots, Bildschirmaufnahme, das Webcam-Overlay, die Spielaufnahme und das Ausprobieren des Studios selbst.
 
-Screenshots vom ganzen Bildschirm, von einem Fenster oder von einem aufgezogenen Bereich mit Live-Größenanzeige. Bildschirmaufnahmen mit dem Ton, den du hörst, und deinem Mikrofon auf getrennten Spuren. Deine Webcam in einer Ecke der Aufnahme, optional mit separater Kameradatei in voller Qualität. Änderbare globale Tastenkürzel, eine Tray-App, die nicht stört, Spielaufnahme über die Aufnahme des Systems ohne Hooks, ein Replay-Puffer und Aufnahme pro Auge für SteamVR.
+Du kannst den Tarif in der App kaufen. Sie öffnet einen sicheren Checkout in deinem Browser, und die App fordert danach deine Lizenz an. Nichts sonst in SnapEye kontaktiert einen Lizenzdienst.
 
-Der Studio-Modus ergänzt Szenen, Kameras, Titel und Live-Ausgabe für Streaming- und Aufnahme-Setups.
-
-Kostenlos und Open Source, ohne Konten, Werbung und Analyse.
+Bezahlfunktionen sind völlig optional, und die kostenlose App bleibt in jedem Fall kostenlos.

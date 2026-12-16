@@ -1,1 +1,1 @@
-SnapEye 1.0: usa il tuo telefono Android come fotocamera e microfono wireless per SnapEye sul computer, controlla una registrazione dal telefono e cattura il suo schermo con l'audio. Gratis e open source, senza account, pubblicità né analisi.
+La registrazione in Studio e la diretta sul computer ora usano un piano SnapEye Studio facoltativo, acquistabile sul computer o nelle app per iPhone e iPad. Fotocamera del telefono, telecomando, cattura dello schermo e prova di Studio restano gratis. Il Telecomando mostra il piano del tuo computer.

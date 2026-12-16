@@ -1,6 +1,6 @@
-O SnapEye é uma ferramenta rápida de capturas e gravação de tela para Windows que não atrapalha. É grátis e de código aberto, sem contas, sem anúncios e sem análises.
+O SnapEye é uma ferramenta rápida de capturas e gravação de tela para Windows que não atrapalha. A captura é grátis e o código-fonte é aberto. Gravar e transmitir ao vivo no Studio usam um plano opcional, descrito abaixo.
 
-Captura
+Captura (grátis, sem plano e sem conta)
 • Capturas da tela inteira, de uma janela ou de uma região que você arrasta, com o tamanho em tempo real.
 • Gravações de tela com o som que você ouve e o seu microfone, em faixas separadas.
 • Sua webcam em um canto da gravação, com um arquivo de câmera separado em qualidade total, se quiser.
@@ -11,6 +11,11 @@ Jogos
 • Um buffer de replay guarda os últimos momentos para você salvar depois de uma grande jogada.
 • Captura por olho para o SteamVR.
 
-O modo Studio acrescenta cenas, câmeras, títulos e saída ao vivo para transmissões e gravações.
+SnapEye Studio
+O Studio acrescenta cenas, câmeras, títulos, sobreposições, slides, um roteiro com deixas, legendas, uma mesa de áudio e uma prévia do programa. Tudo isso é grátis, inclusive salvar projetos e editar ou exportar gravações que você já fez. Gravar o programa e transmitir ao vivo (transmissão, NDI, câmera e microfone virtuais e envio de slides para outra tela) exigem um plano SnapEye Studio.
 
-Privado por princípio: nada chega até nós. Imagem e som só saem do computador quando você os envia: a um celular pareado, a um convidado ou a uma transmissão que você adiciona. O controle remoto opcional funciona pelos apps SnapEye para iPhone, iPad e Android. Ele fica desligado até você ativá-lo e responde apenas na sua rede local.
+O plano é opcional e vem como assinatura (mensal, ou anual com 7 dias de teste grátis), compra única vitalícia ou uma assinatura ativa do Miller Suite ou do Miller Ultimate, que incluem o Studio. Neste app para Windows, o plano é comprado no SnapEye, que abre um checkout seguro no seu navegador; não é uma compra dentro do app da Microsoft Store. Uma licença é então obtida pelo app, verificada no seu computador e renovada em segundo plano.
+
+Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa, no tempo livre, junto com mais de vinte e quatro outros apps, e não rende o suficiente para viver. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.
+
+Privado por princípio: nada chega até nós. Imagem e som só saem do computador quando você os envia: a um celular pareado, a um convidado ou a uma transmissão que você adiciona. A captura e o Studio gratuito nunca contatam um serviço de licenças. Só comprar, restaurar ou renovar um plano o faz, e o plano fica vinculado ao e-mail que você informa no checkout. O controle remoto opcional funciona pelos apps SnapEye para iPhone, iPad e Android. Ele fica desligado até você ativá-lo e responde apenas na sua rede local.

@@ -1,5 +1,5 @@
-Screenshots of a screen, window or region
-Screen recording with system sound and microphone
-Webcam overlay and a separate camera file
+Screenshots of a screen, window or region, free
+Screen recording with system sound and microphone, free
+Webcam overlay and a separate camera file, free
 Game capture with no hooks, and a replay buffer
-Free and open source, no accounts or ads
+Studio is free to try; recording and going live are an optional plan

@@ -58,12 +58,14 @@ class I18n(unittest.TestCase):
             for w in FORBIDDEN + COLOURS:
                 self.assertNotIn(w, t, f"{f.relative_to(NOTES)} contains {w!r}")
 
-    def test_play_copy_names_no_other_store_platform(self):
-        # Play copy may say Android and "computer"; it must not market the other stores' platforms by name
+    def test_play_copy_says_the_android_app_sells_nothing(self):
+        # Play copy may name the computer and Apple platforms (the plan is bought there), but the Android app has no
+        # billing: it must never point at Google Play purchases, and must say Studio recording and going live need a plan
         for f in (NOTES / "play").rglob("*.txt"):
             t = f.read_text(encoding="utf-8").lower()
-            for p in ("apple", "iphone", "ipad", "microsoft", "windows"):
+            for p in ("microsoft store", "in-app purchase on android"):
                 self.assertNotIn(p, t, f"{f.relative_to(NOTES)} contains {p!r}")
+        self.assertIn("plan", read(NOTES / "play/en-US/full.txt").lower())
 
     def test_metainfo_is_translated_and_well_formed(self):
         root = ET.parse(ROOT / "packaging/linux/io.github.blaineam.SnapEye.metainfo.xml").getroot()
@@ -72,7 +74,7 @@ class I18n(unittest.TestCase):
         self.assertEqual(langs, {"zh_CN", "ja", "de", "fr", "es", "ko", "pt_BR", "it"})
         plangs = [e.get(lang) for e in root.find("description").findall("p") if e.get(lang)]
         for l in langs:
-            self.assertEqual(plangs.count(l), 2, l)
+            self.assertEqual(plangs.count(l), 3, l)  # what it is, where it runs and privacy, the optional plan
         self.assertEqual(root.find("name").text, "SnapEye")
 
 

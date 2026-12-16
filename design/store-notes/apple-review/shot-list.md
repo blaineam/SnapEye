@@ -15,7 +15,7 @@ The labels below are the ones in the 1.0.0 build (checked in code, not tried on 
 
 | # | Do | What it shows Apple |
 | --- | --- | --- |
-| 1 | Tap the SnapEye icon. | Launch. No sign-in screen, no purchase screen. |
+| 1 | Tap the SnapEye icon. | Launch. No sign-in screen, no purchase screen on launch. |
 | 2 | Camera tab: Try without a computer, allow Camera, Flip camera, Back to pairing. | The camera feature without a computer. |
 | 3 | Remote tab: Try without a computer, tap two buttons, Done. | The remote feature without a computer. |
 | 4 | Studio tab (Studio selected at the top). Tap a scene in the strip, then Take. Tap another, then Cut. | The sample studio; switching what is on air. |
@@ -27,7 +27,7 @@ The labels below are the ones in the 1.0.0 build (checked in code, not tried on 
 | 10 | Top switch: Slides. Present, Next, Next, Previous, then stop presenting. | The sample deck. |
 | 11 | Capture tab: Record screen, choose SnapEye Broadcast, Start Broadcast. Go to the Home Screen for 5 seconds, stop from the red status bar indicator, return to SnapEye. | Screen recording through the system sheet. |
 | 12 | Open that recording: Mark this moment twice, Save all marked frames (allow Photos); then trim and Save trimmed copy. | Stills and trim. |
-| 13 | About (top right): show Version and Privacy Policy. | No account, nothing to buy. |
+| 13 | About (top right): show Version and Privacy Policy. | No account. |
 
 Step 11 may stop the Control Center recording, because iOS runs one screen broadcast at a time. If it does, start a
 new Control Center recording afterwards for steps 12 and 13, and film step 11 with a second device.
@@ -43,4 +43,4 @@ new Control Center recording afterwards for steps 12 and 13, and film step 11 wi
 ## What the recording does not show, and why (say this in the reply; it is already in the notes)
 - No registration, login or account deletion: the app has no accounts.
 - No reporting or blocking: nothing a person makes is shared with other people.
-- No purchase: nothing is for sale.
+- Purchase: only the optional plan, shown when Record or Go live is pressed in Studio; not part of this recording.

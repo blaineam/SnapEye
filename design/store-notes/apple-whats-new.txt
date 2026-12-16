@@ -1,7 +1,5 @@
-Welcome to SnapEye Studio 1.0.
+SnapEye Studio now has an optional SnapEye Studio plan (in-app purchase) for recording the program and going live in Studio. It is a subscription (monthly, or yearly with a 7-day free trial) or a one-time lifetime purchase. Restore Purchases and Manage Subscription are in the app.
 
-On your Mac: screenshots of the whole screen, one window or a region you drag out, and screen recordings with the sound your Mac plays and your microphone, mixed or on separate tracks. Put your camera in a corner of the recording, and keep a separate full-quality camera file if you like.
+Everything else stays free: screenshots, screen recordings with sound, the camera overlay, your iPhone or iPad as a wireless camera and microphone, the phone remote, and trying Studio with cameras, scenes, titles, slides and a mixer.
 
-On your iPhone and iPad: use the device as a wireless camera and microphone for your Mac, share your screen through the system broadcast sheet, and control a recording from your phone.
-
-SnapEye Studio is free and open source, with no accounts, no ads, no analytics and no in-app purchases.
+Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires.

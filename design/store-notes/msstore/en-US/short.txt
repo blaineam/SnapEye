@@ -1,1 +1,1 @@
-Screenshots and screen recording with sound, webcam overlay and game capture. Free and open source.
+Screenshots, screen recording and game capture, free. Studio recording and live are optional.

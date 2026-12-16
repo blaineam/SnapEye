@@ -5,11 +5,12 @@
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/blaineam/SnapEye/badge)](https://securityscorecards.dev/viewer/?uri=github.com/blaineam/SnapEye)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
-**Screenshots, screen recording, your camera, and a live-production Studio, in one free app.**
-SnapEye runs on Windows, Linux, macOS, iPhone, iPad, Android and in any browser. It has no
-accounts, no ads, no analytics and no in-app purchases, and nothing goes to us. Picture and sound
-leave your device only when you send them: to a computer or phone you pair, a guest you invite or a
-stream you add.
+**Screenshots, screen recording, your camera, and a live-production Studio, in one open-source app.**
+SnapEye runs on Windows, Linux, macOS, iPhone, iPad, Android and in any browser. Capture is free,
+and so is trying Studio. Recording from Studio and going live need an optional SnapEye Studio plan
+(see [the Studio plan](#the-studio-plan-and-the-open-source)). The free app has no accounts, no ads
+and no analytics, and nothing goes to us. Picture and sound leave your device only when you send
+them: to a computer or phone you pair, a guest you invite or a stream you add.
 
 Website and downloads: <https://wemiller.com/tools/snapeye/>
 
@@ -44,6 +45,40 @@ in a rail of panels.
 - Virtual camera and virtual microphone, so Studio can feed a video call.
 - Stream Deck and MIDI control, autopilot, and a remote control from the iPhone, iPad and Android apps.
 
+## The Studio plan and the open source
+
+The code in this repository stays open under the AGPL-3.0-or-later, and the licence is unchanged.
+
+- **Free, no plan and no account:** screenshots (screen, window, region), screen recording with
+  sound, the camera overlay and separate camera file, your phone as a wireless camera and
+  microphone, and the phone remote. Studio itself is fully playable: cameras, scenes, layouts,
+  titles, overlays, slides inside the app, rundown and cues, captions, autopilot, the mixer, the
+  program preview, saving and opening projects, and editing and exporting recordings you already
+  have.
+- **Needs the optional SnapEye Studio plan in the official builds:** recording the program (and each
+  camera) in Studio, and going live: streaming (RTMP, RTMPS, SRT, WHIP), NDI out, the virtual
+  camera, the virtual microphone and sending slides to another screen. Plain capture never needs a
+  plan and never contacts the licensing service.
+- **Ways to have the plan:** a SnapEye Studio subscription (monthly, or yearly with a 7-day free
+  trial), a one-time lifetime purchase, or an active Miller Suite or Miller Ultimate subscription,
+  which both include Studio. Prices are shown in the store or the app, not here.
+- **Where it is bought:** on iPhone, iPad and in the Mac App Store app, as an in-app purchase through
+  the App Store. On Windows, Linux and the direct-download Mac, in the app, which opens a checkout
+  page in your browser; the app then claims a licence that it verifies offline and refreshes in the
+  background. The Android app sells nothing; its remote shows the plan of the computer it is paired
+  with.
+
+How this relates to the source: the check that decides whether Studio may record or go live is small
+and sits in open code ([design/studio-paid.md](design/studio-paid.md)). The AGPL lets you build
+SnapEye from source and change it, and a modified version you share must stay open under the same
+terms. We do not claim the check is enforced against a build you make yourself. What a plan buys is
+the official, signed, store-delivered builds, their updates, support and the licence service.
+
+Paid features are completely optional. Paying funds new features and the fixes each new device or
+operating system update requires. SnapEye is made and kept up by one person, in spare time,
+alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it
+useful, your support is appreciated. The free app stays free either way.
+
 ## Where it runs
 
 | System | Form | Notes |
@@ -58,7 +93,8 @@ in a rail of panels.
 ## Build from source
 
 You need the stable [Rust](https://rustup.rs/) toolchain. The workspace builds on Windows, Linux
-and macOS.
+and macOS. Building from source is allowed under the AGPL; see [the Studio plan and the open
+source](#the-studio-plan-and-the-open-source) for how the official builds differ.
 
 ```sh
 git clone https://github.com/blaineam/SnapEye
@@ -87,14 +123,18 @@ marketing site lives in `docs/`.
 
 ## Privacy and security
 
-No accounts, no analytics, no crash reporting. Captures are written or copied only when you ask.
-The code is public so you can check. Report a vulnerability as described in [SECURITY.md](SECURITY.md).
+No analytics, no ads, no crash reporting, and no account for the free app. Captures are written or
+copied only when you ask. Capture, the free Studio and the phone companion send nothing to us. Only
+buying, restoring or refreshing a Studio plan on Windows, Linux or the direct-download Mac contacts
+the licence service (and the checkout page in your browser); a plan bought there is tied to the email
+you give at checkout. On Apple devices the App Store handles purchases. Camera, microphone and
+screen content never go to us. The code is public so you can check. Report a vulnerability as described in [SECURITY.md](SECURITY.md).
 
 ## Contributing and support
 
 Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and the [CHANGELOG](CHANGELOG.md). If you want to help fund the project there is
 [GitHub Sponsors](https://github.com/sponsors/blaineam) and [Ko-fi](https://ko-fi.com/wemiller);
-it unlocks nothing, SnapEye is the same for everyone.
+it unlocks nothing; the Studio plan above is separate.
 
 ## License
 

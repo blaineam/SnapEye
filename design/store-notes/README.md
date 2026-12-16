@@ -10,5 +10,4 @@ Localized listings for the nine languages (en-US and the owner's Big 8: zh-Hans,
 - Apple copy lives in the owner's `appstore-metadata.<locale>.md` files (rocket and Levi format, not in git).
 - Flathub: `packaging/linux/io.github.blaineam.SnapEye.metainfo.xml` carries `xml:lang` summary and description.
 
-The translations were written by Claude, not by native speakers: have a native speaker skim the marketing text before the
-first submission. `scripts/release/tests/test_store_notes_i18n.py` checks limits and wording rules.
+`scripts/release/tests/test_store_notes_i18n.py` checks limits and wording rules.

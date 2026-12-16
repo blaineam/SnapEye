@@ -1,1 +1,1 @@
-SnapEye 1.0: Nutze dein Android-Handy als drahtlose Kamera und Mikrofon für SnapEye auf deinem Computer, steuere eine Aufnahme vom Handy und nimm den Bildschirm deines Handys mit Ton auf. Kostenlos und Open Source, ohne Konten, Werbung und Analyse.
+Das Studio-Aufnehmen und Live gehen auf deinem Computer nutzen jetzt einen optionalen SnapEye-Studio-Tarif, gekauft auf dem Computer oder in den Apps für iPhone und iPad. Handykamera, Fernbedienung, Bildschirmaufnahme und das Ausprobieren des Studios bleiben kostenlos. Die Fernbedienung zeigt den Tarif deines Computers an.

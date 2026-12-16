@@ -122,7 +122,6 @@ en-US plus zh-Hans, ja, de-DE, fr-FR, es-ES, ko, pt-BR and it, for every store:
 
 - Apple: `appstore-metadata.<locale>.md` next to the English file in the owner's checkout (name, subtitle, keywords, promotional text, descriptions for Mac and iOS, What's New). `rocket loc status SnapEye` and `rocket loc lint SnapEye` are clean, and `rocket meta SnapEye --dry-run --locale all` passes against App Store Connect (9 of 9). Push with `rocket meta SnapEye --locale all` when told to. Review notes and the review contact stay English-only.
 - Google Play: `design/store-notes/play/<locale>/`. Microsoft Store: `design/store-notes/msstore/<locale>/`. Flathub: `xml:lang` in the metainfo.
-- Written by Claude, not by native speakers. Have a native speaker skim the marketing text before the first submission.
 - Checked by `test_store_notes_i18n.py` (limits, wording rules, app name untranslated).
 
 ## 7. App Store Connect leftovers (before the first submit)

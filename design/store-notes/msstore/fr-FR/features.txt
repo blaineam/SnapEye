@@ -1,5 +1,5 @@
-Captures d'un écran, d'une fenêtre ou d'une zone
-Enregistrement d'écran avec son système et microphone
-Incrustation de la webcam et fichier caméra distinct
+Captures d'un écran, d'une fenêtre ou d'une zone, gratuit
+Enregistrement d'écran avec son système et microphone, gratuit
+Incrustation de la webcam et fichier caméra distinct, gratuit
 Capture de jeux sans crochets et tampon de relecture
-Gratuit et open source, sans compte ni publicité
+Studio gratuit à essayer ; enregistrement et direct en forfait facultatif

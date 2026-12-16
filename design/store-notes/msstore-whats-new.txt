@@ -1,7 +1,5 @@
-SnapEye 1.0, the first release.
+SnapEye now has an optional SnapEye Studio plan. Recording and going live from Studio use the plan; everything else stays free, including screenshots, screen recording, the webcam overlay, game capture and trying out Studio itself.
 
-Screenshots of a whole screen, one window or a region you drag out, with a live size readout. Screen recordings with the sound you hear and your microphone, kept on separate tracks. Your webcam in a corner of the recording, with an optional separate full-quality camera file. Global shortcuts you can change, a tray app that stays out of the way, game capture that uses the system's own capture with no hooks, a replay buffer, and per-eye capture for SteamVR.
+You can buy the plan from inside the app. It opens a secure checkout in your browser, and the app then claims your licence. Nothing else in SnapEye contacts a licence service.
 
-Studio mode adds scenes, cameras, titles and live output for streaming and recording setups.
-
-Free and open source, with no accounts, no ads and no analytics.
+Paid features are completely optional, and the free app stays free either way.

@@ -1,6 +1,6 @@
-SnapEye è uno strumento veloce per screenshot e registrazione dello schermo su Windows che non dà fastidio. È gratis e open source, senza account, pubblicità né analisi.
+SnapEye è uno strumento veloce per screenshot e registrazione dello schermo su Windows che non dà fastidio. La cattura è gratis e il codice sorgente è aperto. Registrare in Studio e andare in diretta usano un piano facoltativo, descritto sotto.
 
-Cattura
+Cattura (gratis, nessun piano, nessun account)
 • Screenshot dell'intero schermo, di una finestra o di un'area che trascini, con la dimensione in tempo reale.
 • Registrazioni dello schermo con l'audio che senti e il tuo microfono, su tracce separate.
 • La tua webcam in un angolo della registrazione, con un file separato della fotocamera a piena qualità, se vuoi.
@@ -11,6 +11,11 @@ Giochi
 • Un buffer di replay conserva gli ultimi istanti per salvarli dopo un grande momento.
 • Cattura per occhio per SteamVR.
 
-La modalità Studio aggiunge scene, fotocamere, titoli e uscita live per streaming e registrazione.
+SnapEye Studio
+Studio aggiunge scene, fotocamere, titoli, overlay, slide, una scaletta con cue, sottotitoli, un mixer e un'anteprima del programma. Tutto si usa gratis, compreso salvare i progetti e modificare o esportare le registrazioni che hai già fatto. Registrare il programma e andare in diretta (streaming, NDI, fotocamera e microfono virtuali, invio delle slide a un altro schermo) richiedono un piano SnapEye Studio.
 
-Privato per natura: a noi non arriva nulla. Immagine e audio lasciano il computer solo quando li invii: a un telefono abbinato, a un ospite invitato o a una diretta che aggiungi. Il telecomando opzionale funziona dalle app SnapEye per iPhone, iPad e Android. È spento finché non lo attivi e risponde solo sulla tua rete locale.
+Il piano è facoltativo e si sceglie tra un abbonamento (mensile, oppure annuale con prova gratuita di 7 giorni), un acquisto una tantum a vita, oppure un abbonamento attivo a Miller Suite o Miller Ultimate, che includono Studio. In questa app per Windows il piano si acquista in SnapEye, che apre un pagamento sicuro nel browser; non è un acquisto in app del Microsoft Store. Una licenza viene poi richiesta dall'app, verificata sul tuo computer e aggiornata in background.
+
+Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona, nel tempo libero, insieme a più di ventiquattro altre app, e non rende abbastanza per vivere. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.
+
+Privato per natura: a noi non arriva nulla. Immagine e audio lasciano il computer solo quando li invii: a un telefono abbinato, a un ospite invitato o a una diretta che aggiungi. La cattura e lo Studio gratuito non contattano mai un servizio di licenze. Solo acquistare, ripristinare o aggiornare un piano lo fa, e il piano è legato all'email che indichi al pagamento. Il telecomando opzionale funziona dalle app SnapEye per iPhone, iPad e Android. È spento finché non lo attivi e risponde solo sulla tua rete locale.

@@ -1,5 +1,5 @@
-Screenshot di uno schermo, una finestra o un'area
-Registrazione dello schermo con audio di sistema e microfono
-Webcam in overlay e file separato della fotocamera
+Screenshot di uno schermo, una finestra o un'area, gratis
+Registrazione dello schermo con audio di sistema e microfono, gratis
+Webcam in overlay e file separato della fotocamera, gratis
 Cattura dei giochi senza hook e buffer di replay
-Gratis e open source, senza account né pubblicità
+Studio è gratis da provare; registrare e andare in diretta sono un piano facoltativo

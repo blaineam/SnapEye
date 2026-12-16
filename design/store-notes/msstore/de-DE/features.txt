@@ -1,5 +1,5 @@
-Screenshots von Bildschirm, Fenster oder Bereich
-Bildschirmaufnahme mit Systemton und Mikrofon
-Webcam-Overlay und separate Kameradatei
+Screenshots von Bildschirm, Fenster oder Bereich, kostenlos
+Bildschirmaufnahme mit Systemton und Mikrofon, kostenlos
+Webcam-Overlay und separate Kameradatei, kostenlos
 Spielaufnahme ohne Hooks und ein Replay-Puffer
-Kostenlos und Open Source, ohne Konto und Werbung
+Studio zum Ausprobieren kostenlos; Aufnehmen und Live gehen sind ein optionaler Tarif

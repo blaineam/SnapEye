@@ -1,7 +1,13 @@
-SnapEye Studio for Android is the companion to SnapEye on your computer. It is free and open source, with no accounts, no ads and no analytics.
+SnapEye Studio for Android is the companion to SnapEye on your computer. The app is free: it sells nothing and has no accounts, no ads and no analytics. The source code is open.
 
 • Phone as a camera: pair with a code or a QR code and send your phone's camera and microphone to SnapEye over your own network.
 • Remote control: start and stop a recording and take a screenshot from your phone.
 • Screen capture: record your phone's screen with sound, or take screenshots that go to your gallery.
+
+Free on your computer: screenshots, screen recording with sound, the camera overlay, and SnapEye Studio itself (cameras, scenes, titles, overlays, slides, captions and the rest) for trying out and building a show.
+
+Optional SnapEye Studio plan: in Studio on your computer, recording the program and going live (streaming, NDI, the virtual camera and microphone, and sending slides to another screen) need a SnapEye Studio plan. You buy it on the computer (Windows, Linux or Mac) or in the SnapEye apps for iPhone and iPad. This Android app does not sell anything; its Remote only shows the plan of the computer you paired with.
+
+Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way.
 
 Your camera, microphone and screen are used only when you start them. Nothing goes to us: picture and sound go only to a computer you pair. And the code is public so you can check.

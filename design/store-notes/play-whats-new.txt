@@ -1,1 +1,1 @@
-SnapEye 1.0: use your Android phone as a wireless camera and microphone for SnapEye on your computer, control a recording from your phone, and capture your phone's screen with sound. Free and open source, with no accounts, no ads and no analytics.
+Studio recording and going live on your computer now use an optional SnapEye Studio plan, bought on the computer or in the iPhone and iPad apps. The phone camera, the remote, screen capture and trying Studio stay free. The Remote shows your computer's plan.

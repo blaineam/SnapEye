@@ -1,1 +1,1 @@
-SnapEye 1.0: use seu celular Android como câmera e microfone sem fio para o SnapEye no computador, controle uma gravação pelo celular e capture a tela dele com som. Grátis e de código aberto, sem contas, sem anúncios e sem análises.
+Gravar e transmitir ao vivo no Studio, no computador, agora usam um plano SnapEye Studio opcional, comprado no computador ou nos apps para iPhone e iPad. A câmera do celular, o controle remoto, a captura de tela e experimentar o Studio continuam grátis. O Remote mostra o plano do seu computador.

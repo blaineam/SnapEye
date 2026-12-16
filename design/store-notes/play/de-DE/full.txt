@@ -1,7 +1,13 @@
-SnapEye Studio für Android ist die Begleit-App zu SnapEye auf deinem Computer. Sie ist kostenlos und Open Source, ohne Konten, Werbung und Analyse.
+SnapEye Studio für Android ist die Begleit-App zu SnapEye auf deinem Computer. Die App ist kostenlos: Sie verkauft nichts und hat keine Konten, keine Werbung und keine Analyse. Der Quellcode ist offen.
 
 • Handy als Kamera: Koppeln per Code oder QR-Code und Kamera sowie Mikrofon deines Handys über dein eigenes Netzwerk an SnapEye senden.
 • Fernbedienung: Eine Aufnahme vom Handy starten und stoppen und einen Screenshot machen.
 • Bildschirmaufnahme: Den Bildschirm deines Handys mit Ton aufnehmen oder Screenshots machen, die in deiner Galerie landen.
+
+Kostenlos auf deinem Computer: Screenshots, Bildschirmaufnahme mit Ton, das Kamera-Overlay und SnapEye Studio selbst (Kameras, Szenen, Titel, Overlays, Folien, Untertitel und der Rest) zum Ausprobieren und zum Aufbauen einer Sendung.
+
+Optionaler SnapEye-Studio-Tarif: Im Studio auf deinem Computer brauchen das Aufnehmen des Programms und Live gehen (Streaming, NDI, virtuelle Kamera und virtuelles Mikrofon und das Senden von Folien auf einen anderen Bildschirm) einen SnapEye-Studio-Tarif. Du kaufst ihn auf dem Computer (Windows, Linux oder Mac) oder in den SnapEye-Apps für iPhone und iPad. Diese Android-App verkauft nichts; ihre Fernbedienung zeigt nur den Tarif des Computers an, mit dem du gekoppelt bist.
+
+Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person in der Freizeit entwickelt und gepflegt, neben mehr als vierundzwanzig weiteren Apps, und trägt sich nicht von selbst. Wenn du es nützlich findest, freue ich mich über deine Unterstützung. Die kostenlose App bleibt in jedem Fall kostenlos.
 
 Kamera, Mikrofon und Bildschirm werden nur verwendet, wenn du sie startest. Nichts geht an uns: Bild und Ton gehen nur an einen Computer, den du koppelst. Und der Code ist öffentlich, damit du es prüfen kannst.

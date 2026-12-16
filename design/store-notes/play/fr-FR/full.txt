@@ -1,7 +1,13 @@
-SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. Il est gratuit et open source, sans compte, sans publicité et sans analyse.
+SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. L'app est gratuite : elle ne vend rien et n'a ni compte, ni publicité, ni analyse. Le code source est ouvert.
 
 • Téléphone en caméra : associez-le avec un code ou un code QR et envoyez la caméra et le microphone de votre téléphone à SnapEye via votre propre réseau.
 • Télécommande : démarrez et arrêtez un enregistrement et faites une capture d'écran depuis votre téléphone.
 • Capture d'écran : enregistrez l'écran de votre téléphone avec le son, ou faites des captures qui arrivent dans votre galerie.
+
+Gratuit sur votre ordinateur : captures d'écran, enregistrement d'écran avec le son, incrustation de la caméra, et SnapEye Studio lui-même (caméras, scènes, titres, incrustations, diapositives, sous-titres et le reste) pour essayer et construire une émission.
+
+Forfait SnapEye Studio facultatif : dans Studio sur votre ordinateur, l'enregistrement du programme et la diffusion en direct (streaming, NDI, caméra et microphone virtuels, et envoi de diapositives vers un autre écran) nécessitent un forfait SnapEye Studio. Vous l'achetez sur l'ordinateur (Windows, Linux ou Mac) ou dans les apps SnapEye pour iPhone et iPad. Cette app Android ne vend rien ; sa télécommande affiche seulement le forfait de l'ordinateur associé.
+
+Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne, sur son temps libre, en plus de plus de vingt-quatre autres apps, et ne rapporte pas de quoi vivre. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.
 
 Votre caméra, votre microphone et votre écran ne sont utilisés que lorsque vous les lancez. Rien ne nous parvient : l'image et le son ne vont qu'à un ordinateur que vous associez. Et le code est public pour que vous puissiez vérifier.
