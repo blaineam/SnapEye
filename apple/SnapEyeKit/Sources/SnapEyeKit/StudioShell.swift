@@ -86,29 +86,6 @@ public enum StudioStage {
     }
 }
 
-// AXDIAG (temporary, CI round 4): variants that tell which part of the wide layout keeps accessibility from finding a floating
-// panel's controls where the panel lies over the picture. The default is the candidate fix.
-enum AXDiag { static let v = ProcessInfo.processInfo.environment["SNAPEYE_AXVARIANT"] ?? "" }
-struct AXDiagPanel: ViewModifier {
-    var shape: RoundedRectangle
-    func body(content: Content) -> some View { if AXDiag.v == "noshape" { content } else { content.contentShape(shape) } }
-}
-struct AXDiagPriority: ViewModifier {
-    func body(content: Content) -> some View {
-        switch AXDiag.v {
-        case "": content.accessibilitySortPriority(1)
-        case "zindex": content.zIndex(1)
-        default: content
-        }
-    }
-}
-struct AXDiagPicture: ViewModifier {
-    func body(content: Content) -> some View {
-        if AXDiag.v == "nopicax" { content.accessibilityHidden(true) }
-        else { content.accessibilityElement(children: .ignore).accessibilityLabel("Program picture").accessibilityIdentifier("studio-program-picture") }
-    }
-}
-
 extension StudioView {
     var resolvedLayout: StudioLayout { layout ?? (wide ? .wide : .compact) }
     var isWide: Bool { resolvedLayout == .wide }
@@ -322,7 +299,9 @@ extension StudioView {
             .overlay(alignment: .topLeading) { if labelled && !(isWide && titleSession != nil) { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
             // With a panel floating over the picture's right side, the banner (it has buttons) sits at the left, clear of the panel.
             .overlay(alignment: isWide && panel != nil ? .bottomLeading : .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
-            .modifier(AXDiagPicture())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Program picture")
+            .accessibilityIdentifier("studio-program-picture")
             .overlay {
                 if isWide, let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
             }
@@ -471,10 +450,14 @@ extension StudioView {
         .overlay(shape.strokeBorder(StudioTheme.line, lineWidth: 1))
         // It floats over the picture: solid, with the panel shadow, and its own shape is all it takes from the pointer (a click
         // on an empty part of the panel does not reach the picture or the edit canvas under it).
-        .modifier(AXDiagPanel(shape: shape))
+        .contentShape(shape)
         .shadow(color: StudioTheme.shadow, radius: 12, y: 8)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-panel-" + p.rawValue)
-        .modifier(AXDiagPriority())
+        // The panel is in front of the picture, so it comes first for accessibility too. Without this, on the Mac, asking
+        // accessibility what is at the place of a control in the panel (VoiceOver following the pointer, a UI test's click) gave
+        // what lies under the panel instead, wherever the panel is over the picture: the control was there to see and to click
+        // but could not be found at its own place.
+        .accessibilitySortPriority(1)
     }
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
