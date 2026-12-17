@@ -34,7 +34,7 @@ apple/macOS/scripts/build-clean-lib.sh >>/tmp/mac-ci-libs.log 2>&1 || { tail -5 
 grep -q "TEST BUILD SUCCEEDED" /tmp/mac-ci-build.log || { echo "BUILD FAILED: not running stale products"; exit 2; }
 g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" $DD/Build/Products/ admin@"$ip":$DD/Build/Products/ || exit 1
 # the tests read shared fixtures from the source tree (their #filePath): same absolute path in the guest
-src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mp4' --include='*.png' --include='*.jpg' --include='*.md' --include='*.txt' --exclude='*' design/demo-studio apple/macOS/AppTests apple/macOS/UITests admin@"$ip":"$src"/ 2>/dev/null
+src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mp4' --include='*.png' --include='*.jpg' --include='*.md' --include='*.txt' --exclude='*' design/demo-studio apple/macOS/AppTests apple/macOS/UITests crates/studio-slides/tests/decks admin@"$ip":"$src"/ 2>/dev/null
 
 only=()
 case "$what" in unit) only=(-only-testing:SnapEyeAppTests);; ui) only=(-only-testing:SnapEyeUITests);; esac
