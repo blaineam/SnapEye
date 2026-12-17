@@ -360,9 +360,8 @@ impl Overlay {
             (OverlayKind::Design, Some(d)) => out.extend(d.problems()),
             _ => {}
         }
-        if self.kind == OverlayKind::Image && self.image.is_none() {
-            out.push("an image overlay needs a picture".into());
-        }
+        // A picture overlay may wait for its picture: it is added first and the file is chosen in its
+        // editor. Until then it draws nothing, and showing it is refused in words (`overlay_show`).
         out
     }
 

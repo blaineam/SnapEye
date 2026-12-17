@@ -72,13 +72,21 @@ check(true, "allowing the camera shows a self-view", "");
 await guest.locator("#pickers").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
 check(await guest.locator("#pickers").isVisible(), "device pickers appear when there is a choice", `no pickers with two cameras and microphones (options: ${await guest.evaluate(() => [...document.querySelectorAll("#cam-pick option, #mic-pick option")].map((o) => o.value + "=" + o.textContent).join(", "))})`);
 check(await guest.locator("#join").isDisabled(), "Join waits for a name", "Join enabled without a name");
+// One choice at a time, as a person makes them: each switch is finished (the self-view shows the new stream's
+// picture) before the next one is made. Two choices a few milliseconds apart start two switches at once, and
+// which of them the page ends on is then a matter of timing, not of this check.
+const shown = () => guest.evaluate(() => document.getElementById("self").srcObject?.id ?? "");
+const switched = (from) => guest.waitForFunction((was) => { const v = document.getElementById("self"); return !!v.srcObject && v.srcObject.id !== was && v.videoWidth > 0; }, from, { timeout: 15000 }).then(() => true, () => false);
+const first = await shown();
 await guest.locator("#cam-pick").selectOption("cam-2");
 await guest.waitForFunction(() => window.__asked.some((a) => a.includes("cam-2")), null, { timeout: 5000 }).catch(() => {});
 check(await guest.evaluate(() => window.__asked.some((a) => a.includes("cam-2"))), "choosing another camera asks the browser for it", "the picker did not request the chosen camera");
+const camDone = await switched(first), second = await shown();
 await guest.locator("#mic-pick").selectOption("mic-2");
+await guest.waitForFunction(() => window.__asked.some((a) => a.includes("mic-2")), null, { timeout: 5000 }).catch(() => {});
 check(await guest.evaluate(() => window.__asked.some((a) => a.includes("mic-2"))), "and another microphone the same way", "the picker did not request the chosen microphone");
-await guest.waitForFunction(() => document.getElementById("self").videoWidth > 0, null, { timeout: 8000 }).catch(() => {});
-check(await guest.evaluate(() => document.getElementById("self").videoWidth > 0), "the self-view keeps playing after a switch", "self-view went blank");
+const micDone = await switched(second);
+check(camDone && micDone && await guest.evaluate(() => document.getElementById("self").videoWidth > 0), "the self-view keeps playing after each switch", `self-view went blank: camera switch shown ${camDone}, microphone switch shown ${micDone}, ${await guest.evaluate(() => { const v = document.getElementById("self"), t = v.srcObject?.getTracks() ?? []; return JSON.stringify({ width: v.videoWidth, readyState: v.readyState, paused: v.paused, hidden: v.hidden, visible: document.visibilityState, tracks: t.map((x) => `${x.kind}:${x.readyState}${x.muted ? ":muted" : ""}`), asked: window.__asked.length }); })}`);
 
 await guest.fill("#name", "Alex");
 check(!(await guest.locator("#join").isDisabled()), "a name enables Join", "Join stayed disabled");

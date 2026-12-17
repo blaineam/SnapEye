@@ -304,13 +304,31 @@ fn a_picture_overlay_with_no_file_is_refused_in_words() {
         "overlay_add",
         json!({"preset": "image-corner", "id": "p"}),
     );
+    // It is added before its picture is chosen (the editor has the "Choose a picture" button).
     let item = state_item(&s, "p");
+    assert!(item["image"].is_null(), "{item}");
     let r = handle(
         &s,
         &json!({"op": "design_preview", "overlay": item, "bg": "none"}),
     );
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"], "choose a picture first");
+    // Until it has one it cannot go on air, and says why.
+    let r = handle(
+        &s,
+        &json!({"op": "press", "id": "overlay_show", "arg": {"id": "p"}}),
+    );
+    assert_eq!(r["ok"], false, "{r}");
+    assert_eq!(r["error"], "choose a picture first");
+    assert_eq!(state_item(&s, "p")["on"], false);
+    // With a picture chosen it is shown like any other overlay.
+    press(
+        &s,
+        "overlay_edit",
+        json!({"id": "p", "image": "/pictures/logo.png"}),
+    );
+    press(&s, "overlay_show", json!({"id": "p"}));
+    assert_eq!(state_item(&s, "p")["on"], true);
     // A draft that breaks a rule answers with that rule.
     press(
         &s,

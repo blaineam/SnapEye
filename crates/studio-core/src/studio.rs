@@ -5028,6 +5028,14 @@ impl Studio {
             "overlay_show" => {
                 // overlay_show {id, fields?}: new field values are kept (and recorded) first
                 let oid = main.ok_or("name the overlay by 'id'")?;
+                // A picture overlay with no picture yet has nothing to put on air.
+                if self.project.overlays.iter().any(|o| {
+                    o.id == oid
+                        && o.kind == crate::overlay::OverlayKind::Image
+                        && o.image.as_deref().is_none_or(|p| p.trim().is_empty())
+                }) {
+                    return Err("choose a picture first".into());
+                }
                 if a.get("fields").is_some() {
                     let mut edit = serde_json::Map::new();
                     edit.insert("id".into(), Value::String(oid.into()));
