@@ -4,7 +4,8 @@
 import { pickEngine } from "./transports.js";
 import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive } from "./views.js";
-import { esc } from "./ui-lib.js";
+import { esc, openMenu } from "./ui-lib.js";
+import { syncCanvas } from "./titles.js";
 import { openPaywall, lockEl, locked, planOf } from "./plan.js";
 import { installPlanHost } from "./plan-host.js";
 import { chordOf, bound, what } from "./keys.js";
@@ -23,13 +24,13 @@ document.body.classList.toggle("remote", remote);
 // views shows them as small tabs at the top of the panel. [key, label, may the phone remote use it]
 const GROUPS = [
   { id: "scenes", short: "Scenes", label: "Scenes and layouts", subs: [["scenes", "Scenes", false], ["layouts", "Layouts", true], ["director", "Auto-director", true]] },
-  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["designer", "Titles", false], ["overlays", "Overlays", false], ["brand", "Brand mark", false]] },
+  { id: "titles", short: "Titles", label: "Titles and overlays", subs: [["designer", "Titles", false], ["brand", "Brand mark", false]] },
   { id: "audio", short: "Audio", label: "Audio mixer", subs: [["mixer", "Mixer", true]] },
   { id: "effects", short: "Effects", label: "Effects", subs: [["cameras", "Cameras", true], ["picture", "Picture", true], ["captions", "Captions", true]] },
   { id: "media", short: "Media", label: "Media", subs: [["media", "Media", true], ["presentation", "Presentation", true]] },
   { id: "slides", short: "Slides", label: "Slides", subs: [["slides", "Slides", true]] },
-  { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Autopilot", true], ["library", "Saved", false]] },
-  { id: "destinations", short: "Outputs", label: "Destinations", subs: [["stream", "Record & stream", true], ["edit", "Edit", false]] },
+  { id: "rundown", short: "Rundown", label: "Rundown", subs: [["rundown", "Rundown", true], ["follow", "Follow speech", true], ["library", "Saved", false]] },
+  { id: "destinations", short: "Outputs", label: "Outputs", subs: [["stream", "Stream and record", true], ["edit", "Edit", false]] },
   { id: "settings", short: "Settings", label: "Settings", subs: [["projects", "Projects", false], ["plan", "Plan", false], ["setup", "Setup", false], ["support", "Support", false]] },
 ];
 const ICONS = {
@@ -45,14 +46,13 @@ const ICONS = {
 };
 let panel = null; // the open group's id, or null: the picture alone
 let tab = null; // the open view inside the panel
-const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "slides" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media) && (k !== "designer" || s.designer));
+const subsOf = (g, s) => g.subs.filter(([k, , r]) => (!remote || r) && (k !== "presentation" || s.presentation?.enabled) && (k !== "slides" || s.presentation?.enabled) && (k !== "follow" || s.follow) && (k !== "media" || s.media) && (k !== "designer" || s.designer || s.overlays));
 const groupsOf = (s) => GROUPS.map((g) => ({ ...g, subs: subsOf(g, s) })).filter((g) => g.subs.length);
 const groupOfTab = (k) => GROUPS.find((g) => g.subs.some(([x]) => x === k));
 { const t0 = params.get("tab"), g0 = t0 && groupOfTab(t0); if (g0) { panel = g0.id; tab = t0; } }
-const OUT_MODES = [["stream", "Stream"], ["record", "Record"], ["both", "Stream + Record"]];
 const stored = (k, d) => { try { return localStorage.getItem("studio." + k) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem("studio." + k, v); } catch { /* nothing to remember with */ } };
-const ui = { dragging: false, selection: {}, notice: null, previewMode: stored("previewMode", "0") === "1", outMode: OUT_MODES.some(([k]) => k === stored("outMode", "both")) ? stored("outMode", "both") : "both" };
+const ui = { dragging: false, selection: {}, notice: null, previewMode: stored("previewMode", "0") === "1" };
 // Dots on the rail for things that are happening right now.
 const BADGES = { destinations: (s) => s.stream.live, media: (s) => !!s.media?.clips?.some((c) => c.state === "playing"), rundown: (s) => s.cueIndex >= 0 && s.cueIndex < s.cues.length - 1 && false };
 let last = null, lastSig = "", lastBanner = "", sentClock = false;
@@ -107,10 +107,11 @@ function send(id, arg) {
     ui.error = e.message || String(e); showError();
   });
 }
-/** Ask before something is removed: resolves true on the red button. */
+/** Ask before something is removed: resolves true on the red button. A title with {1} in it carries
+ *  the name inside the sentence ('Delete "{1}"?'); otherwise the name is shown under the title. */
 function ask(title, name, note, yes) {
-  const d = $("#confirm");
-  d.innerHTML = `<h2>${esc(title)}</h2><p><b data-no-i18n>${esc(name)}</b></p>${note ? `<p class="muted">${esc(note)}</p>` : ""}<form method="dialog" class="row"><button class="btn danger" value="yes" data-testid="confirm-yes">${esc(yes)}</button><button class="btn" value="no" data-testid="confirm-no">Cancel</button></form>`;
+  const d = $("#confirm"), own = `<span data-no-i18n>${esc(name)}</span>`, inline = title.includes("{1}");
+  d.innerHTML = `<h2 data-testid="confirm-title">${inline ? esc(title).replace("{1}", own) : esc(title)}</h2>${inline ? "" : `<p><b data-no-i18n>${esc(name)}</b></p>`}${note ? `<p class="muted">${note.includes("{1}") ? esc(note).replace("{1}", own) : esc(note)}</p>` : ""}<form method="dialog" class="row end"><button class="btn quiet" value="no" data-testid="confirm-no">Cancel</button><button class="btn danger" value="yes" data-testid="confirm-yes">${esc(yes)}</button></form>`;
   return new Promise((done) => { d.onclose = () => done(d.returnValue === "yes"); d.returnValue = "no"; d.showModal(); });
 }
 /** Delete a scene. One that is on air, or picked next, is replaced first: the stage is never left empty. */
@@ -130,10 +131,18 @@ function showError() {
   d.className = "banner warn"; d.setAttribute("role", "alert"); d.innerHTML = `<span class="grow">${esc(ui.error)}</span><button class="btn small" type="button">OK</button>`;
   d.querySelector("button").onclick = () => d.remove(); el.prepend(d); setTimeout(() => d.remove(), 6000);
 }
-const ctx = { remote, local: {}, send, fail: (e) => { ui.error = (e && e.message) || String(e); showError(); }, ui, engine, rerender: () => render(true), tabTo };
+const ctx = { remote, local: {}, send, ask, fail: (e) => { ui.error = (e && e.message) || String(e); showError(); }, ui, engine, rerender: () => render(true), tabTo };
 
 ctx.local.delete_scene = (a) => deleteScene(a.dataset.arg);
-document.addEventListener("contextmenu", (e) => { const t = e.target.closest("#stage .sourcestrip .scene"); if (t?.dataset.sceneId) { e.preventDefault(); deleteScene(t.dataset.sceneId); } });
+// A scene tile's menu: right-click the tile, or the "…" that shows on hover and focus.
+function sceneMenu(anchor, id) {
+  openMenu(anchor, [
+    { id: "edit-scene", label: "Edit scene", run: () => { ui.selection.scene = id; tabTo("scenes"); } },
+    { id: "delete-scene", label: "Delete scene…", destructive: true, run: () => deleteScene(id) },
+  ].filter((x) => !remote || x.id !== "edit-scene"));
+}
+ctx.local.scene_menu = (a) => sceneMenu(a, a.dataset.arg);
+document.addEventListener("contextmenu", (e) => { const t = e.target.closest("#stage .sourcestrip .scene"); if (t?.dataset.sceneId) { e.preventDefault(); sceneMenu(t, t.dataset.sceneId); } });
 function tabTo(k) {
   if (k === "switcher") return closePanel();
   const g = groupOfTab(k); if (!g) return;
@@ -142,6 +151,7 @@ function tabTo(k) {
 function openGroup(id) { const s = engine.state(), g = s && groupsOf(s).find((x) => x.id === id); if (!g) return; panel = id; if (!g.subs.some(([k]) => k === tab)) tab = g.subs[0][0]; render(true); }
 function closePanel() { panel = null; render(true); }
 
+const LOCKED_HELP = "Recording and going live need the Studio plan. You can try everything else.";
 function renderChrome(s) {
   const groups = groupsOf(s);
   $("#rail").innerHTML = groups.map((g) => `<button class="railbtn" data-panel="${g.id}" id="studio-rail-${g.id}" data-testid="studio-rail-${g.id}" aria-pressed="${g.id === panel}" aria-label="${g.label}" title="${g.label}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[g.id] ?? ""}</svg><span class="raillabel" aria-hidden="true">${g.short ?? g.label}</span>${BADGES[g.id]?.(s) ? `<i class="dot" aria-hidden="true"></i>` : ""}<span class="railtip">${g.label}</span></button>`).join("");
@@ -150,23 +160,23 @@ function renderChrome(s) {
   document.body.classList.toggle("panel-open", !!open);
   if (open) {
     $("#panel-title").textContent = open.label;
+    $("#panel-icon").innerHTML = ICONS[open.id] ?? "";
     $("#subtabs").innerHTML = open.subs.length > 1 ? open.subs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join("") : "";
     $("#panel").setAttribute("aria-label", open.label);
   }
-  const rec = s.recording.on, live = s.stream.live;
+  // "live" for the Go Live button also covers a stream that is still starting, so one press ends it.
+  const rec = s.recording.on, onAir = s.stream.live || !!s.streamOut?.live, live = onAir || !!s.streamOut?.destinations.some((d) => ["connecting", "live", "reconnecting"].includes(d.state));
   $("#status").innerHTML = [
-    live ? `<span class="pill onair" data-testid="onair" id="studio-pill-live"><i></i>Live</span>` : "",
-    rec ? `<span class="pill onair" data-testid="recording" id="studio-pill-rec"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Off air</span>`,
+    onAir ? `<span class="pill onair" data-testid="onair" id="studio-pill-live"><i></i>Live</span>` : `<span class="pill" data-testid="offair"><i></i>${live ? "Starting…" : "Off air"}</span>`,
+    rec ? `<span class="pill onair" data-testid="recording" id="studio-pill-rec"><i></i>Rec <span data-rectime></span></span>` : `<span class="pill" data-testid="idle"><i></i>Not recording</span>`,
     s.pause?.paused ? `<span class="pill info" data-testid="paused-pill"><i></i>Paused</span>` : "",
     s.standby.active ? `<span class="pill info" data-testid="standby-pill"><i></i>Standby</span>` : "",
     s.director.on ? `<span class="pill info" data-testid="auto-pill"><i></i>Auto</span>` : "",
     s.captions.enabled ? `<span class="pill info" data-testid="cc-pill"><i></i>CC${s.captions.hidden ? " hidden" : ""}</span>` : "",
     s.offline ? `<span class="pill onair"><i></i>Offline</span>` : "",
   ].join("");
-  $("#previewmode").setAttribute("aria-pressed", String(ui.previewMode));
-  $("#outmode").innerHTML = OUT_MODES.map(([k, l]) => `<button role="radio" aria-checked="${ui.outMode === k}" data-outmode="${k}" tabindex="${ui.outMode === k ? 0 : -1}">${l}</button>`).join("");
-  const ms = $("#mainsrc"); if (!ms.matches(":focus")) ms.innerHTML = s.scenes.filter((x) => !x.hidden || x.id === s.program).map((x) => `<option value="${esc(x.id)}" ${x.id === s.program ? "selected" : ""} data-no-i18n>${esc(x.name)}</option>`).join("");
-  const phase = s.recording.phase, mode = ui.outMode;
+  const pm = $("#previewmode"); pm.checked = ui.previewMode; pm.setAttribute("aria-checked", String(ui.previewMode));
+  const phase = s.recording.phase;
   const ctl = (cls, id, act, testid, text, attrs = {}) => {
     const b = document.createElement("button");
     b.className = cls; b.id = id; b.dataset.act = act; b.dataset.testid = testid; b.textContent = text;
@@ -174,11 +184,11 @@ function renderChrome(s) {
     return b;
   };
   const kids = [];
-  const lockOn = (b, feature) => { const l = !rec && !live && lockEl(s, feature); if (l) { b.append(" ", l); b.dataset.locked = feature; } return b; };
-  if (mode !== "stream") kids.push(lockOn(ctl(`btn ${rec ? "danger" : ""}`, "studio-record", "record", "rec-top", rec ? "Stop recording" : phase === "preparing" ? "Starting… (cancel)" : "Record", { "aria-pressed": String(rec) }), "recording"));
-  else kids.push(document.createElement("span"));
-  if (live || rec || s.pause?.paused) kids.push(ctl(`btn ${s.pause?.paused ? "primary" : ""}`, "studio-pause", "pause", "pause", s.pause?.paused ? "Resume" : "Pause", { "aria-pressed": String(!!s.pause?.paused), title: "Pause: put the holding card on air (Ctrl+H)" }));
-  if (mode !== "record") kids.push(lockOn(ctl(`btn big golive ${live ? "danger" : "primary"}`, "studio-golive", "stream", "golive-bar", live ? "End stream" : "Go live"), "live"));
+  // Record and Go Live are always both there. A locked one says why in its help text; the gate itself is the engine's.
+  const lockOn = (b, feature) => { const l = !rec && !live && lockEl(s, feature); if (l) { b.append(" ", l); b.dataset.locked = feature; b.title = LOCKED_HELP; } return b; };
+  kids.push(lockOn(ctl(`btn ${rec ? "danger" : ""}`, "studio-record", "record", "rec-top", rec ? "Stop recording" : phase === "preparing" ? "Starting…" : "Record"), "recording"));
+  if (live || rec || s.pause?.paused) kids.push(ctl("btn", "studio-pause", "pause", "pause", s.pause?.paused ? "Resume" : "Pause", { "aria-pressed": String(!!s.pause?.paused), title: "Pause: put the holding card on air (Ctrl+H)" }));
+  kids.push(lockOn(ctl(`btn golive ${live ? "danger" : ""}`, "studio-golive", "stream", "golive-bar", live ? "End stream" : "Go Live"), "live"));
   $("#recctl").replaceChildren(...kids);
   const fm = $("#freemark"), pl = planOf(s); fm.hidden = !(pl && pl.enforced && !pl.paid);
 }
@@ -186,12 +196,12 @@ function renderChrome(s) {
 function renderBanners(s) {
   const sb = s.standby;
   const parts = [];
-  if (sb.pending) parts.push(`<div class="banner warn" data-testid="standby-pending" role="alert"><div class="grow"><b>Heard “${esc(sb.pending.phrase)}” (${Math.round(sb.pending.confidence * 100)}% sure).</b> <span>${sb.pending.kind === "standby" ? "Going to the standby card" : "Returning to the show"} in <span data-count="pending" data-no-i18n></span>.</span><div class="bar" aria-hidden="true"><i data-bar="pending"></i></div></div><button class="btn small" data-act="standby_confirm">Do it now</button><button class="btn small primary" data-act="standby_cancel">Cancel</button></div>`);
-  if (sb.undoUntil) parts.push(`<div class="banner info" data-testid="standby-undo"><span class="grow">${sb.undoKind === "standby" ? "Standby is on air." : "Back on the show."} You can still undo this for <span data-count="undo" data-no-i18n></span>.</span><button class="btn small primary" data-act="standby_undo">Undo</button></div>`);
+  if (sb.pending) parts.push(`<div class="banner warn" data-testid="standby-pending" role="alert"><div class="grow"><b>Heard “${esc(sb.pending.phrase)}” (${Math.round(sb.pending.confidence * 100)}% sure).</b> <span>${sb.pending.kind === "standby" ? "Going to the standby card" : "Returning to the show"} in <span data-count="pending" data-no-i18n></span>.</span><div class="bar" aria-hidden="true"><i data-bar="pending"></i></div></div><button class="btn small" data-act="standby_confirm">Do it now</button><button class="btn small" data-act="standby_cancel">Cancel</button></div>`);
+  if (sb.undoUntil) parts.push(`<div class="banner info" data-testid="standby-undo"><span class="grow">${sb.undoKind === "standby" ? "Standby is on air." : "Back on the show."} You can still undo this for <span data-count="undo" data-no-i18n></span>.</span><button class="btn small" data-act="standby_undo">Undo</button></div>`);
   if (s.director.on && s.director.holdMs > 0) parts.push(`<div class="banner info" data-testid="hold-banner"><span class="grow">You took over. The auto-director waits <b data-count="hold" data-no-i18n></b> and then resumes.</span><button class="btn small" data-act="director_resume">Resume now</button></div>`);
   const A = s.presentation?.autopilot;
-  if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. The autopilot resumes in <b data-count="aphold" data-no-i18n></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
-  if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Autopilot moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small primary" data-act="auto_undo">Undo</button></div>`);
+  if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. Follow speech resumes in <b data-count="aphold" data-no-i18n></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
+  if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Follow speech moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small" data-act="auto_undo">Undo</button></div>`);
   if (engine.demo && s.scenes.some((x) => /^(c-)?demo-/.test(x.id))) parts.push(`<div class="banner info" data-testid="demo-samples"><span class="grow">Sample set-up: these cameras, titles and sounds are examples.</span><button class="btn small" data-act="demo_clear" data-testid="demo-clear">Clear samples</button></div>`);
   const key = JSON.stringify(parts);
   if (key !== lastBanner) {
@@ -227,6 +237,8 @@ function render(force) {
   if (panel && !groups.some((g) => g.id === panel)) panel = null;
   const open = groups.find((g) => g.id === panel);
   if (open && !open.subs.some(([k]) => k === tab)) tab = open.subs[0][0];
+  // The title editor lives in the Titles panel: leaving that panel (or closing it) closes the editor and its canvas.
+  if (ui.selection.titleEdit && !(open?.id === "titles" && tab === "designer")) ui.selection.titleEdit = null;
   last = s;
   // The stage clock follows this computer's time zone (sent once, when the engine has slides).
   if (s.presentation?.available && s.presentation?.enabled && !sentClock) { sentClock = true; send("pres_clock_offset", { minutes: -new Date().getTimezoneOffset() }); }
@@ -240,20 +252,20 @@ function render(force) {
     const b = open ? paint($("#main"), views[tab], s, force) : true;
     if (!a || !b) lastSig = "";   // a field is being typed in: leave it alone, draw again when it loses focus
     document.title = `${open ? open.label + " · " : ""}SnapEye Studio`;
+    syncCanvas(s, ctx);   // the one edit canvas: on the on-air picture, or at the top of a narrow panel
   }
   lastBanner = lastBanner; renderBanners(s);
   patchLive(document, s);
   queueMicrotask(paintLive);   // a redraw makes new picture elements: give them the picture at once
 }
 
-$("#mainsrc").addEventListener("change", (e) => { send("set_preview", e.target.value); send("cut"); });
 document.addEventListener("click", (e) => {
   const r = e.target.closest("[data-panel]"); if (r) { if (r.dataset.panel === panel) closePanel(); else openGroup(r.dataset.panel); return; }
   if (e.target.closest("#panel-close")) { closePanel(); return; }
   if (e.target.closest("#previewmode")) { ui.previewMode = !ui.previewMode; keep("previewMode", ui.previewMode ? "1" : "0"); render(true); return; }
-  const om = e.target.closest("[data-outmode]"); if (om) { ui.outMode = om.dataset.outmode; keep("outMode", ui.outMode); render(true); return; }
   if (e.target.closest("#helpbtn")) { showHelp(); return; }
-  // Without Preview Mode a click on a source goes straight to air.
+  if (e.target.closest("#freemark")) { openPaywall(engine.state(), "recording"); return; }
+  // Without Preview first a click on a scene goes straight to air.
   const tile = !ui.previewMode && e.target.closest("#stage .sourcestrip .scene"); if (tile && !tile.disabled) { send("set_preview", tile.dataset.sceneId); send("cut"); return; }
   const t = e.target.closest("[data-tab]"); if (t) { tabTo(t.dataset.tab); return; }
   const a = e.target.closest("[data-act]"); if (!a || a.disabled) return;
@@ -270,7 +282,11 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.ctrlKey && (e.key === "h" || e.key === "H") && last && !last.keys) { e.preventDefault(); send("pause"); return; }
   if (e.altKey && /^[1-9]$/.test(e.key) && last) { const g = groupsOf(last)[+e.key - 1]; if (g) { e.preventDefault(); openGroup(g.id); return; } }
-  if (e.key === "Escape" && panel && !e.target.closest("dialog") && !ui.capturing) { e.preventDefault(); closePanel(); $(`#rail [data-panel]`)?.blur(); return; }
+  if (e.key === "Escape" && panel && !e.target.closest("dialog") && !ui.capturing) {
+    e.preventDefault();
+    if (ui.selection.titleEdit) { ui.selection.titleEdit = null; render(true); $("#main")?.focus(); return; }   // Esc leaves the title editor first
+    closePanel(); $(`#rail [data-panel]`)?.blur(); return;
+  }
   if (last?.keys && !ui.capturing && !e.target.closest("input, select, textarea, dialog")) {
     const chord = chordOf(e), b = chord && bound(last.keys, chord);
     if (b && !(e.target.closest("button, a, [role=button]") && !picks(e.target) && (chord === "Enter" || chord === "Space"))) { e.preventDefault(); send("key", chord); return; }
@@ -289,12 +305,12 @@ document.addEventListener("keydown", (e) => {
   else if (k === "S") send("standby_now");
   else if (k === "R" && e.shiftKey) send("record");
 });
-const showHelp = () => { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog"><button class="btn primary">Close</button></form>`; d.showModal(); };
-const howTo = `<h2>How Studio works</h2><dl class="howto" data-testid="howto"><dt>On air and next</dt><dd>The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the shot picked next; it is not on air yet.</dd>
-  <dt>Take and Cut</dt><dd>Take brings the green shot on air with the transition you chose. Cut does it at once, with no transition.</dd>
-  <dt>Cues</dt><dd>A cue is one step of your show, such as "Welcome" or "Interview". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.</dd>
-  <dt>Record and Go live</dt><dd>Record saves the show to a file on this computer. Go live sends it to the streaming service you set up. Stream + Record does both. Choose at the top. Nothing leaves this computer until you press one.</dd></dl>`;
-const helpHtml = () => last?.keys ? howTo + `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Open a panel</td></tr></table><p class="muted small">Change these in Setup.</p>` : howTo + `<h2>Shortcuts</h2><table>${[["Enter", "Take (preview to program)"], ["C", "Cut"], ["1–9", "Choose the preview scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+const showHelp = () => { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog" class="row end"><button class="btn quiet">Close</button></form>`; d.showModal(); };
+const howTo = `<h2>How Studio works</h2><dl class="howto" data-testid="howto"><dt>On air and next</dt><dd>The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the scene picked next; it is not on air yet.</dd>
+  <dt>Take and Cut</dt><dd>Turn on Preview first to pick the next scene before it goes on air. Take brings it on air with the transition you chose. Cut does it at once, with no transition.</dd>
+  <dt>Cues</dt><dd>A cue is one step of your show, such as "Welcome" or "Interview". It can change the scene, show a title or start a clip. Press Space, or Next cue in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.</dd>
+  <dt>Record and Go Live</dt><dd>Record saves the show to a file on this device. Go Live sends it to the destinations you set up. Use both to do both. Nothing leaves this device until you press one.</dd></dl>`;
+const helpHtml = () => last?.keys ? howTo + `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Open a panel</td></tr></table><p class="muted small">Change these in Setup.</p>` : howTo + `<h2>Shortcuts</h2><table>${[["Enter", "Take (the next scene goes on air)"], ["C", "Cut"], ["1–9", "Choose the next scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
 
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });
@@ -321,7 +337,7 @@ setInterval(paintLive, remote ? 400 : 100);
 const ready = () => { document.body.dataset.samples = "ready"; };
 function firstRun() {
   const d = $("#firstrun"); if (!d || d.open) return;
-  d.innerHTML = `<h2>Welcome to SnapEye Studio</h2><p>Start with a ready-made sample project to look around, or begin with a blank studio of your own. You can load the samples later or remove them at any time, and the ? button explains how Studio works.</p>
+  d.innerHTML = `<h2>Welcome to SnapEye Studio</h2><p>Start with a ready-made sample project to look around, or begin with a blank studio of your own. You can load the samples later or remove them at any time, and the Help button explains how Studio works.</p>
     <div class="row wrap"><button class="btn primary" data-testid="first-sample">Load the sample project</button><button class="btn" data-testid="first-blank">Start a blank studio</button></div>`;
   const done = (go) => { d.close(); Promise.resolve(go()).then(() => engine.press("project_first_run", { done: true })).then(ready, (e) => ctx.fail(e)); };
   d.querySelector("[data-testid=first-sample]").onclick = () => done(() => engine.demo?.load?.() ?? engine.demo?.auto());
@@ -336,7 +352,7 @@ if (!remote) {
 }
 engine.demo?.marks?.().then((on) => document.body.classList.toggle("no-sample-marks", !on), () => {});
 // Tests drive time and read state through this (manual clock only).
-window.studioTest = { engine, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
+window.studioTest = { engine, editing: () => ui.selection.titleEdit ?? null, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
 if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }
 // If the engine never answers, say so in the window instead of leaving it blank.
 setTimeout(() => {

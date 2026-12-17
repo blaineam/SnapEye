@@ -84,7 +84,7 @@ const tab = async (page, name) => {
   if (name === "Switcher") { if (await page.locator("#panel").isVisible()) await page.locator("#panel-close").click(); return; }
   const g = GROUP_OF[name]; if (!g) throw new Error("no panel for " + name);
   if (!(await page.locator("#panel").isVisible()) || (await page.locator(`#studio-rail-${g}`).getAttribute("aria-pressed")) !== "true") await page.locator(`#studio-rail-${g}`).click();
-  const t = page.locator(`#subtabs [data-tab="${{ "Auto-director": "director", "Brand mark": "brand", "Record & stream": "stream", Autopilot: "follow", Saved: "library" }[name] ?? name.toLowerCase()}"]`); // by key: the label is translated in other languages
+  const t = page.locator(`#subtabs [data-tab="${{ "Auto-director": "director", "Brand mark": "brand", "Record & stream": "stream", Autopilot: "follow", Saved: "library", Titles: "designer", Overlays: "designer" }[name] ?? name.toLowerCase()}"]`); // by key: the label is translated in other languages
   if (await t.count()) await t.click();
 };
 const tid = (page, id) => page.getByTestId(id);
@@ -93,7 +93,7 @@ const tid = (page, id) => page.getByTestId(id);
 if (want("shell-tabs-accessibility-basics")) {
   const page = await open();
   const names = await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label")));
-  check(names.join() === "Scenes and layouts,Titles and overlays,Audio mixer,Effects,Media,Rundown,Destinations,Settings".split(",").filter((n) => n !== "Media").join(), "every Studio section has a rail button", `rail: ${names}`);
+  check(names.join() === "Scenes and layouts,Titles and overlays,Audio mixer,Effects,Media,Rundown,Outputs,Settings".split(",").filter((n) => n !== "Media").join(), "every Studio section has a rail button", `rail: ${names}`);
   check(await page.locator("#rail[aria-label]").count() === 1 && (await page.locator("#rail .railbtn").count()) >= 6 && !(await page.locator("#panel").isVisible()), "the picture opens alone with a labelled rail of panels", "no rail or a panel open at start");
   await page.keyboard.press("Alt+3");
   check((await page.locator("#panel-title").textContent()) === "Audio mixer" && await page.locator("#panel").isVisible(), "Alt+number opens that rail panel", "Alt+3 did nothing");
@@ -137,7 +137,7 @@ if (want("switcher")) {
   await page.keyboard.press("c");
   s = await state(page);
   check(s.program === "closeup" && s.transition.active === null, "C cuts straight to the preview scene", "cut failed");
-  await page.getByLabel("Transition length in milliseconds").fill("800"); await page.getByLabel("Transition length in milliseconds").press("Tab");
+  await page.getByLabel("Transition length in seconds").fill("0.8"); await page.getByLabel("Transition length in seconds").press("Tab");
   check((await state(page)).transition.ms === 800, "the transition length can be changed", "length not saved");
   await page.keyboard.press("?");
   check(await page.locator("dialog[open]").count() === 1, "? opens the shortcut list", "no help dialog");
@@ -159,14 +159,16 @@ if (want("rundown-and-cues")) {
   check((await state(page)).cueIndex === 0, "B goes back one cue", "back failed");
   await tab(page, "Rundown");
   check((await page.locator(".cue.cur").count()) === 1 && (await page.locator(".cue.cur").getAttribute("aria-current")) === "true", "the rundown marks the current cue", "no current cue");
+  check(await page.getByTestId("cue-add").count() === 0 && await page.locator("[data-cuemove]").count() === 0, "adding and reordering cues stay out of the way until Edit is pressed", "the rundown opens in edit mode");
+  await tid(page, "rd-edit").click();
   await page.getByTestId("cue-add").click();
   check((await state(page)).cues.length === 6, "a cue can be added", "add failed");
   await page.locator('[data-cuename="5"]').fill("Closing song"); await page.locator('[data-cuename="5"]').press("Tab");
   check((await state(page)).cues[5].name === "Closing song", "a cue can be renamed", "rename failed");
   await page.locator('[data-cuemove="5"][data-by="-1"]').click();
   check((await state(page)).cues[4].name === "Closing song", "a cue can be moved up", "move failed");
-  await page.getByRole("button", { name: "Go to cue 4" }).click();
-  check((await state(page)).cueIndex === 3, "Go jumps to any cue", "goto failed");
+  await page.getByRole("button", { name: "Run cue 4" }).click();
+  check((await state(page)).cueIndex === 3, "Run jumps to any cue", "goto failed");
   await page.screenshot({ path: join(shots, "rundown-light.png") });
   await page.context().close();
 }
@@ -175,7 +177,7 @@ if (want("rundown-and-cues")) {
 if (want("scenes-editor")) {
   const page = await open();
   await tab(page, "Scenes");
-  await page.getByLabel("Scene", { exact: true }).selectOption("slides");
+  await page.locator("[data-scenepick]").selectOption("slides");
   const layerRect = async (i) => (await state(page)).scenes.find((x) => x.id === "slides").layers[i].rect;
   const cv = await page.getByTestId("canvas").boundingBox();
   const l1 = page.locator('.lyr[data-i="1"]');
@@ -214,7 +216,7 @@ if (want("scenes-editor")) {
 if (want("chroma-key-and-background-removal")) {
   const page = await open();
   await tab(page, "Scenes");
-  await page.getByLabel("Scene", { exact: true }).selectOption("closeup");
+  await page.locator("[data-scenepick]").selectOption("closeup");
   const L = async () => (await state(page)).scenes.find((x) => x.id === "closeup").layers[0];
   check(await tid(page, "key-state").textContent().then((x) => x.includes("Off")) && await page.locator("[data-ck]").count() === 0, "background removal starts off, with the controls out of the way", "key not off");
   await page.locator("[data-ckon]").check();
@@ -297,7 +299,7 @@ if (want("mixer")) {
   check((await state(page)).mixer.channels[0].gain === -5.5, "a fader moves with the keyboard", "gain unchanged");
   await page.getByRole("button", { name: "Mute" }).first().click();
   check((await state(page)).mixer.channels[0].mute === true, "mute works", "not muted");
-  await page.getByRole("button", { name: "Bypass smart:EQ on Host mic" }).click();
+  await page.locator('[data-ch="mic1"] [data-byp]').first().click();
   check((await state(page)).mixer.channels[0].chain[0].bypass === true, "a plugin can be bypassed", "bypass failed");
   await page.getByLabel("Add plugin to Side mic").selectOption("smart:comp");
   check((await state(page)).mixer.channels[2].chain.length === 1, "a plugin can be added to a chain", "add failed");
@@ -421,6 +423,8 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   await page.getByRole("button", { name: "Altar", exact: true }).click();
   check((await cam("cam1")).ptz.pan === 5 && (await cam("cam1")).ptz.tilt === 5, "recalling a preset returns to the saved position", `preset recall ${JSON.stringify((await cam("cam1")).presets.map((p) => p.name))} ${JSON.stringify((await cam("cam1")).ptz)}`);
   await page.getByRole("button", { name: "Delete preset Altar" }).click();
+  check((await cam("cam1")).presets.length === 3 && (await tid(page, "confirm-title").textContent()) === 'Delete "Altar"?', "deleting a preset asks first, naming it", "the preset went without a question");
+  await tid(page, "confirm-yes").click();
   check((await cam("cam1")).presets.length === 2, "a preset can be deleted", "preset stayed");
   // controls only if the camera has them, auto toggles
   check(await page.locator('[data-ctl="zoom"]').count() === 1 && await page.locator('[data-ctl="gain"]').count() === 0, "only the controls this camera reports are shown", "wrong controls");
@@ -439,7 +443,7 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   check(await tid(page, "dash").count() === 1, "the camera's own page can be opened inside Studio", "no dashboard");
   await tid(page, "dash-toggle").click();
   await page.evaluate(() => window.studioTest.engine.press("cam_offline", { id: "cam1", online: false }));
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("isn't answering") && (await tid(page, "health-cam1").first().textContent()).includes("offline"), "an unreachable camera says so and shows offline", "no offline notice");
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("isn't answering") && (await tid(page, "health-cam1").first().textContent()).includes("Offline"), "an unreachable camera says so and shows Offline", "no offline notice");
   await page.evaluate(() => window.studioTest.engine.press("cam_offline", { id: "cam1", online: true }));
   // add by address
   await tid(page, "discover").click();
@@ -472,10 +476,10 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   await page.locator("[data-addtype]").selectOption("ip");
   // colour matching
   await page.getByRole("button", { name: "Matched" }).count();
-  check(await page.locator('[data-testid^="match-cam"]').count() >= 4 && (await tid(page, "match-cam1").textContent()).includes("reference"), "every camera is listed with scopes, cam 1 as the reference", "match list");
+  check(await page.locator('[data-testid^="match-cam"]').count() >= 4 && (await tid(page, "match-cam1").textContent()).includes("Reference"), "every camera is listed with scopes, cam 1 as the reference", "match list");
   const d0 = (await cam("cam2")).delta;
   await tid(page, "match-run").click();
-  check((await tid(page, "match-cam2").textContent()).includes("matched") && (await cam("cam2")).delta < d0 && (await cam("cam2")).delta < 0.05, `Match brings the other cameras to the reference (difference ${d0} to ${(await cam("cam2")).delta})`, "match did nothing");
+  check((await tid(page, "match-cam2").textContent()).includes("Matched") && (await cam("cam2")).delta < d0 && (await cam("cam2")).delta < 0.05, `Match brings the other cameras to the reference (difference ${d0} to ${(await cam("cam2")).delta})`, "match did nothing");
   check(JSON.stringify((await cam("cam2")).scope.luma) === JSON.stringify((await cam("cam1")).scope.luma), "and their brightness scopes line up", "scopes differ");
   await tid(page, "match-lock").click();
   check((await tid(page, "match-lock-state").textContent()).includes("Locked"), "the lock shows a clear indicator", "no lock indicator");
@@ -483,9 +487,9 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   check((await cam("cam2")).matchState === "matched", "while locked, changing a camera re-matches it", `state ${(await cam("cam2")).matchState}`);
   await tid(page, "match-lock").click();
   await page.locator('[data-ctl="exposure"]').fill("20");
-  check((await cam("cam2")).matchState === "drifted" && (await tid(page, "match-cam2").textContent()).includes("drifted"), "unlocked, a changed camera is tagged drifted", JSON.stringify([(await cam("cam2")).matchState, await tid(page, "match-cam2").textContent()]));
+  check((await cam("cam2")).matchState === "drifted" && (await tid(page, "match-cam2").textContent()).includes("Drifted"), "unlocked, a changed camera is tagged Drifted", JSON.stringify([(await cam("cam2")).matchState, await tid(page, "match-cam2").textContent()]));
   await page.locator("[data-matchref]").selectOption("cam3");
-  check((await state(page)).match.reference === "cam3" && (await tid(page, "match-cam3").textContent()).includes("reference"), "any camera can be the reference", "reference change");
+  check((await state(page)).match.reference === "cam3" && (await tid(page, "match-cam3").textContent()).includes("Reference"), "any camera can be the reference", "reference change");
   await page.screenshot({ path: join(shots, "cameras-light.png") });
   await page.context().close();
 }
@@ -500,7 +504,7 @@ if (want("stage")) {
   await tab(page, "Presentation");
   check(await tid(page, "pres-no-font").count() === 0, "no font warning on slides that can be drawn", "warned");
   await page.evaluate(() => { const e = window.studioTest.engine, base = e.state; window.__fontState = base; e.state = () => { const s = base(); return s && { ...s, presentation: { ...s.presentation, noCjkFont: true } }; }; window.studioTest.render(); });
-  check((await tid(page, "pres-no-font").textContent().catch(() => "")).includes("Noto Sans CJK"), "slides with letters no font here draws say so", "silent");
+  check((await tid(page, "pres-no-font").textContent().catch(() => "")).includes("Install a font for those languages"), "slides with letters no font here draws say so, without naming a product", "silent");
   await page.evaluate(() => { window.studioTest.engine.state = window.__fontState; window.studioTest.render(); });
   const P = async () => (await state(page)).presentation;
   check(await page.locator(".slidecell").count() === 3 && await page.locator('[data-testid="trigger-bar"] button').count() === 3, "the slide grid, playlist and quick trigger bar are shown", "run view");
@@ -539,7 +543,7 @@ if (want("stage")) {
   await page.getByRole("button", { name: "Remove Potluck on Sunday" }).click();
   check(!(await P()).playlist.some((x) => x.name === "Potluck on Sunday"), "and removed", "remove");
   await tid(page, "prog-toggle").click(); await page.locator("[data-pprogmode]").selectOption("luma");
-  check((await P()).program.on && (await P()).program.mode === "luma" && (await tid(page, "prog-toggle").textContent()).includes("On the stream"), "slides can be sent to the livestream as a luma-keyed layer, with a clear indicator", "program layer");
+  check((await P()).program.on && (await P()).program.mode === "luma" && (await tid(page, "prog-toggle").isChecked()), "slides can be sent to the livestream as a luma-keyed layer, and the switch shows it", "program layer");
   await page.locator("[data-cdsec]").fill("90"); await page.locator("[data-pcount]").click(); await advance(page, 5000);
   check((await tid(page, "countdown").textContent()).includes("1:25"), "a countdown runs on the page", await tid(page, "countdown").textContent());
   // songs and reference text
@@ -583,6 +587,7 @@ if (want("stage")) {
   await page.getByRole("radio", { name: "Looks" }).click();
   await page.locator('[data-look="l2"]').click();
   check((await P()).look === "l2", "a look can be applied", "look");
+  check(!(await tid(page, "look-save").getAttribute("class")).split(/\s+/).includes("primary"), "Save look is a quiet button", await tid(page, "look-save").getAttribute("class"));
   await page.locator("[data-lkname]").fill("Christmas"); await page.locator("[data-lkbg]").fill("#7a1020"); await tid(page, "look-save").click();
   check((await P()).looks.some((l) => l.name === "Christmas" && l.bg === "#7a1020") && (await P()).look !== "l2", "a new look can be saved and is applied", "look save");
   // stage roles, lead and the position marker
@@ -612,8 +617,8 @@ if (want("stage")) {
   check(await page.locator("[data-trans]").count() === 1, "adding a reference file makes it available", "reference add");
   // autopilot
   await page.getByRole("radio", { name: "Run" }).click(); await page.locator('[data-pitem="i2"]').click(); await page.locator('[data-pgo="i2:0"]').click();
-  await page.getByRole("radio", { name: "Autopilot" }).click();
-  check((await tid(page, "ap-switch").textContent()).trim() === "Disarmed" && (await tid(page, "ap-status").textContent()).includes("Off"), "the autopilot starts disarmed", "ap state");
+  await page.getByRole("radio", { name: "Follow speech" }).click();
+  check(!(await tid(page, "ap-switch").isChecked()) && (await tid(page, "ap-switch").getAttribute("role")) === "switch" && (await tid(page, "ap-status").textContent()).includes("Off"), "following speech starts off, on a switch", "ap state");
   await tid(page, "ap-switch").click();
   check((await P()).autopilot.armed && (await tid(page, "ap-where").textContent()).includes("Twinkle Twinkle, slide 1"), "arming shows where it thinks we are", "arm");
   await advance(page, 3500);
@@ -637,7 +642,7 @@ if (want("stage")) {
   await tid(page, "ap-switch").click(); await page.getByRole("radio", { name: "Run" }).click(); await tid(page, "next").click();
   check((await P()).autopilot.holdMs > 0 && await tid(page, "ap-hold-banner").count() === 1, "a manual change while armed pauses the autopilot with a visible countdown", "no pause on manual");
   // hold until continued, and the engine's own words for the hold
-  await page.getByRole("radio", { name: "Autopilot" }).click();
+  await page.getByRole("radio", { name: "Follow speech" }).click();
   await page.evaluate(() => window.studioTest.engine.press("auto_continue"));
   // the click can land on a button the page is about to redraw, and on a loaded runner the page can be slow to
   // show Hold here after the engine let go: press again, on the clock, until the engine reports the hold
@@ -660,7 +665,7 @@ if (want("stage")) {
   await page.getByRole("radio", { name: "Outputs" }).click();
   await tid(page, "cast-scan").click();
   check(await page.locator('[data-out="cast1"]').count() === 1 && (await tid(page, "out-note-cast1").textContent()).includes("Found"), "Find Chromecasts adds the TV it found, with the note", "no cast output");
-  await page.getByRole("radio", { name: "Autopilot" }).click(); await tid(page, "ap-switch").click();
+  await page.getByRole("radio", { name: "Follow speech" }).click(); await tid(page, "ap-switch").click();
   await page.screenshot({ path: join(shots, "presentation-light.png") });
   await page.context().close();
 }
@@ -733,6 +738,8 @@ if (want("layouts")) {
   check(await page.locator("#stage .mon.pgm .tile").count() === 3, "the custom layout can be switched to like any other", "custom on program");
   await tab(page, "Layouts"); await page.locator("[data-editlay]").selectOption(L.id);
   await tid(page, "lay-delete").click();
+  check((await S()).layouts.some((l) => l.id === L.id) && (await tid(page, "confirm-title").textContent()) === 'Delete "Lobby look"?', "deleting a layout asks first, naming it", "the layout went without a question");
+  await tid(page, "confirm-yes").click();
   check(!(await S()).layouts.some((l) => l.id === L.id), "a custom layout can be deleted", "delete");
   check((await page.evaluate(() => window.studioTest.engine.press("layout_delete", "pip-br").then(() => "ok", (e) => e.message))).includes("can't be deleted"), "built-in layouts can't be", "built-in deleted");
   await page.locator("[data-layname]").fill(""); await tid(page, "lay-save").click();
@@ -740,7 +747,7 @@ if (want("layouts")) {
   // auto layout
   await page.locator('[data-lay=""]').click();
   await tid(page, "al-switch").click(); await advance(page, 3200);
-  check((await S()).autoLayout.armed && (await S()).layout.active === "gallery-4" && (await tid(page, "al-status").textContent()).includes("Watching"), "auto layout, when armed, picks a layout by itself and says it is watching", JSON.stringify((await S()).layout));
+  check((await S()).autoLayout.armed && (await S()).layout.active === "gallery-4" && (await tid(page, "al-status").textContent()).includes("Watching"), "auto layout, when switched on, picks a layout by itself and says it is watching", JSON.stringify((await S()).layout));
   await tid(page, "lay-pip-tl").click();
   check((await S()).autoLayout.overridden && await tid(page, "al-hold").count() === 1, "choosing a layout by hand pauses it, with a Resume button", "no override");
   await tid(page, "al-hold").getByRole("button", { name: "Resume auto layout" }).click();
@@ -841,7 +848,7 @@ if (want("recording-edit-list-editor-export")) {
   await tab(page, "Edit");
   check(await tid(page, "edit-empty").count() === 1, "before any recording the editor explains what to do", "no empty state");
   await tab(page, "Record & stream");
-  await tid(page, "record").click();
+  await tid(page, "rec-top").click();
   check(await page.getByTestId("recording").count() === 1, "a visible Rec indicator shows while recording", "no rec pill");
   await tid(page, "toggle-director").count();
   await page.evaluate(() => window.studioTest.engine.press("director_on", true));
@@ -849,7 +856,7 @@ if (want("recording-edit-list-editor-export")) {
   await page.evaluate(() => window.studioTest.engine.press("set_preview", "side"));
   await page.keyboard.press("c");
   await advance(page, 5000);
-  await tid(page, "record").click();
+  await tid(page, "rec-top").click();
   await tab(page, "Edit");
   const ev = (await state(page)).edit.events;
   check(ev.length >= 3 && ev[0].at === 0, `the edit list has ${ev.length} shots`, "no edit list");
@@ -866,7 +873,7 @@ if (want("recording-edit-list-editor-export")) {
   const at2 = +(await page.locator('[data-cut="1"]').getAttribute("aria-valuenow"));
   check(at2 > at1 + 500, `dragging a cut moves it (${at1} to ${at2})`, `${at1} to ${at2}`);
   await page.locator('[data-seg="1"]').click();
-  await page.getByLabel("Shot", { exact: true }).selectOption("side");
+  await page.locator("[data-shotpick]").selectOption("side");
   await page.waitForFunction(() => window.studioTest.engine.state().edit.events[1].scene === "side");
   check((await state(page)).edit.events[1].scene === "side" && (await state(page)).edit.events[1].origin === "edited", "a shot can be changed to another camera", "shot unchanged");
   await tid(page, "render").click();
@@ -886,18 +893,18 @@ if (want("recording-edit-list-editor-export")) {
 if (want("stream-and-local-backup")) {
   const page = await open();
   await tab(page, "Record & stream");
-  await tid(page, "go-live").click();
+  await tid(page, "golive-bar").click();
   check((await page.locator(".banner.warn[role=alert]").textContent()).includes("stream key"), "going live without a key explains what to do", "no key error");
   await page.locator("[data-streamkey]").fill("abcd-1234"); await page.locator("[data-streamkey]").press("Tab");
   check((await state(page)).stream.keySet && !JSON.stringify(await state(page)).includes("abcd-1234"), "the key is accepted and never shown back", "key leaked or not set");
-  await tid(page, "go-live").click();
+  await tid(page, "golive-bar").click();
   const s = await state(page);
   check(s.stream.live && s.recording.on && s.backup.on, "Go live also starts the local backup recording", JSON.stringify([s.stream.live, s.recording.on]));
   check(await page.getByTestId("onair").count() === 1 && (await tid(page, "stream-pill").textContent()).includes("On air"), "a visible On air indicator shows", "no on-air indicator");
   await advance(page, 3000);
   check((await tid(page, "backup").textContent()).includes("MB"), "backup progress is shown", await tid(page, "backup").textContent());
   await page.screenshot({ path: join(shots, "stream-light.png") });
-  await tid(page, "go-live").click();
+  await tid(page, "golive-bar").click();
   check(!(await state(page)).stream.live && (await state(page)).recording.on, "ending the stream keeps the local recording going", "recording stopped with stream");
   await page.context().close();
 }
@@ -922,20 +929,22 @@ if (want("setup-wizard")) {
   await ctx.close();
 }
 
-// ---- the picture alone (live mode): sources cut straight to air, the output mode and main source in the top bar
+// ---- the picture alone (Preview first off): a tile goes straight to air; Record and Go Live are always both there
 if (want("live-mode")) {
   const page = await open("", { live: true });
-  check(!(await page.locator(".floatctl").isVisible()) && !(await page.locator(".pvwwrap").isVisible()), "without Preview Mode there is no Take row and no second picture", "preview controls shown");
+  check(await tid(page, "take").count() === 0 && await tid(page, "cut").count() === 0 && await tid(page, "take-with").count() === 0 && !(await page.locator(".pvwwrap").isVisible()), "without Preview first there is no Take, no Cut, no transition picker and no second picture", "preview controls shown");
   await page.getByTestId("studio-strip-side").click();
-  check((await state(page)).program === "side", "a click on a source goes straight to air", `program ${(await state(page)).program}`);
-  await page.getByTestId("studio-main-source").selectOption("closeup");
-  check((await state(page)).program === "closeup", "the main source picker puts a source on air", "program unchanged");
-  await page.getByRole("radio", { name: "Stream", exact: true }).click();
-  check(await page.locator("#studio-golive").count() === 1 && await page.locator("#studio-record").count() === 0, "Stream mode shows Go live and no Record", "wrong controls");
-  await page.getByRole("radio", { name: "Record", exact: true }).click();
-  check(await page.locator("#studio-golive").count() === 0 && await page.locator("#studio-record").count() === 1, "Record mode shows Record and no Go live", "wrong controls");
+  check((await state(page)).program === "side", "a click on a scene goes straight to air", `program ${(await state(page)).program}`);
+  check(await page.getByTestId("studio-main-source").count() === 0 && await page.locator("#outmode").count() === 0, "the top bar has no source list and no output mode any more", "an old top bar control is back");
+  check(await page.locator("#studio-golive").count() === 1 && await page.locator("#studio-record").count() === 1, "Record and Go Live are both under the picture", "one of the two is missing");
+  const sw = page.locator("#previewmode");
+  check((await sw.getAttribute("role")) === "switch" && (await sw.getAttribute("aria-checked")) === "false" && (await page.locator("label.topswitch").textContent()).trim() === "Preview first", "Preview first is a labelled switch, off to begin with", "not a labelled switch");
+  await sw.click();
+  check((await sw.getAttribute("aria-checked")) === "true" && await tid(page, "take").isVisible() && await tid(page, "cut").isVisible() && await page.locator(".pvwwrap").isVisible(), "turning it on brings Take, Cut and the Next picture", "no Take group with Preview first on");
   await page.reload(); await page.waitForSelector("#rail .railbtn");
-  check((await page.getByRole("radio", { name: "Record", exact: true }).getAttribute("aria-checked")) === "true", "the output mode is remembered", "mode forgotten");
+  check((await page.locator("#previewmode").getAttribute("aria-checked")) === "true" && await tid(page, "take").count() === 1, "Preview first is remembered", "forgotten");
+  await page.locator("#previewmode").click();
+  check(await tid(page, "take").count() === 0, "and turning it off takes the Take group away again", "Take stayed");
   await page.context().close();
 }
 
@@ -951,7 +960,7 @@ if (want("strip-thumbnails")) {
 // ---- the engine's own scenes (Paused, audio only) stay out of the strip until they are used
 if (want("hidden-scenes")) {
   const page = await open("&builtin=1", { live: true });
-  check(await page.locator("#stage .sourcestrip .scene").count() === 5 && (await page.getByTestId("studio-main-source").locator("option").count()) === 5, "a hidden built-in scene is left out of the strip and the main source list", "hidden scene listed");
+  check(await page.locator("#stage .sourcestrip .scene").count() === 5, "a hidden built-in scene is left out of the strip", "hidden scene listed");
   await page.keyboard.press("6");
   check((await state(page)).program !== "pause-card", "and the digit keys skip it", "a key chose the hidden scene");
   await page.context().close();
@@ -972,6 +981,15 @@ if (want("pause")) {
   await page.getByTestId("pause-card-save").click();
   const pc = (await state(page)).pauseCard;
   check(pc.message === "Back at 7:30" && pc.countdown_to_us === 90e6, "the pause card's message and countdown can be set", JSON.stringify(pc));
+  // a countdown that is set shows in its field, and saving something else does not clear it
+  await page.waitForFunction(() => document.querySelector('[data-pc="countdown_s"]')?.value === "90", null, { timeout: 3000 }).catch(() => {});
+  check(await page.locator('[data-pc="countdown_s"]').inputValue() === "90", "the countdown that is set shows in its field", await page.locator('[data-pc="countdown_s"]').inputValue());
+  await page.evaluate(() => { window.studioTest.engine.pressed.length = 0; });
+  await page.locator('[data-pc="message"]').fill("Back soon"); await page.getByTestId("pause-card-save").click();
+  const sentPc = await page.evaluate(() => window.studioTest.engine.pressed.find((p) => p[0] === "pause_card_set")?.[1]);
+  check(sentPc && !("countdown_s" in sentPc) && (await state(page)).pauseCard.countdown_to_us === 90e6 && (await state(page)).pauseCard.message === "Back soon", "saving another field leaves the countdown as it was", JSON.stringify(sentPc));
+  await page.getByTestId("pause-card-nocount").click();
+  check((await state(page)).pauseCard.countdown_to_us === null, "Remove the countdown clears it", "the countdown stayed");
   await page.context().close();
 }
 
@@ -1051,7 +1069,7 @@ if (want("support-rows")) {
 if (want("phone-remote-view")) {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label")));
-  check(names.join() === "Scenes and layouts,Audio mixer,Effects,Rundown,Destinations", "the phone remote shows only the live panels", `remote rail: ${names}`);
+  check(names.join() === "Scenes and layouts,Audio mixer,Effects,Rundown,Outputs", "the phone remote shows only the live panels", `remote rail: ${names}`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const offenders = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
     if (e.getBoundingClientRect().right <= innerWidth + 1) return false;
@@ -1115,7 +1133,7 @@ if (want("the-page-against-the-real-wire-format")) {
     const full = await open("");
     await full.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?engine=http`);
     await full.waitForSelector(".scene");
-  await tab(full, "Scenes"); await full.getByLabel("Scene", { exact: true }).selectOption("closeup");
+  await tab(full, "Scenes"); await full.locator("[data-scenepick]").selectOption("closeup");
   await full.locator("[data-ckon]").check();
   await full.locator('[data-ck="despill"]').fill("0.9");
   await full.waitForFunction(() => document.querySelector('[data-testid="key-state"]').textContent.includes("Keying"));
@@ -1259,55 +1277,112 @@ if (want("slide-autopilot")) {
   await ph.context().close();
 }
 
-// ---- the title designer: preset, words, parts, drag with snapping, entrance, save, on air
+// ---- titles: one list, an editor per title, the picture previewed on the on-air monitor before it goes out
 if (want("title-designer")) {
-  const page = await open("&designer=1"); await tab(page, "Designer");
+  const page = await open("&designer=1"); await tab(page, "Titles");
   const st = () => page.evaluate(() => window.studioTest.engine.state().designer);
-  check(await tid(page, "design-none").count() === 1, "with no titles it says to choose a preset", "no hint");
-  await page.locator('[data-dpick="lower-third-bar"]').click();
-  check(await tid(page, "design-preview").count() === 1 && (await state(page)).designer.designs.length === 0, "picking a preset shows a preview and adds nothing yet", "added too early");
-  await tid(page, "design-add").click();
+  const D = async () => (await st()).designs[0];
+  const asked = () => page.evaluate(() => window.studioTest.engine.previewAsked.filter((r) => r?.overlay));
+  const group = (g) => tid(page, "title-group-" + g).click();
+  const layerIs = (f, arg) => page.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
+  check(await tid(page, "titles-none").count() === 1 && await page.locator('#subtabs [data-tab="overlays"]').count() === 0, "with no titles it says to add one, and there is no separate Overlays tab", "no hint, or an Overlays tab");
+  check(await tid(page, "title-add-lower-third-bar").count() === 1 && await tid(page, "title-add-banner-top").count() === 1, "designed titles and the other overlays are added from the same list", "presets missing");
+  await tid(page, "title-add-lower-third-bar").click();
+  await tid(page, "title-editor").waitFor();
   await tid(page, "design-canvas").waitFor();
+  check((await st()).designs.length === 1 && await page.locator('#stage .pgmwrap > .mon [data-testid="design-canvas"]').count() === 1 && await page.locator('#main [data-testid="design-canvas"]').count() === 0, "adding a title opens its editor, with the edit picture on the on-air monitor", "no canvas on the stage");
+  await page.waitForFunction(() => window.studioTest.engine.previewAsked.some((r) => r?.overlay), null, { timeout: 5000 }).catch(() => {});
+  const first = (await asked()).at(-1);
+  check(first?.bg === "none" && first.width === 1280 && first.overlay.id === "title-1" && (await D()).on === false, "the preview is asked for at full size with no background, and the title stays off air", JSON.stringify(first ?? null).slice(0, 240));
+  check((await tid(page, "edit-preview-badge").textContent()).trim() === "Preview: not on air", "the edit picture says it is a preview and not on air", await tid(page, "edit-preview-badge").textContent());
+  check(await page.locator("#stage .pvwwrap").isHidden() && await page.locator("#stage .pgmwrap .mon-head").isHidden(), "while a title is edited the small Next picture and the On air label step off the picture", "something still covers the picture");
   await page.locator('[data-dword="name"]').fill("Sam"); await page.locator('[data-dword="name"]').press("Tab");
-  check((await st()).designs[0].fields.name === "Sam", "the named fields are edited", JSON.stringify((await st()).designs[0].fields));
+  await page.waitForFunction(() => window.studioTest.engine.state().designer.designs[0].fields.name === "Sam", null, { timeout: 5000 }).catch(() => {});
+  check((await D()).fields.name === "Sam" && (await asked()).some((r) => r.overlay.fields?.name === "Sam"), "the named fields are edited, and the preview is drawn with the new words", JSON.stringify((await D()).fields));
   check(await tid(page, "design-no-font").isHidden(), "no font warning while the words can be drawn", "warned");
   await page.evaluate(() => { const e = window.studioTest.engine, p = e.preview; e.preview = (r, font) => { font?.(true); return p.call(e, r); }; });
   await page.locator('[data-dword="name"]').fill("欢迎"); await page.locator('[data-dword="name"]').press("Tab");
   await tid(page, "design-no-font").waitFor();
-  check((await tid(page, "design-no-font").textContent()).includes("Noto Sans CJK"), "words no font here draws are explained, with the font to install", "silent");
-  await page.locator('[data-dlayer="name"]').click();
-  await page.locator('[data-dpatch="family"]').selectOption("Lora");
-  await page.locator('[data-dpatch="bold"]').check();
-  const L = (await st()).designs[0].design.layers.find((l) => l.id === "name");
-  check(L.family === "Lora" && L.bold, "font and weight of a part change", JSON.stringify(L));
+  check((await tid(page, "design-no-font").textContent()).includes("Install a font for those languages"), "words no font here draws are explained, with what to install", "silent");
+  await group("look");
+  await page.locator('[data-testid="design-layer-chips"] [data-dlayer="name"]').click();
+  await page.locator('[data-e="layer.family"]').selectOption("Lora");
+  await page.locator('[data-e="layer.bold"]').check();
+  await layerIs(() => { const l = window.studioTest.engine.state().designer.designs[0].design.layers.find((x) => x.id === "name"); return l.family === "Lora" && l.bold === true; });
+  const L = (await D()).design.layers.find((l) => l.id === "name");
+  check(L.family === "Lora" && L.bold, "font and weight of a layer change", JSON.stringify(L));
+  await group("layers");
   await page.locator('[data-dkind="box"]').click();
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].design.layers.length === 3);
+  await group("look");
   await page.locator("[data-dfill]").selectOption("gradient");
-  check((await st()).designs[0].design.layers.at(-1).fill.kind === "gradient", "a background shape takes two colours", "solid");
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].design.layers.at(-1).fill.kind === "gradient");
+  check((await D()).design.layers.at(-1).fill.kind === "gradient", "a background shape takes two colours", "solid");
+  await group("layers");
   await page.locator('[data-dkind="circle"]').click();
-  const circ = (await st()).designs[0].design.layers.at(-1);
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].design.layers.length === 4);
+  const circ = (await D()).design.layers.at(-1);
   check(circ.shape === "circle" && /^circle-\d+$/.test(circ.id), "a circle can be added and the engine numbers it", JSON.stringify(circ));
-  await page.locator('[data-dpatch="shape"]').selectOption("ellipse");
-  check((await st()).designs[0].design.layers.at(-1).shape === "ellipse", "a shape can be changed to an oval", "not changed");
-  // drag the whole title to the top right: it snaps to that place
-  await tid(page, "design-canvas").scrollIntoViewIfNeeded();
+  await group("look");
+  await page.locator('[data-e="layer.shape"]').selectOption("ellipse");
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].design.layers.at(-1).shape === "ellipse");
+  check((await D()).design.layers.at(-1).shape === "ellipse", "a shape can be changed to an oval", "not changed");
+  // drag the whole title to the top right of the on-air picture: it snaps to that place
+  await group("position");
   const c = await tid(page, "design-canvas").boundingBox(), b = await tid(page, "design-box").boundingBox(), g = await tid(page, "design-grip").boundingBox();
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width * 0.97 - b.width + (g.x + g.width / 2 - b.x), c.y + c.height * 0.0533 + (g.y + g.height / 2 - b.y), { steps: 6 }); await page.mouse.up();
-  check((await st()).designs[0].anchor === "top_right", "dragging the title near a place snaps to it", (await st()).designs[0].anchor);
-  await tid(page, "design-canvas").scrollIntoViewIfNeeded();
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].anchor === "top_right");
+  check((await D()).anchor === "top_right", "dragging the title near a place snaps to it", (await D()).anchor);
+  check(await page.locator('[data-testid="title-anchors"] [data-anchor="top_right"]').getAttribute("aria-checked") === "true", "and the place grid shows where it went", "grid not updated");
   const c2 = await tid(page, "design-canvas").boundingBox(), g2 = await tid(page, "design-grip").boundingBox();
   await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2); await page.mouse.down(); await page.mouse.move(c2.x + c2.width * 0.22, c2.y + c2.height * 0.4, { steps: 6 }); await page.mouse.up();
-  const free = (await st()).designs[0];
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].x != null);
+  const free = await D();
   check(free.x > 0.1 && free.x < 0.35 && free.y > 0.25 && free.y < 0.55, "and anywhere else it stays where it is dropped", JSON.stringify([free.x, free.y]));
-  await page.locator('[data-danim="anim_in"][data-k="kind"]').selectOption("slide_left");
-  check((await st()).designs[0].design.anim_in.kind === "slide_left", "the entrance is picked", "fade");
-  await page.locator("[data-dsavename]").fill("My strap"); await page.locator("[data-dsave]").click();
+  await page.locator('[data-testid="title-anchors"] [data-anchor="bottom_left"]').click();
+  await layerIs(() => { const o = window.studioTest.engine.state().designer.designs[0]; return o.anchor === "bottom_left" && o.x == null; });
+  check((await D()).anchor === "bottom_left" && (await D()).x == null, "picking a place in the grid snaps it back", JSON.stringify([(await D()).anchor, (await D()).x]));
+  await group("timing");
+  await page.locator('[data-e="anim_in.kind"]').selectOption("slide_left");
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].design.anim_in.kind === "slide_left");
+  check((await D()).design.anim_in.kind === "slide_left", "the entrance is picked", (await D()).design.anim_in.kind);
+  await page.locator("[data-dsavename]").fill("My strap"); await tid(page, "title-save-preset").click();
+  await layerIs(() => window.studioTest.engine.state().designer.presets.some((p) => p.own && p.name === "My strap"));
   check((await st()).presets.some((p) => p.own && p.name === "My strap"), "it saves as my preset", "no preset");
-  await tid(page, "design-show").click();
-  check((await st()).designs[0].on === true, "and goes on air", "off");
+  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "title-editor.png") });
+  // on air: the program picture already has it, so no second picture is laid over it
+  await tid(page, "title-show").click();
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].on === true);
+  await tid(page, "title-live-note").waitFor({ timeout: 5000 }).catch(() => {});
+  check((await D()).on === true && (await tid(page, "edit-preview-badge").textContent()).trim() === "On air" && await tid(page, "title-live-note").count() === 1, "Show puts it on air, and the editor says changes now reach viewers", await tid(page, "edit-preview-badge").textContent());
+  check(await page.locator('[data-testid="design-canvas"] img[data-dpreview]').isHidden(), "on air, no second picture of the title is laid on the program", "a preview is drawn over the program");
+  await tid(page, "title-live-hide").click();
+  await layerIs(() => window.studioTest.engine.state().designer.designs[0].on === false);
+  check((await D()).on === false && await tid(page, "title-live-note").count() === 0, "Hide in that note takes it off air", "still on");
+  await tid(page, "title-done").click();
+  check(await tid(page, "design-canvas").count() === 0 && await tid(page, "title-row-title-1").count() === 1 && await page.locator("#stage .pvwwrap").isVisible(), "Done returns to the list, takes the edit picture off the stage and brings the Next picture back", "canvas left behind");
+  // Duplicate: a second title with the same look, words and place, opened in the editor
+  await tid(page, "title-more-title-1").click();
+  check(await tid(page, "menu-edit").count() === 1 && await tid(page, "menu-duplicate").count() === 1 && await tid(page, "menu-delete").count() === 1, "a designed title's menu offers Edit, Duplicate and Delete", "menu items missing");
+  await tid(page, "menu-duplicate").click();
+  await layerIs(() => window.studioTest.engine.state().designer.designs.length === 2 && window.studioTest.editing() === "title-2");
+  const [orig, copy] = (await st()).designs;
+  check(copy?.id === "title-2" && copy.name === orig.name + " copy" && copy.fields.name === orig.fields.name && copy.anchor === orig.anchor && copy.size_pct === orig.size_pct && copy.design.layers.length === orig.design.layers.length && copy.on === false, "Duplicate makes a copy with the same layers, words and place, off air", JSON.stringify(copy ?? null).slice(0, 200));
+  check(await page.evaluate(() => window.studioTest.editing()) === "title-2" && await tid(page, "title-editor").count() === 1, "and opens the copy in the editor", "editor not on the copy");
+  check((copy.x ?? null) === (orig.x ?? null) && (copy.y ?? null) === (orig.y ?? null) && (copy.opacity ?? 1) === (orig.opacity ?? 1) && (copy.hold_ms ?? 0) === (orig.hold_ms ?? 0) && JSON.stringify(copy.outputs ?? {}) === JSON.stringify(orig.outputs ?? {}), "the copy keeps a place set by hand, the opacity, the time on air and the outputs", JSON.stringify([copy.x, copy.y, copy.opacity, copy.hold_ms, copy.outputs]));
+  check(!(await st()).presets.some((p) => p.name === orig.name + " copy"), "Duplicate leaves no saved design behind in the Add list", (await st()).presets.map((p) => p.name).join());
+  await tid(page, "title-done").click();
+  // my own preset is deleted from its menu, after a question
+  const own = (await st()).presets.find((p) => p.own && p.name === "My strap").id;
+  await tid(page, "title-preset-more-" + own).click(); await tid(page, "menu-delete-preset").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await st()).presets.some((p) => p.id === own), "deleting my preset asks first", "deleted at once");
+  await tid(page, "confirm-yes").click();
+  await layerIs((id) => !window.studioTest.engine.state().designer.presets.some((p) => p.id === id), own);
+  check(!(await st()).presets.some((p) => p.id === own), "and then it is gone", "still there");
   await page.context().close();
   const sn = await open();
   const snapped = await sn.evaluate(async () => { const m = await import("./designer.js"); return [m.snapRect({ x: 0.012, y: 0.3, w: 0.5, h: 0.4 }), m.boxRect({ anchor: "bottom_left", margin_pct: 0, size_pct: 50, design: { aspect: 0.2 } })]; });
-  check(snapped[0].x === 0 && snapped[0].y === 0.3 && Math.abs(snapped[1].y + snapped[1].h - 1) < 1e-9, "a part snaps to the box edge, and the box follows the engine's placement rule", JSON.stringify(snapped));
+  check(snapped[0].x === 0 && snapped[0].y === 0.3 && Math.abs(snapped[1].y + snapped[1].h - 1) < 1e-9, "a layer snaps to the box edge, and the box follows the engine's placement rule", JSON.stringify(snapped));
   await sn.context().close();
 }
 
@@ -1370,7 +1445,7 @@ if (want("media-support-missing")) {
 if (want("program-uncovered")) {
   for (const [w, h] of [[1362, 860], [1000, 640], [1920, 1080]]) {
     const page = await open("&samples=1&live=1", { viewport: { width: w, height: h } });
-    if ((await page.locator("#previewmode").getAttribute("aria-pressed")) === "true") await page.locator("#previewmode").click();   // the normal view
+    if (await page.locator("#previewmode").isChecked()) await page.locator("#previewmode").click();   // the normal view
     await page.waitForTimeout(300);
     const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const m = r("#stage .pgmwrap > .mon"), s = r("#stage .sourcestrip"), st = r("#stage"), n = r("#stage .nextchip"), el = document.querySelector("#stage"); return { scroll: el.scrollHeight - el.clientHeight, next: Math.round(n.top), picture: Math.round(m.bottom), strip: Math.round(s.top), stripEnd: Math.round(s.bottom), stage: Math.round(st.bottom), width: Math.round(m.width) }; });
     check(g.scroll <= 1 && g.next >= g.picture - 1 && g.picture <= g.strip + 1 && g.stripEnd <= g.stage + 1 && g.width > 300, `the whole program and the strip fit at ${w}x${h}`, JSON.stringify(g));
@@ -1398,6 +1473,9 @@ if (want("mixer-channels")) {
   const c = (await st()).at(-1);
   check(c.name === "Guest mic" && c.solo && c.pan === -50 && c.monitor, "name, solo, pan and monitor are edited", JSON.stringify(c));
   await box.locator("[data-chrm]").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await st()).length === n + 1 && (await tid(page, "confirm-title").textContent()).includes("Guest mic"), "removing a channel asks first, by name", "removed at once");
+  await tid(page, "confirm-yes").click();
+  await page.waitForFunction((k) => window.studioTest.engine.state().mixer.channels.length === k, n, { timeout: 5000 }).catch(() => {});
   check((await st()).length === n, "and the channel can be removed", String((await st()).length));
   await page.context().close();
 }
@@ -1436,58 +1514,202 @@ if (want("sample-studio-marks")) {
   await plain.context().close();
 }
 
-// ---- overlays (owner feedback D13): every overlay has its settings and a Delete; no overlay stays on stage
+// ---- overlays (owner feedback D13): every overlay has Edit, Show and a Delete that asks; the draft is previewed first
 if (want("overlays-panel")) {
-  const page = await open("&designer=1"); await tab(page, "Overlays");
+  const page = await open("&designer=1"); await tab(page, "Titles");
   const O = () => page.evaluate(() => window.studioTest.engine.state().overlays.items);
-  check(await tid(page, "overlay-none").count() === 1, "with none added it says how to add a ticker, a countdown or a banner", "no hint");
+  const one = async (id) => (await O()).find((o) => o.id === id);
+  const sent = (op) => page.evaluate((o) => window.studioTest.engine.pressed.filter((p) => p[0] === o).map((p) => p[1]), op);
+  const asked = () => page.evaluate(() => window.studioTest.engine.previewAsked.filter((r) => r?.overlay));
+  const group = (g) => tid(page, "title-group-" + g).click();
+  const e = (path) => page.locator(`[data-e="${path}"]`);
+  const soon = (f, arg) => page.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
+  const done = async () => { await tid(page, "title-done").click(); await tid(page, "titles-list").waitFor(); };
+  const edit = async (id) => { await tid(page, "title-edit-" + id).click(); await tid(page, "title-editor").waitFor(); };
+  check(await tid(page, "titles-none").count() === 1, "with none added it says how to add a title or an overlay", "no hint");
+  const ids = ["ticker-bottom-1", "countdown-corner-1", "banner-top-1"];
   for (const [preset, n] of [["ticker-bottom", 1], ["countdown-corner", 2], ["banner-top", 3]]) {
-    await page.locator("[data-oadd-kind]").selectOption(preset); await tid(page, "overlay-add").click();
+    await tid(page, "title-add-" + preset).click();
     await page.waitForFunction((k) => window.studioTest.engine.state().overlays.items.length === k, n);
+    await tid(page, "title-editor").waitFor(); await done();
   }
-  const ticker = page.locator('[data-overlay="ticker-bottom-1"]');
-  await ticker.locator('[data-oticker="items"]').fill("Doors open at nine\nSecond item"); await ticker.locator('[data-oticker="items"]').press("Tab");
-  await ticker.locator('[data-oticker="speed_pct"]').fill("30"); await ticker.locator('[data-oticker="speed_pct"]').dispatchEvent("change");
-  const t = (await O()).find((o) => o.id === "ticker-bottom-1").ticker;
+  const rows = await Promise.all(ids.map(async (id) => [await tid(page, "title-row-" + id).count(), await tid(page, "title-edit-" + id).count(), await tid(page, "title-show-" + id).count(), await tid(page, "title-more-" + id).count()].join("")));
+  check(rows.every((r) => r === "1111"), "every overlay of every kind has one row with Edit, Show and More", JSON.stringify(rows));
+  check(await page.locator('[data-testid="titles-list"] .btn.primary').count() === 0 && await page.locator('[data-testid="titles-list"] .btn.destructive').count() === 0, "the list has no loud button: Delete is in the row's menu", "a loud button in the list");
+
+  // a banner: its draft is drawn on the on-air monitor before anything is sent
+  await edit("banner-top-1");
+  await tid(page, "design-canvas").waitFor();
+  check(await page.locator('#stage .pgmwrap > .mon [data-testid="design-canvas"]').count() === 1 && await page.locator('#main [data-testid="design-canvas"]').count() === 0, "Edit opens the editor and puts the edit picture on the on-air monitor, not in the panel", "canvas in the wrong place");
+  await soon(() => window.studioTest.engine.previewAsked.some((r) => r?.overlay?.id === "banner-top-1"));
+  const req = (await asked()).at(-1);
+  check(req?.bg === "none" && req.width === 1280 && req.overlay.id === "banner-top-1" && req.overlay.overlay_kind === "banner" && (await one("banner-top-1")).on === false, "the preview asks for this banner with no background, and it stays off air", JSON.stringify(req ?? null).slice(0, 240));
+  check((await tid(page, "edit-preview-badge").textContent()).trim() === "Preview: not on air", "the badge says Preview: not on air", await tid(page, "edit-preview-badge").textContent());
+  const draft = await page.evaluate(() => {
+    const en = window.studioTest.engine, i = document.querySelector('[data-e="fields.text"]'), edits = () => en.pressed.filter((p) => p[0] === "overlay_edit").length, before = edits();
+    i.focus(); i.value = "Back in five"; i.dispatchEvent(new Event("input", { bubbles: true }));
+    return { text: en.previewAsked.at(-1)?.overlay?.fields?.text, sent: edits() - before, before };
+  });
+  check(draft.text === "Back in five" && draft.sent === 0, "typing is previewed first: the picture is asked for before the change is sent", JSON.stringify(draft));
+  await soon((n) => window.studioTest.engine.pressed.filter((p) => p[0] === "overlay_edit").length > n, draft.before);
+  await page.waitForTimeout(500);
+  const edits = await sent("overlay_edit");
+  check(edits.length === draft.before + 1 && edits.at(-1).fields?.text === "Back in five" && (await one("banner-top-1")).fields.text === "Back in five", "a moment after the typing stops the change is sent, once", JSON.stringify(edits.slice(draft.before)));
+  await e("fields.text").fill("Back soon"); await e("fields.text").press("Tab");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "banner-top-1").fields.text === "Back soon");
+  check((await one("banner-top-1")).fields.text === "Back soon", "leaving the field sends what was typed", (await one("banner-top-1")).fields.text);
+  await tid(page, "title-name").fill("Break banner"); await tid(page, "title-name").press("Tab");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "banner-top-1").name === "Break banner");
+  check((await one("banner-top-1")).name === "Break banner", "the overlay can be renamed at the top of its editor", (await one("banner-top-1")).name);
+  // on air: the note, no second picture, and Hide in the note
+  await tid(page, "title-show").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "banner-top-1").on === true);
+  await tid(page, "title-live-note").waitFor({ timeout: 5000 }).catch(() => {});
+  const before = (await asked()).length;
+  await e("fields.text").fill("Live words"); await e("fields.text").press("Tab");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "banner-top-1").fields.text === "Live words");
+  check((await tid(page, "edit-preview-badge").textContent()).trim() === "On air" && await tid(page, "title-live-note").count() === 1 && (await asked()).length === before && await page.locator('[data-testid="design-canvas"] img[data-dpreview]').isHidden(), "on air the badge says so, a note warns that changes reach viewers, and no preview is laid over the program", `asked ${(await asked()).length - before} more`);
+  await tid(page, "title-live-hide").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "banner-top-1").on === false);
+  check((await sent("overlay_hide")).at(-1)?.id === "banner-top-1" && (await one("banner-top-1")).on === false, "Hide in the note takes it off air", JSON.stringify((await sent("overlay_hide")).at(-1)));
+  // Done, Esc and another panel each take the edit picture off the stage
+  await done();
+  const gone = [await tid(page, "design-canvas").count()];
+  await edit("banner-top-1"); await tid(page, "design-canvas").waitFor(); await page.locator("#main").focus(); await page.keyboard.press("Escape");
+  gone.push(await tid(page, "design-canvas").count(), await tid(page, "titles-list").count() === 1 ? 0 : 1);
+  await edit("banner-top-1"); await tid(page, "design-canvas").waitFor(); await page.locator("#studio-rail-audio").click();
+  gone.push(await tid(page, "design-canvas").count(), await page.evaluate(() => window.studioTest.editing()) === null ? 0 : 1);
+  check(gone.every((n) => n === 0), "Done, Esc and opening another panel each close the editor and clear the stage", JSON.stringify(gone));
+  await tab(page, "Titles");
+
+  // a ticker: words, look, position, timing
+  await edit("ticker-bottom-1");
+  await e("ticker.items").fill("Doors open at nine\nSecond item"); await e("ticker.items").press("Tab");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").ticker.items.length === 2 && window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").ticker.items[0] === "Doors open at nine");
+  await group("timing");
+  await e("ticker.speed_pct").fill("30"); await e("ticker.speed_pct").dispatchEvent("change");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").ticker.speed_pct === 30);
+  const t = (await one("ticker-bottom-1")).ticker;
   check(t.items.length === 2 && t.items[0] === "Doors open at nine" && t.speed_pct === 30, "a news ticker's items and speed can be set", JSON.stringify(t));
-  const count = page.locator('[data-overlay="countdown-corner-1"]');
-  await count.locator("[data-ocount]").fill("2:30"); await count.locator("[data-ocount]").press("Tab");
-  await count.locator("[data-ohide0]").check();
-  const c = (await O()).find((o) => o.id === "countdown-corner-1").countdown;
-  check(c.duration_ms === 150000 && c.hide_at_zero === true, "a countdown's time and what it does at zero can be set", JSON.stringify(c));
-  await count.locator('[data-testid="overlay-toggle"]').click();
-  check((await O()).find((o) => o.id === "countdown-corner-1").on === true, "and it starts when shown, and is reset when taken off", "not on");
-  await count.locator('[data-testid="overlay-toggle"]').click();
-  await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').fill("Back in five"); await page.locator('[data-overlay="banner-top-1"] [data-ofield="text"]').press("Tab");
-  check((await O()).find((o) => o.id === "banner-top-1").fields.text === "Back in five", "a banner's words can be set", "no text");
-  await ticker.locator('[data-ocolor="text_color"]').fill("#ff3344"); await ticker.locator('[data-ocolor="bg_color"]').fill("#112233");
-  await ticker.locator("[data-oscale]").fill("1.5"); await ticker.locator("[data-oscale]").dispatchEvent("change");
-  const ts = (await O()).find((o) => o.id === "ticker-bottom-1");
-  check(ts.text_color === "#ff3344" && ts.bg_color === "#112233" && ts.text_scale === 1.5, "an overlay's text colour, background colour and text size can be set", JSON.stringify(ts));
-  await ticker.locator("[data-ostylereset]").click();
-  const tr = (await O()).find((o) => o.id === "ticker-bottom-1");
-  check(tr.text_color === null && tr.bg_color === null && tr.text_scale === 1, "and Original look puts the preset's own back", JSON.stringify(tr));
-  await ticker.locator('[data-oanim="anim_in"]').selectOption("slide_left"); await ticker.locator("[data-ohold]").fill("20"); await ticker.locator("[data-ohold]").press("Tab");
-  await ticker.locator("[data-oopacity]").fill("0.6"); await ticker.locator("[data-oopacity]").dispatchEvent("change");
-  const tm = (await O()).find((o) => o.id === "ticker-bottom-1");
-  check(tm.anim_in === "slide_left" && tm.hold_ms === 20000 && tm.opacity === 0.6, "an overlay's entrance, time on air and opacity can be set", JSON.stringify(tm));
-  await ticker.locator('[data-oticker="direction"]').selectOption("right");
-  check((await O()).find((o) => o.id === "ticker-bottom-1").ticker.direction === "right", "a ticker can run left to right", JSON.stringify((await O()).find((o) => o.id === "ticker-bottom-1").ticker));
-  await count.locator("[data-ozero]").fill("We are live"); await count.locator("[data-ozero]").press("Tab");
-  await count.locator("[data-omanual]").check();
-  const cz = (await O()).find((o) => o.id === "countdown-corner-1").countdown;
-  check(cz.zero_text === "We are live" && cz.manual_start === true, "a countdown's words at zero and wait-for-Start can be set", JSON.stringify(cz));
-  for (const [btn, id] of [["Start", "countdown_start"], ["Pause", "countdown_pause"], ["Reset", "countdown_reset"], ["Restart", "countdown_restart"]]) {
-    await count.locator(`[data-oclock="${id}"]`).click();
-    const k = (await O()).find((o) => o.id === "countdown-corner-1").clock;
-    const want = { countdown_start: k.running && !k.paused, countdown_pause: k.paused && !k.running, countdown_reset: !k.running && !k.paused, countdown_restart: k.running && !k.paused }[id];
-    check(want === true, `the countdown's ${btn} button does what it says`, JSON.stringify(k));
-  }
+  await e("ticker.direction").selectOption("right");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").ticker.direction === "right");
+  check((await one("ticker-bottom-1")).ticker.direction === "right", "a ticker can run left to right", JSON.stringify((await one("ticker-bottom-1")).ticker));
+  await e("anim_in.kind").selectOption("slide_left");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").anim_in === "slide_left");
+  await tid(page, "title-hold").fill("20"); await tid(page, "title-hold").press("Tab");
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").hold_ms === 20000);
+  await group("timing");
+  const tm = await one("ticker-bottom-1");
+  check(tm.anim_in === "slide_left" && tm.hold_ms === 20000 && (await tid(page, "title-hold-words").textContent()) === "seconds", "an overlay's entrance and time on air can be set", JSON.stringify([tm.anim_in, tm.hold_ms]));
+  await tid(page, "title-hold").fill("0"); await tid(page, "title-hold").press("Tab");
+  await soon(() => window.studioTest.engine.pressed.some((p) => p[0] === "overlay_edit" && p[1].hold_ms === null));
+  await group("timing");
+  check((await sent("overlay_edit")).some((a) => "hold_ms" in a && a.hold_ms === null) && (await tid(page, "title-hold-words").textContent()) === "Until hidden", "0 seconds is Until hidden, sent to the engine as no time limit", JSON.stringify((await sent("overlay_edit")).at(-1)));
+  await group("look");
+  await e("text_color").fill("#ff3344"); await e("bg_color").fill("#112233");
+  await e("text_scale").fill("1.5"); await e("text_scale").dispatchEvent("change");
+  await soon(() => { const o = window.studioTest.engine.state().overlays.items.find((x) => x.id === "ticker-bottom-1"); return o.text_color === "#ff3344" && o.bg_color === "#112233" && o.text_scale === 1.5; });
+  const ts = await one("ticker-bottom-1");
+  check(ts.text_color === "#ff3344" && ts.bg_color === "#112233" && ts.text_scale === 1.5, "an overlay's text colour, background colour and text size can be set", JSON.stringify([ts.text_color, ts.bg_color, ts.text_scale]));
+  await group("look");
+  await tid(page, "overlay-look-reset").click();
+  await soon(() => { const o = window.studioTest.engine.state().overlays.items.find((x) => x.id === "ticker-bottom-1"); return o.text_color === null && o.text_scale === 1; });
+  const tr = await one("ticker-bottom-1");
+  check(tr.text_color === null && tr.bg_color === null && tr.text_scale === 1, "and Reset look puts the preset's own back", JSON.stringify([tr.text_color, tr.bg_color, tr.text_scale]));
+  await group("position");
+  await e("opacity").fill("0.6"); await e("opacity").dispatchEvent("change");
+  await page.locator('[data-testid="title-anchors"] [data-anchor="top_center"]').click();
+  await soon(() => { const o = window.studioTest.engine.state().overlays.items.find((x) => x.id === "ticker-bottom-1"); return o.opacity === 0.6 && o.anchor === "top_center"; });
+  const tp = await one("ticker-bottom-1");
+  check(tp.opacity === 0.6 && tp.anchor === "top_center" && await page.locator('[data-testid="title-anchors"] [data-anchor="top_center"]').getAttribute("aria-checked") === "true", "opacity and one of nine places can be set, and the grid shows the place", JSON.stringify([tp.opacity, tp.anchor]));
+  check(await page.locator('[data-testid="title-outputs"] input[role="switch"]').count() === 6 && await e("outputs.recording").isChecked(), "each output has a switch, on to begin with", "no output switches");
+  await e("outputs.recording").uncheck();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "ticker-bottom-1").outputs.recording === false);
+  check((await one("ticker-bottom-1")).outputs.recording === false && (await one("ticker-bottom-1")).outputs.stream !== false, "an overlay can be kept out of the recording and left on the stream", JSON.stringify((await one("ticker-bottom-1")).outputs));
+  await done();
+
+  // a countdown: time, what happens at zero, and its clock
+  await edit("countdown-corner-1");
+  await e("countdown.duration_ms").fill("2:30"); await e("countdown.duration_ms").press("Tab");
+  await e("countdown.zero_text").fill("We are live"); await e("countdown.zero_text").press("Tab");
+  await soon(() => { const c = window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").countdown; return c.duration_ms === 150000 && c.zero_text === "We are live"; });
+  await group("timing");
+  await tid(page, "countdown-hide-zero").check();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").countdown.hide_at_zero === true);
+  await tid(page, "countdown-manual").check();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").countdown.manual_start === true);
+  const cz = (await one("countdown-corner-1")).countdown;
+  check(cz.duration_ms === 150000 && cz.hide_at_zero === true && cz.zero_text === "We are live" && cz.manual_start === true, "a countdown's time, its words at zero, hiding at zero and wait-for-Start can be set", JSON.stringify(cz));
+  const clock = async () => (await one("countdown-corner-1")).clock;
+  await tid(page, "countdown-startpause").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").clock?.running === true);
+  await page.locator('[data-testid="countdown-startpause"][data-tclock="countdown_pause"]').waitFor({ timeout: 5000 }).catch(() => {});
+  check((await clock()).running === true && (await tid(page, "countdown-startpause").textContent()) === "Pause", "Start runs the countdown and the button becomes Pause", JSON.stringify(await clock()));
+  await tid(page, "countdown-startpause").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").clock.paused === true);
+  check((await clock()).paused === true && !(await clock()).running, "Pause holds it", JSON.stringify(await clock()));
+  await tid(page, "countdown-reset").click();
+  await soon(() => { const k = window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").clock; return !k.running && !k.paused; });
+  check(!(await clock()).running && !(await clock()).paused, "Reset puts it back to the start", JSON.stringify(await clock()));
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "overlays-panel.png") });
-  for (const id of ["ticker-bottom-1", "countdown-corner-1", "banner-top-1"]) await page.locator(`[data-overlay="${id}"] [data-testid="overlay-delete"]`).click();
-  await page.waitForFunction(() => window.studioTest.engine.state().overlays.items.length === 0);
-  check(await tid(page, "overlay-none").count() === 1, "every overlay can be deleted again", "left over");
+  await done();
+
+  // Show and Hide from the list, and Hide all
+  await tid(page, "title-show-countdown-corner-1").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "countdown-corner-1").on === true);
+  await tid(page, "title-hide-all").waitFor({ timeout: 5000 }).catch(() => {});
+  check((await one("countdown-corner-1")).on === true && (await tid(page, "title-show-countdown-corner-1").textContent()) === "Hide" && await tid(page, "title-show-countdown-corner-1").getAttribute("aria-pressed") === "true", "Show puts an overlay on air from the list and the button becomes Hide", "not on");
+  await tid(page, "title-show-banner-top-1").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.filter((o) => o.on).length === 2);
+  await tid(page, "title-hide-all").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.every((o) => !o.on));
+  check((await O()).every((o) => !o.on) && await tid(page, "title-hide-all").count() === 0, "Hide all takes everything off air, and is only there when something is on", JSON.stringify((await O()).map((o) => o.on)));
+
+  // Delete asks first: from the row's menu and from the editor
+  await tid(page, "title-more-ticker-bottom-1").click();
+  check(await tid(page, "menu-duplicate").count() === 0, "only designed titles offer Duplicate", "Duplicate on a plain overlay");
+  await tid(page, "menu-delete").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await O()).length === 3 && (await tid(page, "confirm-title").textContent()).includes("News ticker"), "Delete in the row's menu asks first, naming the overlay", "deleted at once");
+  await tid(page, "confirm-no").click();
+  check((await O()).length === 3, "Cancel keeps it", "deleted");
+  await tid(page, "title-more-ticker-bottom-1").click(); await tid(page, "menu-delete").click(); await tid(page, "confirm-yes").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.length === 2);
+  check((await sent("overlay_delete")).at(-1)?.id === "ticker-bottom-1" && !(await one("ticker-bottom-1")), "and after the question it is deleted", JSON.stringify((await sent("overlay_delete")).at(-1)));
+  await tid(page, "title-more-countdown-corner-1").click(); await tid(page, "menu-edit").click();
+  await tid(page, "title-editor").waitFor();
+  check(await page.locator('[data-testid="title-editor"] .btn.primary').count() === 0 && await page.locator('[data-testid="title-editor"] .btn.destructive').count() === 1, "the editor has no loud button, and one Delete at the bottom", "button tiers");
+  await tid(page, "title-editor-delete").click(); await tid(page, "confirm-yes").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.length === 1);
+  await tid(page, "titles-list").waitFor({ timeout: 5000 }).catch(() => {});
+  check((await O()).length === 1 && await tid(page, "title-editor").count() === 0 && await tid(page, "design-canvas").count() === 0, "Delete in the editor asks, deletes and returns to the list", "editor left open");
+
+  // C39: adding from the list never opens a file chooser; a picture overlay's own button does
+  await page.evaluate(() => { window.pickedFiles = 0; window.studioPickFile = async () => { window.pickedFiles++; return ["/pictures/logo.png"]; }; });
+  await tid(page, "title-add-lower-third-bar").click();
+  await tid(page, "title-editor").waitFor();
+  check(await page.evaluate(() => window.pickedFiles) === 0 && (await page.evaluate(() => window.studioTest.engine.state().designer.designs.length)) === 1, "adding a title from the list opens no file chooser", "a chooser opened");
+  await done();
+  await tid(page, "title-add-image-corner").click();
+  await tid(page, "title-editor").waitFor();
+  await tid(page, "overlay-pick-image").click();
+  await soon(() => window.studioTest.engine.state().overlays.items.find((o) => o.id === "image-corner-1")?.image === "/pictures/logo.png");
+  check(await page.evaluate(() => window.pickedFiles) === 1 && (await one("image-corner-1")).image === "/pictures/logo.png", "a picture overlay's Choose a picture opens the chooser and takes the file", JSON.stringify(await one("image-corner-1")));
+  await done();
+  // an engine that cannot draw the item: the badge says so and the options still work
+  await page.evaluate(() => { window.studioTest.engine.preview = async () => { throw new Error("this engine cannot draw it"); }; });
+  await edit("banner-top-1");
+  await soon(() => document.querySelector('[data-testid="edit-preview-badge"]')?.textContent.trim() === "Preview not available");
+  check((await tid(page, "edit-preview-badge").textContent()).trim() === "Preview not available" && await tid(page, "title-name").isEnabled() && await page.locator('[data-testid="design-canvas"] img[data-dpreview]').isHidden(), "when the engine cannot draw it the badge reads Preview not available and the options still work", await tid(page, "edit-preview-badge").textContent());
   await page.context().close();
+
+  // a narrow window: the edit picture is at the top of the panel, and asked for smaller
+  const small = await open("&designer=1", { viewport: { width: 700, height: 900 }, live: true }); await tab(small, "Titles");
+  await tid(small, "title-add-banner-top").click();
+  await tid(small, "title-editor").waitFor(); await tid(small, "design-canvas").waitFor();
+  await small.waitForFunction(() => window.studioTest.engine.previewAsked.some((r) => r?.overlay), null, { timeout: 5000 }).catch(() => {});
+  const narrow = await small.evaluate(() => ({ panel: document.querySelectorAll('#main [data-testid="design-canvas"]').length, stage: document.querySelectorAll('#stage [data-testid="design-canvas"]').length, width: window.studioTest.engine.previewAsked.filter((r) => r?.overlay).at(-1)?.width }));
+  check(narrow.panel === 1 && narrow.stage === 0 && narrow.width === 640, "in a narrow window the edit picture sits at the top of the panel and is asked for at 640", JSON.stringify(narrow));
+  await small.context().close();
 }
 
 // ---- the page explains itself, in place (owner feedback A3): what red and green mean is what is drawn
@@ -1495,7 +1717,7 @@ if (want("how-it-works")) {
   const page = await open();
   await page.locator("#helpbtn").click();
   const help = await tid(page, "howto").textContent();
-  check(["red outline", "green outline", "Take", "Cut", "cue is one step", "Record", "Go live", "Nothing leaves this computer"].every((w) => help.includes(w)), "the help says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
+  check(["red outline", "green outline", "Preview first", "Take", "Cut", "cue is one step", "Record", "Go Live", "Nothing leaves this device"].every((w) => help.includes(w)), "the help says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
   await page.keyboard.press("Escape");
   const colours = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement), c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; };
@@ -1503,7 +1725,7 @@ if (want("how-it-works")) {
     return { rec: c("--rec"), ok: c("--ok"), pgm: pgm && getComputedStyle(pgm).borderTopColor, strip: onpgm && getComputedStyle(onpgm).borderTopColor };
   });
   check(colours.pgm === colours.rec && colours.strip === colours.rec, "red really is what is on air: the program picture and its tile", JSON.stringify(colours));
-  check((await page.locator('[data-testid="take"]').getAttribute("title")).includes("on air") && (await page.locator('[data-testid="cut"]').getAttribute("title")).includes("no transition"), "Take and Cut say what they do when hovered", "no titles");
+  check((await page.locator('[data-testid="take"]').getAttribute("title")).includes("on air") && (await page.locator('[data-testid="cut"]').getAttribute("title")).includes("instantly"), "Take and Cut say what they do when hovered", "no titles");
   await tab(page, "Rundown");
   check((await tid(page, "rundown-help").textContent()).includes("Red is the cue you are on"), "the Rundown says what a cue is and what red and green mean", "no help");
   await page.context().close();
@@ -1537,6 +1759,8 @@ if (want("projects")) {
   check((await P()).launch === "sunday-show", "which project opens at launch can be chosen", JSON.stringify(await P()));
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "projects-panel.png") });
   await page.locator('[data-project="sunday-show"] [data-pdelete]').click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await P()).list.length === 1 && (await tid(page, "confirm-title").textContent()).includes("Sunday show 2"), "deleting a project asks first, by name", "deleted at once");
+  await tid(page, "confirm-yes").click();
   await page.waitForFunction(() => window.studioTest.engine.state().projects.list.length === 0);
   check((await P()).launch === "last", "deleting the launch project returns to the last one", JSON.stringify(await P()));
   await page.context().close();
@@ -1611,14 +1835,15 @@ if (want("scene-delete")) {
   const before = await S();
   const spare = before.ids.find((i) => i !== before.program && i !== before.preview);
   await page.locator(`#stage .sourcestrip .scene[data-scene-id="${spare}"]`).click({ button: "right" });
-  check(await tid(page, "confirm-yes").count() === 1, "right-clicking a scene in the strip asks to delete it", "no dialog");
+  check(await tid(page, "menu-edit-scene").count() === 1 && await tid(page, "menu-delete-scene").count() === 1, "right-clicking a scene in the strip opens its menu: Edit scene and Delete scene", "no menu");
+  await tid(page, "menu-delete-scene").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await S()).ids.includes(spare), "Delete scene asks first", "no dialog");
   await tid(page, "confirm-yes").click();
   await page.waitForFunction((i) => !window.studioTest.engine.state().scenes.some((x) => x.id === i), spare);
   check(!(await S()).ids.includes(spare), "and it is gone from the strip and the list", JSON.stringify(await S()));
   const live = (await S()).program;
-  await tab(page, "Scenes");
-  await page.locator("[data-scenepick]").selectOption(live);
-  await tid(page, "scene-delete").click();
+  await tid(page, "studio-strip-more-" + live).click();
+  await tid(page, "menu-delete-scene").click();
   check((await page.locator("#confirm").textContent()).includes("on air"), "deleting the scene on air says it is on air", "no warning");
   await tid(page, "confirm-yes").click();
   await page.waitForFunction((i) => !window.studioTest.engine.state().scenes.some((x) => x.id === i), live);
@@ -1663,6 +1888,8 @@ if (want("saved-library")) {
     check(await box.locator("[data-lib]").count() === 1, `a saved ${key.slice(0, -1)} appears in its list`, JSON.stringify(await Lb()));
     await box.locator("[data-libuse]").click();
     await box.locator("[data-libdel]").click();
+    check(await tid(page, "confirm-yes").count() === 1 && (await Lb())[key].length === 1 && (await tid(page, "confirm-title").textContent()).includes(label), `deleting a saved ${key.slice(0, -1)} asks first, by name`, "deleted at once");
+    await tid(page, "confirm-yes").click();
     await page.waitForFunction(([k]) => window.studioTest.engine.state().library[k].length === 0, [key]);
     check(await box.locator("[data-lib]").count() === 0, `and it can be deleted again (${key})`, JSON.stringify(await Lb()));
   }
@@ -1856,12 +2083,13 @@ if (want("focus")) {
   }
   // a text field keeps its caret too
   await page.evaluate(() => window.studioTest.engine.press("overlay_add", { preset: "banner-top", id: "banner-top-1" }));
-  await tab(page, "Overlays");
-  const field = page.locator('[data-ofield="text"]');
+  await tab(page, "Titles");
+  await tid(page, "title-edit-banner-top-1").click();
+  const field = page.locator('[data-e="fields.text"]');
   await field.fill("Dana Reyes"); await field.evaluate((e) => { e.focus(); e.setSelectionRange(2, 4); });
   await page.evaluate(() => window.studioTest.engine.press("set_duration", 777)); await page.waitForTimeout(60);
-  const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-ofield"), e.selectionStart, e.selectionEnd, e.value]; });
-  check(caret[0] === "text" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
+  const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-e"), e.selectionStart, e.selectionEnd, e.value]; });
+  check(caret[0] === "fields.text" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
   await page.context().close();
 }
 
@@ -1909,21 +2137,21 @@ if (want("phone-camera")) {
 if (want("record-start")) {
   const page = await open("&slowstart=1");
   await tab(page, "Record & stream");
-  await tid(page, "record").click();
+  await tid(page, "rec-top").click();
   await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "preparing");
-  check((await tid(page, "record").textContent()).includes("Starting"), "while the files open the button says Starting…", await tid(page, "record").textContent());
+  check((await tid(page, "rec-top").textContent()).includes("Starting"), "while the files open the button says Starting…", await tid(page, "rec-top").textContent());
   check((await tid(page, "rec-state").textContent()).includes("Starting"), "and the card says Starting…", "state pill");
   check((await tid(page, "rec-top").textContent()).includes("Starting"), "and so does the button at the top", "top button");
   check((await state(page)).recording.on === false, "nothing is recording yet", "on too early");
   await advance(page, 1000);
   await page.waitForFunction(() => window.studioTest.engine.state().recording.on === true);
-  check((await tid(page, "record").textContent()).includes("Stop recording"), "when it is ready it records and offers Stop", "recording");
-  await tid(page, "record").click();
+  check((await tid(page, "rec-top").textContent()).includes("Stop recording"), "when it is ready it records and offers Stop", "recording");
+  await tid(page, "rec-top").click();
   await page.waitForFunction(() => !window.studioTest.engine.state().recording.on);
   // a second press while starting cancels it
-  await tid(page, "record").click();
+  await tid(page, "rec-top").click();
   await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "preparing");
-  await tid(page, "record").click();
+  await tid(page, "rec-top").click();
   await page.waitForFunction(() => window.studioTest.engine.state().recording.phase === "idle");
   await advance(page, 2000);
   check((await state(page)).recording.on === false, "pressing again while starting cancels it", "not cancelled");
@@ -1970,7 +2198,7 @@ if (want("media")) {
   await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing");
   await advance(page, 3000);
   check((await state(page)).media.clips[0].positionMs >= 2900, "playing moves the position on", `${(await state(page)).media.clips[0].positionMs}`);
-  check((await tid(page, "clip-playpause").textContent()) === "Pause", "while playing the button offers Pause", "label");
+  check((await tid(page, "clip-playpause").getAttribute("aria-label")) === "Pause" && (await tid(page, "clip-playpause").getAttribute("aria-pressed")) === "true", "while playing the button offers Pause", "label");
   await tid(page, "clip-playpause").click();
   await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "paused");
   const pos = (await state(page)).media.clips[0].positionMs; await advance(page, 2000);
@@ -2012,6 +2240,7 @@ if (want("media")) {
   check(s2.media.clips[0].state === "ended" && s2.program === "wide", "when it ends it goes back to the scene before", `${s2.media.clips[0].state} ${s2.program}`);
   // cue editor: a media action on a cue
   await tab(page, "Rundown");
+  if (await page.locator('[data-cuemedia="0"]').count() === 0) await tid(page, "rd-edit").click();   // what a cue does is set in the rundown's edit mode
   await page.locator('[data-cuemedia="0"]').selectOption("restart");
   await page.waitForFunction(() => window.studioTest.engine.state().cues[0].media?.op === "restart");
   await page.evaluate(() => window.studioTest.engine.press("cue_goto", 0));
@@ -2025,6 +2254,8 @@ if (want("media")) {
   await page.evaluate(() => window.studioTest.engine.press("set_preview", window.studioTest.engine.state().media.clips[0].sceneId));
   await page.evaluate(() => window.studioTest.engine.press("take"));
   await tid(page, "clip-remove").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await tid(page, "confirm-title").textContent()).includes("intro"), "removing a clip asks first, by name", "no question");
+  await tid(page, "confirm-yes").click();
   await page.waitForFunction(() => document.querySelector("#notices")?.textContent.includes("on air or in preview"));
   check((await state(page)).media.clips.length === 3, "a clip that is on air can't be removed, and the message says why", "removed");
   await page.context().close();
@@ -2060,8 +2291,11 @@ if (want("brand-mark")) {
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].outputs.recording === false);
   check((await state(page)).bug.marks[0].outputs.stream === true, "switching one output off leaves the others", "outputs");
   // show now with its fade; the program tile shows it
+  check((await tid(page, "bug-toggle").textContent()).trim() === "Show" && (await tid(page, "bug-toggle").getAttribute("aria-pressed")) === "false", "the mark's button reads Show while it is down", await tid(page, "bug-toggle").textContent());
   await tid(page, "bug-toggle").click();
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].enabled === true);
+  await page.locator('[data-testid="bug-toggle"][aria-pressed="true"]').waitFor({ timeout: 5000 }).catch(() => {});
+  check((await tid(page, "bug-toggle").textContent()).trim() === "Hide", "and Hide while it is up", await tid(page, "bug-toggle").textContent());
   await advance(page, 700);
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks[0].visible === true);
   await tab(page, "Switcher");
@@ -2091,12 +2325,15 @@ if (want("brand-mark")) {
   // the key and the cue action
   check((await state(page)).keys.offered.includes("bug_enable"), "the key editor offers the brand mark key", "key");
   await tab(page, "Rundown");
+  if (await page.locator('[data-cuebug="0"]').count() === 0) await tid(page, "rd-edit").click();
   await page.locator('[data-cuebug="0"]').selectOption("on");
   await page.waitForFunction(() => window.studioTest.engine.state().cues[0].bug?.on === true);
   check(true, "a cue can put the mark up", "");
   // remove
   await tab(page, "Brand mark");
   await tid(page, "bug-clear").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await state(page)).bug.marks.length === 1, "removing the mark asks first", "removed at once");
+  await tid(page, "confirm-yes").click();
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 0);
   check((await tid(page, "bug-state").textContent()).includes("None"), "removing the mark leaves the card empty again", "removed");
   await page.context().close();
@@ -2153,10 +2390,17 @@ if (want("stream-out")) {
   const d0 = (await state(page)).streamOut.destinations[0];
   check(d0.id === "youtube" && d0.keySet === true && !JSON.stringify(await state(page)).includes("abcd-1234"), "a destination is saved with its key, and the key never comes back", JSON.stringify(d0));
   check(!(await page.content()).includes("abcd-1234"), "and the key is not on the page", "key shown");
-  // start: connecting, then on air with figures; the bug's live state follows
-  await tid(page, "dest-toggle-youtube").click();
+  // Go Live under the picture starts every included destination: starting, then on air with figures; the bug's live state follows
+  check((await page.locator("#panel-title").textContent()) === "Outputs" && (await page.locator("#studio-rail-destinations").getAttribute("aria-label")) === "Outputs", "the rail button and the panel are both called Outputs", await page.locator("#panel-title").textContent());
+  check(await tid(page, "dest-include-youtube").isChecked() && await page.locator('#panel [data-act="stream"], #panel [data-act="record"], #panel #studio-record, #panel #studio-golive').count() === 0 && await page.locator('[data-testid^="dest-toggle-"]').count() === 0, "a destination has the Include in Go Live switch and no Start; the panel has no second Record or Go Live", "a start button in the panel");
+  check((await tid(page, "stream-where").textContent()).includes("under the picture") && (await tid(page, "outputs-where").textContent()).includes("under the picture"), "the panel says where Record and Go Live are", "no pointer");
+  check(await page.locator("#panel .btn.primary").count() === 0, "with no form open the Outputs panel has no loud button", "a primary button in the panel");
+  await tid(page, "golive-bar").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "connecting");
-  check((await tid(page, "dest-state-youtube").textContent()).includes("Connecting"), "starting shows Connecting…", "state");
+  check((await tid(page, "dest-state-youtube").textContent()).includes("Starting") && (await tid(page, "offair").textContent()).includes("Starting") && (await tid(page, "golive-bar").textContent()).includes("End stream"), "starting shows Starting… on the destination and in the top bar, and the button ends it", "state");
+  // what that press sends to the real engine follows the label: a stream that is starting or reconnecting (not yet "live") is stopped, not started again
+  const sent = await page.evaluate(async () => { const { toRequest } = await import("./protocol.js"); const at = (live, state) => toRequest("stream", null, { streamOut: { live, destinations: state ? [{ id: "a", state }] : [] } }).id; return [at(false, "connecting"), at(false, "reconnecting"), at(true, "live"), at(false, "live"), at(false, "idle"), at(false, "failed"), at(false, null)]; });
+  check(sent.join() === "stream_stop,stream_stop,stream_stop,stream_stop,stream_start,stream_start,stream_start", "End stream sends stream_stop while a destination is starting, live or reconnecting, and Go Live sends stream_start otherwise", sent.join());
   await advance(page, 2500);
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "live");
   check((await tid(page, "stream-pill").textContent()).includes("On air") && (await page.locator("[data-dest-stat]").first().textContent()).includes("kbps"), "on air shows the figures", "stats");
@@ -2167,10 +2411,15 @@ if (want("stream-out")) {
   check((await tid(page, "dest-state-youtube").textContent()).includes("Reconnecting") && (await tid(page, "dest-msg-youtube").textContent()).includes("trying again"), "a lost connection says what is happening", "reconnect");
   await advance(page, 4000);
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "live");
-  // stop
-  await tid(page, "dest-toggle-youtube").click();
+  // while it is live it cannot be removed, and Stop this one ends it alone
+  await tid(page, "dest-more-youtube").click();
+  check(await tid(page, "menu-remove").isDisabled() && await tid(page, "menu-change").isEnabled(), "a destination that is live cannot be removed", "Remove offered while live");
+  await page.keyboard.press("Escape");
+  check(await tid(page, "menu").count() === 0 && await page.locator("#panel").isVisible(), "Esc closes the menu and leaves the panel open", "menu or panel");
+  await tid(page, "dest-stop-youtube").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations[0].state === "idle");
-  check((await state(page)).streamOut.live === false, "stopping ends the stream", "still live");
+  check((await state(page)).streamOut.live === false && JSON.stringify(await page.evaluate(() => window.studioTest.engine.pressed.at(-1))) === JSON.stringify(["stream_stop", { id: "youtube" }]) && await tid(page, "dest-stop-youtube").count() === 0, "Stop this one ends that stream", "still live");
+  check((await tid(page, "dest-state-youtube").textContent()).includes("Ready"), "and it reads Ready again", await tid(page, "dest-state-youtube").textContent());
   // a destination with no key can't go on air, in words
   await tid(page, "dest-new").click();
   await tid(page, "preset-srt").click();
@@ -2179,19 +2428,23 @@ if (want("stream-out")) {
   await page.locator('[data-destform] [name="kind"]').selectOption("srt");
   await tid(page, "dest-save").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 2);
-  await tid(page, "dest-toggle-event-site").click();
+  await tid(page, "golive-bar").click();
   await tid(page, "dest-msg-event-site").waitFor();
-  check((await tid(page, "dest-msg-event-site").textContent()).includes("no stream key"), "no key: it says so", "msg");
+  check((await tid(page, "dest-msg-event-site").textContent()).includes("no stream key") && (await tid(page, "dest-state-event-site").textContent()).includes("Problem"), "no key: it says so", "msg");
+  await tid(page, "golive-bar").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.every((d) => d.state === "idle"));
   // backup, NDI, remove
   await page.locator("[data-backup-on]").uncheck();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.backup.on === false);
   await page.locator("[data-ndi-on]").check();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.ndi.on === true);
   check((await page.content()).includes("SnapEye Studio"), "NDI shows the name it is sent as", "ndi name");
-  await tid(page, "dest-remove-event-site").click();
+  await tid(page, "dest-more-event-site").click(); await tid(page, "menu-remove").click();
+  check(await tid(page, "confirm-yes").count() === 1 && (await state(page)).streamOut.destinations.length === 2 && (await tid(page, "confirm-title").textContent()).includes("Event site") && (await tid(page, "confirm-title").textContent()).includes("stream key is deleted"), "removing a destination asks first and says its key goes too", "removed at once");
+  await tid(page, "confirm-yes").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
   // the top button is Go live / End stream for all
-  check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go live"), "the top bar offers Go live", "top");
+  check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go Live"), "the bar under the picture offers Go Live", "top");
   await page.context().close();
 }
 
@@ -2234,14 +2487,16 @@ if (want("stream-selection")) {
   }
   const ids = await page.locator("[data-dest]").evaluateAll((n) => n.map((e) => e.dataset.dest));
   check((await tid(page, "selection-note").count()) === 0, "with everything chosen there is no note", "note");
-  await page.evaluate((id) => window.studioTest.engine.press("stream_select", { ids: [id] }), ids[1]);
+  await tid(page, `dest-include-${ids[0]}`).uncheck();
+  await page.waitForFunction((id) => window.studioTest.engine.state().streamOut.destinations.find((d) => d.id === id).selected === false, ids[0]);
+  check(JSON.stringify(await page.evaluate(() => window.studioTest.engine.pressed.at(-1))) === JSON.stringify(["stream_select", { ids: [ids[1]] }]), "the Include in Go Live switch sends the places still included", JSON.stringify(await page.evaluate(() => window.studioTest.engine.pressed.at(-1))));
   await advance(page, 600);
   await tid(page, "selection-note").waitFor();
-  check((await tid(page, `dest-unchosen-${ids[0]}`).count()) === 1, "the destination left out says so", "unchosen");
-  await tid(page, "go-live").click();
-  await page.waitForTimeout(300);
-  check((await tid(page, `dest-state-${ids[0]}`).textContent()).includes("Off"), "Go Live leaves out what is not chosen", "state");
-  await tid(page, "go-live").click();
+  check(!(await tid(page, `dest-include-${ids[0]}`).isChecked()) && await tid(page, `dest-include-${ids[1]}`).isChecked(), "the destination left out shows its switch off", "switch");
+  await tid(page, "golive-bar").click();
+  await page.waitForFunction((id) => window.studioTest.engine.state().streamOut.destinations.find((d) => d.id === id).state !== "idle", ids[1], { timeout: 5000 }).catch(() => {});
+  check((await tid(page, `dest-state-${ids[0]}`).textContent()).includes("Ready") && (await state(page)).streamOut.destinations.find((d) => d.id === ids[0]).state === "idle", "Go Live leaves out what is not included", "state");
+  await tid(page, "golive-bar").click();
   await tid(page, "select-all").click();
   await page.waitForTimeout(300);
   check((await tid(page, "selection-note").count()) === 0, "Use all of them clears the choice", "note");
@@ -2266,7 +2521,7 @@ if (want("stream-key-storage")) {
 if (want("stream-no-ndi-platform")) {
   const page = await open("&stream=1&bug=1&noNdiPlatform");
   await tab(page, "Record & stream");
-  check(await page.locator("[data-ndi-on]").count() === 0 && !/\bNDI\b/.test(await page.locator('[data-testid="stream-card"]').textContent()), "where NDI cannot exist the Destinations card has no NDI at all", "NDI shown");
+  check(await page.locator("[data-ndi-on]").count() === 0 && !/\bNDI\b/.test(await page.locator('[data-testid="stream-card"]').textContent()) && !/\bNDI\b/.test(await page.locator('[data-testid="backup-card"]').textContent()), "where NDI cannot exist the Outputs panel has no NDI at all", "NDI shown");
   await page.context().close();
 }
 
@@ -2287,6 +2542,46 @@ if (want("stream-no-ndi-platform")) {
     text.split("\n").forEach((l, i) => { const m = l.match(banned); if (m && !/^\s*(const banned|const ids|\/\/ identifiers)/.test(l)) bad.push(`${f.split("/").pop()}:${i + 1} ${m[0]}`); });
   }
   check(bad.length === 0, "no religious or venue-specific words in the page, its sample data or its tests", bad.slice(0, 8).join("; "));
+}
+
+// ---- one design language (design/STUDIO-POLISH.md): one loud button per surface, the same words everywhere
+if (want("design-language")) {
+  const page = await open("&designer=1&stream=1&bug=1&inputs=1&follow=1");
+  check(await page.locator("#mainsrc, #outmode, #studio-main-source").count() === 0, "the top bar has no Main source or output-mode dropdown", "an unclear dropdown is back");
+  const heads = (await page.locator("#stage .mon-head > span:first-child").allTextContents()).map((t) => t.trim());
+  const withs = (await page.locator('[data-testid="take-with"] [role="radio"]').allTextContents()).map((t) => t.trim());
+  check(heads.join() === "On air,Next", "with Preview first on, the two pictures read On air and Next", heads.join());
+  check((await tid(page, "take-with").textContent()).includes("Take with") && withs.length > 0 && !withs.includes("Cut") && await tid(page, "cut").count() === 1, "the transition choice is labelled Take with and has no Cut in it: Cut is its own button", withs.join());
+  check(await page.locator("#stage .btn.primary").count() === 1 && await page.locator("#recctl .btn.primary").count() === 0 && await page.locator("#recctl .btn.golive").count() === 1, "on the picture only Take is loud, and under it only Go Live", `stage ${await page.locator("#stage .btn.primary").count()}, bar ${await page.locator("#recctl .btn.primary").count()}`);
+  const gone = ["Main source", "Preview Mode", "Stream + Record", "Go: next cue", "Show on air", "Take off air", "Autopilot"];
+  const loud = [], old = [];
+  for (const name of ["Scenes", "Layouts", "Auto-director", "Titles", "Brand mark", "Mixer", "Cameras", "Captions", "Picture", "Rundown", "Autopilot", "Saved", "Record & stream", "Projects", "Plan"]) {
+    await tab(page, name);
+    const n = await page.locator("#main .btn.primary").count();
+    if (n > 1) loud.push(`${name}: ${n}`);
+    const text = await page.evaluate(() => document.body.innerText);
+    for (const w of gone) if (text.includes(w)) old.push(`${name}: ${w}`);
+  }
+  check(loud.length === 0, "no panel has more than one loud button", loud.join("; "));
+  check(old.length === 0, "none of the replaced wording is still shown", old.join("; "));
+  // C41: the camera's colour chip never turns yellow, gold or amber
+  const hues = await page.evaluate(async () => { const { chipLook } = await import("./views.js"); return [0, 0.5, 1].map((warm) => [...chipLook({ warm, sat: 1, luma: 0.5 }).matchAll(/hsl\((\d+)/g)].map((m) => +m[1])); });
+  check(hues.every((h) => h.length === 2 && h.every((x) => x < 30 || x > 70)), "the camera colour chip stays out of the yellow band at every warmth", JSON.stringify(hues));
+  await page.context().close();
+}
+// the stylesheet's own rules, read as text
+{
+  const css = await readFile(join(root, "studio", "studio.css"), "utf8");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+  const primary = rules.filter(([sel]) => /\.btn\.primary(?![\w-])/.test(sel));
+  check(primary.length > 0 && primary.every(([, body]) => !/gradient|box-shadow/.test(body)), "the loud button is a flat fill: no gradient and no glow", primary.map(([sel]) => sel).join("; "));
+  check(!css.includes("translateY(-1px)"), "nothing lifts on hover", "a hover lift is back");
+  check(!css.includes("prefers-color-scheme"), "Studio has one dark look, whatever the system's appearance", "a second colour scheme is back");
+  check(!/#4f46e5|#8b93ff|#6b4fd6|79,\s*70,\s*229/i.test(css), "the old indigo is gone from Studio", "an old colour is back");
+  const radii = [...css.matchAll(/border-radius:\s*([^;}]+)/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter((v) => !/^var\(--r-/.test(v) && !["50%", "999px", "0", "inherit"].includes(v));
+  check(radii.length === 0, "every corner radius is one of the tokens", `literal radii: ${[...new Set(radii)].join(" ")}`);
+  const white = rules.filter(([, body]) => /background(-color)?:\s*var\(--accent\)/.test(body) && /(?<![-\w])color:\s*#fff/.test(body)).map(([sel]) => sel);
+  check(white.length === 0, "no white label sits on the accent fill", white.join("; "));
 }
 
 // ---- dark mode and reduced motion
@@ -2327,7 +2622,7 @@ if (want("paid-studio")) {
   await tid(page, "paywall-close").click();
   // the other live outputs carry the lock and the same paywall
   await tab(page, "Record & stream");
-  check(await page.locator('#panel [data-lock="live"]').count() >= 2 && await page.locator('#panel [data-lock="recording"]').count() === 1, "the stream, NDI and Record controls show the lock", `live ${await page.locator('#panel [data-lock="live"]').count()}, recording ${await page.locator('#panel [data-lock="recording"]').count()}`);
+  check(await page.locator('#panel [data-lock="live"]').count() >= 2 && await page.locator('#panel [data-lock="recording"]').count() === 0 && await page.locator('#recctl [data-lock="recording"]').count() === 1 && await page.locator('#recctl [data-lock="live"]').count() === 1, "NDI and the virtual outputs show the lock in the panel; Record and Go Live carry theirs under the picture, once", `live ${await page.locator('#panel [data-lock="live"]').count()}, recording ${await page.locator('#panel [data-lock="recording"]').count()}`);
   await page.locator("[data-ndi-on]").click(); await tid(page, "paywall").waitFor({ state: "visible" });
   check(await tid(page, "paywall").isVisible() && !(await S(page)).streamOut.ndi.on, "NDI is refused with the paywall and stays off", JSON.stringify((await S(page)).streamOut.ndi));
   await tid(page, "paywall-close").click();

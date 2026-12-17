@@ -95,3 +95,295 @@ public struct SESecondaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
+
+// MARK: - Studio design language (design/STUDIO-POLISH.md, section 1)
+
+/// The one set of colours, radii, spacing, type and sizes every Studio surface uses. Studio is always dark, so these are plain
+/// values, not light and dark pairs. `SE` stays for the screens outside Studio.
+public enum StudioTheme {
+    /// The colours as `0xRRGGBB`, by role: the table in the spec, and what the tests compare.
+    public static let palette: [String: UInt32] = [
+        "bg": 0x0e1018, "surface": 0x161925, "surface2": 0x1f2332, "line": 0x2a2f42, "text": 0xeceef7, "muted": 0x9aa0b8,
+        "accent": 0x2dd4bf, "accent2": 0x5eead4, "onAccent": 0x04201d, "live": 0xd6303a, "liveText": 0xff5a64,
+        "ok": 0x3ccf98, "info": 0x6db6ff, "picture": 0x05060a,
+    ]
+    static func color(_ role: String) -> Color {
+        let v = palette[role] ?? 0
+        return Color(.sRGB, red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255, opacity: 1)
+    }
+
+    /// The window behind the picture.
+    public static let bg = color("bg")
+    /// Cards and panels.
+    public static let surface = color("surface")
+    /// Inputs, secondary buttons, nested groups.
+    public static let surface2 = color("surface2")
+    public static let line = color("line")
+    public static let text = color("text")
+    /// Helper text.
+    public static let muted = color("muted")
+    public static let accent = color("accent")
+    /// The light end of Go Live.
+    public static let accent2 = color("accent2")
+    /// A label on the accent.
+    public static let onAccent = color("onAccent")
+    public static let accentSoftOpacity = 0.16
+    /// The selected tint: the accent at 16% over the surface.
+    public static let accentSoft = color("accent").opacity(accentSoftOpacity)
+    /// The live and recording fill (white label).
+    public static let live = color("live")
+    /// Live text, dot and outline on dark.
+    public static let liveText = color("liveText")
+    public static let liveSoftOpacity = 0.14
+    public static let liveSoft = color("liveText").opacity(liveSoftOpacity)
+    /// OK, and the next scene.
+    public static let ok = color("ok")
+    public static let info = color("info")
+    /// Behind a picture that has not arrived or does not fill its frame.
+    public static let picture = color("picture")
+    /// The 1 px edge of glass.
+    public static let glassLine = Color.white.opacity(0.08)
+    public static let shadow = Color.black.opacity(0.35)
+    /// A dim layer behind a dialog drawn inside the window.
+    public static let scrim = Color.black.opacity(0.55)
+
+    /// Thumbnails and swatches; inputs, tiles, rail buttons and nested groups; cards and banners; panels, floating bars and dialogs.
+    public static let rXs: CGFloat = 6, rSm: CGFloat = 10, rMd: CGFloat = 14, rLg: CGFloat = 20
+    /// 4 / 8 / 12 / 16 / 24.
+    public static let s0: CGFloat = 4, s1: CGFloat = 8, s15: CGFloat = 12, s2: CGFloat = 16, s3: CGFloat = 24
+
+    #if os(iOS)
+    public static let touch = true
+    #else
+    public static let touch = false
+    #endif
+    /// A button in a panel: 32 high, 44 where the pointer is a finger.
+    public static let buttonHeight: CGFloat = touch ? 44 : 32
+    /// Record, Cut and Take on the bottom glass.
+    public static let barButtonHeight: CGFloat = 40
+    public static let goLiveHeight: CGFloat = 48, goLiveMinWidth: CGFloat = 176
+    public static let inputHeight: CGFloat = 36, panelHeaderHeight: CGFloat = 48
+    public static let railButton = CGSize(width: 56, height: 52), railIcon: CGFloat = 18
+    public static let iconButton: CGFloat = touch ? 44 : 32
+    public static let disabledOpacity = 0.45
+
+    public static let panelTitle = Font.system(size: 17, weight: .semibold)
+    public static let cardTitle = Font.system(size: 15, weight: .semibold)
+    public static let body = Font.system(size: 15)
+    public static let bodyStrong = Font.system(size: 15, weight: .semibold)
+    /// Helper text: one size.
+    public static let helper = Font.system(size: 13)
+    public static let helperStrong = Font.system(size: 13, weight: .semibold)
+    public static let button = Font.system(size: 14, weight: .semibold)
+    public static let goLive = Font.system(size: 17, weight: .bold)
+    public static let pill = Font.system(size: 12, weight: .semibold)
+    /// The small print on a tile or a rail button.
+    public static let tiny = Font.system(size: 11)
+}
+
+/// The button tiers of Studio (design/STUDIO-POLISH.md 1.2). Secondary is the default for every action; a surface has at most one
+/// primary; quiet is for Back, Cancel, Done and links; destructive is quiet with the live colour and always asks first.
+public struct StudioButtonStyle: ButtonStyle {
+    public enum Kind: Sendable { case primary, secondary, quiet, destructive }
+    var kind: Kind
+    var selected: Bool
+    var onAir: Bool
+    /// The live fill: only the confirmation's own button, Stop recording and End stream.
+    var filled: Bool
+    var height: CGFloat
+    /// Full width (a row, or the one action of a phone sheet); otherwise the button hugs its label.
+    var wide: Bool
+
+    public init(_ kind: Kind = .secondary, selected: Bool = false, onAir: Bool = false, filled: Bool = false, height: CGFloat = StudioTheme.buttonHeight, wide: Bool = false) {
+        self.kind = kind; self.selected = selected; self.onAir = onAir; self.filled = filled; self.height = height; self.wide = wide
+    }
+
+    public func makeBody(configuration: Configuration) -> some View { Drawn(style: self, configuration: configuration) }
+
+    /// What a tier and its state are drawn with: label, fill and edge.
+    static func look(_ kind: Kind, selected: Bool, onAir: Bool, filled: Bool) -> (label: Color, fill: Color, edge: Color) {
+        if onAir { return (StudioTheme.liveText, StudioTheme.liveSoft, StudioTheme.liveText) }
+        if selected { return (StudioTheme.accent, StudioTheme.accentSoft, StudioTheme.accent) }
+        switch kind {
+        case .primary: return (StudioTheme.onAccent, StudioTheme.accent, .clear)
+        case .secondary: return (StudioTheme.text, StudioTheme.surface2, StudioTheme.line)
+        case .quiet: return (StudioTheme.text, .clear, .clear)
+        case .destructive: return filled ? (.white, StudioTheme.live, .clear) : (StudioTheme.liveText, .clear, .clear)
+        }
+    }
+
+    private struct Drawn: View {
+        let style: StudioButtonStyle
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            let look = StudioButtonStyle.look(style.kind, selected: style.selected, onAir: style.onAir, filled: style.filled)
+            let quiet = look.fill == .clear
+            configuration.label
+                .font(StudioTheme.button).foregroundStyle(look.label).lineLimit(1)
+                .padding(.horizontal, quiet ? StudioTheme.s1 : StudioTheme.s2)
+                .frame(maxWidth: style.wide ? .infinity : nil, minHeight: style.height)
+                .background(configuration.isPressed && quiet ? StudioTheme.surface2 : look.fill, in: Capsule())
+                .overlay(Capsule().strokeBorder(look.edge, lineWidth: 1))
+                .contentShape(Capsule())
+                .opacity(enabled ? (configuration.isPressed && !quiet ? 0.8 : 1) : StudioTheme.disabledOpacity)
+        }
+    }
+}
+
+/// An icon-only action: 32 x 32 (44 for a finger), no fill and no edge until it is selected.
+public struct StudioIconButtonStyle: ButtonStyle {
+    var destructive: Bool
+    var selected: Bool
+    public init(destructive: Bool = false, selected: Bool = false) { self.destructive = destructive; self.selected = selected }
+    public func makeBody(configuration: Configuration) -> some View { Drawn(style: self, configuration: configuration) }
+
+    private struct Drawn: View {
+        let style: StudioIconButtonStyle
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous)
+            configuration.label
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(style.selected ? StudioTheme.accent : style.destructive ? StudioTheme.liveText : StudioTheme.muted)
+                .frame(width: StudioTheme.iconButton, height: StudioTheme.iconButton)
+                .background(style.selected ? StudioTheme.accentSoft : configuration.isPressed ? StudioTheme.surface2 : .clear, in: shape)
+                .overlay(shape.strokeBorder(style.selected ? StudioTheme.accent : .clear, lineWidth: 1))
+                .contentShape(shape)
+                .opacity(enabled ? 1 : StudioTheme.disabledOpacity)
+        }
+    }
+}
+
+/// Go Live: the one loud button in the app. Teal at rest; solid live red with a white label and no glow while live.
+public struct StudioGoLiveButtonStyle: ButtonStyle {
+    var live: Bool
+    public init(live: Bool) { self.live = live }
+    public func makeBody(configuration: Configuration) -> some View { Drawn(live: live, configuration: configuration) }
+
+    private struct Drawn: View {
+        let live: Bool
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            configuration.label
+                .font(StudioTheme.goLive).foregroundStyle(live ? Color.white : StudioTheme.onAccent).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, StudioTheme.s3)
+                .frame(minWidth: StudioTheme.goLiveMinWidth, minHeight: StudioTheme.goLiveHeight)
+                .background(live ? AnyShapeStyle(StudioTheme.live) : AnyShapeStyle(LinearGradient(colors: [StudioTheme.accent2, StudioTheme.accent], startPoint: .top, endPoint: .bottom)), in: Capsule())
+                .contentShape(Capsule())
+                .shadow(color: live ? .clear : StudioTheme.accent.opacity(0.35), radius: 12, y: 8)
+                .opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : StudioTheme.disabledOpacity)
+        }
+    }
+}
+
+public extension View {
+    /// The one glass recipe: the top bar, the rail, the strip, the bottom controls and the chips on the picture.
+    func studioGlass(radius: CGFloat = StudioTheme.rLg) -> some View {
+        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(StudioTheme.glassLine, lineWidth: 1))
+    }
+    /// Glass in the shape of a pill, for a chip or a single control on the picture.
+    func studioGlassCapsule() -> some View {
+        background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().strokeBorder(StudioTheme.glassLine, lineWidth: 1))
+    }
+    /// A card's title: 15 semibold, sentence case, text colour.
+    func studioCardTitle() -> some View { font(StudioTheme.cardTitle).foregroundStyle(StudioTheme.text) }
+    /// Helper text: 13, muted, one size everywhere.
+    func studioHelper() -> some View { font(StudioTheme.helper).foregroundStyle(StudioTheme.muted) }
+    /// A text input: 36 high on the nested-group surface.
+    func studioField() -> some View {
+        textFieldStyle(.plain).font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+            .padding(.horizontal, StudioTheme.s15).frame(minHeight: StudioTheme.inputHeight)
+            .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.line, lineWidth: 1))
+    }
+    /// A nested group inside a card.
+    func studioGroup() -> some View {
+        padding(StudioTheme.s15).frame(maxWidth: .infinity, alignment: .leading)
+            .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
+    }
+    /// Studio is always dark, whatever the system setting. Used once at the shell's root; a sheet is a root of its own and
+    /// takes it through `studioSheet()`.
+    func studioDark() -> some View { environment(\.colorScheme, .dark).tint(StudioTheme.accent) }
+    /// The root of a Studio sheet or popover: dark, on the panel surface.
+    func studioSheet() -> some View {
+        studioDark().preferredColorScheme(.dark).foregroundStyle(StudioTheme.text)
+            .background(StudioTheme.bg.ignoresSafeArea()).presentationBackground(StudioTheme.bg)
+    }
+}
+
+/// A grouped card in a Studio panel, with an optional title and an optional control at the right of the title.
+public struct StudioCard<Content: View>: View {
+    let title: String?
+    let trailing: AnyView?
+    let content: Content
+    public init(_ title: String? = nil, @ViewBuilder _ content: () -> Content) { self.title = title; trailing = nil; self.content = content() }
+    public init<T: View>(_ title: String?, trailing: T, @ViewBuilder _ content: () -> Content) { self.title = title; self.trailing = AnyView(trailing); self.content = content() }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: StudioTheme.s15) {
+            if title != nil || trailing != nil {
+                HStack(spacing: StudioTheme.s1) {
+                    if let title { Text(title).studioCardTitle() }
+                    Spacer(minLength: 0)
+                    if let trailing { trailing }
+                }
+            }
+            content
+        }
+        .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+        .padding(StudioTheme.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(StudioTheme.surface, in: RoundedRectangle(cornerRadius: StudioTheme.rMd, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: StudioTheme.rMd, style: .continuous).strokeBorder(StudioTheme.line, lineWidth: 1))
+    }
+}
+
+/// A state, not a button: a dot and plain sentence-case text with no edge and no fill. Only an active live or recording state
+/// keeps the live capsule.
+public struct StudioStatePill: View {
+    var text: String
+    var live: Bool
+    var tone: Color
+    public init(_ text: String, live: Bool = false, tone: Color = StudioTheme.muted) { self.text = text; self.live = live; self.tone = tone }
+    public var body: some View {
+        HStack(spacing: StudioTheme.s0 + 2) {
+            Circle().fill(live ? StudioTheme.liveText : tone).frame(width: 6, height: 6)
+            Text(text).font(StudioTheme.pill).foregroundStyle(live ? StudioTheme.liveText : StudioTheme.muted).lineLimit(1)
+        }
+        .padding(.horizontal, live ? StudioTheme.s1 : 0).padding(.vertical, live ? StudioTheme.s0 : 0)
+        .background(live ? StudioTheme.liveSoft : .clear, in: Capsule())
+    }
+}
+
+/// One on/off setting: a fixed noun on the left and the switch on the right. The label never changes with the state.
+public struct StudioSwitch: View {
+    var title: String
+    @Binding var isOn: Bool
+    public init(_ title: String, isOn: Binding<Bool>) { self.title = title; _isOn = isOn }
+    public var body: some View {
+        Toggle(isOn: $isOn) { Text(title).font(StudioTheme.body).foregroundStyle(StudioTheme.text).fixedSize(horizontal: false, vertical: true) }
+            .toggleStyle(.switch).tint(StudioTheme.accent)
+    }
+}
+
+/// The quiet "…" beside a row: what else can be done with it (Duplicate, Delete…, Remove…).
+public struct StudioMoreMenu<Items: View>: View {
+    var label: String
+    var id: String
+    var items: Items
+    public init(label: String, id: String, @ViewBuilder items: () -> Items) { self.label = label; self.id = id; self.items = items() }
+    public var body: some View {
+        Menu { items } label: {
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(StudioTheme.muted)
+                .frame(width: StudioTheme.iconButton, height: StudioTheme.iconButton).contentShape(Rectangle())
+        }
+        #if os(macOS)
+        .menuStyle(.borderlessButton)
+        #endif
+        .menuIndicator(.hidden).fixedSize()
+        .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
+    }
+}

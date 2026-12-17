@@ -49,26 +49,6 @@
   "pt-BR": "Corte",
   "zh-Hans": "切换"
  },
- "Take (preview to program)": {
-  "de": "Übernehmen (Vorschau auf Programm)",
-  "es": "Emitir (de previsualización a programa)",
-  "fr": "Prendre (de la prévisualisation au programme)",
-  "it": "In onda (dall'anteprima al programma)",
-  "ja": "テイク(プレビューをプログラムへ)",
-  "ko": "테이크(프리뷰를 프로그램으로)",
-  "pt-BR": "Ao ar (da prévia para o programa)",
-  "zh-Hans": "切到节目(预览送入节目输出)"
- },
- "Go to the next cue (Space)": {
-  "de": "Zum nächsten Cue (Leertaste)",
-  "es": "Ir al siguiente cue (Espacio)",
-  "fr": "Passer au cue suivant (Espace)",
-  "it": "Vai al cue successivo (Spazio)",
-  "ja": "次のキューへ(スペース)",
-  "ko": "다음 큐로 이동(스페이스)",
-  "pt-BR": "Ir para o próximo cue (Espaço)",
-  "zh-Hans": "转到下一个提示点(空格)"
- },
  "Cue {1} of {2}": {
   "de": "Cue {1} von {2}",
   "es": "Cue {1} de {2}",
@@ -78,16 +58,6 @@
   "ko": "큐 {1} / {2}",
   "pt-BR": "Cue {1} de {2}",
   "zh-Hans": "提示点 {1} / {2}"
- },
- "Next: {1}": {
-  "de": "Weiter: {1}",
-  "es": "Siguiente: {1}",
-  "fr": "Suivant : {1}",
-  "it": "Prossimo: {1}",
-  "ja": "次: {1}",
-  "ko": "다음: {1}",
-  "pt-BR": "Próximo: {1}",
-  "zh-Hans": "下一个:{1}"
  },
  "Now: {1}": {
   "de": "Jetzt: {1}",
@@ -208,16 +178,6 @@
   "ko": "길이",
   "pt-BR": "Duração",
   "zh-Hans": "时长"
- },
- "Transition length in milliseconds": {
-  "de": "Übergangsdauer in Millisekunden",
-  "es": "Duración de la transición en milisegundos",
-  "fr": "Durée de la transition en millisecondes",
-  "it": "Durata della transizione in millisecondi",
-  "ja": "トランジションの長さ(ミリ秒)",
-  "ko": "트랜지션 길이(밀리초)",
-  "pt-BR": "Duração da transição em milissegundos",
-  "zh-Hans": "转场时长(毫秒)"
  },
  "Sources": {
   "de": "Quellen",
@@ -449,16 +409,6 @@
   "pt-BR": "Uma câmera",
   "zh-Hans": "单摄像头"
  },
- "A single full-screen shot per scene": {
-  "de": "Ein Vollbild-Shot pro Szene",
-  "es": "Un solo plano a pantalla completa por escena",
-  "fr": "Un seul plan plein écran par scène",
-  "it": "Un'unica inquadratura a schermo intero per scena",
-  "ja": "シーンごとに全画面ショットを1つ",
-  "ko": "장면마다 전체 화면 샷 하나",
-  "pt-BR": "Um único enquadramento em tela cheia por cena",
-  "zh-Hans": "每个场景一个全屏画面"
- },
  "Camera plus slides": {
   "de": "Kamera plus Folien",
   "es": "Cámara y diapositivas",
@@ -489,16 +439,6 @@
   "pt-BR": "Todas as câmeras + espera",
   "zh-Hans": "全部摄像头 + 待机"
  },
- "One scene per camera, a wide shot and a standby card": {
-  "de": "Eine Szene pro Kamera, eine Totale und eine Standby-Karte",
-  "es": "Una escena por cámara, un plano general y una tarjeta de espera",
-  "fr": "Une scène par caméra, un plan large et une carte d'attente",
-  "it": "Una scena per videocamera, una inquadratura larga e una scheda di attesa",
-  "ja": "カメラごとに1シーン、ワイドショット、スタンバイカード",
-  "ko": "카메라마다 장면 하나, 와이드 샷, 대기 카드",
-  "pt-BR": "Uma cena por câmera, um plano aberto e um cartão de espera",
-  "zh-Hans": "每个摄像头一个场景,另加全景画面和待机卡"
- },
  "Finish setup": {
   "de": "Einrichtung abschließen",
   "es": "Terminar la configuración",
@@ -508,16 +448,6 @@
   "ko": "설정 완료",
   "pt-BR": "Concluir a configuração",
   "zh-Hans": "完成设置"
- },
- "Open the switcher": {
-  "de": "Umschalter öffnen",
-  "es": "Abrir el mezclador de vídeo",
-  "fr": "Ouvrir le pupitre",
-  "it": "Apri il mixer video",
-  "ja": "スイッチャーを開く",
-  "ko": "스위처 열기",
-  "pt-BR": "Abrir o switcher",
-  "zh-Hans": "打开切换台"
  },
  "Also run slides, songs and screens": {
   "de": "Auch Folien, Lieder und Bildschirme steuern",
@@ -659,26 +589,6 @@
   "pt-BR": "para passos maiores.",
   "zh-Hans": "可加大步幅。"
  },
- "Move layer down in the stack": {
-  "de": "Ebene im Stapel nach unten",
-  "es": "Bajar la capa en la pila",
-  "fr": "Descendre le calque dans la pile",
-  "it": "Sposta il livello in basso nella pila",
-  "ja": "レイヤーを下へ",
-  "ko": "레이어를 아래로",
-  "pt-BR": "Mover a camada para baixo",
-  "zh-Hans": "图层下移"
- },
- "Move layer up in the stack": {
-  "de": "Ebene im Stapel nach oben",
-  "es": "Subir la capa en la pila",
-  "fr": "Monter le calque dans la pile",
-  "it": "Sposta il livello in alto nella pila",
-  "ja": "レイヤーを上へ",
-  "ko": "레이어를 위로",
-  "pt-BR": "Mover a camada para cima",
-  "zh-Hans": "图层上移"
- },
  "No layers yet. Add a source below.": {
   "de": "Noch keine Ebenen. Füge unten eine Quelle hinzu.",
   "es": "Aún no hay capas. Añade una fuente abajo.",
@@ -688,16 +598,6 @@
   "ko": "아직 레이어가 없습니다. 아래에서 소스를 추가하세요.",
   "pt-BR": "Ainda não há camadas. Adicione uma fonte abaixo.",
   "zh-Hans": "还没有图层。请在下方添加信号源。"
- },
- "Source to add": {
-  "de": "Hinzuzufügende Quelle",
-  "es": "Fuente que añadir",
-  "fr": "Source à ajouter",
-  "it": "Sorgente da aggiungere",
-  "ja": "追加するソース",
-  "ko": "추가할 소스",
-  "pt-BR": "Fonte a adicionar",
-  "zh-Hans": "要添加的信号源"
  },
  "Add": {
   "de": "Hinzufügen",
@@ -1279,16 +1179,6 @@
   "pt-BR": "Salvar",
   "zh-Hans": "保存"
  },
- "Pause now": {
-  "de": "Jetzt pausieren",
-  "es": "Pausar ahora",
-  "fr": "Mettre en pause",
-  "it": "Metti in pausa ora",
-  "ja": "今すぐ一時停止",
-  "ko": "지금 일시정지",
-  "pt-BR": "Pausar agora",
-  "zh-Hans": "立即暂停"
- },
  "Resume": {
   "de": "Fortsetzen",
   "es": "Reanudar",
@@ -1408,16 +1298,6 @@
   "ko": "텍스트",
   "pt-BR": "Texto",
   "zh-Hans": "文字"
- },
- "Show on air": {
-  "de": "Auf Sendung zeigen",
-  "es": "Mostrar en el aire",
-  "fr": "Afficher à l'antenne",
-  "it": "Mostra in onda",
-  "ja": "オンエアで表示",
-  "ko": "온에어로 표시",
-  "pt-BR": "Mostrar no ar",
-  "zh-Hans": "播出显示"
  },
  "Hide": {
   "de": "Ausblenden",
@@ -1598,16 +1478,6 @@
   "ko": "{1}에 플러그인 추가",
   "pt-BR": "Adicionar plug-in a {1}",
   "zh-Hans": "为 {1} 添加插件"
- },
- "+ Add plugin": {
-  "de": "+ Plug-in hinzufügen",
-  "es": "+ Añadir plug-in",
-  "fr": "+ Ajouter un module",
-  "it": "+ Aggiungi plug-in",
-  "ja": "+ プラグインを追加",
-  "ko": "+ 플러그인 추가",
-  "pt-BR": "+ Adicionar plug-in",
-  "zh-Hans": "+ 添加插件"
  },
  "Limiter": {
   "de": "Limiter",
@@ -3149,16 +3019,6 @@
   "pt-BR": "Câmera ONVIF",
   "zh-Hans": "ONVIF 摄像头"
  },
- "Camera brand (Axis, Reolink, Dahua, Hikvision, PTZOptics)": {
-  "de": "Kameramarke (Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "es": "Marca de cámara (Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "fr": "Marque de caméra (Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "it": "Marca della videocamera (Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "ja": "カメラのメーカー(Axis、Reolink、Dahua、Hikvision、PTZOptics)",
-  "ko": "카메라 브랜드(Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "pt-BR": "Marca da câmera (Axis, Reolink, Dahua, Hikvision, PTZOptics)",
-  "zh-Hans": "摄像头品牌(Axis、Reolink、Dahua、Hikvision、PTZOptics)"
- },
  "USB camera": {
   "de": "USB-Kamera",
   "es": "Cámara USB",
@@ -4429,16 +4289,6 @@
   "pt-BR": "Plano",
   "zh-Hans": "镜头"
  },
- "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched shots were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": {
-  "de": "Ziehe einen Schnitt, um ihn zu verschieben, oder fokussiere ihn und nutze ← → (Umschalt für 1 s). Schraffierte Einstellungen wählte die Auto-Regie. Das Rendern nutzt denselben Compositor wie live und sieht daher identisch aus.",
-  "es": "Arrastra un corte para moverlo, o enfócalo y usa ← → (Mayús para 1 s). Los planos rayados los eligió el autodirector. El renderizado usa el mismo compositor que en directo, así que se ve idéntico.",
-  "fr": "Faites glisser une coupe pour la déplacer, ou donnez-lui le focus et utilisez ← → (Maj pour 1 s). Les plans hachurés ont été choisis par le réalisateur auto. Le rendu utilise le même compositeur qu'en direct ; il est donc identique.",
-  "it": "Trascina un taglio per spostarlo, oppure selezionalo e usa ← → (Maiusc per 1 s). Le inquadrature tratteggiate le ha scelte la regia automatica. Il rendering usa lo stesso compositore della diretta, quindi appare identico.",
-  "ja": "カットをドラッグして移動するか、フォーカスして ← → で動かします(Shift で1秒単位)。斜線のショットはオートディレクターが選んだものです。レンダリングはライブと同じコンポジターを使うため、見た目は同一です。",
-  "ko": "컷을 끌어서 옮기거나, 포커스한 뒤 ← →로 이동하세요(Shift는 1초 단위). 빗금 친 샷은 자동 디렉터가 고른 것입니다. 렌더링은 라이브와 같은 합성기를 쓰므로 결과가 동일하게 보입니다.",
-  "pt-BR": "Arraste um corte para movê-lo, ou foque nele e use ← → (Shift para 1 s). Os planos hachurados foram escolhidos pelo diretor automático. A renderização usa o mesmo compositor da transmissão ao vivo, então fica idêntica.",
-  "zh-Hans": "拖动切点即可移动,或聚焦后用 ← → 微调(按住 Shift 为 1 秒)。斜纹镜头由自动导播选择。渲染使用与直播相同的合成器,所以画面完全一致。"
- },
  "Program ends at (seconds)": {
   "de": "Programm endet bei (Sekunden)",
   "es": "El programa termina en (segundos)",
@@ -4458,16 +4308,6 @@
   "ko": "시작 지점(초)",
   "pt-BR": "Começa em (segundos)",
   "zh-Hans": "开始于(秒)"
- },
- "Camera or scene": {
-  "de": "Kamera oder Szene",
-  "es": "Cámara o escena",
-  "fr": "Caméra ou scène",
-  "it": "Videocamera o scena",
-  "ja": "カメラまたはシーン",
-  "ko": "카메라 또는 장면",
-  "pt-BR": "Câmera ou cena",
-  "zh-Hans": "摄像头或场景"
  },
  "Scene:": {
   "de": "Szene:",
@@ -4659,16 +4499,6 @@
   "pt-BR": "Exportar",
   "zh-Hans": "导出"
  },
- "Export the cuts to open the same edit in DaVinci Resolve, Premiere, or Final Cut. The camera files are referenced, not copied.": {
-  "de": "Exportiere die Schnitte, um denselben Schnitt in DaVinci Resolve, Premiere oder Final Cut zu öffnen. Die Kameradateien werden referenziert, nicht kopiert.",
-  "es": "Exporta los cortes para abrir la misma edición en DaVinci Resolve, Premiere o Final Cut. Los archivos de las cámaras se referencian, no se copian.",
-  "fr": "Exportez les coupes pour ouvrir le même montage dans DaVinci Resolve, Premiere ou Final Cut. Les fichiers des caméras sont référencés, pas copiés.",
-  "it": "Esporta i tagli per aprire lo stesso montaggio in DaVinci Resolve, Premiere o Final Cut. I file delle videocamere sono referenziati, non copiati.",
-  "ja": "カット情報を書き出すと、同じ編集を DaVinci Resolve、Premiere、Final Cut で開けます。カメラのファイルはコピーではなく参照されます。",
-  "ko": "컷을 내보내면 같은 편집을 DaVinci Resolve, Premiere, Final Cut에서 열 수 있습니다. 카메라 파일은 복사되지 않고 참조됩니다.",
-  "pt-BR": "Exporte os cortes para abrir a mesma edição no DaVinci Resolve, Premiere ou Final Cut. Os arquivos das câmeras são referenciados, não copiados.",
-  "zh-Hans": "导出切点后,可在 DaVinci Resolve、Premiere 或 Final Cut 中打开同一份剪辑。摄像头文件只做引用,不会被复制。"
- },
  "Nothing to edit yet.": {
   "de": "Noch nichts zu bearbeiten.",
   "es": "Aún no hay nada que editar.",
@@ -4678,16 +4508,6 @@
   "ko": "아직 편집할 내용이 없습니다.",
   "pt-BR": "Ainda não há nada para editar.",
   "zh-Hans": "暂时没有可编辑的内容。"
- },
- "Record a show and every camera is kept as its own file, with a log of each switch. Then you can move cuts and change shots here.": {
-  "de": "Nimm eine Show auf: Jede Kamera wird als eigene Datei gespeichert, dazu ein Protokoll jedes Umschaltens. Dann kannst du hier Schnitte verschieben und Einstellungen ändern.",
-  "es": "Graba un programa y cada cámara se guarda como archivo propio, con un registro de cada cambio. Después podrás mover cortes y cambiar planos aquí.",
-  "fr": "Enregistrez une émission : chaque caméra est conservée dans son propre fichier, avec un journal de chaque changement. Vous pourrez ensuite déplacer les coupes et changer les plans ici.",
-  "it": "Registra uno show e ogni videocamera viene salvata in un file a sé, con un registro di ogni cambio. Poi potrai spostare i tagli e cambiare le inquadrature qui.",
-  "ja": "番組を録画すると、各カメラが個別のファイルとして残り、切り替えの記録も保存されます。そのあと、ここでカットの移動やショットの変更ができます。",
-  "ko": "방송을 녹화하면 카메라마다 별도 파일로 보관되고 전환 기록도 남습니다. 그러면 여기서 컷을 옮기고 샷을 바꿀 수 있습니다.",
-  "pt-BR": "Grave um programa e cada câmera é guardada como arquivo próprio, com um registro de cada troca. Depois você pode mover cortes e trocar planos aqui.",
-  "zh-Hans": "录制节目后,每个摄像头都会保存为独立文件,并附带每次切换的记录。之后你就可以在这里移动切点、更换镜头。"
  },
  "Start recording": {
   "de": "Aufnahme starten",
@@ -4748,16 +4568,6 @@
   "ko": "SnapEye를 카메라로 제공",
   "pt-BR": "Oferecer o SnapEye como câmera",
   "zh-Hans": "将 SnapEye 作为摄像头提供"
- },
- "for Zoom, Teams, Meet, OBS and browsers": {
-  "de": "für Zoom, Teams, Meet, OBS und Browser",
-  "es": "para Zoom, Teams, Meet, OBS y navegadores",
-  "fr": "pour Zoom, Teams, Meet, OBS et les navigateurs",
-  "it": "per Zoom, Teams, Meet, OBS e browser",
-  "ja": "Zoom、Teams、Meet、OBS、ブラウザ向け",
-  "ko": "Zoom, Teams, Meet, OBS, 브라우저용",
-  "pt-BR": "para Zoom, Teams, Meet, OBS e navegadores",
-  "zh-Hans": "适用于 Zoom、Teams、Meet、OBS 和浏览器"
  },
  "Sends": {
   "de": "Sendet",
@@ -4989,16 +4799,6 @@
   "pt-BR": "Iniciando…",
   "zh-Hans": "正在启动…"
  },
- "Starting… (cancel)": {
-  "de": "Startet … (abbrechen)",
-  "es": "Iniciando… (cancelar)",
-  "fr": "Démarrage… (annuler)",
-  "it": "Avvio in corso… (annulla)",
-  "ja": "開始中…(キャンセル)",
-  "ko": "시작하는 중…(취소)",
-  "pt-BR": "Iniciando… (cancelar)",
-  "zh-Hans": "正在启动…(取消)"
- },
  "Not recording": {
   "de": "Keine Aufnahme",
   "es": "Sin grabar",
@@ -5079,16 +4879,6 @@
   "pt-BR": "Serviço de transmissão",
   "zh-Hans": "推流服务"
  },
- "Custom RTMP(S) server": {
-  "de": "Eigener RTMP(S)-Server",
-  "es": "Servidor RTMP(S) personalizado",
-  "fr": "Serveur RTMP(S) personnalisé",
-  "it": "Server RTMP(S) personalizzato",
-  "ja": "カスタムRTMP(S)サーバー",
-  "ko": "사용자 지정 RTMP(S) 서버",
-  "pt-BR": "Servidor RTMP(S) personalizado",
-  "zh-Hans": "自定义 RTMP(S) 服务器"
- },
  "Stream key": {
   "de": "Streamschlüssel",
   "es": "Clave de transmisión",
@@ -5098,16 +4888,6 @@
   "ko": "스트림 키",
   "pt-BR": "Chave de transmissão",
   "zh-Hans": "推流密钥"
- },
- "Paste the key from YouTube Studio": {
-  "de": "Füge den Schlüssel aus YouTube Studio ein",
-  "es": "Pega la clave de YouTube Studio",
-  "fr": "Collez la clé depuis YouTube Studio",
-  "it": "Incolla la chiave da YouTube Studio",
-  "ja": "YouTube Studio のキーを貼り付け",
-  "ko": "YouTube 스튜디오의 키를 붙여 넣으세요",
-  "pt-BR": "Cole a chave do YouTube Studio",
-  "zh-Hans": "粘贴来自 YouTube Studio 的密钥"
  },
  "End stream": {
   "de": "Stream beenden",
@@ -5649,16 +5429,6 @@
   "pt-BR": "Até o Studio transmitir sozinho, informe quando você estiver ao vivo:",
   "zh-Hans": "在 Studio 自行推流之前,请手动告知是否正在直播:"
  },
- "We are off air": {
-  "de": "Wir sind nicht auf Sendung",
-  "es": "No estamos en el aire",
-  "fr": "Nous ne sommes pas à l'antenne",
-  "it": "Non siamo in onda",
-  "ja": "オフエアです",
-  "ko": "방송 중이 아닙니다",
-  "pt-BR": "Não estamos no ar",
-  "zh-Hans": "当前未播出"
- },
  "We are live": {
   "de": "Wir sind live",
   "es": "Estamos en directo",
@@ -5718,16 +5488,6 @@
   "ko": "타이틀 세이프(5%)",
   "pt-BR": "Title safe (5%)",
   "zh-Hans": "字幕安全区(5%)"
- },
- "Show it now": {
-  "de": "Jetzt anzeigen",
-  "es": "Mostrarla ahora",
-  "fr": "L'afficher maintenant",
-  "it": "Mostralo ora",
-  "ja": "今すぐ表示",
-  "ko": "지금 표시",
-  "pt-BR": "Exibir agora",
-  "zh-Hans": "立即显示"
  },
  "Take it down": {
   "de": "Ausblenden",
@@ -6039,26 +5799,6 @@
   "pt-BR": "Ir para {1}",
   "zh-Hans": "转到 {1}"
  },
- "It is a scene in the switcher:": {
-  "de": "Es ist eine Szene im Umschalter:",
-  "es": "Es una escena en el mezclador de vídeo:",
-  "fr": "C'est une scène du pupitre :",
-  "it": "È una scena nel mixer video:",
-  "ja": "スイッチャーのシーンになっています:",
-  "ko": "스위처의 장면으로 등록되어 있습니다:",
-  "pt-BR": "É uma cena no switcher:",
-  "zh-Hans": "它已是切换台中的一个场景:"
- },
- "Put it on the switcher": {
-  "de": "Im Umschalter ablegen",
-  "es": "Ponerlo en el mezclador de vídeo",
-  "fr": "Le placer sur le pupitre",
-  "it": "Mettilo sul mixer video",
-  "ja": "スイッチャーに追加",
-  "ko": "스위처에 추가",
-  "pt-BR": "Colocar no switcher",
-  "zh-Hans": "加入切换台"
- },
  "A sound file has no picture, so it has no scene.": {
   "de": "Eine Audiodatei hat kein Bild und daher keine Szene.",
   "es": "Un archivo de sonido no tiene imagen, así que no tiene escena.",
@@ -6068,16 +5808,6 @@
   "ko": "소리 파일에는 화면이 없으므로 장면을 만들 수 없습니다.",
   "pt-BR": "Um arquivo de som não tem imagem, então não tem cena.",
   "zh-Hans": "音频文件没有画面,因此没有场景。"
- },
- "Remove from the pool": {
-  "de": "Aus dem Pool entfernen",
-  "es": "Quitar del conjunto",
-  "fr": "Retirer de la liste",
-  "it": "Rimuovi dall'elenco",
-  "ja": "プールから削除",
-  "ko": "풀에서 제거",
-  "pt-BR": "Remover do conjunto",
-  "zh-Hans": "从素材库移除"
  },
  "Layouts": {
   "de": "Layouts",
@@ -6309,16 +6039,6 @@
   "pt-BR": "Layout a atribuir",
   "zh-Hans": "要分配的布局"
  },
- "Feed for {1}": {
-  "de": "Zuspielung für {1}",
-  "es": "Entrada para {1}",
-  "fr": "Entrée pour {1}",
-  "it": "Ingresso per {1}",
-  "ja": "{1} の入力",
-  "ko": "{1}의 입력",
-  "pt-BR": "Entrada para {1}",
-  "zh-Hans": "{1} 的输入"
- },
  "— nothing —": {
   "de": "— nichts —",
   "es": "— nada —",
@@ -6358,16 +6078,6 @@
   "ko": "편집할 레이아웃",
   "pt-BR": "Layout a editar",
   "zh-Hans": "要编辑的布局"
- },
- "Tile {1}. Arrow keys move, Alt plus arrows resize": {
-  "de": "Kachel {1}. Pfeiltasten verschieben, Alt plus Pfeiltasten ändern die Größe",
-  "es": "Mosaico {1}. Las flechas lo mueven; Alt más flechas cambia el tamaño",
-  "fr": "Vignette {1}. Les flèches la déplacent, Alt plus flèches la redimensionnent",
-  "it": "Riquadro {1}. Le frecce lo spostano, Alt più frecce lo ridimensiona",
-  "ja": "タイル {1}。矢印キーで移動、Alt+矢印キーでサイズ変更",
-  "ko": "타일 {1}. 화살표 키로 이동, Alt+화살표 키로 크기 조절",
-  "pt-BR": "Bloco {1}. As setas movem; Alt mais setas redimensiona",
-  "zh-Hans": "画面块 {1}。方向键移动,Alt+方向键调整大小"
  },
  "Tile content. Arrow keys move, Alt plus arrows resize": {
   "de": "Kachelinhalt. Pfeiltasten verschieben, Alt plus Pfeiltasten ändern die Größe",
@@ -6779,16 +6489,6 @@
   "pt-BR": "Voltar",
   "zh-Hans": "返回"
  },
- "Go: next cue": {
-  "de": "Los: nächster Cue",
-  "es": "Ir: siguiente cue",
-  "fr": "Aller : cue suivant",
-  "it": "Vai: prossimo cue",
-  "ja": "実行:次のキュー",
-  "ko": "이동: 다음 큐",
-  "pt-BR": "Ir: próximo cue",
-  "zh-Hans": "执行:下一个提示点"
- },
  "Cue {1} name": {
   "de": "Name von Cue {1}",
   "es": "Nombre del cue {1}",
@@ -6849,16 +6549,6 @@
   "pt-BR": "Layout do cue {1}",
   "zh-Hans": "提示点 {1} 的布局"
  },
- "Go to cue {1}": {
-  "de": "Zu Cue {1} springen",
-  "es": "Ir al cue {1}",
-  "fr": "Aller au cue {1}",
-  "it": "Vai al cue {1}",
-  "ja": "キュー {1} へ移動",
-  "ko": "큐 {1}(으)로 이동",
-  "pt-BR": "Ir para o cue {1}",
-  "zh-Hans": "转到提示点 {1}"
- },
  "Remove cue {1}": {
   "de": "Cue {1} entfernen",
   "es": "Quitar el cue {1}",
@@ -6899,16 +6589,6 @@
   "pt-BR": "Adicionar um cue",
   "zh-Hans": "添加提示点"
  },
- "brand mark: no change": {
-  "de": "Senderlogo: keine Änderung",
-  "es": "marca de identidad: sin cambios",
-  "fr": "logo de marque : inchangé",
-  "it": "marchio: nessuna modifica",
-  "ja": "ブランドマーク:変更なし",
-  "ko": "브랜드 마크: 변경 없음",
-  "pt-BR": "marca de identidade: sem alteração",
-  "zh-Hans": "品牌标志:不变"
- },
  "mark up": {
   "de": "Logo einblenden",
   "es": "mostrar marca",
@@ -6918,26 +6598,6 @@
   "ko": "마크 올리기",
   "pt-BR": "subir marca",
   "zh-Hans": "显示标志"
- },
- "mark down": {
-  "de": "Logo ausblenden",
-  "es": "ocultar marca",
-  "fr": "retirer le logo",
-  "it": "nascondi marchio",
-  "ja": "マークを非表示",
-  "ko": "마크 내리기",
-  "pt-BR": "baixar marca",
-  "zh-Hans": "隐藏标志"
- },
- "media: no change": {
-  "de": "Medien: keine Änderung",
-  "es": "medios: sin cambios",
-  "fr": "médias : inchangés",
-  "it": "media: nessuna modifica",
-  "ja": "メディア:変更なし",
-  "ko": "미디어: 변경 없음",
-  "pt-BR": "mídia: sem alteração",
-  "zh-Hans": "媒体:不变"
  },
  "play": {
   "de": "abspielen",
@@ -6979,16 +6639,6 @@
   "pt-BR": "reiniciar",
   "zh-Hans": "重新开始"
  },
- "layout: no change": {
-  "de": "Layout: keine Änderung",
-  "es": "disposición: sin cambios",
-  "fr": "disposition : inchangée",
-  "it": "layout: nessuna modifica",
-  "ja": "レイアウト:変更なし",
-  "ko": "레이아웃: 변경 없음",
-  "pt-BR": "layout: sem alteração",
-  "zh-Hans": "布局:不变"
- },
  "Skip to the picture": {
   "de": "Zum Bild springen",
   "es": "Saltar a la imagen",
@@ -6999,26 +6649,6 @@
   "pt-BR": "Ir para a imagem",
   "zh-Hans": "跳到画面"
  },
- "What to do with the picture": {
-  "de": "Was mit dem Bild geschehen soll",
-  "es": "Qué hacer con la imagen",
-  "fr": "Que faire de l'image",
-  "it": "Cosa fare con l'immagine",
-  "ja": "映像の出力方法",
-  "ko": "화면 출력 방식",
-  "pt-BR": "O que fazer com a imagem",
-  "zh-Hans": "画面的输出方式"
- },
- "Main source": {
-  "de": "Hauptquelle",
-  "es": "Fuente principal",
-  "fr": "Source principale",
-  "it": "Sorgente principale",
-  "ja": "メインソース",
-  "ko": "메인 소스",
-  "pt-BR": "Fonte principal",
-  "zh-Hans": "主信号源"
- },
  "Keyboard shortcuts": {
   "de": "Tastenkürzel",
   "es": "Atajos de teclado",
@@ -7028,36 +6658,6 @@
   "ko": "키보드 단축키",
   "pt-BR": "Atalhos de teclado",
   "zh-Hans": "键盘快捷键"
- },
- "Keyboard shortcuts (?)": {
-  "de": "Tastenkürzel (?)",
-  "es": "Atajos de teclado (?)",
-  "fr": "Raccourcis clavier (?)",
-  "it": "Scorciatoie da tastiera (?)",
-  "ja": "キーボードショートカット(?)",
-  "ko": "키보드 단축키(?)",
-  "pt-BR": "Atalhos de teclado (?)",
-  "zh-Hans": "键盘快捷键(?)"
- },
- "Preview Mode": {
-  "de": "Vorschaumodus",
-  "es": "Modo de previsualización",
-  "fr": "Mode prévisualisation",
-  "it": "Modalità anteprima",
-  "ja": "プレビューモード",
-  "ko": "프리뷰 모드",
-  "pt-BR": "Modo de prévia",
-  "zh-Hans": "预览模式"
- },
- "Preview Mode: choose the next shot before it goes to air": {
-  "de": "Vorschaumodus: Die nächste Einstellung wählen, bevor sie auf Sendung geht",
-  "es": "Modo de previsualización: elige el siguiente plano antes de que salga al aire",
-  "fr": "Mode prévisualisation : choisissez le plan suivant avant son passage à l'antenne",
-  "it": "Modalità anteprima: scegli la prossima inquadratura prima che vada in onda",
-  "ja": "プレビューモード:オンエアする前に次のショットを選べます",
-  "ko": "프리뷰 모드: 방송에 나가기 전에 다음 샷을 고릅니다",
-  "pt-BR": "Modo de prévia: escolha o próximo plano antes de ir ao ar",
-  "zh-Hans": "预览模式:在镜头切到节目输出前先选好下一个镜头"
  },
  "The picture": {
   "de": "Das Bild",
@@ -7219,26 +6819,6 @@
   "pt-BR": "Destinos",
   "zh-Hans": "目的地"
  },
- "Record & stream": {
-  "de": "Aufnehmen und streamen",
-  "es": "Grabar y transmitir",
-  "fr": "Enregistrer et diffuser",
-  "it": "Registra e trasmetti",
-  "ja": "録画と配信",
-  "ko": "녹화 및 스트리밍",
-  "pt-BR": "Gravar e transmitir",
-  "zh-Hans": "录制与推流"
- },
- "Stream + Record": {
-  "de": "Stream + Aufnahme",
-  "es": "Transmisión + grabación",
-  "fr": "Diffusion + enregistrement",
-  "it": "Streaming + registrazione",
-  "ja": "配信+録画",
-  "ko": "스트림 + 녹화",
-  "pt-BR": "Transmissão + gravação",
-  "zh-Hans": "推流 + 录制"
- },
  "Edit": {
   "de": "Bearbeiten",
   "es": "Editar",
@@ -7298,16 +6878,6 @@
   "ko": "'설정'에서 바꿀 수 있습니다.",
   "pt-BR": "Altere-os em Configuração.",
   "zh-Hans": "可在“设置向导”中更改。"
- },
- "Choose the preview scene": {
-  "de": "Vorschau-Szene wählen",
-  "es": "Elegir la escena de previsualización",
-  "fr": "Choisir la scène de prévisualisation",
-  "it": "Scegli la scena in anteprima",
-  "ja": "プレビューするシーンを選ぶ",
-  "ko": "프리뷰 장면 선택",
-  "pt-BR": "Escolher a cena da prévia",
-  "zh-Hans": "选择预览场景"
  },
  "Go to the standby card (you can undo it)": {
   "de": "Zur Standby-Karte wechseln (rückgängig möglich)",

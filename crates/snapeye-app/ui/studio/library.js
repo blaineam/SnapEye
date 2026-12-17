@@ -14,8 +14,8 @@ export const libraryView = {
     return `<div class="grid">${SECTIONS.map((c) => `<div class="card" data-testid="lib-${c.key}"><h2>${c.title}</h2>
       ${L[c.key].length ? "" : `<p class="muted" data-testid="lib-${c.key}-none">${c.none}</p>`}
       <div class="stack">${L[c.key].map((x) => `<div class="row between" data-lib="${c.key}" data-key="${esc(x[c.use[2]])}"><span><b data-no-i18n>${esc(c.label(x))}</b> ${x.active || x.open ? `<span class="pill onair"><i></i><span>In use</span></span>` : ""} <span class="muted small" data-no-i18n>${esc(c.info(x))}</span></span>
-        <span class="row"><button class="btn small" data-libuse>${c.use[1]}</button><button class="btn quiet small danger" data-libdel>Delete</button></span></div>`).join("")}</div>
-      <div class="row" style="margin-top:10px"><input type="text" maxlength="60" placeholder="${c.saveLabel}" aria-label="${c.saveLabel}" data-libname="${c.key}" data-no-i18n-value><button class="btn small primary" data-libsave="${c.key}">Save</button></div></div>`).join("")}</div>`;
+        <span class="row"><button class="btn small" data-libuse>${c.use[1]}</button><button class="btn small destructive" data-libdel>Delete…</button></span></div>`).join("")}</div>
+      <div class="row" style="margin-top:10px"><input type="text" maxlength="60" placeholder="${c.saveLabel}" aria-label="${c.saveLabel}" data-libname="${c.key}" data-no-i18n-value><button class="btn small" data-libsave="${c.key}">Save</button></div></div>`).join("")}</div>`;
   },
   mount(main, s, ctx) {
     for (const c of SECTIONS) {
@@ -27,7 +27,7 @@ export const libraryView = {
     main.querySelectorAll("[data-lib]").forEach((row) => {
       const c = SECTIONS.find((x) => x.key === row.dataset.lib), k = row.dataset.key;
       row.querySelector("[data-libuse]").onclick = () => ctx.send(c.use[0], { [c.use[2]]: k });
-      row.querySelector("[data-libdel]").onclick = () => ctx.send(c.del[0], { [c.del[1]]: k });
+      row.querySelector("[data-libdel]").onclick = async () => { const x = s.library[c.key].find((y) => String(y[c.use[2]]) === k); if (await ctx.ask('Delete "{1}"?', x ? c.label(x) : k, "", "Delete")) ctx.send(c.del[0], { [c.del[1]]: k }); };
     });
   },
 };

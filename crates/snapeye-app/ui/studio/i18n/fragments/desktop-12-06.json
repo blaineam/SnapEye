@@ -19,16 +19,6 @@
   "pt-BR": "Nome do canal {1}",
   "zh-Hans": "声道名称 {1}"
  },
- "Choose a preset to make your first title.": {
-  "de": "Wähle eine Vorlage, um deinen ersten Titel zu erstellen.",
-  "es": "Elige un preajuste para crear tu primer título.",
-  "fr": "Choisissez un préréglage pour créer votre premier titre.",
-  "it": "Scegli un preset per creare il tuo primo titolo.",
-  "ja": "プリセットを選んで最初のタイトルを作成します。",
-  "ko": "프리셋을 골라 첫 제목을 만드세요.",
-  "pt-BR": "Escolha uma predefinição para criar seu primeiro título.",
-  "zh-Hans": "选择一个预设来制作第一个标题。"
- },
  "Clear samples": {
   "de": "Beispiele entfernen",
   "es": "Quitar ejemplos",
@@ -109,16 +99,6 @@
   "pt-BR": "Entrada de {1}",
   "zh-Hans": "{1} 的输入"
  },
- "Listen on the monitor output": {
-  "de": "Über den Abhörausgang hören",
-  "es": "Escuchar por la salida de monitor",
-  "fr": "Écouter sur la sortie d'écoute",
-  "it": "Ascolta sull'uscita monitor",
-  "ja": "モニター出力で聴く",
-  "ko": "모니터 출력으로 듣기",
-  "pt-BR": "Ouvir na saída de monitor",
-  "zh-Hans": "在监听输出上试听"
- },
  "No input": {
   "de": "Kein Eingang",
   "es": "Sin entrada",
@@ -149,16 +129,6 @@
   "pt-BR": "Pan de {1}",
   "zh-Hans": "{1} 的声像"
  },
- "Presets": {
-  "de": "Vorlagen",
-  "es": "Preajustes",
-  "fr": "Préréglages",
-  "it": "Preset",
-  "ja": "プリセット",
-  "ko": "프리셋",
-  "pt-BR": "Predefinições",
-  "zh-Hans": "预设"
- },
  "Sample": {
   "de": "Beispiel",
   "es": "Ejemplo",
@@ -168,15 +138,5 @@
   "ko": "샘플",
   "pt-BR": "Exemplo",
   "zh-Hans": "示例"
- },
- "Words {1}": {
-  "de": "Wörter {1}",
-  "es": "Texto {1}",
-  "fr": "Texte {1}",
-  "it": "Testo {1}",
-  "ja": "文字 {1}",
-  "ko": "문구 {1}",
-  "pt-BR": "Texto {1}",
-  "zh-Hans": "文字 {1}"
  }
 }

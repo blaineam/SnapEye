@@ -29,16 +29,6 @@
   "pt-BR": "{1} · SnapEye Studio",
   "zh-Hans": "{1} · SnapEye Studio"
  },
- "What to do with the picture": {
-  "de": "Was mit dem Bild geschehen soll",
-  "es": "Qué hacer con la imagen",
-  "fr": "Que faire de l'image",
-  "it": "Cosa fare con l'immagine",
-  "ja": "映像の扱い",
-  "ko": "화면으로 할 일",
-  "pt-BR": "O que fazer com a imagem",
-  "zh-Hans": "如何处理画面"
- },
  "Stream": {
   "de": "Stream",
   "es": "Transmisión",
@@ -59,26 +49,6 @@
   "pt-BR": "Gravar",
   "zh-Hans": "录制"
  },
- "Stream + Record": {
-  "de": "Stream + Aufnahme",
-  "es": "Transmisión + grabación",
-  "fr": "Diffusion + enregistrement",
-  "it": "Streaming + registrazione",
-  "ja": "配信 + 録画",
-  "ko": "스트림 + 녹화",
-  "pt-BR": "Transmissão + gravação",
-  "zh-Hans": "推流 + 录制"
- },
- "Main source": {
-  "de": "Hauptquelle",
-  "es": "Fuente principal",
-  "fr": "Source principale",
-  "it": "Sorgente principale",
-  "ja": "メインソース",
-  "ko": "메인 소스",
-  "pt-BR": "Fonte principal",
-  "zh-Hans": "主信号源"
- },
  "Keyboard shortcuts": {
   "de": "Tastaturkürzel",
   "es": "Atajos de teclado",
@@ -88,36 +58,6 @@
   "ko": "키보드 단축키",
   "pt-BR": "Atalhos de teclado",
   "zh-Hans": "键盘快捷键"
- },
- "Keyboard shortcuts (?)": {
-  "de": "Tastaturkürzel (?)",
-  "es": "Atajos de teclado (?)",
-  "fr": "Raccourcis clavier (?)",
-  "it": "Scorciatoie da tastiera (?)",
-  "ja": "キーボードショートカット (?)",
-  "ko": "키보드 단축키 (?)",
-  "pt-BR": "Atalhos de teclado (?)",
-  "zh-Hans": "键盘快捷键 (?)"
- },
- "Preview Mode": {
-  "de": "Vorschaumodus",
-  "es": "Modo de previsualización",
-  "fr": "Mode prévisualisation",
-  "it": "Modalità anteprima",
-  "ja": "プレビューモード",
-  "ko": "프리뷰 모드",
-  "pt-BR": "Modo de prévia",
-  "zh-Hans": "预览模式"
- },
- "Preview Mode: choose the next shot before it goes to air": {
-  "de": "Vorschaumodus: nächste Einstellung wählen, bevor sie auf Sendung geht",
-  "es": "Modo de previsualización: elige el siguiente plano antes de que salga al aire",
-  "fr": "Mode prévisualisation : choisissez le plan suivant avant qu'il passe à l'antenne",
-  "it": "Modalità anteprima: scegli l'inquadratura successiva prima che vada in onda",
-  "ja": "プレビューモード: 次のショットをオンエア前に選びます",
-  "ko": "프리뷰 모드: 다음 샷을 온에어하기 전에 고릅니다",
-  "pt-BR": "Modo de prévia: escolha o próximo plano antes de ir ao ar",
-  "zh-Hans": "预览模式:先选好下一个镜头,再切到直播"
  },
  "The picture": {
   "de": "Das Bild",
@@ -379,16 +319,6 @@
   "pt-BR": "Saídas",
   "zh-Hans": "输出"
  },
- "Record & stream": {
-  "de": "Aufnehmen und streamen",
-  "es": "Grabar y transmitir",
-  "fr": "Enregistrer et diffuser",
-  "it": "Registra e trasmetti",
-  "ja": "録画と配信",
-  "ko": "녹화 및 스트리밍",
-  "pt-BR": "Gravar e transmitir",
-  "zh-Hans": "录制与推流"
- },
  "Edit": {
   "de": "Bearbeiten",
   "es": "Edición",
@@ -518,16 +448,6 @@
   "ko": "녹화 중지",
   "pt-BR": "Parar gravação",
   "zh-Hans": "停止录制"
- },
- "Starting… (cancel)": {
-  "de": "Startet … (abbrechen)",
-  "es": "Iniciando… (cancelar)",
-  "fr": "Démarrage… (annuler)",
-  "it": "Avvio… (annulla)",
-  "ja": "開始中…(キャンセル)",
-  "ko": "시작 중… (취소)",
-  "pt-BR": "Iniciando… (cancelar)",
-  "zh-Hans": "正在启动…(取消)"
  },
  "Pause": {
   "de": "Pause",
@@ -679,26 +599,6 @@
   "pt-BR": "Retomar agora",
   "zh-Hans": "立即恢复"
  },
- "You took over the slides. The autopilot resumes in {1}.": {
-  "de": "Du hast die Folien übernommen. Der Autopilot macht in {1} weiter.",
-  "es": "Has tomado el control de las diapositivas. El piloto automático se reanuda en {1}.",
-  "fr": "Vous avez repris les diapositives. Le pilote automatique reprend dans {1}.",
-  "it": "Hai preso il controllo delle diapositive. Il pilota automatico riprende tra {1}.",
-  "ja": "スライドを手動に切り替えました。オートパイロットは{1}後に再開します。",
-  "ko": "슬라이드를 직접 조작했습니다. 오토파일럿은 {1} 후 다시 시작합니다.",
-  "pt-BR": "Você assumiu os slides. O piloto automático retoma em {1}.",
-  "zh-Hans": "你已接管幻灯片。自动跟随将在{1}后恢复。"
- },
- "Autopilot moved the slides on. Undo for {1}.": {
-  "de": "Der Autopilot hat die Folien weitergeschaltet. Rückgängig noch {1} möglich.",
-  "es": "El piloto automático avanzó las diapositivas. Puedes deshacerlo durante {1}.",
-  "fr": "Le pilote automatique a fait avancer les diapositives. Annulation possible pendant {1}.",
-  "it": "Il pilota automatico ha fatto avanzare le diapositive. Puoi annullare per {1}.",
-  "ja": "オートパイロットがスライドを進めました。{1}以内なら元に戻せます。",
-  "ko": "오토파일럿이 슬라이드를 넘겼습니다. {1} 안에 되돌릴 수 있습니다.",
-  "pt-BR": "O piloto automático avançou os slides. Desfazer possível por {1}.",
-  "zh-Hans": "自动跟随已切换幻灯片。{1}内可撤销。"
- },
  "OK": {
   "de": "OK",
   "es": "OK",
@@ -719,16 +619,6 @@
   "pt-BR": "Atalhos",
   "zh-Hans": "快捷键"
  },
- "Take (preview to program)": {
-  "de": "Übernehmen (Vorschau auf Programm)",
-  "es": "Emitir (de previsualización a programa)",
-  "fr": "Prendre (de la prévisualisation au programme)",
-  "it": "In onda (da anteprima a programma)",
-  "ja": "テイク(プレビューからプログラムへ)",
-  "ko": "테이크 (프리뷰를 프로그램으로)",
-  "pt-BR": "Ao ar (da prévia para o programa)",
-  "zh-Hans": "切到节目(预览到节目输出)"
- },
  "Cut": {
   "de": "Schnitt",
   "es": "Corte",
@@ -738,16 +628,6 @@
   "ko": "컷",
   "pt-BR": "Corte",
   "zh-Hans": "切换"
- },
- "Choose the preview scene": {
-  "de": "Vorschau-Szene wählen",
-  "es": "Elegir la escena de previsualización",
-  "fr": "Choisir la scène de prévisualisation",
-  "it": "Scegli la scena di anteprima",
-  "ja": "プレビューのシーンを選ぶ",
-  "ko": "프리뷰 장면 고르기",
-  "pt-BR": "Escolher a cena da prévia",
-  "zh-Hans": "选择预览场景"
  },
  "Next cue": {
   "de": "Nächster Cue",
@@ -969,16 +849,6 @@
   "pt-BR": "Shift+S",
   "zh-Hans": "Shift+S"
  },
- "RTMP or RTMPS server (YouTube, Twitch, Facebook…)": {
-  "de": "RTMP- oder RTMPS-Server (YouTube, Twitch, Facebook …)",
-  "es": "Servidor RTMP o RTMPS (YouTube, Twitch, Facebook…)",
-  "fr": "Serveur RTMP ou RTMPS (YouTube, Twitch, Facebook…)",
-  "it": "Server RTMP o RTMPS (YouTube, Twitch, Facebook…)",
-  "ja": "RTMP/RTMPSサーバー(YouTube、Twitch、Facebookなど)",
-  "ko": "RTMP 또는 RTMPS 서버 (YouTube, Twitch, Facebook…)",
-  "pt-BR": "Servidor RTMP ou RTMPS (YouTube, Twitch, Facebook…)",
-  "zh-Hans": "RTMP 或 RTMPS 服务器(YouTube、Twitch、Facebook…)"
- },
  "RTMP or RTMPS server": {
   "de": "RTMP- oder RTMPS-Server",
   "es": "Servidor RTMP o RTMPS",
@@ -1149,16 +1019,6 @@
   "pt-BR": "Sem transmissão",
   "zh-Hans": "未推流"
  },
- "No place to stream to yet. Add one below.": {
-  "de": "Noch kein Ziel zum Streamen. Füge unten eins hinzu.",
-  "es": "Aún no hay ningún destino de transmisión. Añade uno abajo.",
-  "fr": "Aucune destination de diffusion pour l'instant. Ajoutez-en une ci-dessous.",
-  "it": "Nessuna destinazione di streaming per ora. Aggiungine una qui sotto.",
-  "ja": "配信先がまだありません。下から追加してください。",
-  "ko": "아직 스트리밍할 대상이 없습니다. 아래에서 추가하세요.",
-  "pt-BR": "Ainda não há destino de transmissão. Adicione um abaixo.",
-  "zh-Hans": "还没有推流目的地。请在下方添加。"
- },
  "End the stream": {
   "de": "Stream beenden",
   "es": "Finalizar la transmisión",
@@ -1188,16 +1048,6 @@
   "ko": "어디로 스트리밍할까요?",
   "pt-BR": "Para onde você quer transmitir?",
   "zh-Hans": "你想推流到哪里?"
- },
- "A new place to stream to": {
-  "de": "Neues Streaming-Ziel",
-  "es": "Un nuevo destino de transmisión",
-  "fr": "Une nouvelle destination de diffusion",
-  "it": "Una nuova destinazione di streaming",
-  "ja": "新しい配信先",
-  "ko": "새 스트리밍 대상",
-  "pt-BR": "Um novo destino de transmissão",
-  "zh-Hans": "新的推流目的地"
  },
  "Change {1}": {
   "de": "{1} ändern",
@@ -1338,16 +1188,6 @@
   "ko": "저장",
   "pt-BR": "Salvar",
   "zh-Hans": "保存"
- },
- "Keep a copy on this computer while streaming": {
-  "de": "Beim Streamen eine Kopie auf diesem Computer behalten",
-  "es": "Guardar una copia en este equipo mientras se transmite",
-  "fr": "Garder une copie sur cet ordinateur pendant la diffusion",
-  "it": "Conserva una copia su questo computer durante lo streaming",
-  "ja": "配信中、このコンピュータにコピーを保存する",
-  "ko": "스트리밍하는 동안 이 컴퓨터에 사본 보관",
-  "pt-BR": "Manter uma cópia neste computador durante a transmissão",
-  "zh-Hans": "推流时在此电脑上保留一份副本"
  },
  "Send the program out over NDI": {
   "de": "Programm über NDI ausgeben",
@@ -1579,16 +1419,6 @@
   "pt-BR": "WHIP personalizado",
   "zh-Hans": "自定义 WHIP"
  },
- "Custom RTMP(S) server": {
-  "de": "Eigener RTMP(S)-Server",
-  "es": "Servidor RTMP(S) personalizado",
-  "fr": "Serveur RTMP(S) personnalisé",
-  "it": "Server RTMP(S) personalizzato",
-  "ja": "カスタムRTMP(S)サーバー",
-  "ko": "사용자 지정 RTMP(S) 서버",
-  "pt-BR": "Servidor RTMP(S) personalizado",
-  "zh-Hans": "自定义 RTMP(S) 服务器"
- },
  "Service": {
   "de": "Dienst",
   "es": "Servicio",
@@ -1618,16 +1448,6 @@
   "ko": "저장됨 (다시 표시되지 않음)",
   "pt-BR": "Salva (nunca é exibida novamente)",
   "zh-Hans": "已保存(不再显示)"
- },
- "Paste the key from YouTube Studio": {
-  "de": "Schlüssel aus YouTube Studio einfügen",
-  "es": "Pega la clave de YouTube Studio",
-  "fr": "Collez la clé de YouTube Studio",
-  "it": "Incolla la chiave di YouTube Studio",
-  "ja": "YouTube Studioのキーを貼り付け",
-  "ko": "YouTube 스튜디오의 키를 붙여넣기",
-  "pt-BR": "Cole a chave do YouTube Studio",
-  "zh-Hans": "粘贴 YouTube 工作室中的密钥"
  },
  "Local backup:": {
   "de": "Lokale Sicherung:",
@@ -1759,16 +1579,6 @@
   "pt-BR": "Oferecer o SnapEye como câmera",
   "zh-Hans": "将 SnapEye 作为摄像头提供"
  },
- "for Zoom, Teams, Meet, OBS and browsers": {
-  "de": "für Zoom, Teams, Meet, OBS und Browser",
-  "es": "para Zoom, Teams, Meet, OBS y navegadores",
-  "fr": "pour Zoom, Teams, Meet, OBS et les navigateurs",
-  "it": "per Zoom, Teams, Meet, OBS e browser",
-  "ja": "Zoom、Teams、Meet、OBS、ブラウザ向け",
-  "ko": "Zoom, Teams, Meet, OBS 및 브라우저용",
-  "pt-BR": "para Zoom, Teams, Meet, OBS e navegadores",
-  "zh-Hans": "供 Zoom、Teams、Meet、OBS 和浏览器使用"
- },
  "Sends": {
   "de": "Sendet",
   "es": "Envía",
@@ -1899,16 +1709,6 @@
   "pt-BR": "Nenhum cabo de áudio virtual encontrado.",
   "zh-Hans": "未找到虚拟音频线。"
  },
- "Armed: following": {
-  "de": "Aktiv: folgt",
-  "es": "Armado: siguiendo",
-  "fr": "Armé : suit",
-  "it": "Armato: segue",
-  "ja": "待機中: 追従します",
-  "ko": "켜짐: 따라가는 중",
-  "pt-BR": "Armado: acompanhando",
-  "zh-Hans": "已启用:跟随中"
- },
  "Paused: you took over": {
   "de": "Pausiert: du hast übernommen",
   "es": "En pausa: has tomado el control",
@@ -2008,16 +1808,6 @@
   "ko": "영어 음성 모델 (소형)",
   "pt-BR": "Modelo de fala em inglês (pequeno)",
   "zh-Hans": "英语语音模型(小)"
- },
- "Autopilot views": {
-  "de": "Autopilot-Ansichten",
-  "es": "Vistas del piloto automático",
-  "fr": "Vues du pilote automatique",
-  "it": "Viste del pilota automatico",
-  "ja": "オートパイロットの表示",
-  "ko": "오토파일럿 보기",
-  "pt-BR": "Visualizações do piloto automático",
-  "zh-Hans": "自动跟随视图"
  },
  "Teleprompter": {
   "de": "Teleprompter",
@@ -2259,16 +2049,6 @@
   "pt-BR": "O que acompanha",
   "zh-Hans": "跟随对象"
  },
- "A speaker (talk or reading)": {
-  "de": "Ein Redner (Vortrag oder Lesung)",
-  "es": "Un orador (charla o lectura)",
-  "fr": "Un orateur (intervention ou lecture)",
-  "it": "Chi parla (intervento o lettura)",
-  "ja": "話し手(スピーチや朗読)",
-  "ko": "말하는 사람 (강연 또는 낭독)",
-  "pt-BR": "Quem fala (palestra ou leitura)",
-  "zh-Hans": "演讲者(演讲或朗读)"
- },
  "Mode": {
   "de": "Modus",
   "es": "Modo",
@@ -2308,26 +2088,6 @@
   "ko": "이 슬라이드 불러오기",
   "pt-BR": "Carregar estes slides",
   "zh-Hans": "载入这些幻灯片"
- },
- "Load slides first (Autopilot view) to read from them here.": {
-  "de": "Lade zuerst Folien (Autopilot-Ansicht), um sie hier abzulesen.",
-  "es": "Carga primero las diapositivas (vista Piloto automático) para leerlas aquí.",
-  "fr": "Chargez d'abord des diapositives (vue Pilote automatique) pour les lire ici.",
-  "it": "Carica prima le diapositive (vista Pilota automatico) per leggerle qui.",
-  "ja": "先にスライドを読み込んでください(オートパイロット画面)。ここで読めるようになります。",
-  "ko": "먼저 슬라이드를 불러오세요(오토파일럿 보기). 여기서 읽을 수 있습니다.",
-  "pt-BR": "Carregue os slides primeiro (visualização Piloto automático) para lê-los aqui.",
-  "zh-Hans": "请先载入幻灯片(自动跟随视图),即可在此朗读。"
- },
- "· autopilot is off": {
-  "de": "· Autopilot ist aus",
-  "es": "· el piloto automático está apagado",
-  "fr": "· le pilote automatique est désactivé",
-  "it": "· il pilota automatico è spento",
-  "ja": "· オートパイロットはオフです",
-  "ko": "· 오토파일럿이 꺼져 있음",
-  "pt-BR": "· o piloto automático está desligado",
-  "zh-Hans": "· 自动跟随已关闭"
  },
  "Announcement": {
   "de": "Ankündigung",
@@ -2849,16 +2609,6 @@
   "pt-BR": "Transmissão ao vivo",
   "zh-Hans": "直播"
  },
- "On the stream": {
-  "de": "Im Stream",
-  "es": "En la transmisión",
-  "fr": "Dans la diffusion",
-  "it": "Nello streaming",
-  "ja": "配信に表示中",
-  "ko": "스트림에 표시 중",
-  "pt-BR": "Na transmissão",
-  "zh-Hans": "已在直播中"
- },
  "Not on the stream": {
   "de": "Nicht im Stream",
   "es": "Fuera de la transmisión",
@@ -2999,16 +2749,6 @@
   "pt-BR": "A playlist está vazia",
   "zh-Hans": "播放列表为空"
  },
- "autopilot is here · {1}%": {
-  "de": "Autopilot ist hier · {1} %",
-  "es": "el piloto automático está aquí · {1} %",
-  "fr": "le pilote automatique est ici · {1} %",
-  "it": "il pilota automatico è qui · {1}%",
-  "ja": "オートパイロットはここ · {1}%",
-  "ko": "오토파일럿이 여기에 있음 · {1}%",
-  "pt-BR": "o piloto automático está aqui · {1}%",
-  "zh-Hans": "自动跟随在此 · {1}%"
- },
  "Show slide {1}: {2}": {
   "de": "Folie {1} zeigen: {2}",
   "es": "Mostrar diapositiva {1}: {2}",
@@ -3128,16 +2868,6 @@
   "ko": "덱 가져오기",
   "pt-BR": "Importar uma apresentação",
   "zh-Hans": "导入幻灯片集"
- },
- "PowerPoint, PDF, a ProPresenter file (.pro, .pro6, .probundle, .proplaylist), or song lyrics (.txt, .lyrics, OpenLyrics .xml). Keynote and Google Slides: export to PowerPoint or PDF first.": {
-  "de": "PowerPoint, PDF, eine ProPresenter-Datei (.pro, .pro6, .probundle, .proplaylist) oder Liedtexte (.txt, .lyrics, OpenLyrics-.xml). Keynote und Google Präsentationen: zuerst als PowerPoint oder PDF exportieren.",
-  "es": "PowerPoint, PDF, un archivo de ProPresenter (.pro, .pro6, .probundle, .proplaylist) o letras de canciones (.txt, .lyrics, OpenLyrics .xml). Keynote y Presentaciones de Google: expórtalas antes a PowerPoint o PDF.",
-  "fr": "PowerPoint, PDF, un fichier ProPresenter (.pro, .pro6, .probundle, .proplaylist) ou des paroles de chansons (.txt, .lyrics, OpenLyrics .xml). Keynote et Google Slides : exportez d'abord en PowerPoint ou PDF.",
-  "it": "PowerPoint, PDF, un file ProPresenter (.pro, .pro6, .probundle, .proplaylist) o testi di canzoni (.txt, .lyrics, OpenLyrics .xml). Keynote e Presentazioni Google: esporta prima in PowerPoint o PDF.",
-  "ja": "PowerPoint、PDF、ProPresenterファイル(.pro、.pro6、.probundle、.proplaylist)、または歌詞(.txt、.lyrics、OpenLyricsの.xml)。KeynoteとGoogleスライドは、先にPowerPointまたはPDFに書き出してください。",
-  "ko": "PowerPoint, PDF, ProPresenter 파일(.pro, .pro6, .probundle, .proplaylist) 또는 노래 가사(.txt, .lyrics, OpenLyrics .xml). Keynote와 Google 프레젠테이션은 먼저 PowerPoint나 PDF로 내보내세요.",
-  "pt-BR": "PowerPoint, PDF, um arquivo do ProPresenter (.pro, .pro6, .probundle, .proplaylist) ou letras de música (.txt, .lyrics, OpenLyrics .xml). Keynote e Apresentações Google: exporte antes para PowerPoint ou PDF.",
-  "zh-Hans": "PowerPoint、PDF、ProPresenter 文件(.pro、.pro6、.probundle、.proplaylist)或歌词(.txt、.lyrics、OpenLyrics .xml)。Keynote 和 Google 幻灯片请先导出为 PowerPoint 或 PDF。"
  },
  "Songs": {
   "de": "Lieder",
@@ -3419,16 +3149,6 @@
   "pt-BR": "Escolha para onde vai cada saída. Só aparecem as saídas que este computador consegue fazer. Ative uma para vê-la ao vivo.",
   "zh-Hans": "选择每路输出的去向。仅列出此电脑支持的输出。开启后即可实时查看。"
  },
- "Find Chromecasts": {
-  "de": "Chromecasts suchen",
-  "es": "Buscar Chromecasts",
-  "fr": "Rechercher des Chromecast",
-  "it": "Cerca Chromecast",
-  "ja": "Chromecastを検索",
-  "ko": "Chromecast 찾기",
-  "pt-BR": "Procurar Chromecasts",
-  "zh-Hans": "查找 Chromecast"
- },
  "On": {
   "de": "Ein",
   "es": "Activado",
@@ -3619,16 +3339,6 @@
   "pt-BR": "Ouvindo",
   "zh-Hans": "聆听中"
  },
- "Armed: waiting for a slide": {
-  "de": "Aktiv: wartet auf eine Folie",
-  "es": "Armado: esperando una diapositiva",
-  "fr": "Armé : en attente d'une diapositive",
-  "it": "Armato: in attesa di una diapositiva",
-  "ja": "待機中: スライド待ち",
-  "ko": "켜짐: 슬라이드 대기 중",
-  "pt-BR": "Armado: aguardando um slide",
-  "zh-Hans": "已启用:等待幻灯片"
- },
  "{1}, slide {2}": {
   "de": "{1}, Folie {2}",
   "es": "{1}, diapositiva {2}",
@@ -3728,16 +3438,6 @@
   "ko": "계속",
   "pt-BR": "Continuar",
   "zh-Hans": "继续"
- },
- "You took over. The autopilot resumes in {1}.": {
-  "de": "Du hast übernommen. Der Autopilot macht in {1} weiter.",
-  "es": "Has tomado el control. El piloto automático se reanuda en {1}.",
-  "fr": "Vous avez repris la main. Le pilote automatique reprend dans {1}.",
-  "it": "Hai preso il controllo. Il pilota automatico riprende tra {1}.",
-  "ja": "手動に切り替えました。オートパイロットは{1}後に再開します。",
-  "ko": "직접 조작했습니다. 오토파일럿은 {1} 후 다시 시작합니다.",
-  "pt-BR": "Você assumiu. O piloto automático retoma em {1}.",
-  "zh-Hans": "你已接管。自动跟随将在{1}后恢复。"
  },
  "Moved on.": {
   "de": "Weitergeschaltet.",
@@ -3949,16 +3649,6 @@
   "pt-BR": "Salvar um novo estilo",
   "zh-Hans": "保存新样式"
  },
- "Christmas": {
-  "de": "Weihnachten",
-  "es": "Navidad",
-  "fr": "Noël",
-  "it": "Natale",
-  "ja": "クリスマス",
-  "ko": "크리스마스",
-  "pt-BR": "Natal",
-  "zh-Hans": "圣诞"
- },
  "Font": {
   "de": "Schrift",
   "es": "Fuente",
@@ -4049,16 +3739,6 @@
   "pt-BR": "Chromecast: {1}",
   "zh-Hans": "Chromecast:{1}"
  },
- "Go: next cue": {
-  "de": "Weiter: nächster Cue",
-  "es": "Ir: cue siguiente",
-  "fr": "Suivant : cue suivant",
-  "it": "Vai: cue successivo",
-  "ja": "進む: 次のキュー",
-  "ko": "이동: 다음 큐",
-  "pt-BR": "Ir: próximo cue",
-  "zh-Hans": "前往:下一个提示点"
- },
  "title": {
   "de": "Titel",
   "es": "título",
@@ -4069,16 +3749,6 @@
   "pt-BR": "título",
   "zh-Hans": "标题"
  },
- "brand mark: no change": {
-  "de": "Senderlogo: keine Änderung",
-  "es": "marca de la emisora: sin cambios",
-  "fr": "logo de marque : inchangé",
-  "it": "logo del brand: nessuna modifica",
-  "ja": "ブランドマーク: 変更なし",
-  "ko": "브랜드 마크: 변경 없음",
-  "pt-BR": "marca da emissora: sem alteração",
-  "zh-Hans": "品牌标志:不变"
- },
  "mark up": {
   "de": "Logo einblenden",
   "es": "mostrar marca",
@@ -4088,26 +3758,6 @@
   "ko": "마크 표시",
   "pt-BR": "exibir marca",
   "zh-Hans": "显示标志"
- },
- "mark down": {
-  "de": "Logo ausblenden",
-  "es": "ocultar marca",
-  "fr": "masquer le logo",
-  "it": "nascondi il logo",
-  "ja": "マークを非表示",
-  "ko": "마크 숨김",
-  "pt-BR": "ocultar marca",
-  "zh-Hans": "隐藏标志"
- },
- "media: no change": {
-  "de": "Medien: keine Änderung",
-  "es": "medios: sin cambios",
-  "fr": "médias : inchangé",
-  "it": "media: nessuna modifica",
-  "ja": "メディア: 変更なし",
-  "ko": "미디어: 변경 없음",
-  "pt-BR": "mídia: sem alteração",
-  "zh-Hans": "媒体:不变"
  },
  "play": {
   "de": "abspielen",
@@ -4148,16 +3798,6 @@
   "ko": "다시 시작",
   "pt-BR": "reiniciar",
   "zh-Hans": "重新开始"
- },
- "layout: no change": {
-  "de": "Layout: keine Änderung",
-  "es": "disposición: sin cambios",
-  "fr": "disposition : inchangée",
-  "it": "layout: nessuna modifica",
-  "ja": "レイアウト: 変更なし",
-  "ko": "레이아웃: 변경 없음",
-  "pt-BR": "layout: sem alteração",
-  "zh-Hans": "布局:不变"
  },
  "Go": {
   "de": "Los",
@@ -4229,16 +3869,6 @@
   "pt-BR": "Layout do cue {1}",
   "zh-Hans": "提示点 {1} 的布局"
  },
- "Go to cue {1}": {
-  "de": "Zu Cue {1} springen",
-  "es": "Ir al cue {1}",
-  "fr": "Aller au cue {1}",
-  "it": "Vai al cue {1}",
-  "ja": "キュー {1} へ移動",
-  "ko": "큐 {1}(으)로 이동",
-  "pt-BR": "Ir para o cue {1}",
-  "zh-Hans": "前往提示点 {1}"
- },
  "Remove cue {1}": {
   "de": "Cue {1} entfernen",
   "es": "Quitar el cue {1}",
@@ -4258,16 +3888,6 @@
   "ko": "큐 추가",
   "pt-BR": "Adicionar um cue",
   "zh-Hans": "添加提示点"
- },
- "Go to the next cue (Space)": {
-  "de": "Zum nächsten Cue (Leertaste)",
-  "es": "Ir al cue siguiente (Espacio)",
-  "fr": "Aller au cue suivant (Espace)",
-  "it": "Vai al cue successivo (Spazio)",
-  "ja": "次のキューへ(スペース)",
-  "ko": "다음 큐로 이동 (스페이스)",
-  "pt-BR": "Ir para o próximo cue (Espaço)",
-  "zh-Hans": "前往下一个提示点(空格)"
  },
  "{1} playing": {
   "de": "{1} läuft",
@@ -4318,16 +3938,6 @@
   "ko": "아직 편집할 내용이 없습니다.",
   "pt-BR": "Ainda não há nada para editar.",
   "zh-Hans": "暂无可编辑的内容。"
- },
- "Record a show and every camera is kept as its own file, with a log of each switch. Then you can move cuts and change shots here.": {
-  "de": "Nimm eine Sendung auf: Jede Kamera wird als eigene Datei gesichert, dazu ein Protokoll jedes Wechsels. Dann kannst du hier Schnitte verschieben und Einstellungen ändern.",
-  "es": "Graba un programa y cada cámara se guarda como archivo propio, con un registro de cada cambio. Después podrás mover cortes y cambiar planos aquí.",
-  "fr": "Enregistrez une émission : chaque caméra est conservée dans son propre fichier, avec un journal de chaque changement. Vous pourrez ensuite déplacer les coupes et changer les plans ici.",
-  "it": "Registra uno show e ogni fotocamera viene salvata in un file separato, con un registro di ogni cambio. Poi potrai spostare i tagli e cambiare le inquadrature qui.",
-  "ja": "番組を録画すると、各カメラが別々のファイルに保存され、切り替えのログも残ります。その後、ここでカットを動かしたりショットを変更したりできます。",
-  "ko": "방송을 녹화하면 각 카메라가 별도 파일로 보관되고 모든 전환이 기록됩니다. 그런 다음 여기서 컷을 옮기고 샷을 바꿀 수 있습니다.",
-  "pt-BR": "Grave um programa e cada câmera é guardada em seu próprio arquivo, com um registro de cada troca. Depois você pode mover cortes e trocar planos aqui.",
-  "zh-Hans": "录制一场节目后,每台摄像头都会保存为单独的文件,并记录每次切换。之后就可以在这里移动剪切点、更换镜头。"
  },
  "Start recording": {
   "de": "Aufnahme starten",
@@ -4569,16 +4179,6 @@
   "pt-BR": "Título {1}: {2}, de {3} a {4}",
   "zh-Hans": "标题 {1}:{2},{3} 至 {4}"
  },
- "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched shots were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": {
-  "de": "Ziehe einen Schnitt, um ihn zu verschieben, oder fokussiere ihn und nutze ← → (Umschalt für 1 s). Schraffierte Einstellungen hat die Autoregie gewählt. Das Rendering nutzt denselben Compositor wie live und sieht daher identisch aus.",
-  "es": "Arrastra un corte para moverlo, o enfócalo y usa ← → (Mayús para 1 s). Los planos rayados los eligió el realizador automático. El renderizado usa el mismo compositor que el directo, así que se ve idéntico.",
-  "fr": "Faites glisser une coupe pour la déplacer, ou sélectionnez-la et utilisez ← → (Maj pour 1 s). Les plans hachurés ont été choisis par la réalisation auto. Le rendu utilise le même compositeur qu'en direct : il est donc identique.",
-  "it": "Trascina un taglio per spostarlo, oppure selezionalo e usa ← → (Maiusc per 1 s). Le inquadrature tratteggiate sono state scelte dalla regia automatica. Il rendering usa lo stesso compositore della diretta, quindi appare identico.",
-  "ja": "カットをドラッグして動かすか、カットを選んで ← → キーで動かします(Shiftで1秒単位)。斜線のショットは自動ディレクターが選んだものです。レンダリングはライブと同じコンポジターを使うため、見た目は同じになります。",
-  "ko": "컷을 드래그하거나, 선택한 뒤 ← → 키로 옮기세요(Shift를 누르면 1초 단위). 빗금 친 샷은 자동 디렉터가 고른 것입니다. 렌더링은 라이브와 같은 합성기를 쓰므로 결과가 똑같습니다.",
-  "pt-BR": "Arraste um corte para movê-lo, ou selecione-o e use ← → (Shift para 1 s). Os planos hachurados foram escolhidos pelo diretor automático. A renderização usa o mesmo compositor da transmissão ao vivo, então o resultado é idêntico.",
-  "zh-Hans": "拖动剪切点即可移动,也可选中后用 ← → 移动(按住 Shift 为 1 秒)。带斜纹的镜头是自动导播选的。渲染使用与直播相同的合成器,所以效果完全一致。"
- },
  "Shot {1}": {
   "de": "Einstellung {1}",
   "es": "Plano {1}",
@@ -4598,16 +4198,6 @@
   "ko": "장면: {1}",
   "pt-BR": "Cena: {1}",
   "zh-Hans": "场景:{1}"
- },
- "Camera or scene": {
-  "de": "Kamera oder Szene",
-  "es": "Cámara o escena",
-  "fr": "Caméra ou scène",
-  "it": "Fotocamera o scena",
-  "ja": "カメラまたはシーン",
-  "ko": "카메라 또는 장면",
-  "pt-BR": "Câmera ou cena",
-  "zh-Hans": "摄像头或场景"
  },
  "Shot": {
   "de": "Einstellung",
@@ -4858,16 +4448,6 @@
   "ko": "{1} 저장",
   "pt-BR": "Salvar {1}",
   "zh-Hans": "保存 {1}"
- },
- "Export the cuts to open the same edit in DaVinci Resolve, Premiere, or Final Cut. The camera files are referenced, not copied.": {
-  "de": "Exportiere die Schnitte, um denselben Schnitt in DaVinci Resolve, Premiere oder Final Cut zu öffnen. Die Kameradateien werden referenziert, nicht kopiert.",
-  "es": "Exporta los cortes para abrir la misma edición en DaVinci Resolve, Premiere o Final Cut. Los archivos de cámara se referencian, no se copian.",
-  "fr": "Exportez les coupes pour ouvrir le même montage dans DaVinci Resolve, Premiere ou Final Cut. Les fichiers caméra sont référencés, pas copiés.",
-  "it": "Esporta i tagli per aprire lo stesso montaggio in DaVinci Resolve, Premiere o Final Cut. I file delle fotocamere sono referenziati, non copiati.",
-  "ja": "カットを書き出すと、同じ編集をDaVinci Resolve、Premiere、Final Cutで開けます。カメラのファイルはコピーされず、参照されます。",
-  "ko": "컷을 내보내면 같은 편집을 DaVinci Resolve, Premiere, Final Cut에서 열 수 있습니다. 카메라 파일은 복사되지 않고 참조됩니다.",
-  "pt-BR": "Exporte os cortes para abrir a mesma edição no DaVinci Resolve, Premiere ou Final Cut. Os arquivos das câmeras são referenciados, não copiados.",
-  "zh-Hans": "导出剪切点,即可在 DaVinci Resolve、Premiere 或 Final Cut 中打开同一份剪辑。摄像头文件只是引用,不会复制。"
  },
  "video and sound files to play on cue": {
   "de": "Video- und Tondateien, die per Cue abgespielt werden",
@@ -5159,26 +4739,6 @@
   "pt-BR": "Ir para {1}",
   "zh-Hans": "切换到 {1}"
  },
- "It is a scene in the switcher: {1}": {
-  "de": "Es ist eine Szene im Umschalter: {1}",
-  "es": "Es una escena del mezclador de vídeo: {1}",
-  "fr": "C'est une scène du mélangeur vidéo : {1}",
-  "it": "È una scena nel mixer video: {1}",
-  "ja": "スイッチャー内のシーンです: {1}",
-  "ko": "스위처 안의 장면입니다: {1}",
-  "pt-BR": "É uma cena no switcher: {1}",
-  "zh-Hans": "它是切换台中的一个场景:{1}"
- },
- "Put it on the switcher": {
-  "de": "In den Umschalter legen",
-  "es": "Ponerlo en el mezclador de vídeo",
-  "fr": "Le mettre dans le mélangeur vidéo",
-  "it": "Mettilo nel mixer video",
-  "ja": "スイッチャーに追加",
-  "ko": "스위처에 추가",
-  "pt-BR": "Colocar no switcher",
-  "zh-Hans": "放到切换台"
- },
  "A sound file has no picture, so it has no scene.": {
   "de": "Eine Tondatei hat kein Bild, daher gibt es keine Szene.",
   "es": "Un archivo de sonido no tiene imagen, así que no tiene escena.",
@@ -5188,16 +4748,6 @@
   "ko": "사운드 파일에는 화면이 없으므로 장면도 없습니다.",
   "pt-BR": "Um arquivo de som não tem imagem, então não tem cena.",
   "zh-Hans": "声音文件没有画面,因此没有场景。"
- },
- "Remove from the pool": {
-  "de": "Aus dem Pool entfernen",
-  "es": "Quitar del conjunto",
-  "fr": "Retirer du pool",
-  "it": "Rimuovi dal pool",
-  "ja": "プールから取り除く",
-  "ko": "풀에서 제거",
-  "pt-BR": "Remover do pool",
-  "zh-Hans": "从素材库移除"
  },
  "A destination needs a name.": {
   "de": "Ein Ziel braucht einen Namen.",
@@ -8078,16 +7628,6 @@
   "ko": "서비스의 WHIP 주소. 요구하는 경우 키는 Bearer 토큰입니다.",
   "pt-BR": "O endereço WHIP do serviço; a chave é o token bearer, se ele pedir.",
   "zh-Hans": "服务的 WHIP 地址；如需要，密钥即为 Bearer 令牌。"
- },
- "Not chosen": {
-  "de": "Nicht ausgewählt",
-  "es": "No elegido",
-  "fr": "Non choisi",
-  "it": "Non scelto",
-  "ja": "未選択",
-  "ko": "선택 안 됨",
-  "pt-BR": "Não escolhido",
-  "zh-Hans": "未选择"
  },
  "Your new choice applies from the next Go Live.": {
   "de": "Die neue Auswahl gilt ab dem nächsten „Live gehen“.",

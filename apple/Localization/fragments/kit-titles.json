@@ -9,16 +9,6 @@
   "pt-BR": "Títulos",
   "zh-Hans": "标题"
  },
- "Start from a design, then change anything: words, fonts, colours, how it comes in and goes out.": {
-  "de": "Starte mit einem Design und ändere dann alles: Text, Schriften, Farben, Ein- und Ausblendung.",
-  "es": "Empieza con un diseño y cambia lo que quieras: texto, fuentes, colores, cómo entra y cómo sale.",
-  "fr": "Partez d'un modèle, puis modifiez tout : texte, polices, couleurs, entrée et sortie.",
-  "it": "Parti da un design e cambia tutto: testo, font, colori, come entra e come esce.",
-  "ja": "デザインから始めて、文字、フォント、色、登場と退場の動きまで自由に変更できます。",
-  "ko": "디자인으로 시작해 문구, 글꼴, 색상, 등장과 퇴장 방식까지 모두 바꿀 수 있습니다.",
-  "pt-BR": "Comece por um design e mude o que quiser: texto, fontes, cores, como entra e como sai.",
-  "zh-Hans": "先选一个设计,再随意修改:文字、字体、颜色、入场和退场方式。"
- },
  "In this show": {
   "de": "In dieser Show",
   "es": "En este programa",
@@ -28,16 +18,6 @@
   "ko": "이 쇼에서",
   "pt-BR": "Neste show",
   "zh-Hans": "本场节目中"
- },
- "Hide all titles": {
-  "de": "Alle Titel ausblenden",
-  "es": "Ocultar todos los títulos",
-  "fr": "Masquer tous les titres",
-  "it": "Nascondi tutti i titoli",
-  "ja": "すべてのタイトルを非表示",
-  "ko": "모든 타이틀 숨기기",
-  "pt-BR": "Ocultar todos os títulos",
-  "zh-Hans": "隐藏所有标题"
  },
  "More": {
   "de": "Mehr",
@@ -58,16 +38,6 @@
   "ko": "빠른 타이틀",
   "pt-BR": "Títulos rápidos",
   "zh-Hans": "快速标题"
- },
- "Yours": {
-  "de": "Eigene",
-  "es": "Tuyos",
-  "fr": "Les vôtres",
-  "it": "Tuoi",
-  "ja": "自分用",
-  "ko": "내 것",
-  "pt-BR": "Seus",
-  "zh-Hans": "我的"
  },
  "Delete this preset": {
   "de": "Dieses Preset löschen",
@@ -100,26 +70,6 @@
   "pt-BR": "desligado",
   "zh-Hans": "关",
   "manual": true
- },
- "Where it shows": {
-  "de": "Wo es erscheint",
-  "es": "Dónde se muestra",
-  "fr": "Où il s'affiche",
-  "it": "Dove appare",
-  "ja": "表示先",
-  "ko": "표시 위치",
-  "pt-BR": "Onde aparece",
-  "zh-Hans": "显示位置"
- },
- "Save as preset": {
-  "de": "Als Preset sichern",
-  "es": "Guardar como preajuste",
-  "fr": "Enregistrer comme préréglage",
-  "it": "Salva come preset",
-  "ja": "プリセットとして保存",
-  "ko": "프리셋으로 저장",
-  "pt-BR": "Salvar como predefinição",
-  "zh-Hans": "存为预设"
  },
  "Duplicate": {
   "de": "Duplizieren",
@@ -171,26 +121,6 @@
   "pt-BR": "Voltar",
   "zh-Hans": "返回"
  },
- "Preview is not available here.": {
-  "de": "Hier ist keine Vorschau verfügbar.",
-  "es": "La previsualización no está disponible aquí.",
-  "fr": "La prévisualisation n'est pas disponible ici.",
-  "it": "L'anteprima non è disponibile qui.",
-  "ja": "ここではプレビューを表示できません。",
-  "ko": "여기서는 프리뷰를 사용할 수 없습니다.",
-  "pt-BR": "A prévia não está disponível aqui.",
-  "zh-Hans": "此处无法预览。"
- },
- "Drawing…": {
-  "de": "Wird gezeichnet …",
-  "es": "Dibujando…",
-  "fr": "Dessin en cours…",
-  "it": "Disegno in corso…",
-  "ja": "描画中…",
-  "ko": "그리는 중…",
-  "pt-BR": "Desenhando…",
-  "zh-Hans": "绘制中…"
- },
  "Play the animation": {
   "de": "Animation abspielen",
   "es": "Reproducir la animación",
@@ -221,16 +151,6 @@
   "pt-BR": "Parar",
   "zh-Hans": "停止"
  },
- "Part": {
-  "de": "Teil",
-  "es": "Parte",
-  "fr": "Élément",
-  "it": "Parte",
-  "ja": "パーツ",
-  "ko": "요소",
-  "pt-BR": "Parte",
-  "zh-Hans": "元素"
- },
  "Position": {
   "de": "Position",
   "es": "Posición",
@@ -241,16 +161,6 @@
   "pt-BR": "Posição",
   "zh-Hans": "位置"
  },
- "Animation": {
-  "de": "Animation",
-  "es": "Animación",
-  "fr": "Animation",
-  "it": "Animazione",
-  "ja": "アニメーション",
-  "ko": "애니메이션",
-  "pt-BR": "Animação",
-  "zh-Hans": "动画"
- },
  "Text": {
   "de": "Text",
   "es": "Texto",
@@ -260,16 +170,6 @@
   "ko": "텍스트",
   "pt-BR": "Texto",
   "zh-Hans": "文字"
- },
- "Parts": {
-  "de": "Teile",
-  "es": "Partes",
-  "fr": "Éléments",
-  "it": "Parti",
-  "ja": "パーツ一覧",
-  "ko": "요소 목록",
-  "pt-BR": "Partes",
-  "zh-Hans": "元素"
  },
  "Logo": {
   "de": "Logo",
@@ -341,25 +241,15 @@
   "pt-BR": "Entra em: %@",
   "zh-Hans": "入场顺序:%@"
  },
- "Parts with the same number animate together; each later number follows after a short delay.": {
-  "de": "Teile mit derselben Nummer erscheinen gleichzeitig; jede höhere Nummer folgt mit kurzer Verzögerung.",
-  "es": "Las partes con el mismo número se animan juntas; cada número siguiente entra tras un breve retraso.",
-  "fr": "Les éléments de même numéro s'animent ensemble ; chaque numéro suivant arrive après un court délai.",
-  "it": "Le parti con lo stesso numero si animano insieme; ogni numero successivo segue dopo un breve ritardo.",
-  "ja": "同じ番号のパーツは同時に動き、番号が大きいほど少し遅れて続きます。",
-  "ko": "같은 번호의 요소는 함께 움직이고, 다음 번호는 짧은 지연 뒤에 이어집니다.",
-  "pt-BR": "Partes com o mesmo número animam juntas; cada número seguinte entra após um pequeno atraso.",
-  "zh-Hans": "相同序号的元素一起动画,后面的序号稍有延迟依次出现。"
- },
  "Choose a layer above, or add one in Layers.": {
-  "de": "Wähle oben eine Ebene oder füge unter „Teile“ eine hinzu.",
-  "es": "Elige una capa arriba o añade una en Partes.",
-  "fr": "Choisissez un calque ci-dessus ou ajoutez-en un dans Éléments.",
-  "it": "Scegli un livello sopra o aggiungine uno in Parti.",
-  "ja": "上でレイヤーを選ぶか、「パーツ一覧」で追加してください。",
-  "ko": "위에서 레이어를 고르거나 요소 목록에서 추가하세요.",
-  "pt-BR": "Escolha uma camada acima ou adicione uma em Partes.",
-  "zh-Hans": "请在上方选择图层,或在“元素”中添加。"
+  "de": "Wähle oben eine Ebene oder füge unter „Ebenen“ eine hinzu.",
+  "es": "Elige una capa arriba o añade una en Capas.",
+  "fr": "Choisissez un calque ci-dessus ou ajoutez-en un dans Calques.",
+  "it": "Scegli un livello sopra o aggiungine uno in Livelli.",
+  "ja": "上でレイヤーを選ぶか、「レイヤー」で追加してください。",
+  "ko": "위에서 레이어를 고르거나 레이어에서 추가하세요.",
+  "pt-BR": "Escolha uma camada acima ou adicione uma em Camadas.",
+  "zh-Hans": "请在上方选择图层，或在“图层”中添加。"
  },
  "Text from": {
   "de": "Text aus",
@@ -591,16 +481,6 @@
   "pt-BR": "Preencher a caixa",
   "zh-Hans": "填满方框"
  },
- "Where": {
-  "de": "Wo",
-  "es": "Dónde",
-  "fr": "Où",
-  "it": "Dove",
-  "ja": "位置",
-  "ko": "위치",
-  "pt-BR": "Onde",
-  "zh-Hans": "位置"
- },
  "Shows on": {
   "de": "Erscheint auf",
   "es": "Se muestra en",
@@ -611,16 +491,6 @@
   "pt-BR": "Aparece em",
   "zh-Hans": "显示于"
  },
- "Style": {
-  "de": "Stil",
-  "es": "Estilo",
-  "fr": "Style",
-  "it": "Stile",
-  "ja": "スタイル",
-  "ko": "스타일",
-  "pt-BR": "Estilo",
-  "zh-Hans": "样式"
- },
  "Easing": {
   "de": "Beschleunigung",
   "es": "Aceleración",
@@ -630,16 +500,6 @@
   "ko": "이징",
   "pt-BR": "Suavização",
   "zh-Hans": "缓动"
- },
- "The text you retype each time. Changing it here changes it on the picture above.": {
-  "de": "Der Text, den du jedes Mal neu eingibst. Änderungen hier erscheinen im Bild oben.",
-  "es": "El texto que escribes cada vez. Si lo cambias aquí, cambia en la imagen de arriba.",
-  "fr": "Le texte que vous saisissez à chaque fois. Le modifier ici le modifie sur l'image ci-dessus.",
-  "it": "Il testo che riscrivi ogni volta. Se lo cambi qui, cambia nell'immagine sopra.",
-  "ja": "毎回入力し直すテキストです。ここで変更すると、上の画像にも反映されます。",
-  "ko": "매번 새로 입력하는 텍스트입니다. 여기서 바꾸면 위 화면에 바로 반영됩니다.",
-  "pt-BR": "O texto que você digita a cada vez. Mudar aqui muda na imagem acima.",
-  "zh-Hans": "每次需要重新输入的文字。在此修改,上方画面会同步更新。"
  },
  "Bring forward": {
   "de": "Nach vorn",
@@ -811,26 +671,6 @@
   "ko": "가장자리 간격",
   "pt-BR": "Distância da borda",
   "zh-Hans": "距边缘距离"
- },
- "Stays on screen (for the preview)": {
-  "de": "Bleibt sichtbar (für die Vorschau)",
-  "es": "Permanece en pantalla (para la previsualización)",
-  "fr": "Reste à l'écran (pour la prévisualisation)",
-  "it": "Resta a schermo (per l'anteprima)",
-  "ja": "表示時間(プレビュー用)",
-  "ko": "화면 유지 시간(프리뷰용)",
-  "pt-BR": "Fica na tela (para a prévia)",
-  "zh-Hans": "停留时间(用于预览)"
- },
- "Time": {
-  "de": "Dauer",
-  "es": "Duración",
-  "fr": "Durée",
-  "it": "Durata",
-  "ja": "時間",
-  "ko": "시간",
-  "pt-BR": "Duração",
-  "zh-Hans": "时长"
  },
  "One after another": {
   "de": "Nacheinander",
@@ -1648,16 +1488,6 @@
   "ko": "페이드 아웃",
   "pt-BR": "Fade de saída",
   "zh-Hans": "淡出"
- },
- "Shown on": {
-  "de": "Angezeigt auf",
-  "es": "Se muestra en",
-  "fr": "Affiché sur",
-  "it": "Mostrato su",
-  "ja": "表示先",
-  "ko": "표시 대상",
-  "pt-BR": "Mostrado em",
-  "zh-Hans": "显示于"
  },
  "Only while live": {
   "de": "Nur während der Sendung",

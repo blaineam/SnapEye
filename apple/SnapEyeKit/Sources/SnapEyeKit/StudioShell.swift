@@ -4,25 +4,22 @@ import SwiftUI
 /// picture, the strip, Go Live and a sheet for the panels. Chosen from the platform and size, or forced (tests, screenshots).
 public enum StudioLayout: Equatable, Sendable { case wide, compact }
 
-/// What a Go Live press does. The pill and the button follow what the engine reports, whatever was chosen here.
-public enum StudioOutputMode: String, CaseIterable, Identifiable, Sendable {
-    case stream = "Stream", record = "Record", both = "Stream + Record"
-    public var id: String { rawValue }
-}
-
-/// The rail's panels, in the order of design/STUDIO-UX.md. Only the ones the engine can drive today are offered.
+/// The rail's panels, in the one order every platform uses (design/STUDIO-POLISH.md C15). A panel the platform has nothing
+/// for is left out of the rail, not shown empty.
 public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
-    case scenes, titles, audio, media, rundown, destinations, slides
+    case scenes, titles, audio, effects, media, slides, rundown, destinations, settings
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .scenes: return tr("Scenes and layouts")
         case .titles: return tr("Titles and overlays")
         case .audio: return tr("Audio mixer")
+        case .effects: return tr("Effects")
         case .media: return tr("Media")
-        case .rundown: return tr("Rundown")
-        case .destinations: return tr("Destinations")
         case .slides: return tr("Slides")
+        case .rundown: return tr("Rundown")
+        case .destinations: return tr("Outputs")
+        case .settings: return tr("Settings")
         }
     }
     /// The rail's label under the icon.
@@ -31,10 +28,12 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .scenes: return tr("Scenes")
         case .titles: return tr("Titles")
         case .audio: return tr("Audio")
+        case .effects: return tr("Effects")
         case .media: return tr("Media")
+        case .slides: return tr("Slides")
         case .rundown: return tr("Rundown")
         case .destinations: return tr("Outputs")
-        case .slides: return tr("Slides")
+        case .settings: return tr("Settings")
         }
     }
     public var symbol: String {
@@ -42,10 +41,12 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
         case .scenes: return "rectangle.3.group"
         case .titles: return "textformat"
         case .audio: return "slider.vertical.3"
+        case .effects: return "crop.rotate"
         case .media: return "film.stack"
+        case .slides: return "play.rectangle.on.rectangle"
         case .rundown: return "list.number"
         case .destinations: return "dot.radiowaves.left.and.right"
-        case .slides: return "play.rectangle.on.rectangle"
+        case .settings: return "gearshape"
         }
     }
 }
@@ -53,6 +54,9 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
 extension StudioView {
     var resolvedLayout: StudioLayout { layout ?? (wide ? .wide : .compact) }
     var isWide: Bool { resolvedLayout == .wide }
+    /// Whether the shell itself may present a sheet: always on the wide layout (panels slide over), and on the compact one only
+    /// while no panel sheet is up (then the panel sheet presents help, the plan and the paywall itself).
+    var rootPresents: Bool { isWide || panel == nil }
     var streamItem: JSONValue? { s.items("stream").first?.raw }
     var isLive: Bool { streamItem?["live"]?.bool ?? false }
     var destinations: [JSONValue] { streamItem?["destinations"]?.array ?? [] }
@@ -65,16 +69,28 @@ extension StudioView {
     }
     var onAirScene: StudioItem? { s.scenes.first { $0.program } }
     var previewScene: StudioItem? { s.scenes.first { $0.preview } }
-    /// Slides are offered only where the host has a deck model to drive.
-    var visiblePanels: [StudioPanel] { StudioPanel.allCases.filter { $0 != .slides || slides != nil } }
+    /// The rail: Slides only where the host has a deck model to drive, Media only where there is a way to add a clip or one in
+    /// the pool.
+    var visiblePanels: [StudioPanel] {
+        StudioPanel.allCases.filter { p in
+            switch p {
+            case .slides: return slides != nil
+            case .media: return mediaImport != nil || !s.mediaPool.isEmpty || !s.clips.isEmpty
+            default: return true
+            }
+        }
+    }
+    /// Something is locked and this app sells the plan: the "Free preview" mark shows in the top bar.
+    var freePreview: Bool { plan != nil && s.entitlement?.locked.isEmpty == false }
+    static var lockedHelp: String { tr("Recording and going live need the Studio plan. You can try everything else.") }
 
     /// The whole Studio: the picture fills the window; everything else floats over it, quiet and thin.
     var shell: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            StudioTheme.bg.ignoresSafeArea()
             if isWide { wideShell } else { compactShell }
         }
-        .background(Color.black)
+        .background(StudioTheme.bg)
         .overlay { if wantsWelcome { welcome } }
         .confirmationDialog("Delete this scene?", isPresented: Binding(get: { deletingScene != nil }, set: { if !$0 { deletingScene = nil } }), titleVisibility: .visible) {
             Button("Delete scene", role: .destructive) { if let sc = deletingScene { deleteSceneNow(sc) }; deletingScene = nil }
@@ -82,32 +98,51 @@ extension StudioView {
         } message: { Text((deletingScene?.name ?? "") + (sceneDeleteNote.isEmpty ? "" : "\n" + sceneDeleteNote)) }
         .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-root"))   // a background: an id on the container would override every child's id
         .confirmationDialog("End the show?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End the show", role: .destructive) { Task { await model.press("stream_stop") } }
+            Button("End stream", role: .destructive) { Task { await model.press("stream_stop") } }
             Button("Keep going", role: .cancel) {}
         } message: { Text("Every destination will stop. Recording is not affected.") }
+        // On iPhone a panel is itself a sheet, and a view that already presents one cannot present another: while a panel is
+        // up, the panel's own sheet presents the help (see compactShell), not this root.
+        .sheet(isPresented: Binding(get: { showHow && rootPresents }, set: { showHow = $0 })) { howSheet.studioSheet() }
         .onChange(of: s.recording) { _, on in recordingSince = on ? Date() : nil }
         .onChange(of: isLive) { _, on in liveSince = on ? Date() : nil }
+        // The edit canvas belongs to the Titles panel: closing the panel or opening another one takes it away.
+        .onChange(of: panel) { _, p in if p != .titles { closeTitleEditor() } }
         #if os(macOS)
-        .onExitCommand { panel = nil }
+        .onExitCommand { if titleSession != nil { closeTitleEditor() } else { panel = nil } }
         #endif
+        .studioDark()
+    }
+
+    /// Done, Esc, closing the panel, opening another panel, deleting the item: the editor and its canvas go away.
+    func closeTitleEditor() {
+        guard let session = titleSession else { return }
+        titleSession = nil
+        Task { await session.close() }
     }
 
     // MARK: wide: Mac window, iPad
-    /// The picture is the window. The top bar, the rail, the panel, the controls and the strip float over it on materials.
+    var panelWidth: CGFloat { 392 }
+    var railWidth: CGFloat { StudioTheme.railButton.width + StudioTheme.s2 }
+    /// The room the floating bars take above and below the picture, so a strap at the picture's edge is never under one.
+    var stageTop: CGFloat { StudioTheme.s1 + 44 + StudioTheme.s1 }
+    var stageBottom: CGFloat { StudioTheme.s1 + StudioTheme.goLiveHeight + StudioTheme.s1 + 100 + StudioTheme.s1 }
+    var stageTrailing: CGFloat { panel == nil ? railWidth + StudioTheme.s2 : railWidth + panelWidth + StudioTheme.s3 }
+
+    /// The picture is the window. The top bar, the rail, the panel, the controls and the strip float over it on glass.
     var wideShell: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.14), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             // The whole program, always: it sits between the bar and the controls (and beside an open panel), never under them,
             // so a strap or a logo at the edge of the picture is seen by the person running the show.
-            programPicture(fill: false)
-                .padding(.top, 62).padding(.bottom, 158).padding(.leading, SE.s1)
-                .padding(.trailing, panel == nil ? railWidth + SE.s2 : railWidth + panelWidth + SE.s3)
-            VStack(spacing: SE.s1) {
-                topBar.padding(.horizontal, SE.s2).padding(.top, SE.s1)
+            wideStage
+                .padding(.top, stageTop).padding(.bottom, stageBottom).padding(.leading, StudioTheme.s1)
+                .padding(.trailing, stageTrailing)
+            VStack(spacing: StudioTheme.s1) {
+                topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
                 Spacer(minLength: 0)
-                bottomArea.padding(.trailing, panel == nil ? railWidth + SE.s2 : railWidth + panelWidth + SE.s3)
+                bottomArea.padding(.leading, StudioTheme.s1).padding(.trailing, stageTrailing)
             }
-            HStack(alignment: .top, spacing: SE.s1) {
+            HStack(alignment: .top, spacing: StudioTheme.s1) {
                 Spacer(minLength: 0)
                 if let p = panel {
                     // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
@@ -117,13 +152,20 @@ extension StudioView {
                 }
                 rail
             }
-            .padding(.top, 64).padding(.bottom, SE.s2).padding(.trailing, SE.s1)
+            .padding(.top, stageTop).padding(.bottom, StudioTheme.s1).padding(.trailing, StudioTheme.s1)
         }
         .animation(.easeOut(duration: 0.2), value: panel)
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
-    var panelWidth: CGFloat { 392 }
-    var railWidth: CGFloat { 72 }
+
+    /// One picture, or with Preview first on two side by side: what is on air and what is next.
+    @ViewBuilder var wideStage: some View {
+        if previewMode {
+            HStack(spacing: StudioTheme.s15) { onAirPicture(labelled: true); nextPicture }
+        } else {
+            onAirPicture(labelled: false)
+        }
+    }
 
     // MARK: compact: iPhone
     var compactShell: some View {
@@ -131,54 +173,45 @@ extension StudioView {
     }
 
     func compactColumn(tall: Bool) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: StudioTheme.s1) {
             topBar
             // A tall phone has room for the next picture under the program (the lower third of the screen was empty); the two
-            // share the height and shrink together. A short window or a landscape phone keeps the program alone.
-            if tall && !previewMode {
-                VStack(spacing: 8) { compactProgram; nextPicture }.frame(maxHeight: .infinity, alignment: .top).layoutPriority(1)
-            } else { compactProgram }
+            // share the height and shrink together. A short window or a landscape phone shows the next one only with Preview first on.
+            if tall {
+                VStack(spacing: StudioTheme.s1) { onAirPicture(labelled: previewMode); nextPicture }.frame(maxHeight: .infinity, alignment: .top).layoutPriority(1)
+            } else if previewMode {
+                HStack(spacing: StudioTheme.s1) { onAirPicture(labelled: true); nextPicture }
+            } else { onAirPicture(labelled: false) }
             sourceStrip
             controls
-            if !tall || previewMode { Spacer(minLength: 0) }
+            if !tall { Spacer(minLength: 0) }
             compactRail
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, StudioTheme.s1)
         .sheet(item: Binding(get: { panel }, set: { panel = $0 })) { p in
             NavigationStack {
                 VStack(spacing: 0) {
-                    Picker("Panel", selection: Binding(get: { p }, set: { panel = $0 })) {
-                        ForEach(visiblePanels) { Text($0.title).tag($0) }
-                    }.pickerStyle(.menu).padding(.horizontal)
+                    // The edit canvas is pinned at the top of the sheet and does not scroll: the live program with the title over it.
+                    if p == .titles, let session = titleSession {
+                        TitleEditCanvas(session: session, model: model, backdrop: pictures.program, onPicture: false)
+                            .padding(.horizontal, StudioTheme.s2).padding(.bottom, StudioTheme.s1)
+                    }
                     panelBody(p)
                 }
+                .background(StudioTheme.surface)
                 .navigationTitle(p.title)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } } }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil }.accessibilityIdentifier("studio-panel-close") } }
             }
+            // Help, the plan and the paywall open over the panel: the root cannot present while this sheet is up.
+            .sheet(isPresented: $showHow) { howSheet.studioSheet() }
+            .modifier(StudioPlanPresenter(model: model, showPlan: $showPlan, active: true))
+            .presentationDetents([.large])
+            .studioSheet()
         }
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
-    }
-
-    var compactProgram: some View {
-        programPicture(fill: false).aspectRatio(16.0 / 9.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous)).frame(maxWidth: .infinity)
-    }
-
-    /// The scene that Take or Cut would put on air, shown under the program on a tall phone.
-    var nextPicture: some View {
-        ZStack {
-            Color.black
-            if let image = pictures.preview { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-        }
-        .aspectRatio(16.0 / 9.0, contentMode: .fit).frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
-        .overlay(alignment: .topLeading) {
-            Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
-                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(SE.s1)
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Preview picture").accessibilityIdentifier("studio-next-picture")
     }
 
     /// iPhone: the rail as a row of one-tap icons; each opens its panel as a sheet.
@@ -186,129 +219,167 @@ extension StudioView {
         HStack(spacing: 0) {
             ForEach(visiblePanels) { p in
                 Button { panel = p } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                        Text(p.short).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-                    }.frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle())
+                    VStack(spacing: StudioTheme.s0) {
+                        Image(systemName: p.symbol).font(.system(size: StudioTheme.railIcon, weight: .medium)).frame(height: 22)
+                        Text(p.short).font(StudioTheme.tiny).lineLimit(1).minimumScaleFactor(0.6)
+                    }.frame(maxWidth: .infinity).frame(height: StudioTheme.railButton.height).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.white.opacity(0.9)).accessibilityLabel(p.title)
+                .buttonStyle(.plain).foregroundStyle(StudioTheme.text).accessibilityLabel(p.title)
                 .accessibilityIdentifier("studio-rail-" + p.rawValue)
             }
         }
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
-        .environment(\.colorScheme, .dark).padding(.bottom, SE.s1)
+        .padding(.horizontal, StudioTheme.s0)
+        .studioGlass().padding(.bottom, StudioTheme.s1)
     }
 
-    // MARK: the picture
-    func programPicture(fill: Bool) -> some View {
-        let image = previewMode ? pictures.preview : pictures.program
-        return ZStack {
-            LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.14), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom)
-            if let image {
-                if fill { Color.clear.overlay(Image(decorative: image, scale: 1).resizable().scaledToFill()) }   // overlay: the picture never sizes the window
-                else { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-            } else { Text("No picture yet").font(.callout).foregroundStyle(.white.opacity(0.55)) }
+    // MARK: the pictures
+    /// A picture in a box of its own shape, so an outline, a chip or the edit canvas laid over it covers exactly the picture.
+    func pictureBox(_ image: CGImage?) -> some View {
+        ZStack {
+            StudioTheme.picture
+            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+            else { Text("No picture yet").font(StudioTheme.body).foregroundStyle(StudioTheme.muted) }
         }
-        .clipped()
-        .overlay(alignment: .topLeading) {
-            if previewMode { Text("PREVIEW").font(.caption.weight(.bold)).padding(.horizontal, SE.s1).padding(.vertical, 4)
-                .background(SE.ok, in: Capsule()).foregroundStyle(.white).padding(isWide ? EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0) : EdgeInsets(top: SE.s1, leading: SE.s1, bottom: 0, trailing: 0)) }
-        }
-        .overlay(alignment: .bottom) { clipBanner.padding(.bottom, SE.s1) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(previewMode ? "Preview picture" : "Program picture")
-        .accessibilityIdentifier(previewMode ? "studio-preview-picture" : "studio-program-picture")
+        .aspectRatio(image.map { CGFloat($0.width) / CGFloat(max($0.height, 1)) } ?? 16.0 / 9.0, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
     }
 
-    /// The clip on the shown scene: Preparing… while it loads, or why it couldn't play. Never a silent black picture.
-    @ViewBuilder var clipBanner: some View {
-        let shown = previewMode ? previewScene : onAirScene
+    /// A small glass chip in the corner of a picture saying which one it is.
+    func pictureChip(_ text: String, tone: Color) -> some View {
+        HStack(spacing: StudioTheme.s0 + 2) {
+            Circle().fill(tone).frame(width: 6, height: 6)
+            Text(text).font(StudioTheme.pill).foregroundStyle(StudioTheme.text)
+        }
+        .padding(.horizontal, StudioTheme.s1).padding(.vertical, StudioTheme.s0)
+        .studioGlassCapsule().padding(StudioTheme.s15).accessibilityHidden(true)
+    }
+
+    /// What viewers, the recording and the stream get. While a title is being edited in the wide layout the edit canvas lies
+    /// exactly over this picture: nothing new takes room.
+    func onAirPicture(labelled: Bool) -> some View {
+        pictureBox(pictures.program)
+            .overlay { if labelled { RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.liveText, lineWidth: 2) } }
+            .overlay(alignment: .topLeading) { if labelled && !(isWide && titleSession != nil) { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
+            .overlay(alignment: .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Program picture")
+            .accessibilityIdentifier("studio-program-picture")
+            .overlay {
+                if isWide, let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The scene that Take or Cut would put on air.
+    var nextPicture: some View {
+        pictureBox(pictures.preview)
+            .overlay { RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.ok, lineWidth: 2) }
+            .overlay(alignment: .topLeading) { pictureChip(tr("Next"), tone: StudioTheme.ok) }
+            .overlay(alignment: .bottom) { clipBanner(for: previewScene).padding(.bottom, StudioTheme.s1) }
+            .accessibilityElement(children: .ignore).accessibilityLabel("Preview picture").accessibilityIdentifier("studio-next-picture")
+            .frame(maxWidth: .infinity, maxHeight: isWide ? .infinity : nil)
+    }
+
+    /// The clip on a shown scene: Preparing… while it loads, or why it couldn't play. Never a silent black picture.
+    @ViewBuilder func clipBanner(for shown: StudioItem?) -> some View {
         if let sc = shown, let c = s.clips.first(where: { $0.sceneId == sc.itemID || $0.id == sc.itemID }) {
             if c.failed {
-                clipProblem(c).frame(maxWidth: 420).accessibilityIdentifier("studio-program-clip-failed").padding(.horizontal, SE.s2)
+                clipProblem(c).frame(maxWidth: 420).accessibilityIdentifier("studio-program-clip-failed").padding(.horizontal, StudioTheme.s2)
             } else if c.preparing {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing…").font(.callout.weight(.semibold)) }
-                    .foregroundStyle(.white).padding(.horizontal, SE.s2).frame(height: 36)
-                    .background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
+                HStack(spacing: StudioTheme.s1) { ProgressView().controlSize(.small); Text("Preparing…").font(StudioTheme.button) }
+                    .foregroundStyle(StudioTheme.text).padding(.horizontal, StudioTheme.s2).frame(height: StudioTheme.inputHeight)
+                    .studioGlassCapsule()
                     .accessibilityElement(children: .combine).accessibilityLabel("Preparing the clip").accessibilityIdentifier("studio-program-clip-preparing")
             }
         }
     }
 
     // MARK: top bar
-    @ViewBuilder var topBar: some View { if isWide { wideTopBar } else { compactTopBar } }
-
-    var compactTopBar: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(s.scenes) { sc in Button(sc.name) { Task { await model.press("preview:" + sc.itemID) } } }
-            } label: { Image(systemName: "video") }
-                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Source").accessibilityIdentifier("studio-source-picker")
-            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text(tr($0.rawValue)).tag($0) } }
-                .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityIdentifier("studio-output-mode")
-            Spacer(minLength: 4)
-            pills
-            Toggle(isOn: $previewMode) { Image(systemName: "eye") }
-                .toggleStyle(.button).controlSize(.small).accessibilityLabel("Preview mode").accessibilityIdentifier("studio-preview-mode")
+    /// Left: Preview first. Right: the free-preview mark while something is locked, the states, Help. One glass bar, inset 8.
+    var topBar: some View {
+        ViewThatFits(in: .horizontal) {
+            topBarRow(tight: false)
+            topBarRow(tight: true)
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.ultraThinMaterial)
-        .environment(\.colorScheme, .dark)
+        .padding(.horizontal, isWide ? StudioTheme.s2 : StudioTheme.s15).frame(minHeight: 44)
+        .studioGlass()
     }
 
-    var wideTopBar: some View {
-        HStack(spacing: 10) {
-            Menu {
-                ForEach(s.scenes) { sc in Button(sc.name) { Task { await model.press("preview:" + sc.itemID) } } }
-            } label: { Label(previewScene?.name ?? onAirScene?.name ?? tr("Source"), systemImage: "video") }
-                .menuStyle(.borderlessButton).fixedSize().accessibilityIdentifier("studio-source-picker")
-            Picker("Output", selection: $outputMode) { ForEach(StudioOutputMode.allCases) { Text(tr($0.rawValue)).tag($0) } }
-                .pickerStyle(.segmented).fixedSize().labelsHidden().accessibilityIdentifier("studio-output-mode")
-            Spacer(minLength: SE.s1)
-            pills
-            Toggle(isOn: $previewMode) { Label("Preview Mode", systemImage: "eye") }
-                .toggleStyle(.button).controlSize(.small).accessibilityIdentifier("studio-preview-mode")
+    func topBarRow(tight: Bool) -> some View {
+        HStack(spacing: isWide ? StudioTheme.s2 : StudioTheme.s1) {
+            previewFirstSwitch
+            Spacer(minLength: StudioTheme.s1)
+            if freePreview { StudioFreePreviewMark(iconOnly: tight) { showPlan = true } }
+            pills(idle: isWide && !tight)
+            helpButton
         }
-        .padding(.horizontal, SE.s2).padding(.vertical, SE.s1)
-        .background(.ultraThinMaterial, in: Capsule())
-        .environment(\.colorScheme, .dark)
     }
 
-    /// LIVE and REC; the space is kept while idle so the bar does not jump when they appear.
-    var pills: some View {
-        HStack(spacing: 6) {
-            if isLive { pill("LIVE", since: liveSince, color: SE.rec, id: "studio-pill-live") }
-            if s.recording { pill("REC", since: recordingSince, color: SE.rec, id: "studio-pill-rec") }
+    /// Preview first: tiles pick the next scene and Take puts it on air. Off: a tile goes straight on air.
+    var previewFirstSwitch: some View {
+        Toggle(isOn: $previewMode) {
+            Label("Preview first", systemImage: "rectangle.on.rectangle").font(StudioTheme.button).foregroundStyle(StudioTheme.text).lineLimit(1)
         }
-        .frame(minWidth: isWide ? 150 : 0, alignment: .trailing)
+        .toggleStyle(.switch).tint(StudioTheme.accent).fixedSize()
+        #if os(macOS)
+        .controlSize(.small)
+        #endif
+        .help("Tiles pick the next scene. Press Take to put it on air.")
+        .accessibilityHint("Tiles pick the next scene. Press Take to put it on air.")
+        .accessibilityIdentifier("studio-preview-mode")
     }
 
-    func pill(_ text: String, since: Date?, color: Color, id: String) -> some View {
+    /// Help: how Studio works, and the keys.
+    var helpButton: some View {
+        Button { showHow = true } label: {
+            if isWide { Label("Help", systemImage: "questionmark.circle") } else { Image(systemName: "questionmark") }
+        }
+        .buttonStyle(StudioButtonStyle(.quiet, height: isWide ? 32 : StudioTheme.iconButton))
+        .help("How Studio works and keyboard shortcuts").accessibilityLabel("Help")
+        .accessibilityHint("How Studio works and keyboard shortcuts")
+        .accessibilityIdentifier("studio-how-open")
+    }
+
+    /// The states: a dot and plain words while idle (never something that looks like a button), the live capsule with the time
+    /// while on air or recording. A narrow bar shows only the active ones.
+    func pills(idle: Bool) -> some View {
+        HStack(spacing: StudioTheme.s15) {
+            if isLive { timedPill("Live", since: liveSince, id: "studio-pill-live") }
+            else if idle { StudioStatePill(tr("Off air")).accessibilityIdentifier("studio-pill-offair") }
+            if s.recording { timedPill("Recording", since: recordingSince, id: "studio-pill-rec") }
+            else if idle { StudioStatePill(tr("Not recording")).accessibilityIdentifier("studio-pill-notrec") }
+        }
+    }
+
+    func timedPill(_ text: String, since: Date?, id: String) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let secs = since.map { max(0, Int(ctx.date.timeIntervalSince($0))) } ?? 0
-            HStack(spacing: 5) {
-                Circle().fill(.white).frame(width: 6, height: 6)
-                Text(tr(text)).font(.caption.weight(.bold))
-                Text(String(format: "%d:%02d", secs / 60, secs % 60)).font(.caption.monospacedDigit())
+            HStack(spacing: StudioTheme.s0 + 2) {
+                Circle().fill(StudioTheme.liveText).frame(width: 6, height: 6)
+                Text(tr(text)).font(StudioTheme.pill)
+                Text(String(format: "%d:%02d", secs / 60, secs % 60)).font(StudioTheme.pill.monospacedDigit())
             }
-            .padding(.horizontal, 9).padding(.vertical, 4).background(color, in: Capsule()).foregroundStyle(.white)
+            .foregroundStyle(StudioTheme.liveText).lineLimit(1)
+            .padding(.horizontal, StudioTheme.s1).padding(.vertical, StudioTheme.s0).background(StudioTheme.liveSoft, in: Capsule())
         }
-        .accessibilityIdentifier(id).accessibilityLabel(tr(text == "LIVE" ? "Live" : "Recording"))
+        .accessibilityElement(children: .ignore).accessibilityIdentifier(id).accessibilityLabel(tr(text))
     }
 
     // MARK: the rail
     var rail: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: StudioTheme.s0) {
             ForEach(visiblePanels) { p in
                 let on = panel == p
+                let shape = RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous)
                 Button { panel = on ? nil : p } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: p.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                        Text(p.short).font(.caption2.weight(on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+                    VStack(spacing: StudioTheme.s0) {
+                        Image(systemName: p.symbol).font(.system(size: StudioTheme.railIcon, weight: .medium)).frame(height: 22)
+                        Text(p.short).font(StudioTheme.tiny.weight(on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
                     }
-                    .frame(width: 56, height: 52)
-                    .background(on ? AnyShapeStyle(SE.accent) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
-                    .foregroundStyle(on ? .white : .white.opacity(0.88))
+                    .frame(width: StudioTheme.railButton.width, height: StudioTheme.railButton.height)
+                    .background(on ? StudioTheme.accentSoft : .clear, in: shape)
+                    .overlay(shape.strokeBorder(on ? StudioTheme.accent : .clear, lineWidth: 1))
+                    .foregroundStyle(on ? StudioTheme.accent : StudioTheme.text)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help(p.title).accessibilityLabel(p.title)
@@ -316,68 +387,89 @@ extension StudioView {
                 .accessibilityIdentifier("studio-rail-" + p.rawValue)
             }
         }
-        .padding(.vertical, SE.s1).padding(.horizontal, 8).frame(width: railWidth)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
-        .environment(\.colorScheme, .dark)
+        .padding(StudioTheme.s1).frame(width: railWidth)
+        .studioGlass()
         .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: panels
     func panelView(_ p: StudioPanel) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: SE.s1) {
-                Image(systemName: p.symbol).foregroundStyle(SE.accent)
-                Text(p.title).font(.headline).foregroundStyle(SE.text)
+        let shape = RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous)
+        return VStack(spacing: 0) {
+            HStack(spacing: StudioTheme.s1) {
+                Image(systemName: p.symbol).foregroundStyle(StudioTheme.muted)
+                Text(p.title).font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Button { panel = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(SE.muted) }.buttonStyle(.plain)
-                    .accessibilityLabel("Close panel").accessibilityIdentifier("studio-panel-close")
+                Button { panel = nil } label: { Image(systemName: "xmark") }.buttonStyle(StudioIconButtonStyle())
+                    .help("Close panel").accessibilityLabel("Close panel").accessibilityIdentifier("studio-panel-close")
             }
-            .padding(.horizontal, SE.s2).frame(height: 48)
-            .background(SE.surface)
-            Divider().overlay(SE.line)
+            .padding(.horizontal, StudioTheme.s2).frame(height: StudioTheme.panelHeaderHeight)
+            Divider().overlay(StudioTheme.line)
             panelBody(p)
         }
-        .background(SE.bg)
-        .clipShape(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: SE.rLg, style: .continuous).stroke(SE.line))
-        .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
+        .background(StudioTheme.surface)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(StudioTheme.line, lineWidth: 1))
+        .shadow(color: StudioTheme.shadow, radius: 12, y: 8)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-panel-" + p.rawValue)
     }
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: StudioTheme.s2) {
                 switch p {
-                case .scenes: scenes; cameraCard; PictureCard(model: model); sceneDeleteCard; projectsCard
-                case .titles: titles; OverlaysCard(model: model, chooseImage: chooseLogo); brandMarkCard
+                case .scenes: cameraCard; scenes
+                case .titles: titles
                 case .audio: mixer
+                case .effects: PictureCard(model: model)
                 case .media: mediaCard
-                case .rundown: cues; autopilot
+                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides) }
+                case .rundown: cues; followSpeech
                 case .destinations: destinationsPanel
-                case .slides: if let slides { SlidesPanel(model: slides) }
+                case .settings: settingsPanel
                 }
-            }.padding(SE.s2)
+            }.padding(StudioTheme.s2)
         }
         // One scroll view per panel: each panel opens at its own top, not at the offset the last (taller) panel was scrolled to.
         .id(p)
-        .background(SE.bg)
+        .background(StudioTheme.surface)
+        // One language for every control in a panel: switches for on/off, the secondary tier for a button that names no tier.
+        .toggleStyle(.switch).buttonStyle(StudioButtonStyle(.secondary)).tint(StudioTheme.accent)
+        .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
     }
 
+    /// A message on the picture: glass with an info mark for guidance, the live fill only when something went wrong.
     func messageBar(_ m: String) -> some View {
-        Text(m).font(.footnote).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8)
-            .background(SE.rec.opacity(0.92), in: Capsule()).padding(.top, 52).frame(maxWidth: .infinity)
-            .accessibilityIdentifier("studio-message")
+        let error = model.messageKind == .error
+        return HStack(spacing: StudioTheme.s1) {
+            Image(systemName: error ? "exclamationmark.triangle.fill" : "info.circle.fill").foregroundStyle(error ? Color.white : StudioTheme.info).accessibilityHidden(true)
+            Text(m).font(StudioTheme.helper).foregroundStyle(error ? Color.white : StudioTheme.text).accessibilityIdentifier("studio-message")
+                .accessibilityValue(model.messageKind.rawValue)
+            Button { model.clearMessage() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(error ? Color.white : StudioTheme.muted).frame(width: 24, height: 24).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("studio-message-close")
+        }
+        .padding(.leading, StudioTheme.s15).padding(.trailing, StudioTheme.s0).padding(.vertical, StudioTheme.s0)
+        .background { if error { Capsule().fill(StudioTheme.live) } else { Capsule().fill(.ultraThinMaterial).overlay(Capsule().strokeBorder(StudioTheme.glassLine, lineWidth: 1)) } }
+        .padding(.top, stageTop).padding(.horizontal, StudioTheme.s2).frame(maxWidth: .infinity)
     }
 
-    // MARK: the strip of sources
+    // MARK: the strip of scenes
     var stripContent: some View {
-        HStack(spacing: SE.s1) {
+        HStack(spacing: StudioTheme.s1) {
             ForEach(Array(s.stripScenes.enumerated()), id: \.element.id) { index, sc in tile(sc, key: index < 9 ? "\(index + 1)" : nil) }
-            Button { panel = .scenes } label: {
-                Image(systemName: "plus").font(.title3).frame(width: 56, height: 56).background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: SE.rSm, style: .continuous))
-            }.buttonStyle(.plain).foregroundStyle(.white).help("Add a source").accessibilityLabel("Add a source").accessibilityIdentifier("studio-strip-add")
+            if !cameras.isEmpty {
+                Button { panel = .scenes } label: {
+                    VStack(spacing: StudioTheme.s0) {
+                        Image(systemName: "plus").font(.system(size: StudioTheme.railIcon, weight: .medium))
+                            .frame(width: 96, height: 54)
+                            .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.line, lineWidth: 1))
+                        Text("Add a camera").font(StudioTheme.tiny).lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(width: 96)
+                }.buttonStyle(.plain).foregroundStyle(StudioTheme.text).help("Add a camera").accessibilityLabel("Add a camera").accessibilityIdentifier("studio-strip-add")
+            }
         }
-        .padding(.horizontal, SE.s2).padding(.vertical, SE.s1)
+        .padding(.horizontal, StudioTheme.s15).padding(.vertical, StudioTheme.s1)
     }
 
     var sourceStrip: some View {
@@ -385,74 +477,97 @@ extension StudioView {
             stripContent
             ScrollView(.horizontal, showsIndicators: false) { stripContent }
         }
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SE.rLg, style: .continuous))
-        .environment(\.colorScheme, .dark)
-        .padding(.horizontal, SE.s2)
+        .studioGlass()
+        .accessibilityElement(children: .contain).accessibilityLabel("Scenes")
     }
 
     /// A scene over a clip shows Preparing… or a warning on its tile.
     @ViewBuilder func tileClipBadge(_ sc: StudioItem) -> some View {
         if let c = s.clips.first(where: { $0.sceneId == sc.itemID || $0.id == sc.itemID }) {
             if c.failed {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white).padding(6).background(SE.rec, in: Circle())
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white).padding(StudioTheme.s0 + 2).background(StudioTheme.live, in: Circle())
                     .accessibilityLabel("Couldn't play this clip").accessibilityIdentifier("studio-strip-failed-" + sc.itemID)
             } else if c.preparing {
-                ProgressView().controlSize(.small).padding(6).background(.ultraThinMaterial, in: Circle())
+                ProgressView().controlSize(.small).padding(StudioTheme.s0 + 2).background(.ultraThinMaterial, in: Circle())
                     .accessibilityLabel("Preparing").accessibilityIdentifier("studio-strip-preparing-" + sc.itemID)
             }
         }
     }
 
+    /// What can be done with a scene besides switching to it: the same two items on a right-click, a long press and the "…".
+    @ViewBuilder func sceneMenu(_ sc: StudioItem) -> some View {
+        Button { editScene(sc) } label: { Label("Edit scene", systemImage: "slider.horizontal.3") }
+        Button(role: .destructive) { askDelete(scene: sc) } label: { Label("Delete scene…", systemImage: "trash") }
+    }
+
+    /// Open the Scenes panel on this scene. With Preview first on it also becomes the next scene, so it is the one being looked at.
+    func editScene(_ sc: StudioItem) {
+        panel = .scenes
+        if previewMode && !sc.preview { Task { await model.press("preview:" + sc.itemID) } }
+    }
+
     func tile(_ sc: StudioItem, key: String?) -> some View {
         let image = pictures.thumbs[sc.itemID] ?? (sc.program ? pictures.program : sc.preview ? pictures.preview : nil)
-        let tally: Color = sc.program ? SE.rec : sc.preview ? SE.ok : .white.opacity(0.2)
-        return Button { Task { await model.press("preview:" + sc.itemID); if !previewMode && !sc.program { await model.press("take") } } } label: {
-            VStack(spacing: 4) {
-                ZStack {
-                    Color.black.opacity(0.55)
-                    if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
-                    else { Image(systemName: "video").foregroundStyle(.white.opacity(0.5)) }
-                }
-                .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
-                .overlay { tileClipBadge(sc) }
-                .overlay(alignment: .topLeading) {
-                    if sc.itemID.hasPrefix("demo-") && !SampleMarks.hidden() {
-                        Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
-                            .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
-                            .accessibilityHidden(true)      // the tile's own value says "sample"; a child id would be hidden by the button's anyway
+        let tally: Color = sc.program ? StudioTheme.liveText : sc.preview ? StudioTheme.ok : StudioTheme.line
+        let shape = RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous)
+        return ZStack(alignment: .topTrailing) {
+            Button { Task { await model.press("preview:" + sc.itemID); if !previewMode && !sc.program { await model.press("take") } } } label: {
+                VStack(spacing: StudioTheme.s0) {
+                    ZStack {
+                        StudioTheme.picture
+                        if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
+                        else { Image(systemName: "video").foregroundStyle(StudioTheme.muted) }
                     }
+                    .frame(width: 96, height: 54).clipShape(shape)
+                    .overlay(shape.strokeBorder(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
+                    .overlay { tileClipBadge(sc) }
+                    .overlay(alignment: .topLeading) {
+                        if sc.itemID.hasPrefix("demo-") && !SampleMarks.hidden() {
+                            Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, StudioTheme.s0).padding(.vertical, 1)
+                                .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
+                                .accessibilityHidden(true)      // the tile's own value says "sample"; a child id would be hidden by the button's anyway
+                        }
+                    }
+                    HStack(spacing: StudioTheme.s0) {
+                        if let key { Text(key).font(StudioTheme.tiny.monospaced()).padding(.horizontal, StudioTheme.s0).background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.s0)) }
+                        Text(sc.name).font(StudioTheme.tiny).lineLimit(1)
+                    }.foregroundStyle(StudioTheme.text)
+                }.frame(width: 96)
+            }
+            .buttonStyle(.plain)
+            .contextMenu { sceneMenu(sc) }
+            .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
+            .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
+            .accessibilityIdentifier("studio-strip-" + sc.itemID)
+            // A finger has no right-click: the scene that is on air or next carries the "…" itself.
+            if StudioTheme.touch && (sc.program || sc.preview) {
+                Menu { sceneMenu(sc) } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).foregroundStyle(StudioTheme.text)
+                        .frame(width: 28, height: 22).studioGlassCapsule().padding(StudioTheme.s0)
                 }
-                HStack(spacing: 4) {
-                    if let key { Text(key).font(.caption2.monospaced()).padding(.horizontal, 4).background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 4)) }
-                    Text(sc.name).font(.caption).lineLimit(1)
-                }.foregroundStyle(.white)
-            }.frame(width: 96)
+                .accessibilityLabel(trf("More for %@", sc.name)).accessibilityIdentifier("studio-scene-more-" + sc.itemID)
+            }
         }
-        .buttonStyle(.plain)
-        .contextMenu { Button("Delete scene", role: .destructive) { askDelete(scene: sc) } }
-        .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
-        .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
-        .accessibilityIdentifier("studio-strip-" + sc.itemID)
     }
 
     // MARK: Record, Go Live, and the rest
     @ViewBuilder var controls: some View { if isWide { wideControls } else { compactControls } }
 
     var compactControls: some View {
-        VStack(spacing: 10) {
-            goLive.frame(maxWidth: .infinity)
-            HStack(spacing: 10) {
+        VStack(spacing: StudioTheme.s1) {
+            goLive(wide: true)
+            HStack(spacing: StudioTheme.s1) {
                 recordButton
                 Spacer(minLength: 0)
                 takeCut
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, StudioTheme.s0)
     }
 
     var recordButton: some View {
-        let label = stopping ? "Stopping…" : s.recording ? "Stop" : s.preparingRecording ? "Starting…" : "Record"
+        let label = stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record"
+        let red = s.recording || stopping
         return Button {
             if s.recording {
                 stopping = true
@@ -461,128 +576,204 @@ extension StudioView {
             }
             Task { await model.press("record") }
         } label: {
-            Label(tr(label), systemImage: recordLocked ? "lock.fill" : s.recording || stopping ? "stop.circle.fill" : "record.circle")
-                .font(.callout.weight(.semibold)).padding(.horizontal, SE.s2).frame(height: 40)
-                .background(s.recording || stopping ? AnyShapeStyle(SE.rec) : AnyShapeStyle(.ultraThinMaterial), in: Capsule()).foregroundStyle(.white)
-                .opacity(stopping ? 0.8 : 1)
-                .environment(\.colorScheme, .dark)
+            Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle")
         }
-        .buttonStyle(.plain).disabled(stopping)
+        .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: StudioTheme.barButtonHeight)).disabled(stopping)
+        .help(recordLocked ? Self.lockedHelp : "")
+        .accessibilityHint(recordLocked ? Self.lockedHelp : "")
         .accessibilityValue(stopping ? "stopping" : s.recordingPhase).accessibilityIdentifier("studio-record")
         .onChange(of: s.recordingPhase) { _, p in if p == "idle" { stopping = false } }
         .onChange(of: s.recording) { _, r in if !r { stopping = false } }
         .onChange(of: model.message) { _, m in if m != nil { stopping = false } }
     }
 
-    /// Cut and Take as one group, right-aligned: Take only when there is a preview to take.
-    var takeCut: some View {
-        HStack(spacing: 0) {
-            Button("Cut") { Task { await model.press("cut") } }.accessibilityIdentifier("studio-cut")
-                .padding(.horizontal, 14).frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
-            if previewMode {
-                Divider().frame(height: 20).overlay(.white.opacity(0.3))
-                Button("Take") { Task { await model.press("take") } }.disabled(s.control("take")?.disabled ?? true).accessibilityIdentifier("studio-take")
-                    .padding(.horizontal, 14).frame(minWidth: 64).frame(height: 40).contentShape(Rectangle())
+    /// Take and Cut, shown only while Preview first is on (without it a tile goes straight on air and they would do nothing new).
+    @ViewBuilder var takeCut: some View {
+        if previewMode {
+            HStack(spacing: StudioTheme.s1) {
+                Button("Cut") { Task { await model.press("cut") } }
+                    .buttonStyle(StudioButtonStyle(.secondary, height: StudioTheme.barButtonHeight))
+                    .help("Put the next scene on air instantly").accessibilityHint("Put the next scene on air instantly")
+                    .accessibilityIdentifier("studio-cut")
+                Button("Take") { Task { await model.press("take") } }.disabled(s.control("take")?.disabled ?? true)
+                    .buttonStyle(StudioButtonStyle(.primary, height: StudioTheme.barButtonHeight))
+                    .help("Put the next scene on air with the transition").accessibilityHint("Put the next scene on air with the transition")
+                    .accessibilityIdentifier("studio-take")
             }
         }
-        .buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.white)
-        .background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
     }
 
+    /// Record on the left, Go Live in the middle of the picture's width whatever is beside it, Take and Cut on the right.
     var wideControls: some View {
-        HStack(spacing: SE.s2) {
-            recordButton
-            Spacer(minLength: 0)
-            goLive
-            Spacer(minLength: 0)
-            takeCut
+        ZStack {
+            goLive(wide: false)
+            HStack(spacing: StudioTheme.s1) {
+                recordButton
+                Spacer(minLength: 0)
+                takeCut
+            }
         }
-        .padding(.horizontal, SE.s2)
+        .padding(.horizontal, StudioTheme.s1)
     }
 
     var bottomArea: some View {
-        VStack(spacing: SE.s1) { controls; sourceStrip }
-            .padding(.bottom, SE.s1)
+        VStack(spacing: StudioTheme.s1) { controls; sourceStrip }
+            .padding(.bottom, StudioTheme.s1)
     }
 
-    /// The button in the middle: Go Live, Starting…, Reconnecting… or End. Teal at rest; red only while live.
-    var goLive: some View {
+    /// The one loud button: Go Live, Starting…, Reconnecting… or End stream. Teal at rest; red only while live.
+    func goLive(wide: Bool) -> some View {
         let busy = streamBusy
-        let title = tr(busy ?? (isLive ? "End" : "Go Live"))
+        let title = tr(busy ?? (isLive ? "End stream" : "Go Live"))
+        let locked = liveLocked && !isLive
         return Button {
             if isLive { confirmEnd = true }
-            else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage(tr("Add a destination first, then press Go Live.")) } }
+            else if destinations.isEmpty { panel = .destinations; Task { await model.showMessage(tr("Add a destination first, then press Go Live."), kind: .hint) } }
             else { Task { await model.press("stream_start") } }
         } label: {
-            HStack(spacing: 6) { if liveLocked && !isLive { StudioLockMark() }; Text(title) }.font(.headline).lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 128).frame(height: 40).padding(.horizontal, SE.s2)
-                .background(isLive ? AnyShapeStyle(SE.rec) : AnyShapeStyle(SE.goLiveGradient), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.25)))
-                .foregroundStyle(.white).opacity(busy == nil ? 1 : 0.8)
+            HStack(spacing: StudioTheme.s1) { if locked { StudioLockMark() }; Text(title) }.frame(maxWidth: wide ? .infinity : nil)
         }
-        .buttonStyle(.plain).disabled(busy == "Starting…")
+        .buttonStyle(StudioGoLiveButtonStyle(live: isLive)).disabled(busy == "Starting…")
         .keyboardShortcut("l", modifiers: [.command, .shift])
+        .help(locked ? Self.lockedHelp : "").accessibilityHint(locked ? Self.lockedHelp : "")
         .accessibilityIdentifier("studio-go-live").accessibilityLabel(title)
     }
 }
 
-// MARK: - Destinations
+// MARK: - Outputs
+
+/// One streaming destination as its row shows it (design/STUDIO-POLISH.md C18): whether Go Live includes it, its state in the
+/// five shared words, and what its controls send.
+public struct StudioDestinationRow: Identifiable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var kind: String
+    /// idle, connecting, live, reconnecting or error.
+    public var state: String
+    public var selected: Bool
+    public var message: String
+    public var keySet: Bool
+    public var kbps: Int, dropped: Int
+
+    public init(_ d: JSONValue) {
+        id = d["id"]?.string ?? ""; name = d["name"]?.string ?? id; kind = d["kind"]?.string ?? ""
+        state = d["state"]?.string ?? "idle"; selected = d["selected"]?.bool ?? true
+        message = d["message"]?.string ?? ""; keySet = d["keySet"]?.bool ?? true
+        kbps = Int(d["kbps"]?.double ?? 0); dropped = Int(d["dropped"]?.double ?? 0)
+    }
+
+    /// The state in the words every platform uses: Ready, Starting…, On air, Reconnecting…, Problem (an English key).
+    public var stateLabel: String {
+        ["idle": "Ready", "connecting": "Starting…", "live": "On air", "reconnecting": "Reconnecting…", "error": "Problem"][state] ?? state
+    }
+    /// It is sending, or trying to: "Stop this one" shows and Remove waits.
+    public var isLive: Bool { ["connecting", "live", "reconnecting"].contains(state) }
+    public var canRemove: Bool { !isLive }
+
+    /// What the "Include in Go Live" switch sends: the new selection as `stream_select {ids}`, or no ids when that is everything.
+    public static func selectPress(_ id: String, on: Bool, among rows: [StudioDestinationRow]) -> (id: String, arg: [String: Any]) {
+        let ids = rows.filter { $0.id == id ? on : $0.selected }.map(\.id)
+        return ("stream_select", ids.count == rows.count ? [:] : ["ids": ids])
+    }
+    public var stopPress: (id: String, arg: [String: Any]) { ("stream_stop", ["id": id]) }
+    public var removePress: (id: String, arg: [String: Any]) { ("stream_dest_remove", ["id": id]) }
+}
 
 extension StudioView {
-    /// Where the show goes: each destination with its state, a form to add one, the local backup and NDI out.
+    var destinationRows: [StudioDestinationRow] { destinations.map(StudioDestinationRow.init) }
+
+    /// Where the show goes: the streaming destinations, a form to add one, recording, the device's other outputs, and the backup
+    /// and network switches. Record and Go Live themselves are under the picture, once.
     @ViewBuilder var destinationsPanel: some View {
-        SECard {
-            Text("Destinations").font(.headline)
-            if destinations.isEmpty { Text(tr(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.")).font(.footnote).foregroundStyle(SE.muted) }
-            ForEach(Array(destinations.enumerated()), id: \.offset) { _, d in destinationRow(d) }
+        StudioCard(tr("Streaming destinations")) {
+            if destinations.isEmpty { Text(tr(streamItem?["keyStorage"]?.string == "session" ? "Add the address and key your service gives you. The key is kept only until SnapEye closes." : "Add the address and key your service gives you. The key stays in the system's keychain.")).studioHelper() }
+            let rows = destinationRows
+            ForEach(rows) { d in destinationRow(d, among: rows) }
             if streamItem?["selection"]?["pending"]?.bool == true {
-                Text(tr("Your new choice applies from the next Go Live.")).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-selection-note")
-            } else if streamItem?["selection"]?["limited"]?.bool == true {
-                HStack {
-                    Text(tr("Go Live sends to the chosen places only.")).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-selection-note")
-                    Spacer()
-                    Button(tr("Use all of them")) { Task { await model.press("stream_select", arg: [:]) } }
-                        .buttonStyle(.bordered).accessibilityIdentifier("studio-select-all")
-                }
+                Text(tr("Your new choice applies from the next Go Live.")).studioHelper().accessibilityIdentifier("studio-selection-note")
             }
-            if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(tr(n)).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-stream-notice") }
+            if let n = streamItem?["notice"]?.string, !n.isEmpty { Text(tr(n)).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-stream-notice") }
+        }
+        .confirmationDialog(trf("Remove \"%@\"? Its stream key is deleted.", removingDestination?.name ?? ""), isPresented: Binding(get: { removingDestination != nil }, set: { if !$0 { removingDestination = nil } }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let d = removingDestination { Task { await model.press(d.removePress.id, arg: d.removePress.arg) } }
+                removingDestination = nil
+            }
+            Button("Cancel", role: .cancel) { removingDestination = nil }
         }
         DestinationForm(model: model)
+        StudioCard(tr("Recording")) {
+            StudioStatePill(tr(s.recording ? "Recording" : s.preparingRecording ? "Starting…" : "Not recording"), live: s.recording)
+                .accessibilityIdentifier("studio-recording-state")
+            Text("Record and Go Live are under the picture.").studioHelper()
+        }
         if let outputsExtra { outputsExtra }
-        SECard {
-            Text("Also").font(.headline)
-            Toggle("Keep a local copy while streaming", isOn: Binding(get: { streamItem?["backup"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_backup", arg: ["on": v]) } }))
+        StudioCard(tr("Backup and network")) {
+            Toggle("Keep a copy on this device while streaming", isOn: Binding(get: { streamItem?["backup"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_backup", arg: ["on": v]) } }))
                 .accessibilityIdentifier("studio-stream-backup")
             if model.state.ndiShown {
                 Toggle("Send the picture out as NDI", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
                     .accessibilityIdentifier("studio-stream-ndi")
-                if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(tr(note)).font(.caption).foregroundStyle(SE.muted) }
+                if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(tr(note)).studioHelper() }
             }
         }
     }
 
-    func destinationRow(_ d: JSONValue) -> some View {
-        let id = d["id"]?.string ?? "", state = d["state"]?.string ?? "idle"
-        let color: Color = state == "live" ? SE.ok : state == "error" ? SE.rec : state == "idle" ? SE.muted : SE.accent
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Circle().fill(color).frame(width: 9, height: 9)
-                Text(d["name"]?.string ?? id).font(.subheadline.weight(.semibold))
-                Text((d["kind"]?.string ?? "").uppercased()).font(.caption2).foregroundStyle(SE.muted)
-                Spacer()
-                if d["selected"]?.bool == false { Text(tr("Not chosen")).font(.caption).foregroundStyle(SE.muted) }
-                Text(tr(["idle": "Ready", "connecting": "Starting…", "live": "Live", "reconnecting": "Reconnecting…", "error": "Problem"][state] ?? state))
-                    .font(.caption.weight(.semibold)).foregroundStyle(color).accessibilityIdentifier("studio-dest-state-" + id)
-                Button(tr(state == "idle" || state == "error" ? "Start" : "Stop")) {
-                    Task { await model.press(state == "idle" || state == "error" ? "stream_start" : "stream_stop", arg: ["id": id]) }
-                }.buttonStyle(.bordered).accessibilityIdentifier("studio-dest-toggle-" + id)
-                Button(role: .destructive) { Task { await model.press("stream_dest_remove", arg: ["id": id]) } } label: { Image(systemName: "trash") }
-                    .accessibilityLabel("Remove destination").accessibilityIdentifier("studio-dest-remove-" + id)
+    func destinationRow(_ d: StudioDestinationRow, among rows: [StudioDestinationRow]) -> some View {
+        let tone: Color = d.state == "live" ? StudioTheme.liveText : d.state == "error" ? StudioTheme.liveText : d.state == "idle" ? StudioTheme.muted : StudioTheme.info
+        return VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            HStack(spacing: StudioTheme.s1) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.name).font(StudioTheme.bodyStrong).lineLimit(1)
+                    Text(d.kind.uppercased()).studioHelper()
+                }
+                Spacer(minLength: StudioTheme.s1)
+                StudioStatePill(tr(d.stateLabel), live: d.state == "live", tone: tone).accessibilityIdentifier("studio-dest-state-" + d.id)
+                StudioMoreMenu(label: trf("More for %@", d.name), id: "studio-dest-more-" + d.id) {
+                    Button("Remove…", role: .destructive) { removingDestination = d }.disabled(!d.canRemove)
+                }
             }
-            if let m = d["message"]?.string, !m.isEmpty { Text(tr(m)).font(.caption).foregroundStyle(SE.muted) }
-            if d["keySet"]?.bool == false { Text("No key stored yet.").font(.caption).foregroundStyle(SE.muted) }
-            if state == "live" { Text("\(Int(d["kbps"]?.double ?? 0)) kbps · \(Int(d["dropped"]?.double ?? 0)) dropped").font(.caption.monospacedDigit()).foregroundStyle(SE.muted) }
+            Toggle("Include in Go Live", isOn: Binding(get: { d.selected }, set: { on in
+                let p = StudioDestinationRow.selectPress(d.id, on: on, among: rows)
+                Task { await model.press(p.id, arg: p.arg) }
+            })).accessibilityIdentifier("studio-dest-include-" + d.id)
+            if d.isLive {
+                Button("Stop this one") { Task { await model.press(d.stopPress.id, arg: d.stopPress.arg) } }
+                    .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-dest-stop-" + d.id)
+            }
+            if !d.message.isEmpty { Text(tr(d.message)).studioHelper() }
+            if !d.keySet { Text("No key stored yet.").studioHelper() }
+            if d.state == "live" { Text("\(d.kbps) kbps · \(d.dropped) dropped").font(StudioTheme.helper.monospacedDigit()).foregroundStyle(StudioTheme.muted) }
         }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("studio-dest-" + id)
+        .studioGroup()
+        .accessibilityElement(children: .contain).accessibilityIdentifier("studio-dest-" + d.id)
+    }
+
+    // MARK: Settings
+
+    /// Projects, how Studio works, and the plan.
+    @ViewBuilder var settingsPanel: some View {
+        projectsCard
+        StudioCard(tr("Help")) {
+            Text("What red and green mean, Take and Cut, cues, Record and Go Live.").studioHelper()
+            Button { showHow = true } label: { Label("How Studio works", systemImage: "questionmark.circle") }
+                .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
+        }
+        if plan != nil {
+            StudioCard(tr("Studio plan")) {
+                let locked = s.entitlement?.locked.isEmpty == false
+                Text(locked ? Self.lockedHelp : StudioSupportNote.paidThings).studioHelper()
+                Button { showPlan = true } label: {
+                    HStack(spacing: StudioTheme.s1) {
+                        if locked { StudioLockMark() }
+                        Text(tr(locked ? "Free preview" : "Studio plan"))
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(StudioTheme.muted)
+                    }
+                }
+                .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-plan-open")
+            }
+        }
     }
 }
 
@@ -612,14 +803,12 @@ struct DestinationForm: View {
     }
 
     var body: some View {
-        SECard {
-            if presets.isEmpty || chosen != nil { form } else { picker }
-        }
+        if presets.isEmpty || chosen != nil { form } else { picker }
     }
 
     private var picker: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Where do you want to stream?").font(.headline)
+        StudioCard(tr("Add a destination")) {
+            Text("Where do you want to stream?").studioHelper()
             ForEach(Array(presets.enumerated()), id: \.offset) { _, p in
                 if !(p["sources"]?.array ?? []).isEmpty { pickButton(p) }
             }
@@ -637,20 +826,18 @@ struct DestinationForm: View {
             kind = p["kind"]?.string ?? "rtmp"
             url = p["url"]?.string ?? ""
             region = p["regions"]?.array?.first?["id"]?.string ?? ""
-        } label: { Text(p["name"]?.string ?? id).frame(maxWidth: .infinity, alignment: .leading) }
-            .buttonStyle(.bordered).accessibilityIdentifier("studio-preset-" + id)
+        } label: {
+            HStack { Text(p["name"]?.string ?? id); Spacer(minLength: 0); Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(StudioTheme.muted) }
+        }
+        .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-preset-" + id)
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(isService ? (preset?["name"]?.string ?? "") : tr("Add a destination")).font(.headline)
-                Spacer()
-                if !presets.isEmpty { Button("Back") { chosen = nil }.buttonStyle(.borderless).accessibilityIdentifier("studio-preset-back") }
-            }
+        StudioCard(isService ? (preset?["name"]?.string ?? "") : tr("Add a destination"),
+                   trailing: Group { if !presets.isEmpty { Button("Back") { chosen = nil }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-preset-back") } }) {
             if let p = preset {
                 Text(Self.localised(p["where_to_find"]) + ((p["url"]?.string ?? "").isEmpty && isService ? " " + Self.localised(model.state.items("stream").first?.raw["pasteAddress"]) : ""))
-                    .font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-preset-where")
+                    .studioHelper().accessibilityIdentifier("studio-preset-where")
             }
             if regions.count > 1 {
                 Picker("Server", selection: $region) {
@@ -658,19 +845,20 @@ struct DestinationForm: View {
                 }.accessibilityIdentifier("studio-preset-region")
                 .onChange(of: region) { _, new in if let u = regions.first(where: { $0["id"]?.string == new })?["url"]?.string { url = u } }
             }
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-name")
+            TextField("Name", text: $name).studioField().accessibilityIdentifier("studio-dest-name")
             if !isService {
                 Picker("Kind", selection: $kind) { Text("RTMP").tag("rtmp"); Text("SRT").tag("srt"); Text("WHIP").tag("whip") }
-                    .pickerStyle(.segmented).accessibilityIdentifier("studio-dest-kind")
+                    .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("studio-dest-kind")
             }
-            TextField("Address (rtmp://…)", text: $url).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-url")
-            SecureField("Key", text: $key).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-dest-key")
-            Button("Add destination") {
+            TextField("Address (rtmp://…)", text: $url).studioField().accessibilityIdentifier("studio-dest-url")
+            SecureField("Key", text: $key).studioField().accessibilityIdentifier("studio-dest-key")
+            // The one primary of this surface.
+            Button("Save") {
                 var arg: [String: Any] = ["name": name, "kind": kind, "url": url]
                 if isService, let id = chosen { arg["preset"] = id; if !region.isEmpty { arg["region"] = region } }
                 if !key.isEmpty { arg["key"] = key }
                 Task { await model.press("stream_dest_save", arg: arg); if model.message == nil { name = ""; url = ""; key = ""; chosen = nil } }
-            }.buttonStyle(SEPrimaryButtonStyle()).disabled(name.isEmpty || url.isEmpty).accessibilityIdentifier("studio-dest-add")
+            }.buttonStyle(StudioButtonStyle(.primary, wide: StudioTheme.touch)).disabled(name.isEmpty || url.isEmpty).accessibilityIdentifier("studio-dest-add")
         }
     }
 }

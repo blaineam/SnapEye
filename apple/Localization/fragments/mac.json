@@ -923,16 +923,6 @@
   "pt-BR": "Adicionar vídeo…",
   "zh-Hans": "添加视频…"
  },
- "On this Mac": {
-  "de": "Auf diesem Mac",
-  "es": "En este Mac",
-  "fr": "Sur ce Mac",
-  "it": "Su questo Mac",
-  "ja": "この Mac で",
-  "ko": "이 Mac에서",
-  "pt-BR": "Neste Mac",
-  "zh-Hans": "在这台 Mac 上"
- },
  "Virtual camera": {
   "de": "Virtuelle Kamera",
   "es": "Cámara virtual",
@@ -952,16 +942,6 @@
   "ko": "가상 마이크",
   "pt-BR": "Microfone virtual",
   "zh-Hans": "虚拟麦克风"
- },
- "Into": {
-  "de": "In",
-  "es": "Hacia",
-  "fr": "Vers",
-  "it": "Verso",
-  "ja": "出力先",
-  "ko": "출력 대상",
-  "pt-BR": "Para",
-  "zh-Hans": "输出到"
  },
  "Couldn't set up the connection.": {
   "de": "Die Verbindung konnte nicht eingerichtet werden.",

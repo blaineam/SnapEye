@@ -452,8 +452,24 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
     "bg"?: "#rrggbb" | "none", "safe_area"?: "off"|"action"|"title"}` answers `{"ok":true, "width", "height", "png": "data:image/png;base64,..."}` (16:9,
     over the `bg` colour, 43 47 58 by default; `bg` `none` (or any colour with alpha 0) returns straight RGBA with the title's own alpha to draw over anything; `safe_area` places it as the project's safe area will on air), and the C function
     `snapeye_studio_design_preview(request_json, &w, &h, out, len)` writes the RGBA. It needs no engine
-    (it never starts it) and no saved title, so the draft can be unsaved. `moment` `in` and `out` draw
-    `at_ms` into the entrance or exit, which is how an editor scrubs an animation.
+    (it never starts it) and no saved title, so the draft can be unsaved.
+    The op draws **any overlay kind**, not only designed titles: a lower third, a banner, a news
+    ticker, a countdown, a picture, a social handle and a comment are drawn with the same placement,
+    look and animation they have on air. The name of the op and of the C function is unchanged.
+    `overlay` is accepted **as the state item, unchanged**: `overlay_kind` is read as the kind (the
+    item's own `kind` is `"overlay"`), `anim_in` / `anim_out` `duration_ms` and `hold_ms` are read as
+    the stored `duration_us` and `hold_us` (a `hold_ms` of 0 or null means none), the top-level
+    `text_color`, `bg_color` and `text_scale` are read as the stored `style`, and
+    `countdown.duration_ms` as `countdown.duration_us`. Each of these applies only when the stored
+    name is absent, so a request already in the stored form (`kind`, `duration_us`, `hold_us`,
+    `style`) draws exactly as before. Other members of the state item (`on`, `alpha`, `lines`,
+    `countdown_clock`, `place_box`) are ignored, and nothing in the engine's state changes.
+    `moment` `in` and `out` draw `at_ms` into the entrance or exit, which is how an editor scrubs an
+    animation. In the `hold` moment a designed title ignores `at_ms`; any other kind is drawn `at_ms`
+    after it has come fully in, so `at_ms` moves a news ticker along and runs a countdown down (the
+    preview's countdown always counts from the moment it is shown, whatever the live clock is doing).
+    Refusals are words: a picture overlay with no file answers `{"ok":false,"error":"choose a picture first"}`,
+    and a draft that breaks one of the overlay's rules answers with the first rule it breaks.
 - **Guests.** A guest is a remote person whose picture arrives as a source (the transport is the
   io worker's); its id is also the id of its source and its full-canvas scene, and the source name
   is the guest's name, which is what a layout tile's name label shows. `guest_add {name, id?,

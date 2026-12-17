@@ -10,66 +10,68 @@ struct ChannelEditor: View {
     @State private var newName = ""
     var s: StudioState { model.state }
 
+    @State private var removing = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioTheme.s1) {
             if ch.raw["device_state"]?.string == "missing" {
                 Label("Input device missing", systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(SE.rec)
+                    .font(StudioTheme.helperStrong).foregroundStyle(StudioTheme.liveText)
                     .accessibilityIdentifier("studio-channel-missing-" + ch.itemID)
             }
             if ch.raw["device_state"]?.string == "unassigned" {
-                Text("No input chosen yet").font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("studio-channel-unassigned-" + ch.itemID)
+                Text("No input chosen yet").studioHelper().accessibilityIdentifier("studio-channel-unassigned-" + ch.itemID)
             }
-            HStack {
-                Button(tr(ch.raw["solo"]?.bool == true ? "Unsolo" : "Solo")) { Task { await model.press("solo:" + ch.itemID) } }
-                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-solo-" + ch.itemID)
-                    .accessibilityValue(tr(ch.raw["solo"]?.bool == true ? "soloed" : "off"))
-                if let m = s.option("monitor:" + ch.itemID) {
-                    Toggle("Monitor", isOn: Binding(get: { m.number >= 0.5 }, set: { v in Task { await model.set(m.id, v ? 1.0 : 0.0) } }))
-                        .toggleStyle(.button).accessibilityIdentifier("studio-monitor-" + ch.itemID)
-                }
-                Spacer()
-                Button { newName = ch.name; renaming = true } label: { Image(systemName: "pencil") }
-                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Rename").accessibilityIdentifier("studio-rename-" + ch.itemID)
+            HStack(spacing: StudioTheme.s1) {
+                let solo = ch.raw["solo"]?.bool == true
+                Button("Solo") { Task { await model.press("solo:" + ch.itemID) } }
+                    .buttonStyle(StudioButtonStyle(.secondary, selected: solo)).fixedSize().accessibilityIdentifier("studio-solo-" + ch.itemID)
+                    .accessibilityValue(tr(solo ? "soloed" : "off"))
+                Spacer(minLength: 0)
+                Button { newName = ch.name; renaming.toggle() } label: { Image(systemName: "pencil") }
+                    .buttonStyle(StudioIconButtonStyle(selected: renaming)).help("Rename").accessibilityLabel("Rename").accessibilityIdentifier("studio-rename-" + ch.itemID)
                 if ch.raw["removable"]?.bool != false {
-                    Button { Task { await model.press("channel_remove", arg: ["id": ch.itemID]) } } label: { Image(systemName: "trash") }
-                        .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityLabel("Remove channel").accessibilityIdentifier("studio-remove-" + ch.itemID)
+                    Button { removing = true } label: { Image(systemName: "trash") }
+                        .buttonStyle(StudioIconButtonStyle(destructive: true)).help("Remove channel").accessibilityLabel("Remove channel").accessibilityIdentifier("studio-remove-" + ch.itemID)
                 }
+            }
+            if let m = s.option("monitor:" + ch.itemID) {
+                Toggle("Send to headphones", isOn: Binding(get: { m.number >= 0.5 }, set: { v in Task { await model.set(m.id, v ? 1.0 : 0.0) } }))
+                    .accessibilityIdentifier("studio-monitor-" + ch.itemID)
             }
             if renaming {
-                HStack {
-                    TextField("Name", text: $newName).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-rename-field-" + ch.itemID)
+                HStack(spacing: StudioTheme.s1) {
+                    TextField("Name", text: $newName).studioField().accessibilityIdentifier("studio-rename-field-" + ch.itemID)
                     Button("Save") { Task { await model.press("channel_rename", arg: ["id": ch.itemID, "name": newName]); renaming = false } }
-                        .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-rename-save-" + ch.itemID)
+                        .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-rename-save-" + ch.itemID)
                 }
             }
             if let p = s.option("pan:" + ch.itemID) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack { Text("Pan").font(.footnote).foregroundStyle(SE.muted); Spacer(); Text(Self.panText(p.number)).font(.footnote.monospacedDigit()) }
+                    HStack { Text("Pan").studioHelper(); Spacer(); Text(Self.panText(p.number)).font(StudioTheme.helper.monospacedDigit()) }
                     Slider(value: Binding(get: { p.number }, set: { v in Task { await model.set(p.id, v) } }), in: (p.min ?? -100)...(p.max ?? 100))
                         .accessibilityIdentifier("studio-pan-" + ch.itemID).accessibilityLabel("Pan")
                 }
             }
             // The built-in clean-up (slot 0) is the "Clean up this microphone" switch above, not a second control here.
             if let slots = ch.raw["slots"]?.array?.filter({ $0["builtin"]?.bool != true }), !slots.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Plug-ins").font(.footnote).foregroundStyle(SE.muted)
+                VStack(alignment: .leading, spacing: StudioTheme.s0) {
+                    Text("Plug-ins").studioHelper()
                     ForEach(Array(slots.enumerated()), id: \.offset) { i, slot in
                         let n = slot["slot"]?.double.map { Int($0) } ?? i
                         let bypass = slot["bypass"]?.bool ?? false
-                        HStack {
-                            Text(slot["name"]?.string ?? tr("Plug-in")).font(.footnote)
-                            Spacer()
-                            Toggle("On", isOn: Binding(get: { !bypass }, set: { on in Task { await model.press("plugin_bypass", arg: ["channel": ch.itemID, "slot": n, "on": !on]) } }))
-                                .labelsHidden().accessibilityIdentifier("studio-plugin-on-\(ch.itemID)-\(n)")
+                        HStack(spacing: StudioTheme.s1) {
+                            // The switch is labelled by the plug-in's name; on means it is working.
+                            Toggle(slot["name"]?.string ?? tr("Plug-in"), isOn: Binding(get: { !bypass }, set: { on in Task { await model.press("plugin_bypass", arg: ["channel": ch.itemID, "slot": n, "on": !on]) } }))
+                                .accessibilityIdentifier("studio-plugin-on-\(ch.itemID)-\(n)")
                             Button { Task { await model.press("plugin_remove", arg: ["channel": ch.itemID, "slot": n]) } } label: { Image(systemName: "xmark") }
-                                .buttonStyle(.borderless).accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
+                                .buttonStyle(StudioIconButtonStyle()).help("Remove plug-in").accessibilityLabel("Remove plug-in").accessibilityIdentifier("studio-plugin-remove-\(ch.itemID)-\(n)")
                         }
                     }
                 }
             }
             if let list = s.items("plugin_catalog").first?.raw["plugins"]?.array, !list.isEmpty, ch.raw["slots"] != nil {
-                Menu("Add plug-in") {
+                Menu {
                     ForEach(Array(list.enumerated()), id: \.offset) { _, p in
                         if let pid = p["id"]?.string {
                             Button([p["name"]?.string, p["vendor"]?.string.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")) {
@@ -77,9 +79,14 @@ struct ChannelEditor: View {
                             }
                         }
                     }
-                }.fixedSize().accessibilityIdentifier("studio-plugin-add-" + ch.itemID)
+                } label: { Text("+ Plugin").font(StudioTheme.button) }
+                .fixedSize().accessibilityIdentifier("studio-plugin-add-" + ch.itemID)
             }
             if let c = s.cleanup(for: ch.itemID) { CleanupDetail(model: model, channel: ch.itemID, cleanup: c) }
+        }
+        .confirmationDialog(trf("Remove \"%@\"?", ch.name), isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { Task { await model.press("channel_remove", arg: ["id": ch.itemID]) } }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -118,10 +125,8 @@ struct CleanupDetail: View {
             ForEach(Self.features, id: \.0) { key, title in
                 if let f = cleanup.raw["features"]?[key] {
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Toggle(tr(title), isOn: Binding(get: { f["on"]?.bool ?? false }, set: { v in Task { await model.press("cleanup_feature", arg: ["id": channel, "feature": key, "on": v]) } }))
-                                .font(.footnote).accessibilityIdentifier("studio-cleanup-\(key)-" + channel)
-                        }
+                        Toggle(tr(title), isOn: Binding(get: { f["on"]?.bool ?? false }, set: { v in Task { await model.press("cleanup_feature", arg: ["id": channel, "feature": key, "on": v]) } }))
+                            .accessibilityIdentifier("studio-cleanup-\(key)-" + channel)
                         if f["on"]?.bool == true {
                             Slider(value: Binding(get: { f["strength"]?.double ?? 0.5 }, set: { v in Task { await model.press("cleanup_strength", arg: ["id": channel, "feature": key, "value": v]) } }), in: 0...1)
                                 .accessibilityIdentifier("studio-cleanup-strength-\(key)-" + channel).accessibilityLabel(trf("%@ strength", tr(title)))
@@ -130,7 +135,7 @@ struct CleanupDetail: View {
                 }
             }
         }
-        .font(.footnote).accessibilityIdentifier("studio-cleanup-detail-" + channel)
+        .font(StudioTheme.helper).tint(StudioTheme.accent).accessibilityIdentifier("studio-cleanup-detail-" + channel)
     }
 }
 
@@ -146,30 +151,33 @@ struct AddChannelSheet: View {
     private var current: AudioInputDevice? { host.devices.first { $0.id == device } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Add a channel").font(.headline)
-            TextField("Name (for example Host)", text: $name).textFieldStyle(.roundedBorder).accessibilityIdentifier("studio-addchannel-name")
+        VStack(alignment: .leading, spacing: StudioTheme.s15) {
+            Text("Add a channel").font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text)
+            TextField("Name (for example Host)", text: $name).studioField().accessibilityIdentifier("studio-addchannel-name")
             Picker("Input device", selection: $device) {
                 ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
             }.accessibilityIdentifier("studio-addchannel-device")
             if let d = current, d.channels > 0 {
-                Text("Channels from this device").font(.footnote).foregroundStyle(SE.muted)
+                Text("Channels from this device").studioHelper()
                 HStack {
                     ForEach(0..<min(d.channels, 16), id: \.self) { c in
-                        Toggle("\(c + 1)", isOn: Binding(get: { picks.contains(c) }, set: { on in if on { picks.insert(c) } else if picks.count > 1 { picks.remove(c) } }))
-                            .toggleStyle(.button).accessibilityIdentifier("studio-addchannel-ch-\(c)")
+                        let on = picks.contains(c)
+                        Button("\(c + 1)") { if !on { picks.insert(c) } else if picks.count > 1 { picks.remove(c) } }
+                            .buttonStyle(StudioButtonStyle(.secondary, selected: on, height: 32)).accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityIdentifier("studio-addchannel-ch-\(c)")
                     }
                 }
-                Text(tr(picks.count > 1 ? "Several channels are mixed together into one." : "One channel, as a mono feed.")).font(.footnote).foregroundStyle(SE.muted)
+                Text(tr(picks.count > 1 ? "Several channels are mixed together into one." : "One channel, as a mono feed.")).studioHelper()
             }
             HStack {
-                Button("Cancel") { done() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("studio-addchannel-cancel")
+                Button("Cancel") { done() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-addchannel-cancel")
                 Spacer()
-                Button("Add") { add() }.buttonStyle(SEPrimaryButtonStyle())
+                Button("Add") { add() }.buttonStyle(StudioButtonStyle(.primary))
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || device.isEmpty).accessibilityIdentifier("studio-addchannel-add")
             }
         }
-        .padding(20).frame(minWidth: 320)
+        .padding(StudioTheme.s3).frame(minWidth: 320)
+        .font(StudioTheme.body).foregroundStyle(StudioTheme.text).tint(StudioTheme.accent)
         .onAppear { device = host.selectedDeviceID ?? host.devices.first?.id ?? "" }
     }
 
@@ -197,24 +205,25 @@ struct AudioInputsCard: View {
     @State private var tick = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Divider()
-            HStack {
+        VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            Text("Input").studioHelper()
+            HStack(spacing: StudioTheme.s1) {
                 Picker("Input", selection: Binding(get: { host.selectedDeviceID ?? "" }, set: { host.select(deviceID: $0.isEmpty ? nil : $0); tick += 1 })) {
                     Text("None").tag("")
                     ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
-                }.accessibilityIdentifier("studio-input-device")
-                Button("Add channel") { adding = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-add-channel")
+                }.labelsHidden().accessibilityLabel("Input").accessibilityIdentifier("studio-input-device")
+                Spacer(minLength: 0)
+                Button("Add channel") { adding = true }.buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-add-channel")
             }
             switch host.state {
             case .ok: EmptyView()
             case .missing: Label("The chosen input device is not connected. Sound resumes when it is back.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-input-missing")
+                    .font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-input-missing")
             case .denied: Label("SnapEye is not allowed to use the microphone. Allow it in System Settings, Privacy & Security.", systemImage: "mic.slash.fill")
-                    .font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-input-denied")
+                    .font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-input-denied")
             }
         }
         .id(tick)
-        .sheet(isPresented: $adding) { AddChannelSheet(model: model, host: host) { adding = false } }
+        .sheet(isPresented: $adding) { AddChannelSheet(model: model, host: host) { adding = false }.studioSheet() }
     }
 }

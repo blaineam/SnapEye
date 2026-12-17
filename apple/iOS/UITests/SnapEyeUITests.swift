@@ -88,7 +88,7 @@ final class SnapEyeUITests: XCTestCase {
     }
     /// The panel's own close control: "Done" on the iPhone sheet, the close button on the iPad slide-over.
     var panelCloseButton: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR label == 'Done'")).firstMatch
+        app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR (label == 'Done' AND NOT identifier BEGINSWITH 'studio-')")).firstMatch
     }
     func closePanel() {
         let close = panelCloseButton
@@ -310,7 +310,7 @@ final class SnapEyeUITests: XCTestCase {
 
     func testStudioShowsScenesAndTheControlsWork() {
         openTab("Studio")
-        // The strip lists the scenes; the first is on air. Tapping another takes it (Preview Mode is off).
+        // The strip lists the scenes; the first is on air. Tapping another takes it (Preview first is off).
         let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-' AND NOT identifier == 'studio-strip-add'"))
         XCTAssertTrue(tiles.element(boundBy: 1).waitForExistence(timeout: 10), "at least two scenes in the strip")
         let first = tiles.element(boundBy: 0), second = tiles.element(boundBy: 1)
@@ -411,8 +411,8 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.textFields["studio-dest-url"].waitForExistence(timeout: 5), "Custom is the address and key form")
         XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the form")
         closePanel()
-        openPanel("scenes")
-        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the scenes panel (brand mark outputs)")
+        openPanel("titles")
+        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the titles panel (brand mark outputs)")
     }
 
     /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
@@ -461,7 +461,7 @@ final class SnapEyeUITests: XCTestCase {
         let seek = app.sliders["studio-clip-seek-" + id]
         XCTAssertTrue(seek.exists)
         seek.adjust(toNormalizedSliderPosition: 0.8)
-        let progress = app.progressIndicators["studio-clip-progress-" + id]
+        let progress = app.descendants(matching: .any)["studio-clip-progress-" + id]
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
         // XCUI's slider adjust lands near the asked position, not on it (0.8 asked gave 87% and 90% on different runs), so ask
         // what the slider itself settled on and expect the progress to follow it.
@@ -538,6 +538,23 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
     }
 
+    /// On iPhone a panel is a sheet: help and the plan must open over it, not wait behind it.
+    func testSettingsOpensHelpAndThePlanOverThePanel() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
+        openPanel("settings")
+        let how = app.buttons["studio-settings-how"]
+        XCTAssertTrue(how.waitForExistence(timeout: 10), "Settings offers How Studio works")
+        how.tap()
+        let done = app.buttons["studio-how-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "the help opens while the Settings panel is up")
+        done.tap()
+        let plan = app.buttons["studio-plan-open"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "Settings has the plan row")
+        if !plan.isHittable { app.swipeUp() }
+        plan.tap()
+        XCTAssertTrue(app.buttons["studio-restore"].waitForExistence(timeout: 10), "the plan sheet opens while the Settings panel is up")
+    }
+
     /// First launch: the welcome offers the sample studio or a blank one, in words; the choice is made once.
     func testFirstLaunchOffersASampleOrABlankStudio() {
         launchStudio(["-SNAPEYE_FIRST_RUN"])
@@ -565,9 +582,9 @@ final class SnapEyeUITests: XCTestCase {
     /// Save a project under a name, rename it, choose what opens at launch, open it again and delete it.
     func testProjectsCanBeSavedRenamedOpenedAndDeleted() {
         launchStudio([])
-        openPanel("scenes")
+        openPanel("settings")
         let name = app.textFields["studio-project-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 30), "the projects card is in the Scenes panel")
+        XCTAssertTrue(name.waitForExistence(timeout: 30), "the projects card is in the Settings panel")
         name.tap(); name.typeText("Friday show")
         app.buttons["studio-project-save"].tap()
         let row = app.buttons["studio-project-open-friday-show"]
@@ -594,13 +611,14 @@ final class SnapEyeUITests: XCTestCase {
         let strip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
         XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 60))
         let before = strip.count
-        openPanel("scenes")
-        let trash = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-delete-demo-'"))
-        XCTAssertTrue(trash.firstMatch.waitForExistence(timeout: 15), "each scene has a delete button")
-        let victim = trash.element(boundBy: trash.count - 1)
-        let victimID = victim.identifier.replacingOccurrences(of: "studio-scene-delete-", with: "")
-        victim.tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete scene' AND NOT identifier BEGINSWITH 'studio-scene-delete-'")).firstMatch
+        // A scene's "…" (on the tile that is on air or next) offers Edit scene and Delete scene…; deleting asks first.
+        let more = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-scene-more-demo-'")).firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "the selected scene has a menu")
+        let victimID = more.identifier.replacingOccurrences(of: "studio-scene-more-", with: "")
+        more.tap()
+        XCTAssertTrue(app.buttons["Edit scene"].waitForExistence(timeout: 10), "the menu offers Edit scene")
+        app.buttons["Delete scene…"].tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete scene'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "it asks first")
         confirm.tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-strip-" + victimID])
@@ -608,13 +626,18 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(strip.count, before - 1)
 
         openPanel("titles")
-        let titles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-delete-'"))
-        XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 15), "each title in the show has a delete button")
-        let n = titles.count
-        titles.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Delete title"].waitForExistence(timeout: 10), "it asks first")
-        app.buttons["Delete title"].tap()
-        let fewer = expectation(for: NSPredicate(format: "count == %d", n - 1), evaluatedWith: titles)
+        // Every row has Edit, Show or Hide and a "…" menu whose Delete… asks first.
+        let menus = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-more-'"))
+        XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 15), "each title in the show has a menu")
+        let n = menus.count
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).count, n, "every row has Edit")
+        menus.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Delete…"].waitForExistence(timeout: 10))
+        app.buttons["Delete…"].tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).firstMatch
+        XCTAssertTrue(sure.waitForExistence(timeout: 10), "it asks first")
+        sure.tap()
+        let fewer = expectation(for: NSPredicate(format: "count == %d", n - 1), evaluatedWith: menus)
         XCTAssertEqual(XCTWaiter().wait(for: [fewer], timeout: 30), .completed, "the title is gone from the list")
     }
 
@@ -622,9 +645,9 @@ final class SnapEyeUITests: XCTestCase {
     func testThePictureCardTurnsMirrorsAndCropsASource() {
         launchStudio(["-SNAPEYE_DEMO_STUDIO"])
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).firstMatch.waitForExistence(timeout: 60))
-        openPanel("scenes")
+        openPanel("effects")
         let right = app.buttons["studio-picture-right"]
-        XCTAssertTrue(right.waitForExistence(timeout: 20), "the Picture card is in the Scenes panel")
+        XCTAssertTrue(right.waitForExistence(timeout: 20), "the rotate and crop card is in the Effects panel")
         let summary = app.staticTexts["studio-picture-summary"]
         func said(_ part: String) -> Bool {
             let p = expectation(for: NSPredicate(format: "label CONTAINS %@", part), evaluatedWith: summary)
@@ -632,7 +655,7 @@ final class SnapEyeUITests: XCTestCase {
         }
         right.tap()
         XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
-        app.buttons["studio-picture-mirror"].tap()
+        app.switches["studio-picture-mirror"].tap()
         XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
         let reset = app.buttons["studio-picture-reset"]
         reset.tap()
@@ -646,19 +669,50 @@ final class SnapEyeUITests: XCTestCase {
         let add = app.buttons["studio-title-add-countdown-corner"]
         XCTAssertTrue(add.waitForExistence(timeout: 30), "a countdown can be added")
         add.tap()
-        let left = app.staticTexts["studio-overlay-left-countdown"]
-        XCTAssertTrue(left.waitForExistence(timeout: 15), "its settings show, with the time left")
-        XCTAssertTrue(app.textFields["studio-overlay-time-countdown"].exists, "the time can be set")
-        let show = app.buttons["studio-overlay-toggle-countdown"]
-        show.tap()
-        app.buttons["studio-overlay-countdown_start-countdown"].tap()
+        // Adding opens its editor: the picture of it (not on air), the time in Text, the clock and Start in Timing.
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview-badge"].waitForExistence(timeout: 20), "its editor opens with the preview")
+        XCTAssertTrue(app.textFields["studio-title-countdown-time"].waitForExistence(timeout: 10), "the time can be set")
+        app.buttons["studio-title-tab-timing"].tap()
+        let left = app.staticTexts["studio-title-countdown-left"]
+        XCTAssertTrue(left.waitForExistence(timeout: 15), "the time left shows")
+        app.buttons["studio-title-toggle"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-live-note"].waitForExistence(timeout: 15), "on air, the editor says changes show to viewers")
+        app.buttons["studio-title-countdown-toggle"].tap()
         let running = expectation(for: NSPredicate(format: "label != %@", "05:00"), evaluatedWith: left)
         XCTAssertEqual(XCTWaiter().wait(for: [running], timeout: 20), .completed, "the clock counts down once started")
-        app.buttons["studio-overlay-delete-countdown"].tap()
-        XCTAssertTrue(app.buttons["Delete overlay"].waitForExistence(timeout: 10), "it asks first")
-        app.buttons["Delete overlay"].tap()
+        app.buttons["studio-title-delete"].tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'Delete' AND NOT identifier BEGINSWITH 'studio-'")).firstMatch
+        XCTAssertTrue(sure.waitForExistence(timeout: 10), "it asks first")
+        sure.tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: left)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the countdown is gone")
+    }
+
+    /// Edit on a banner's row opens the one editor with the WYSIWYG picture of it; nothing goes on air; Done closes it.
+    func testEditingABannerShowsItsPreviewWithoutPuttingItOnAir() {
+        launchStudio([])
+        openPanel("titles")
+        let add = app.buttons["studio-title-add-banner-top"]
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "a banner can be added")
+        add.tap()
+        XCTAssertTrue(app.buttons["studio-title-done"].waitForExistence(timeout: 20), "adding opens its editor")
+        app.buttons["studio-title-done"].tap()
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "the banner's row has Edit")
+        XCTAssertEqual(edit.label, "Edit")
+        let id = edit.identifier.replacingOccurrences(of: "studio-title-edit-", with: "")
+        edit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the edit canvas")
+        let badge = app.descendants(matching: .any)["studio-title-preview-badge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 10), "the badge on the picture")
+        XCTAssertNotEqual(badge.value as? String, "on-air", "editing does not put it on air")
+        for tab in ["text", "look", "position", "timing"] { XCTAssertTrue(app.buttons["studio-title-tab-" + tab].exists, "the \(tab) group") }
+        XCTAssertFalse(app.buttons["studio-title-tab-layers"].exists, "Layers is for designed titles only")
+        app.buttons["studio-title-done"].tap()
+        let show = app.buttons["studio-title-show-" + id]
+        XCTAssertTrue(show.waitForExistence(timeout: 15), "Done returns to the list")
+        XCTAssertEqual(show.value as? String, "off", "the banner is still off air")
+        XCTAssertFalse(app.descendants(matching: .any)["studio-title-preview"].exists, "the edit canvas is gone")
     }
 
     /// A title starts from a preset, takes a circle from the engine's list of parts, and the circle's shape can be changed.
@@ -668,13 +722,13 @@ final class SnapEyeUITests: XCTestCase {
         let use = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 30), "the presets are offered")
         use.tap()
-        let parts = app.buttons["studio-title-tab-parts"]
-        XCTAssertTrue(parts.waitForExistence(timeout: 30), "the designer opens")
-        parts.tap()
+        let layers = app.buttons["studio-title-tab-layers"]
+        XCTAssertTrue(layers.waitForExistence(timeout: 30), "the editor opens")
+        layers.tap()
         let circle = app.buttons["studio-title-layer-kind-circle"]
         XCTAssertTrue(circle.waitForExistence(timeout: 30), "the engine offers a circle")
         circle.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["studio-title-shape"].waitForExistence(timeout: 90), "the new part is selected and shows its shape")
+        XCTAssertTrue(app.descendants(matching: .any)["studio-title-shape"].waitForExistence(timeout: 90), "the new layer is selected and shows its shape")
     }
 
     /// Slides are stepped from inside the Studio: the position follows Next and Back and the broadcast stays on screen.

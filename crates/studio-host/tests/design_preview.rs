@@ -128,3 +128,190 @@ fn a_transparent_preview_has_the_titles_own_alpha_and_safe_area_moves_it() {
     let r = design_preview(&json!({"preset": "title-card", "safe_area": "wide"}));
     assert!(r.unwrap_err().contains("off, action or title"));
 }
+
+// ---- any overlay kind, and the state item sent as it is (design/STUDIO-POLISH.md 2.4) ----
+
+fn press(s: &StudioState, id: &str, arg: serde_json::Value) {
+    let r = handle(s, &json!({"op": "press", "id": id, "arg": arg}));
+    assert_eq!(r["ok"], true, "{id}: {}", r["error"]);
+}
+
+/// The overlay's state item, exactly as the engine reports it.
+fn state_item(s: &StudioState, id: &str) -> serde_json::Value {
+    let st = handle(s, &json!({"op": "state"}));
+    st["state"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["kind"] == "overlay" && i["id"] == id)
+        .cloned()
+        .unwrap_or_else(|| panic!("no overlay item '{id}'"))
+}
+
+fn alphas(f: &studio_video::frame::Frame) -> (usize, usize) {
+    let px = f.rgba.chunks_exact(4);
+    (
+        px.clone().filter(|p| p[3] >= 200).count(),
+        px.filter(|p| p[3] == 0).count(),
+    )
+}
+
+#[test]
+fn every_overlay_kind_is_drawn_from_its_state_item_unchanged() {
+    let s = StudioState::default();
+    for preset in [
+        "lower-third-classic",
+        "banner-top",
+        "ticker-bottom",
+        "countdown-corner",
+        "social-handle",
+        "comment",
+    ] {
+        let id = format!("o-{preset}");
+        press(&s, "overlay_add", json!({"preset": preset, "id": id}));
+        if preset == "ticker-bottom" {
+            press(
+                &s,
+                "overlay_edit",
+                json!({"id": id, "ticker": {"items": ["Doors open at six", "Welcome"], "speed_pct": 12, "direction": "left"}}),
+            );
+        }
+        let item = state_item(&s, &id);
+        // It is the state item: its own kind is "overlay", and its times are in milliseconds.
+        assert_eq!(item["kind"], "overlay", "{item}");
+        assert!(item["overlay_kind"].is_string(), "{item}");
+        assert!(item["anim_in"]["duration_ms"].is_number(), "{item}");
+        let f = design_preview(&json!({"overlay": item, "width": 640, "bg": "none"}))
+            .unwrap_or_else(|e| panic!("{preset}: {e}"));
+        assert_eq!((f.width, f.height), (640, 360), "{preset}");
+        let (solid, clear) = alphas(&f);
+        assert!(solid > 0 && clear > 0, "{preset}: {solid} solid, {clear} clear");
+        // The wire op answers the same request with a PNG.
+        let r = handle(
+            &s,
+            &json!({"op": "design_preview", "overlay": item, "width": 320, "bg": "none", "moment": "in", "at_ms": 100}),
+        );
+        assert_eq!(r["ok"], true, "{preset}: {r}");
+        assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(320), Some(180)));
+    }
+}
+
+#[test]
+fn the_stored_form_draws_the_same_picture_as_the_state_item() {
+    let s = StudioState::default();
+    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    let item = state_item(&s, "b");
+    let stored = studio_core::overlay::Overlay::from_preset("banner-top", "b", "Banner").unwrap();
+    let stored = serde_json::to_value(&stored).unwrap();
+    assert!(stored["anim_in"]["duration_us"].is_number() && stored.get("overlay_kind").is_none());
+    for moment in ["in", "hold", "out"] {
+        let a = design_preview(
+            &json!({"overlay": item, "width": 480, "bg": "none", "moment": moment, "at_ms": 150}),
+        )
+        .unwrap();
+        let b = design_preview(
+            &json!({"overlay": stored, "width": 480, "bg": "none", "moment": moment, "at_ms": 150}),
+        )
+        .unwrap();
+        assert!(a.rgba == b.rgba, "{moment}: the two forms differ");
+    }
+    // Over a colour the picture is opaque, as for a design.
+    let on = design_preview(&json!({"overlay": item, "width": 480, "bg": "#2b2f3a"})).unwrap();
+    assert!(on.rgba.chunks_exact(4).all(|p| p[3] == 255));
+    assert_eq!(&on.rgba[..3], &[43, 47, 58]);
+}
+
+#[test]
+fn a_local_edit_changes_the_picture_and_nothing_in_the_engine() {
+    let s = StudioState::default();
+    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    let before = state_item(&s, "b");
+    let was = design_preview(&json!({"overlay": before, "width": 640, "bg": "none"})).unwrap();
+    let mut draft = before.clone();
+    draft["fields"]["text"] = json!("Back in five minutes, everyone");
+    let now = design_preview(&json!({"overlay": draft, "width": 640, "bg": "none"})).unwrap();
+    assert!(was.rgba != now.rgba, "new words did not change the picture");
+    // A look and a time on air edited locally are read from the state item's own names.
+    draft["bg_color"] = json!("#aa2244");
+    draft["hold_ms"] = json!(0);
+    draft["anim_in"] = json!({"kind": "none", "duration_ms": 0});
+    let look = design_preview(&json!({"overlay": draft, "width": 640, "bg": "none"})).unwrap();
+    assert!(look.rgba != now.rgba, "a new background colour did not change the picture");
+    let after = state_item(&s, "b");
+    assert_eq!(after, before, "a preview changed the engine's state");
+    assert_eq!(after["on"], false);
+    assert_eq!(after["fields"]["text"], before["fields"]["text"]);
+}
+
+#[test]
+fn the_hold_moment_moves_a_ticker_and_runs_a_countdown() {
+    let s = StudioState::default();
+    press(&s, "overlay_add", json!({"preset": "ticker-bottom", "id": "t"}));
+    press(
+        &s,
+        "overlay_edit",
+        json!({"id": "t", "ticker": {"items": ["Doors open at six", "Welcome to the show"], "speed_pct": 12, "direction": "left"}}),
+    );
+    let item = state_item(&s, "t");
+    let at = |ms: u64| {
+        design_preview(
+            &json!({"overlay": item, "width": 640, "bg": "none", "moment": "hold", "at_ms": ms}),
+        )
+        .unwrap()
+    };
+    assert!(at(0).rgba != at(2000).rgba, "the ticker did not move");
+    press(&s, "overlay_add", json!({"preset": "countdown-corner", "id": "c"}));
+    let item = state_item(&s, "c");
+    let at = |ms: u64| {
+        design_preview(
+            &json!({"overlay": item, "width": 640, "bg": "none", "moment": "hold", "at_ms": ms}),
+        )
+        .unwrap()
+    };
+    assert!(at(0).rgba != at(30_000).rgba, "the countdown did not run");
+}
+
+#[test]
+fn a_picture_overlay_with_no_file_is_refused_in_words() {
+    let s = StudioState::default();
+    press(&s, "overlay_add", json!({"preset": "image-corner", "id": "p"}));
+    let item = state_item(&s, "p");
+    let r = handle(&s, &json!({"op": "design_preview", "overlay": item, "bg": "none"}));
+    assert_eq!(r["ok"], false, "{r}");
+    assert_eq!(r["error"], "choose a picture first");
+    // A draft that breaks a rule answers with that rule.
+    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    let mut item = state_item(&s, "b");
+    item["size_pct"] = json!(400);
+    let r = handle(&s, &json!({"op": "design_preview", "overlay": item}));
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["error"].as_str().unwrap().contains("size is 1 to 100"), "{r}");
+}
+
+#[test]
+fn a_designed_titles_draft_previews_with_every_movement_its_design_can_have() {
+    // The editor writes a pending "Comes in" / "Goes out" choice into the design only: the design has
+    // more movements than the plain overlay field at the top level takes.
+    let s = StudioState::default();
+    press(&s, "design_add", json!({"preset": "lower-third-bar", "id": "t"}));
+    let item = state_item(&s, "t");
+    for (kind, label) in studio_core::design::ANIM_KINDS {
+        for key in ["anim_in", "anim_out"] {
+            let mut draft = item.clone();
+            draft["design"][key]["kind"] = serde_json::to_value(kind).unwrap();
+            let moment = if key == "anim_in" { "in" } else { "out" };
+            let r = handle(
+                &s,
+                &json!({"op": "design_preview", "overlay": draft, "width": 320, "bg": "none", "moment": moment, "at_ms": 100}),
+            );
+            assert_eq!(r["ok"], true, "{label} as {key}: {r}");
+        }
+    }
+    // The same kind in the top-level field is not one the stored overlay knows: it is refused in
+    // words, which is why the editor leaves that field as the engine gave it.
+    let mut draft = item.clone();
+    draft["anim_in"] = json!({"kind": "wipe_left", "duration_ms": 400});
+    let r = handle(&s, &json!({"op": "design_preview", "overlay": draft, "width": 320}));
+    assert_eq!(r["ok"], false, "{r}");
+    assert!(r["error"].as_str().unwrap().contains("the overlay"), "{r}");
+}

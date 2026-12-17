@@ -13,12 +13,18 @@ struct StudioLockMark: View {
     var body: some View { Image(systemName: "lock.fill").imageScale(.small).accessibilityHidden(true) }
 }
 
-/// "Free preview" in the Studio header; tapping it opens the plan sheet.
+/// "Free preview" in the top bar while something is locked: a quiet mark with a lock. Its help says what is locked; pressing it
+/// opens the plan sheet.
 struct StudioFreePreviewMark: View {
+    var iconOnly = false
     let open: () -> Void
     var body: some View {
-        Button(action: open) { Label(tr("Free preview"), systemImage: "lock.fill").font(.caption.weight(.semibold)) }
-            .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("studio-free-preview")
+        Button(action: open) {
+            if iconOnly { Image(systemName: "lock.fill") } else { Label(tr("Free preview"), systemImage: "lock.fill") }
+        }
+        .buttonStyle(StudioButtonStyle(.quiet, height: 32))
+        .help(StudioView.lockedHelp).accessibilityLabel(tr("Free preview")).accessibilityHint(StudioView.lockedHelp)
+        .accessibilityIdentifier("studio-free-preview")
     }
 }
 
@@ -30,13 +36,15 @@ struct StudioPlanPresenter: ViewModifier {
     @ObservedObject var model: StudioModel
     @Environment(\.studioPlan) private var store
     @Binding var showPlan: Bool
+    /// False while another presenter is in charge: on iPhone an open panel is a sheet, and only that sheet can present over itself.
+    var active = true
     func body(content: Content) -> some View {
         content
-            .onChange(of: model.paywall) { _, p in if p != nil, store != nil { model.clearMessage() } }
-            .sheet(item: Binding(get: { store == nil ? nil : model.paywall }, set: { model.paywall = $0 })) { request in
-                if let store { paywall(store, request) }
+            .onChange(of: model.paywall) { _, p in if active, p != nil, store != nil { model.clearMessage() } }
+            .sheet(item: Binding(get: { store == nil || !active ? nil : model.paywall }, set: { model.paywall = $0 })) { request in
+                if let store { paywall(store, request).studioSheet() }
             }
-            .sheet(isPresented: $showPlan) { if let store { paywall(store, nil) } }
+            .sheet(isPresented: Binding(get: { showPlan && active }, set: { showPlan = $0 })) { if let store { paywall(store, nil).studioSheet() } }
     }
 }
 
@@ -54,32 +62,32 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("SnapEye Studio").font(.title2.weight(.bold))
+                VStack(alignment: .leading, spacing: StudioTheme.s2) {
+                    Text("SnapEye Studio").font(.title2.weight(.bold)).foregroundStyle(StudioTheme.text)
                     if paid { planRow } else {
                         Text(tr("Recording and going live need SnapEye Studio. You can try everything else.")).accessibilityIdentifier("studio-paywall-sentence")
-                        Text(StudioSupportNote.paidThings).font(.footnote).foregroundStyle(SE.muted)
+                        Text(StudioSupportNote.paidThings).studioHelper()
                         optionsList
                     }
-                    if let notice = store.notice { Text(notice).font(.footnote).foregroundStyle(SE.rec) }
+                    if let notice = store.notice { Text(notice).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
                     HStack {
-                        Button(tr("Restore purchases")) { Task { await store.restore() } }.disabled(store.busy).accessibilityIdentifier("studio-restore")
+                        Button(tr("Restore purchases")) { Task { await store.restore() } }.buttonStyle(StudioButtonStyle(.quiet)).disabled(store.busy).accessibilityIdentifier("studio-restore")
                         Spacer()
-                        if paid { Button(tr("Manage subscription")) { store.manage() }.accessibilityIdentifier("studio-manage") }
-                    }.font(.callout)
-                    Text(StudioSupportNote.text + " " + StudioSupportNote.free).font(.footnote).foregroundStyle(SE.muted)
+                        if paid { Button(tr("Manage subscription")) { store.manage() }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-manage") }
+                    }
+                    Text(StudioSupportNote.text + " " + StudioSupportNote.free).studioHelper()
                         .accessibilityIdentifier("studio-support-note")
                 }
-                .padding(20)
+                .padding(StudioTheme.s3)
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
+                VStack(spacing: StudioTheme.s1) {
                     if !paid, let option = options.first(where: { $0.id == (chosen ?? StudioProducts.yearly) }) ?? options.first {
                         Button(tr(renew ? "Renew" : "Subscribe") + " · " + option.price) { Task { await store.purchase(option) } }
-                            .buttonStyle(SEPrimaryButtonStyle()).disabled(store.busy).accessibilityIdentifier("studio-subscribe")
+                            .buttonStyle(StudioButtonStyle(.primary, height: StudioTheme.barButtonHeight, wide: true)).disabled(store.busy).accessibilityIdentifier("studio-subscribe")
                     }
-                    Button(tr("Keep trying everything else")) { dismiss() }.accessibilityIdentifier("studio-paywall-close")
-                }.padding(16).background(.bar)
+                    Button(tr("Keep trying everything else")) { dismiss() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-paywall-close")
+                }.padding(StudioTheme.s2).background(.bar)
             }
         }
         #if os(macOS)
@@ -92,22 +100,23 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
     private var options: [StudioPlanOption] { store.options }
 
     private var optionsList: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: StudioTheme.s1) {
             if options.isEmpty { ProgressView().frame(maxWidth: .infinity).padding() }
             ForEach(options) { o in
                 let on = (chosen ?? StudioProducts.yearly) == o.id
                 Button { chosen = o.id } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(o.title).font(.headline)
-                            if o.trial { Text(tr("7-day free trial")).font(.caption).foregroundStyle(SE.muted) }
+                            Text(o.title).font(StudioTheme.bodyStrong)
+                            if o.trial { Text(tr("7-day free trial")).studioHelper() }
                         }
                         Spacer()
-                        Text(o.price).font(.headline)
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(SE.muted))
+                        Text(o.price).font(StudioTheme.bodyStrong)
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? StudioTheme.accent : StudioTheme.muted)
                     }
-                    .padding(12).background(SE.surface, in: RoundedRectangle(cornerRadius: SE.rMd, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: SE.rMd, style: .continuous).stroke(on ? Color.accentColor : SE.line))
+                    .foregroundStyle(StudioTheme.text)
+                    .padding(StudioTheme.s15).background(on ? StudioTheme.accentSoft : StudioTheme.surface, in: RoundedRectangle(cornerRadius: StudioTheme.rMd, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: StudioTheme.rMd, style: .continuous).strokeBorder(on ? StudioTheme.accent : StudioTheme.line, lineWidth: 1))
                 }.buttonStyle(.plain).accessibilityIdentifier("studio-option-" + o.id.split(separator: ".").last!)
             }
         }
@@ -116,10 +125,10 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
     /// Settings > Plan on this platform: what plan, until when.
     private var planRow: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(store.grant.plan == "trial" ? tr("Free trial") : tr("SnapEye Studio is on")).font(.headline)
+            Text(store.grant.plan == "trial" ? tr("Free trial") : tr("SnapEye Studio is on")).font(StudioTheme.bodyStrong)
             if let end = store.ends {
-                Text(trf("Renews or ends %@", end.formatted(date: .abbreviated, time: .omitted))).foregroundStyle(SE.muted)
-            } else { Text(tr("Never ends")).foregroundStyle(SE.muted) }
+                Text(trf("Renews or ends %@", end.formatted(date: .abbreviated, time: .omitted))).studioHelper()
+            } else { Text(tr("Never ends")).studioHelper() }
         }.accessibilityIdentifier("studio-plan-row")
     }
 }

@@ -51,7 +51,7 @@ export function toSnapshot(sv, ctx = {}) {
   // Overlays that are not designed titles (a banner, a news ticker, a countdown, a picture), and the kinds to add.
   const gallery = items.find((i) => i.kind === "titles")?.gallery ?? [];
   const overlays = gallery.some((g) => g.source === "overlay_preset") ? {
-    items: items.filter((i) => i.kind === "overlay" && i.overlay_kind !== "design").map((o) => ({ id: o.id, name: o.name, kind: o.overlay_kind, on: !!o.on, fields: o.fields ?? {}, anchor: o.anchor, size_pct: o.size_pct, image: o.image ?? null,
+    items: items.filter((i) => i.kind === "overlay" && i.overlay_kind !== "design").map((o) => ({ raw: previewDraft(o), x: o.x ?? null, y: o.y ?? null, outputs: o.outputs ?? {}, anim_in_ms: o.anim_in?.duration_ms ?? Math.round((o.anim_in?.duration_us ?? 0) / 1000), anim_out_ms: o.anim_out?.duration_ms ?? Math.round((o.anim_out?.duration_us ?? 0) / 1000), id: o.id, name: o.name, kind: o.overlay_kind, on: !!o.on, fields: o.fields ?? {}, anchor: o.anchor, size_pct: o.size_pct, image: o.image ?? null,
       ticker: o.ticker ? { items: o.ticker.items ?? [], speed_pct: o.ticker.speed_pct, direction: o.ticker.direction ?? "left" } : null,
       countdown: o.countdown ? { duration_ms: (o.countdown.duration_us ?? 0) / 1000, hide_at_zero: !!o.countdown.hide_at_zero, zero_text: o.countdown.zero_text ?? "", manual_start: !!o.countdown.manual_start, state: o.countdown.state?.state ?? "auto" } : null,
       opacity: o.opacity ?? 1, hold_ms: o.hold_ms ?? 0, margin_pct: o.margin_pct ?? 3, anim_in: o.anim_in?.kind ?? "fade", anim_out: o.anim_out?.kind ?? "fade",
@@ -138,7 +138,8 @@ export function toRequest(id, arg, snap) {
     case "take": case "cut": case "record": return press(id);
     case "media_import": case "media_remove": case "media_scene": case "media_play": case "media_pause": case "media_stop": case "media_restart": case "media_seek": case "media_set": return press(id, arg);   // the app host reads a file before the engine imports it
     case "cue_media": return press(id, arg);
-    case "stream": return snap?.streamOut?.live ? press("stream_stop") : press("stream_start");
+    // The same rule as the button's label (studio.js): a stream that is starting or reconnecting is ended by the press too.
+    case "stream": { const S = snap?.streamOut, busy = !!S?.live || !!S?.destinations?.some((d) => ["connecting", "live", "reconnecting"].includes(d.state)); return busy ? press("stream_stop") : press("stream_start"); }
     case "stream_dest_save": case "stream_dest_remove": case "stream_key": case "stream_start": case "stream_stop": case "stream_select": case "stream_backup": case "stream_ndi": return press(id, arg);
     case "live": case "bug_set": case "bug_enable": case "bug_clear": case "cue_bug": return press(id, arg);
     case "phone_offer": case "phone_answer": case "phone_reconnect": case "phone_close": return press(id, arg);

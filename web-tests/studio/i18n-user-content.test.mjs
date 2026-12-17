@@ -53,29 +53,32 @@ const sub = async (key) => { const t = page.locator(`#subtabs [data-tab="${key}"
 
 // the surroundings are German
 check((await texts("#studio-rail-titles .raillabel"))[0] === "Titel", "the rail says Titel for the Titles panel", `rail: ${await texts("#studio-rail-titles .raillabel")}`);
+// Take is only there with Preview first on
+await page.locator("#previewmode").click(); await render();
 check((await page.locator("[data-testid=take]").first().textContent()).includes("Übernehmen"), "the Take button is German", "Take button not German");
 
 // switcher: strip, monitors, tag, lower third, cue chip
-await page.locator("#previewmode").click().catch(() => {}); await render();
 await allNames("[data-testid=studio-strip] .nm", "strip scene names");
 await allNames(".mon.pgm .tag, .mon.pvw .tag", "monitor tags");
 await allNames(".mon-head .muted", "program and preview scene names");
 check((await texts(".lowerthird"))[0]?.startsWith("Titles"), "the lower third on air reads Titles", `lower third: ${await texts(".lowerthird")}`);
 check((await texts(".lowerthird small"))[0] === "Mixer", "the lower third role reads Mixer", `role: ${await texts(".lowerthird small")}`);
-const chip = (await texts(".nextchip b"))[0] || "";
-check(/^Weiter: (Mixer|Titles|Cameras|Take|Record)$/.test(chip), `the cue chip keeps the cue name: ${chip}`, `chip: ${chip}`);
+const chip = (await texts(".nextchip > span:not(.sr-only)"))[0] || "";
+check(/^Nächster Cue: (Mixer|Titles|Cameras|Take|Record)$/.test(chip), `the cue chip keeps the cue name: ${chip}`, `chip: ${chip}`);
 
 // scenes panel
 await open("scenes"); await sub("scenes"); await render();
 await allNames("select[data-scenepick] option", "scene picker options");
 await allNames(".layerrow .grow", "layer names");
-const add = await opts("#addsrc option"); check(add.every((x) => KEYS.has(x)), `source options read in English: ${add.join(", ")}`, `source options: ${add}`);
+await page.locator("[data-testid=scene-add-source]").click();
+const add = await opts("[data-testid=menu] [role=menuitem]"); check(add.length > 0 && add.every((x) => KEYS.has(x)), `source options read in English: ${add.join(", ")}`, `source options: ${add}`);
+await page.keyboard.press("Escape");
 check((await page.locator("[data-act=scene_add]").first().textContent()).trim() !== "New scene", "buttons around them are German", "New scene stayed English");
 
 // mixer
 await open("audio"); await sub("mixer"); await render();
 await allNames(".strip h3:not(:has-text('Master')):not(:has-text('Haupt'))", "channel names");
-await allNames(".strip:not(.master) .plug > span:first-child", "plug-in chain names");
+await allNames(".strip:not(.master) .plug .switch-label [data-no-i18n]", "plug-in chain names");
 const mutes = await texts("[data-mute]"); check(mutes.every((x) => x !== "Mute"), `Mute buttons are German: ${mutes[0]}`, "Mute stayed English");
 
 // cameras
@@ -84,12 +87,13 @@ await allNames(".tabbar button", "camera tabs");
 await allNames("[data-testid=cam-panel] h2 > span:not(.pill)", "camera panel name");
 
 // titles panel: the template picker is the engine's, the program monitor tag is the scene's
-await open("titles"); await sub("titles"); await render();
+await open("titles"); await sub("designer"); await render();
 await allNames(".mon.pgm .tag", "titles panel program tag");
 check((await texts("#panel-title"))[0] !== "Titles and overlays", "the panel title is German", "panel title stayed English");
 
 // rundown
 await open("rundown"); await sub("rundown"); await render();
+await page.locator("[data-testid=rd-edit]").click();   // what each cue does is set in the rundown's edit mode
 const cueScenes = (await opts("[data-cuescene] option")).filter((x) => x !== "Please stand by"); check(cueScenes.every((x) => KEYS.has(x)), `cue scene options read in English: ${[...new Set(cueScenes)].join(", ")}`, `cue scenes: ${cueScenes}`);
 const cueNames = await page.locator("[data-cuename]").evaluateAll((l) => l.map((e) => e.value)); check(cueNames.every((x) => KEYS.has(x)), "cue names keep their words", `cues: ${cueNames}`);
 

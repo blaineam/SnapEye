@@ -1,24 +1,4 @@
 {
- "Entrance": {
-  "de": "Einblenden",
-  "es": "Entrada",
-  "fr": "Entrée",
-  "it": "Ingresso",
-  "ja": "登場",
-  "ko": "등장",
-  "pt-BR": "Entrada",
-  "zh-Hans": "进入"
- },
- "Exit": {
-  "de": "Ausblenden",
-  "es": "Salida",
-  "fr": "Sortie",
-  "it": "Uscita",
-  "ja": "退場",
-  "ko": "퇴장",
-  "pt-BR": "Saída",
-  "zh-Hans": "退出"
- },
  "No movement": {
   "de": "Keine Bewegung",
   "es": "Sin movimiento",
@@ -88,15 +68,5 @@
   "ko": "확대",
   "pt-BR": "Zoom",
   "zh-Hans": "缩放"
- },
- "Take it down by itself after (seconds, 0 for never)": {
-  "de": "Nach dieser Zeit selbst ausblenden (Sekunden, 0 für nie)",
-  "es": "Quitarlo solo después de (segundos, 0 para nunca)",
-  "fr": "Le retirer tout seul après (secondes, 0 pour jamais)",
-  "it": "Toglilo da solo dopo (secondi, 0 per mai)",
-  "ja": "自動で下げるまでの時間（秒、0で下げない）",
-  "ko": "자동으로 내리기까지 시간(초, 0은 안 내림)",
-  "pt-BR": "Retirar sozinho após (segundos, 0 para nunca)",
-  "zh-Hans": "自动撤下的时间（秒，0 表示不撤）"
  }
 }

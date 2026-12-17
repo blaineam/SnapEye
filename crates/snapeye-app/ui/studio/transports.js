@@ -83,7 +83,12 @@ export function fakeEngine(params) {
   let timer = 0;
   let login = false;
   eng.login = { get: async () => login, set: async (on) => { login = !!on; } };
-  eng.preview = async () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  // Stands in for the engine's title preview: a tiny PNG, and a note of every request so a test can read what was asked.
+  eng.previewAsked = [];
+  eng.preview = async (req) => { eng.previewAsked.push(structuredClone(req ?? null)); return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="; };
+  // Every press, in order, so a test can say what a control sent.
+  eng.pressed = [];
+  { const press = eng.press.bind(eng); eng.press = (id, arg) => { eng.pressed.push([id, arg === undefined ? null : structuredClone(arg)]); return press(id, arg); }; }
   // ?live=1: stands in for the host's program and preview pictures, and notes the widths asked for
   if (params.has("live")) { eng.asked = []; eng.picture = async (which, w) => { eng.asked.push([which, w]); return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="; }; }
   // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)

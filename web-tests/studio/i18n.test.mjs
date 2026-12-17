@@ -79,7 +79,7 @@ async function walkStudio(page) {
   return [...seen].sort();
 }
 const found = new Set();
-for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1&t=x", "&wizard=done&designer=1&inputs=1&samples=1"]) {
+for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1&t=x", "&wizard=done&designer=1&inputs=1&samples=1", "&wizard=done&stream=1&bug=1&media=1&follow=1"]) {
   const page = await newPage(q);
   await page.goto(`${studio}&i18n=audit&lang=en${q}`);
   try { for (const s of await walkStudio(page)) found.add(s); } catch (e) { console.log("walk:", e.message.split("\n")[0]); }
@@ -100,23 +100,47 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   await press('[data-testid="ch-add"]');
   for (const d of await page.locator("[data-chedit] > summary").all()) await d.click();
   await snap();
-  await area("titles", "Designer");
-  await press('[data-dpick="lower-third-bar"]');
-  await snap();
-  await press('[data-dadd="lower-third-bar"]');
+  // the title editor: a designed title with every kind of layer, each group of options, on air and off
+  await area("titles", "Titles");
+  const group = (g) => press(`[data-testid="title-group-${g}"]`);
+  await press('[data-testid="title-add-lower-third-bar"]');
   await page.locator('[data-testid="design-canvas"]').waitFor();
-  for (const kind of ["box", "text"]) {
-    await press(`[data-dkind="${kind}"]`);
-    if (kind === "box") { await page.locator("[data-dfill]").selectOption("gradient"); await snap(); }
-  }
+  await snap();
+  await group("layers");
+  for (const kind of ["box", "text"]) await press(`[data-dkind="${kind}"]`);
   await page.evaluate(() => { window.studioPickFile = async () => ["C:\\Brand\\logo.png"]; });
   await press('[data-dkind="image"]');
-  for (const id of await page.locator("[data-dlayer]").evaluateAll((l) => l.map((e) => e.dataset.dlayer))) await press(`[data-dlayer="${id}"]`);
-  await press('[data-testid="design-show"]');
+  await group("look");
+  for (const id of await page.locator('[data-testid="design-layer-chips"] [data-dlayer]').evaluateAll((l) => l.map((e) => e.dataset.dlayer))) {
+    const chip = `[data-testid="design-layer-chips"] [data-dlayer="${id}"]`;
+    if ((await page.locator(chip).getAttribute("aria-pressed")) !== "true") await press(chip); else await snap();
+    if (await page.locator("[data-dfill]").count()) { await page.locator("[data-dfill]").selectOption("gradient"); await snap(); }
+  }
+  for (const g of ["text", "position", "timing", "layers"]) await group(g);
   const g = await page.locator('[data-testid="design-grip"]').boundingBox();
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 90, g.y - 40, { steps: 4 }); await page.mouse.up();
   await snap();
-  await page.locator("[data-dsavename]").fill("Mine"); await press("[data-dsave]");
+  await group("position");                                                          // "Placed by hand…"
+  await press('[data-testid="title-show"]');                                        // on air: the badge and the note
+  await press('[data-testid="title-live-hide"]');
+  await page.locator("[data-dsavename]").fill("Mine"); await press('[data-testid="title-save-preset"]');
+  await press('[data-testid="title-done"]');
+  await press('[data-testid^="title-preset-more-"]'); await page.keyboard.press("Escape");
+  // every other kind of overlay, each group of its editor
+  for (const preset of ["lower-third", "social-handle", "comment", "banner-top", "ticker-bottom", "countdown-corner", "image-corner"]) {
+    await press(`[data-testid="title-add-${preset}"]`);
+    await page.locator('[data-testid="title-editor"]').waitFor();
+    for (const k of ["text", "look", "position", "timing"]) if (await page.locator(`[data-testid="title-group-${k}"]`).count()) await group(k);
+    if (preset === "countdown-corner") for (const b of ["countdown-startpause", "countdown-startpause", "countdown-reset"]) await press(`[data-testid="${b}"]`);
+    await press('[data-testid="title-done"]');
+  }
+  await press('[data-testid^="title-show-"]');                                      // Hide, and Hide all
+  await press('[data-testid="title-hide-all"]');
+  await press('[data-testid^="title-more-"]'); await press('[data-testid="menu-delete"]'); await press('[data-testid="confirm-no"]');
+  // menus and questions elsewhere: a scene's menu, adding a source, the rundown's edit mode
+  await press('[data-testid^="studio-strip-more-"]'); await press('[data-testid="menu-delete-scene"]'); await press('[data-testid="confirm-no"]');
+  await area("scenes", "Scenes"); await press('[data-testid="scene-add-source"]'); await page.keyboard.press("Escape");
+  await area("rundown", "Rundown"); await press('[data-testid="rd-edit"]'); await press('[data-testid="rd-edit"]');
   await press('[data-testid="demo-clear"]');
   await page.context().close();
 }

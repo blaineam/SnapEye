@@ -62,6 +62,8 @@ final class StudioController: ObservableObject {
     @Published var micDevices: [String] = []
     @Published var micDevice = ""
     @Published var micOn = false
+    /// The virtual microphone could not start on the chosen device: the device list stays in reach so another can be picked.
+    @Published var micFailed = false
     @Published var outputMessage: String?
     private(set) var deckSource: DeckFrameSource?
     private var pump: Task<Void, Never>?
@@ -173,7 +175,7 @@ final class StudioController: ObservableObject {
         Task {
             for u in urls {
                 do { await model.addClip(try await MediaProbe.probe(url: u, id: Self.clipID(for: u))) }
-                catch { await model.showMessage(error.localizedDescription) }
+                catch { await model.showMessage(error.localizedDescription, kind: .error) }
             }
         }
     }
@@ -211,9 +213,9 @@ final class StudioController: ObservableObject {
         if on {
             guard !micDevice.isEmpty, host.micStart(device: micDevice) else {
                 outputMessage = micDevices.isEmpty ? tr("No audio output device found. Install a virtual cable such as BlackHole first.") : trf("Could not open %@.", micDevice)
-                micOn = false; return
+                micOn = false; micFailed = true; return
             }
-            outputMessage = nil; micOn = true
+            outputMessage = nil; micOn = true; micFailed = false
         } else { host.micStop(); micOn = false }
     }
 
@@ -232,39 +234,53 @@ struct StudioWindowContent: View {
     var body: some View {
         StudioView(model: controller.model, pictures: controller.pictures,
                    cameras: cameras.cameras, onToggleCamera: { controller.cameras.toggle($0) },
-                   mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.accessibilityIdentifier("studio-media-add")),
+                   mediaImport: AnyView(Button { controller.chooseVideos() } label: { Label("Add video…", systemImage: "plus") }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-media-add")),
                    chooseLogo: { await controller.chooseLogo() },
                    outputsExtra: AnyView(MacOutputsCard(controller: controller)), audioInputs: controller.audioInputs,
                    clearSamples: controller.demo.available ? { controller.clearSamples() } : nil,
                    loadSamples: controller.demo.available ? { controller.loadSamples() } : nil, projectChanged: { controller.projectChanged() },
-                   slides: PresenterController.shared.model)
+                   slides: PresenterController.shared.model, openSlides: { StudioWindowController.shared.chooseDeck() })
             .environment(\.studioPlan, controller.plan)
             .onAppear { controller.start() }
     }
 }
 
-/// What only the Mac has: the virtual camera and microphone, and a note on what this build cannot do.
+/// What only the Mac has: the virtual camera and microphone, the monitor window and the displays ("Other outputs").
 struct MacOutputsCard: View {
     @ObservedObject var controller: StudioController
     var body: some View {
-        SECard {
-            Text("On this Mac").font(.headline)
+        StudioCard(tr("Other outputs")) {
             Toggle("Virtual camera", isOn: Binding(get: { controller.vcamOn }, set: controller.setVirtualCamera))
                 .accessibilityIdentifier("studio-vcam-toggle")
             Toggle("Virtual microphone", isOn: Binding(get: { controller.micOn }, set: controller.setVirtualMic))
                 .accessibilityIdentifier("studio-mic-toggle")
-            Picker("Into", selection: $controller.micDevice) {
-                ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
-            }.disabled(controller.micOn).accessibilityIdentifier("studio-mic-device")
-            Button("Present a Deck…") { StudioWindowController.shared.chooseDeck() }.accessibilityIdentifier("studio-present-deck")
-            Divider()
+            // Where the virtual microphone's sound goes matters only while it is on, or when it could not start there (so another
+            // device can be chosen).
+            if controller.micOn || (controller.micFailed && !controller.micDevices.isEmpty) {
+                Text("Send its sound to").studioHelper()
+                // Choosing another device moves the sound there at once.
+                Picker("Send its sound to", selection: Binding(get: { controller.micDevice }, set: { d in
+                    guard d != controller.micDevice else { return }
+                    let old = controller.micDevice, wasOn = controller.micOn
+                    controller.setVirtualMic(false); controller.micDevice = d; controller.setVirtualMic(true)
+                    // The new device could not be opened: go back to the one that worked and say so.
+                    if !controller.micOn, wasOn {
+                        controller.micDevice = old; controller.setVirtualMic(true)
+                        if controller.micOn { controller.outputMessage = trf("Could not open %@.", d) }
+                    }
+                })) {
+                    ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
+                }.labelsHidden().accessibilityLabel("Send its sound to").accessibilityIdentifier("studio-mic-device")
+                Text("Other apps then pick it as their microphone.").studioHelper()
+            }
+            Divider().overlay(StudioTheme.line)
             ProgramMonitorSection(monitor: controller.programMonitor)
-            Divider()
+            Divider().overlay(StudioTheme.line)
             // Slides and the picture to any connected display, several at once (the same list as in the main window).
-            Text("Displays").font(.subheadline.weight(.semibold))
+            Text("Displays").font(StudioTheme.bodyStrong)
             PresentationSection(controller: AppModel.shared.presentation, model: AppModel.shared.presentation.model)
-            if let m = controller.outputMessage { Text(m).font(.caption).foregroundStyle(SE.muted) }
-            if let n = BuildFlavour.current.limitationsNote { Text(n).font(.caption).foregroundStyle(SE.muted).accessibilityIdentifier("studio-flavour-note") }
+            if let m = controller.outputMessage { Text(m).studioHelper() }
+            if let n = BuildFlavour.current.limitationsNote { Text(n).studioHelper().accessibilityIdentifier("studio-flavour-note") }
         }
     }
 }
@@ -290,6 +306,8 @@ final class StudioWindowController: NSObject, NSWindowDelegate {
             let win = NSWindow(contentRect: NSRect(x: 160, y: 160, width: 1180, height: 780),
                                styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             win.title = "SnapEye Studio"; win.isReleasedWhenClosed = false
+            // Studio is always dark, whatever the system setting: the title bar and every sheet of this window follow it.
+            win.appearance = NSAppearance(named: .darkAqua)
             win.contentView = NSHostingView(rootView: StudioWindowContent(controller: StudioController.shared))
             win.setFrameAutosaveName("SnapEyeStudio")
             win.delegate = self
@@ -301,6 +319,8 @@ final class StudioWindowController: NSObject, NSWindowDelegate {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, let win = self.window, event.window === win, !(win.firstResponder is NSText),
                       let chord = KeyChord(event).chord, StudioController.shared.isBound(chord) else { return event }
+                // Esc closes an open title editor before it does anything the key map binds it to.
+                if event.keyCode == 53, StudioController.shared.model.editPreview != nil { return event }
                 let model = StudioController.shared.model
                 Task { await model.press("key", arg: ["chord": chord]) }
                 return nil

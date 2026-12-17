@@ -1,6 +1,6 @@
 // A brand mark (the "bug"): a small logo in a corner of the program, with its own fade, outputs and
 // opacity. The card sets it up, shows where it will sit, and puts it up or down with its fade.
-import { esc, chooseFile, canChoose } from "./ui-lib.js";
+import { esc, chooseFile, canChoose, switchRow } from "./ui-lib.js";
 
 export const ANCHORS = [["top_left", "Top left"], ["top_center", "Top centre"], ["top_right", "Top right"], null, null, null, ["bottom_left", "Bottom left"], ["bottom_center", "Bottom centre"], ["bottom_right", "Bottom right"]];
 const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "NDI"], ["srt", "SRT"], ["preview", "Preview"]];
@@ -34,8 +34,8 @@ export function brandCard(s, ctx) {
   return `<div class="card" data-testid="brand-card"><h2>Brand mark <span class="pill ${m?.visible ? "onair" : ""}" data-testid="bug-state"><i></i>${!m ? "None" : m.visible ? (m.enabled ? "On" : "Fading out") : m.enabled ? "Waiting" : "Off"}</span></h2><div class="stack">
     <p class="muted small" style="margin:0">A small logo in a corner of the picture. It stays when scenes change, and each output can show it or not.</p>
     ${B.marks.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Which mark">${B.marks.map((x) => `<button role="radio" aria-checked="${x.id === m.id}" data-bugpick="${esc(x.id)}">${esc(x.id)}</button>`).join("")}</div>` : ""}
-    <div class="row"><input type="text" data-bugimage placeholder="C:\\Brand\\logo.png (PNG, SVG or WebP)" value="${esc(m?.image ?? "")}" aria-label="Path of the logo picture" style="flex:1">${canChoose() ? `<button class="btn" data-bugchoose data-testid="bug-choose">Choose…</button>` : ""}<button class="btn primary" data-bugimagego data-testid="bug-image-go">${m ? "Use this picture" : "Add the mark"}</button></div>
-    ${m ? `<div class="bugrow"><div><div class="muted small">Corner</div><div class="anchors" role="radiogroup" aria-label="Corner">${ANCHORS.map((a) => a ? `<button role="radio" aria-checked="${m.anchor === a[0]}" aria-label="${a[1]}" data-anchor="${a[0]}" data-testid="anchor-${a[0]}" class="${m.anchor === a[0] ? "on" : ""}"></button>` : `<i></i>`).join("")}</div></div>
+    <div class="row"><input type="text" data-bugimage placeholder="C:\\Brand\\logo.png (PNG, SVG or WebP)" value="${esc(m?.image ?? "")}" aria-label="Path of the logo picture" style="flex:1">${canChoose() ? `<button class="btn" data-bugchoose data-testid="bug-choose">Choose…</button>` : ""}<button class="btn" data-bugimagego data-testid="bug-image-go">${m ? "Use this picture" : "Add the mark"}</button></div>
+    ${m ? `<div class="bugrow"><div><div class="muted small">Corner</div><div class="anchors" role="radiogroup" aria-label="Corner">${ANCHORS.map((a) => a ? `<button role="radio" aria-checked="${m.anchor === a[0]}" aria-label="${a[1]}" data-anchor="${a[0]}" data-testid="anchor-${a[0]}" title="${a[1]}"></button>` : `<i></i>`).join("")}</div></div>
       <div class="bugpreview" data-testid="bug-preview" aria-label="Where the mark sits">${markEl(m, safeOf(B), m.opacity, "bug-preview-mark")}</div></div>
     <label class="f">Size <span data-testid="bug-size-val">${m.size_pct}%</span><input type="range" min="1" max="50" step="1" value="${m.size_pct}" data-bugnum="size_pct" aria-label="Size, percent of the picture width"></label>
     <label class="f">Distance from the edge <span>${m.margin_pct}%</span><input type="range" min="0" max="20" step="0.5" value="${m.margin_pct}" data-bugnum="margin_pct" aria-label="Distance from the edge"></label>
@@ -43,9 +43,9 @@ export function brandCard(s, ctx) {
     <div class="row"><label class="f small">Fade in (ms)<input type="number" min="0" max="5000" step="100" value="${m.fade_in_ms}" data-bugnum="fade_in_ms" style="width:90px"></label><label class="f small">Fade out (ms)<input type="number" min="0" max="5000" step="100" value="${m.fade_out_ms}" data-bugnum="fade_out_ms" style="width:90px"></label></div>
     <fieldset class="outs"><legend class="muted small">Show it on</legend><div class="row">${OUTPUTS.map(([k, l]) => `<label class="row small"><input type="checkbox" data-bugout="${k}" ${m.outputs?.[k] !== false ? "checked" : ""}> ${l}</label>`).join("")}</div></fieldset>
     <label class="row"><input type="checkbox" data-bugnum="only_while_live" ${m.only_while_live ? "checked" : ""}> Only while the stream is live ${B.live ? '<span class="pill small ok"><i></i>live now</span>' : ""}</label>
-    <div class="row small muted" data-testid="bug-live-row"><span>Until Studio streams by itself, say when you are live:</span><button class="btn small ${B.live ? "danger" : ""}" data-buglive data-testid="bug-live" aria-pressed="${!!B.live}">${B.live ? "We are off air" : "We are live"}</button></div>
+    <div data-testid="bug-live-row"><div class="small muted">Until Studio streams by itself, say when you are live:</div>${switchRow("We are live", !!B.live, 'data-buglive data-testid="bug-live"')}</div>
     <label class="f">Keep clear of the screen edges<select data-bugsafe aria-label="Safe area">${[["off", "No"], ["action", "Action safe (3.5%)"], ["title", "Title safe (5%)"]].map(([v, l]) => `<option value="${v}" ${B.safeArea === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <div class="row"><button class="btn big ${m.enabled ? "danger" : "primary"}" data-bugtoggle data-testid="bug-toggle">${m.enabled ? "Take it down" : "Show it now"}</button><button class="btn quiet" data-bugclear data-testid="bug-clear">Remove this mark</button></div>` : ""}
+    <div class="row between"><button class="btn ${m.enabled ? "onair" : ""}" data-bugtoggle data-testid="bug-toggle" aria-pressed="${!!m.enabled}">${m.enabled ? "Hide" : "Show"}</button><button class="btn destructive" data-bugclear data-testid="bug-clear">Remove this mark</button></div>` : ""}
   </div></div>`;
 }
 
@@ -62,8 +62,8 @@ export function mountBrand(main, s, ctx) {
   main.querySelectorAll("[data-anchor]").forEach((b) => b.addEventListener("click", () => send("bug_set", { mark: m.id, anchor: b.dataset.anchor })));
   main.querySelectorAll("[data-bugnum]").forEach((e) => e.addEventListener("change", () => send("bug_set", { mark: m.id, [e.dataset.bugnum]: e.type === "checkbox" ? e.checked : +e.value })));
   main.querySelectorAll("[data-bugout]").forEach((e) => e.addEventListener("change", () => send("bug_set", { mark: m.id, outputs: { [e.dataset.bugout]: e.checked } })));
-  main.querySelector("[data-buglive]")?.addEventListener("click", () => send("live", { on: !B.live }));
+  main.querySelector("[data-buglive]")?.addEventListener("change", (e) => Promise.resolve(send("live", { on: e.target.checked })).finally(() => ctx.rerender()));
   main.querySelector("[data-bugsafe]")?.addEventListener("change", (e) => send("bug_set", { mark: m.id, safe_area: e.target.value }));
   main.querySelector("[data-bugtoggle]")?.addEventListener("click", () => send("bug_enable", { mark: m.id, on: !m.enabled }));
-  main.querySelector("[data-bugclear]")?.addEventListener("click", () => { send("bug_clear", { mark: m.id }); ctx.ui.selection.mark = null; });
+  main.querySelector("[data-bugclear]")?.addEventListener("click", async () => { if (!(await ctx.ask("Remove this mark?", String(m.image ?? m.id).split(/[\\/]/).pop(), "", "Remove this mark"))) return; send("bug_clear", { mark: m.id }); ctx.ui.selection.mark = null; });
 }

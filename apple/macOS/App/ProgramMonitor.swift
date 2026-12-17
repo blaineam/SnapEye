@@ -77,18 +77,19 @@ final class ProgramMonitorController: ObservableObject {
 struct ProgramMonitorSection: View {
     @ObservedObject var monitor: ProgramMonitorController
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioTheme.s1) {
             Toggle("Program monitor window", isOn: Binding(get: { monitor.isOpen }, set: { _ in monitor.toggle() }))
                 .accessibilityIdentifier("program-monitor-toggle")
             if monitor.isOpen {
+                Text("Show on").studioHelper()
                 Picker("Show on", selection: Binding<String>(get: { monitor.displayName ?? "" }, set: { name in
                     monitor.send(to: NSScreen.screens.first { $0.localizedName == name })
                 })) {
                     Text("This window").tag("")
                     ForEach(NSScreen.screens, id: \.localizedName) { Text($0.localizedName).tag($0.localizedName) }
                 }
-                .accessibilityIdentifier("program-monitor-display")
-                Text("Shows what is going out. Choose a display to send it there full screen.").font(.footnote).foregroundStyle(.secondary)
+                .labelsHidden().accessibilityLabel("Show on").accessibilityIdentifier("program-monitor-display")
+                Text("Shows what is going out. Choose a display to send it there full screen.").studioHelper()
             }
         }
     }

@@ -2,7 +2,7 @@
 // It follows the source into every scene, layout, preview and recording (design/STUDIO-PROTOCOL.md
 // "Turning, mirroring and cropping a source"). The preview is a test card drawn with the same turn,
 // mirror and crop, so every change shows at once.
-import { esc, sel, colorOf } from "./ui-lib.js";
+import { esc, sel, colorOf, switchRow } from "./ui-lib.js";
 
 const SIDES = [["left", "Left"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"]];
 const pct = (v) => Math.round((v ?? 0) * 100);
@@ -29,14 +29,15 @@ export const pictureView = {
     if (!P?.length) return `<div class="card"><div class="empty" data-testid="picture-none">There is no video source to adjust yet.</div></div>`;
     const id = P.some((p) => p.id === ctx.ui.selection.picture) ? ctx.ui.selection.picture : P[0].id; ctx.ui.selection.picture = id;
     const o = P.find((p) => p.id === id);
-    return `<div class="grid"><div class="card" data-testid="picture"><h2>Picture <span class="row">${sel("Source", P.map((p) => [p.id, p.name, true]), id, "data-picpick")}</span></h2>
+    return `<div class="grid"><div class="card" data-testid="picture"><h2>Rotate and crop a source <span class="row">${sel("Source", P.map((p) => [p.id, p.name, true]), id, "data-picpick")}</span></h2>
       <p class="muted small">Turn, mirror or crop this source. It applies wherever the source is used and is saved with the project.</p>
       <div class="row wrap"><button class="btn" data-pturn="-90" data-testid="picture-left">Rotate left</button><button class="btn" data-pturn="90" data-testid="picture-right">Rotate right</button>
-        <button class="btn" data-pmirror aria-pressed="${o.mirror}" data-testid="picture-mirror">Mirror</button></div>
+        </div>
+      ${switchRow("Mirror", !!o.mirror, 'data-pmirror data-testid="picture-mirror"')}
       <label class="f">Angle <input type="range" min="-180" max="180" step="1" value="${((o.turn + 540) % 360) - 180}" data-pangle aria-label="Angle in degrees"> <b data-no-i18n>${Math.round(o.turn)}°</b></label>
       <div class="row wrap">${SIDES.map(([k, l]) => `<label class="f">Crop ${l.toLowerCase()} (%) <input type="number" min="0" max="90" step="1" value="${pct(o.crop[k])}" data-pcrop="${k}" style="width:70px" aria-label="Crop ${l.toLowerCase()} in percent" data-no-i18n-value></label>`).join("")}</div>
-      <div class="row"><button class="btn quiet" data-preset data-testid="picture-reset">Reset</button></div></div>
-      <div class="card"><h2>Preview</h2>${card(o)}</div>
+      <div class="row"><button class="btn" data-preset data-testid="picture-reset">Reset rotation and crop</button></div></div>
+      <div class="card"><h2>How it will be turned</h2>${card(o)}</div>
       <div class="card"><h2>Crop</h2><p class="muted small">Drag the edges to crop the picture as the camera sends it.</p>${cropper(o)}</div></div>`;
   },
   mount(main, s, ctx) {
@@ -44,7 +45,7 @@ export const pictureView = {
     const id = ctx.ui.selection.picture, o = P.find((p) => p.id === id), send = (a) => ctx.send("source_orient", { source: id, ...a });
     main.querySelector("[data-picpick]").onchange = (e) => { ctx.ui.selection.picture = e.target.value; ctx.rerender(); };
     main.querySelectorAll("[data-pturn]").forEach((b) => (b.onclick = () => send({ turn_by: +b.dataset.pturn })));
-    main.querySelector("[data-pmirror]").onclick = () => send({ mirror: "toggle" });
+    main.querySelector("[data-pmirror]").onchange = () => Promise.resolve(send({ mirror: "toggle" })).finally(() => ctx.rerender());
     main.querySelector("[data-pangle]").onchange = (e) => send({ turn_deg: ((+e.target.value % 360) + 360) % 360 });
     main.querySelectorAll("[data-pcrop]").forEach((i) => (i.onchange = () => send({ crop: { [i.dataset.pcrop]: Math.min(90, Math.max(0, +i.value || 0)) / 100 } })));
     const box = main.querySelector("[data-cropbox]");

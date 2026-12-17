@@ -109,16 +109,6 @@
   "pt-BR": "Nome do canal {1}",
   "zh-Hans": "通道名称 {1}"
  },
- "Choose a part to change it.": {
-  "de": "Wähle ein Element, um es zu ändern.",
-  "es": "Elige un elemento para cambiarlo.",
-  "fr": "Choisissez un élément à modifier.",
-  "it": "Scegli un elemento da modificare.",
-  "ja": "変更するパーツを選んでください。",
-  "ko": "바꿀 요소를 선택하세요.",
-  "pt-BR": "Escolha um elemento para alterar.",
-  "zh-Hans": "选择要修改的部分。"
- },
  "Choose a picture": {
   "de": "Bild wählen",
   "es": "Elegir imagen",
@@ -129,16 +119,6 @@
   "pt-BR": "Escolher imagem",
   "zh-Hans": "选择图片"
  },
- "Choose a preset to make your first title.": {
-  "de": "Wähle eine Vorlage für deinen ersten Titel.",
-  "es": "Elige un preajuste para crear tu primer rótulo.",
-  "fr": "Choisissez un préréglage pour créer votre premier titre.",
-  "it": "Scegli una preimpostazione per creare il primo titolo.",
-  "ja": "プリセットを選んで最初のタイトルを作りましょう。",
-  "ko": "프리셋을 골라 첫 자막을 만드세요.",
-  "pt-BR": "Escolha uma predefinição para criar seu primeiro título.",
-  "zh-Hans": "选择一个预设来制作第一个标题。"
- },
  "Clear samples": {
   "de": "Beispiele entfernen",
   "es": "Quitar ejemplos",
@@ -148,16 +128,6 @@
   "ko": "샘플 지우기",
   "pt-BR": "Remover exemplos",
   "zh-Hans": "清除示例"
- },
- "Delete title": {
-  "de": "Titel löschen",
-  "es": "Eliminar rótulo",
-  "fr": "Supprimer le titre",
-  "it": "Elimina titolo",
-  "ja": "タイトルを削除",
-  "ko": "자막 삭제",
-  "pt-BR": "Excluir título",
-  "zh-Hans": "删除标题"
  },
  "Ease in": {
   "de": "Sanfter Start",
@@ -178,36 +148,6 @@
   "ko": "채널 편집",
   "pt-BR": "Editar canal",
   "zh-Hans": "编辑通道"
- },
- "Entrance": {
-  "de": "Einblendung",
-  "es": "Entrada",
-  "fr": "Entrée",
-  "it": "Entrata",
-  "ja": "登場",
-  "ko": "등장",
-  "pt-BR": "Entrada",
-  "zh-Hans": "入场"
- },
- "Entrance and exit": {
-  "de": "Ein- und Ausblendung",
-  "es": "Entrada y salida",
-  "fr": "Entrée et sortie",
-  "it": "Entrata e uscita",
-  "ja": "登場と退場",
-  "ko": "등장과 퇴장",
-  "pt-BR": "Entrada e saída",
-  "zh-Hans": "入场与退场"
- },
- "Exit": {
-  "de": "Ausblendung",
-  "es": "Salida",
-  "fr": "Sortie",
-  "it": "Uscita",
-  "ja": "退場",
-  "ko": "퇴장",
-  "pt-BR": "Saída",
-  "zh-Hans": "退场"
  },
  "Fill": {
   "de": "Füllung",
@@ -309,26 +249,6 @@
   "pt-BR": "Esquerda",
   "zh-Hans": "左"
  },
- "Length in milliseconds": {
-  "de": "Dauer in Millisekunden",
-  "es": "Duración en milisegundos",
-  "fr": "Durée en millisecondes",
-  "it": "Durata in millisecondi",
-  "ja": "長さ（ミリ秒）",
-  "ko": "길이(밀리초)",
-  "pt-BR": "Duração em milissegundos",
-  "zh-Hans": "时长（毫秒）"
- },
- "Listen on the monitor output": {
-  "de": "Auf dem Monitorausgang mithören",
-  "es": "Escuchar por la salida de monitor",
-  "fr": "Écouter sur la sortie moniteur",
-  "it": "Ascolta sull’uscita monitor",
-  "ja": "モニター出力で聞く",
-  "ko": "모니터 출력으로 듣기",
-  "pt-BR": "Ouvir na saída de monitor",
-  "zh-Hans": "在监听输出收听"
- },
  "Move the title": {
   "de": "Titel verschieben",
   "es": "Mover el rótulo",
@@ -348,16 +268,6 @@
   "ko": "움직임",
   "pt-BR": "Movimento",
   "zh-Hans": "动作"
- },
- "My titles": {
-  "de": "Meine Titel",
-  "es": "Mis rótulos",
-  "fr": "Mes titres",
-  "it": "I miei titoli",
-  "ja": "マイタイトル",
-  "ko": "내 자막",
-  "pt-BR": "Meus títulos",
-  "zh-Hans": "我的标题"
  },
  "No input": {
   "de": "Kein Eingang",
@@ -409,16 +319,6 @@
   "pt-BR": "Pan de {1}",
   "zh-Hans": "{1}的声像"
  },
- "Parts": {
-  "de": "Elemente",
-  "es": "Elementos",
-  "fr": "Éléments",
-  "it": "Elementi",
-  "ja": "パーツ",
-  "ko": "구성 요소",
-  "pt-BR": "Elementos",
-  "zh-Hans": "组成部分"
- },
  "Picture fit": {
   "de": "Bildanpassung",
   "es": "Ajuste de imagen",
@@ -429,26 +329,6 @@
   "pt-BR": "Ajuste da imagem",
   "zh-Hans": "图片适配"
  },
- "Place": {
-  "de": "Position",
-  "es": "Posición",
-  "fr": "Position",
-  "it": "Posizione",
-  "ja": "位置",
-  "ko": "위치",
-  "pt-BR": "Posição",
-  "zh-Hans": "位置"
- },
- "Presets": {
-  "de": "Vorlagen",
-  "es": "Preajustes",
-  "fr": "Préréglages",
-  "it": "Preimpostazioni",
-  "ja": "プリセット",
-  "ko": "프리셋",
-  "pt-BR": "Predefinições",
-  "zh-Hans": "预设"
- },
  "Remove channel": {
   "de": "Kanal entfernen",
   "es": "Quitar canal",
@@ -458,16 +338,6 @@
   "ko": "채널 제거",
   "pt-BR": "Remover canal",
   "zh-Hans": "移除通道"
- },
- "Remove part": {
-  "de": "Element entfernen",
-  "es": "Quitar elemento",
-  "fr": "Supprimer l’élément",
-  "it": "Rimuovi elemento",
-  "ja": "パーツを削除",
-  "ko": "요소 제거",
-  "pt-BR": "Remover elemento",
-  "zh-Hans": "移除部分"
  },
  "Right": {
   "de": "Rechts",
@@ -518,16 +388,6 @@
   "ko": "내 프리셋으로 저장",
   "pt-BR": "Salvar como minha predefinição",
   "zh-Hans": "存为我的预设"
- },
- "Save preset": {
-  "de": "Vorlage speichern",
-  "es": "Guardar preajuste",
-  "fr": "Enregistrer le préréglage",
-  "it": "Salva preimpostazione",
-  "ja": "プリセットを保存",
-  "ko": "프리셋 저장",
-  "pt-BR": "Salvar predefinição",
-  "zh-Hans": "保存预设"
  },
  "Scale up": {
   "de": "Vergrößern",
@@ -619,16 +479,6 @@
   "pt-BR": "Curva de velocidade",
   "zh-Hans": "速度曲线"
  },
- "Take off air": {
-  "de": "Aus der Sendung nehmen",
-  "es": "Quitar del aire",
-  "fr": "Retirer de l’antenne",
-  "it": "Togli dall’onda",
-  "ja": "放送から外す",
-  "ko": "방송에서 내리기",
-  "pt-BR": "Tirar do ar",
-  "zh-Hans": "撤下"
- },
  "Text colour": {
   "de": "Textfarbe",
   "es": "Color del texto",
@@ -699,16 +549,6 @@
   "pt-BR": "Digitado aqui",
   "zh-Hans": "在此输入"
  },
- "Where you put it": {
-  "de": "Wo du ihn abgelegt hast",
-  "es": "Donde lo dejaste",
-  "fr": "Là où vous l’avez posé",
-  "it": "Dove l’hai messo",
-  "ja": "配置した場所",
-  "ko": "놓은 위치",
-  "pt-BR": "Onde você colocou",
-  "zh-Hans": "放置的位置"
- },
  "Wipe from bottom": {
   "de": "Von unten wischen",
   "es": "Barrido desde abajo",
@@ -768,26 +608,6 @@
   "ko": "문구 출처",
   "pt-BR": "O texto vem de",
   "zh-Hans": "文字来源"
- },
- "scene: no change": {
-  "de": "Szene: unverändert",
-  "es": "escena: sin cambios",
-  "fr": "scène : inchangée",
-  "it": "scena: invariata",
-  "ja": "シーン: 変更なし",
-  "ko": "장면: 변경 없음",
-  "pt-BR": "cena: sem alteração",
-  "zh-Hans": "场景：不变"
- },
- "{1} movement": {
-  "de": "{1}: Bewegung",
-  "es": "{1}: movimiento",
-  "fr": "{1} : mouvement",
-  "it": "{1}: movimento",
-  "ja": "{1}の動き",
-  "ko": "{1} 움직임",
-  "pt-BR": "{1}: movimento",
-  "zh-Hans": "{1}动作"
  },
  "{1} speed curve": {
   "de": "{1}: Tempokurve",

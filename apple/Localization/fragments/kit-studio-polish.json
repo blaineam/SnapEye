@@ -1,0 +1,1102 @@
+{
+ "Preview first": {
+  "de": "Erst Vorschau",
+  "es": "Vista previa primero",
+  "fr": "Aperçu d’abord",
+  "it": "Prima l’anteprima",
+  "ja": "先にプレビュー",
+  "ko": "프리뷰 먼저",
+  "pt-BR": "Prévia primeiro",
+  "zh-Hans": "先预览"
+ },
+ "Tiles pick the next scene. Press Take to put it on air.": {
+  "de": "Die Kacheln wählen die nächste Szene. Mit „Übernehmen“ geht sie auf Sendung.",
+  "es": "Las miniaturas eligen la escena siguiente. Pulsa Emitir para ponerla en el aire.",
+  "fr": "Les vignettes choisissent la scène suivante. Appuyez sur Prendre pour la mettre à l’antenne.",
+  "it": "Le miniature scelgono la scena successiva. Premi In onda per mandarla in onda.",
+  "ja": "タイルで次のシーンを選び、「テイク」でオンエアします。",
+  "ko": "타일로 다음 장면을 고르고, 테이크를 눌러 온에어합니다.",
+  "pt-BR": "As miniaturas escolhem a próxima cena. Pressione Ao ar para colocá-la no ar.",
+  "zh-Hans": "点按缩略图选择下一个场景，再按“切到节目”将其播出。"
+ },
+ "Put the next scene on air with the transition": {
+  "de": "Die nächste Szene mit dem Übergang auf Sendung bringen",
+  "es": "Pone la escena siguiente en el aire con la transición",
+  "fr": "Met la scène suivante à l’antenne avec la transition",
+  "it": "Manda in onda la scena successiva con la transizione",
+  "ja": "次のシーンをトランジション付きでオンエア",
+  "ko": "다음 장면을 트랜지션과 함께 온에어",
+  "pt-BR": "Coloca a próxima cena no ar com a transição",
+  "zh-Hans": "用转场将下一个场景播出"
+ },
+ "Put the next scene on air instantly": {
+  "de": "Die nächste Szene sofort auf Sendung bringen",
+  "es": "Pone la escena siguiente en el aire al instante",
+  "fr": "Met la scène suivante à l’antenne immédiatement",
+  "it": "Manda in onda subito la scena successiva",
+  "ja": "次のシーンをすぐにオンエア",
+  "ko": "다음 장면을 즉시 온에어",
+  "pt-BR": "Coloca a próxima cena no ar na hora",
+  "zh-Hans": "立即将下一个场景播出"
+ },
+ "Take with": {
+  "de": "Übernehmen mit",
+  "es": "Emitir con",
+  "fr": "Prendre avec",
+  "it": "In onda con",
+  "ja": "テイクの方法",
+  "ko": "테이크 방식",
+  "pt-BR": "Ao ar com",
+  "zh-Hans": "切到节目时使用"
+ },
+ "End stream": {
+  "de": "Stream beenden",
+  "es": "Terminar transmisión",
+  "fr": "Terminer la diffusion",
+  "it": "Termina lo streaming",
+  "ja": "配信を終了",
+  "ko": "스트림 종료",
+  "pt-BR": "Encerrar transmissão",
+  "zh-Hans": "结束直播"
+ },
+ "Recording and going live need the Studio plan. You can try everything else.": {
+  "de": "Aufnehmen und Live gehen erfordern den Studio-Tarif. Alles andere kannst du ausprobieren.",
+  "es": "Grabar y salir en vivo requieren el plan Studio. Puedes probar todo lo demás.",
+  "fr": "L’enregistrement et le direct nécessitent le forfait Studio. Vous pouvez essayer tout le reste.",
+  "it": "Registrare e andare in diretta richiedono il piano Studio. Puoi provare tutto il resto.",
+  "ja": "録画とライブ配信にはStudioプランが必要です。それ以外はすべてお試しいただけます。",
+  "ko": "녹화와 라이브에는 Studio 플랜이 필요합니다. 그 밖의 모든 기능은 사용해 볼 수 있습니다.",
+  "pt-BR": "Gravar e entrar ao vivo exigem o plano Studio. Você pode experimentar todo o resto.",
+  "zh-Hans": "录制和直播需要 Studio 方案。其他功能都可以试用。"
+ },
+ "Help": {
+  "de": "Hilfe",
+  "es": "Ayuda",
+  "fr": "Aide",
+  "it": "Aiuto",
+  "ja": "ヘルプ",
+  "ko": "도움말",
+  "pt-BR": "Ajuda",
+  "zh-Hans": "帮助"
+ },
+ "How Studio works and keyboard shortcuts": {
+  "de": "So funktioniert Studio, mit Tastaturkurzbefehlen",
+  "es": "Cómo funciona Studio y atajos de teclado",
+  "fr": "Fonctionnement de Studio et raccourcis clavier",
+  "it": "Come funziona Studio e scorciatoie da tastiera",
+  "ja": "Studioの使い方とキーボードショートカット",
+  "ko": "Studio 사용 방법과 키보드 단축키",
+  "pt-BR": "Como o Studio funciona e atalhos de teclado",
+  "zh-Hans": "Studio 的使用方法和键盘快捷键"
+ },
+ "Off air": {
+  "de": "Nicht auf Sendung",
+  "es": "Fuera del aire",
+  "fr": "Hors antenne",
+  "it": "Non in onda",
+  "ja": "オフエア",
+  "ko": "오프에어",
+  "pt-BR": "Fora do ar",
+  "zh-Hans": "未直播"
+ },
+ "Not recording": {
+  "de": "Keine Aufnahme",
+  "es": "Sin grabar",
+  "fr": "Pas d’enregistrement",
+  "it": "Nessuna registrazione",
+  "ja": "録画していません",
+  "ko": "녹화 안 함",
+  "pt-BR": "Sem gravar",
+  "zh-Hans": "未录制"
+ },
+ "Add a camera": {
+  "de": "Kamera hinzufügen",
+  "es": "Añadir una cámara",
+  "fr": "Ajouter une caméra",
+  "it": "Aggiungi una videocamera",
+  "ja": "カメラを追加",
+  "ko": "카메라 추가",
+  "pt-BR": "Adicionar uma câmera",
+  "zh-Hans": "添加摄像头"
+ },
+ "Next cue: %@": {
+  "de": "Nächster Cue: %@",
+  "es": "Cue siguiente: %@",
+  "fr": "Cue suivant : %@",
+  "it": "Cue successivo: %@",
+  "ja": "次のキュー: %@",
+  "ko": "다음 큐: %@",
+  "pt-BR": "Próximo cue: %@",
+  "zh-Hans": "下一个提示点：%@"
+ },
+ "Edit scene": {
+  "de": "Szene bearbeiten",
+  "es": "Editar escena",
+  "fr": "Modifier la scène",
+  "it": "Modifica scena",
+  "ja": "シーンを編集",
+  "ko": "장면 편집",
+  "pt-BR": "Editar cena",
+  "zh-Hans": "编辑场景"
+ },
+ "Delete scene…": {
+  "de": "Szene löschen …",
+  "es": "Eliminar escena…",
+  "fr": "Supprimer la scène…",
+  "it": "Elimina scena…",
+  "ja": "シーンを削除…",
+  "ko": "장면 삭제…",
+  "pt-BR": "Excluir cena…",
+  "zh-Hans": "删除场景…"
+ },
+ "Close": {
+  "de": "Schließen",
+  "es": "Cerrar",
+  "fr": "Fermer",
+  "it": "Chiudi",
+  "ja": "閉じる",
+  "ko": "닫기",
+  "pt-BR": "Fechar",
+  "zh-Hans": "关闭"
+ },
+ "More for %@": {
+  "de": "Mehr für %@",
+  "es": "Más para %@",
+  "fr": "Plus pour %@",
+  "it": "Altro per %@",
+  "ja": "%@のその他の操作",
+  "ko": "%@ 더 보기",
+  "pt-BR": "Mais para %@",
+  "zh-Hans": "“%@”的更多操作"
+ },
+ "Record and Go Live": {
+  "de": "Aufnehmen und Live gehen",
+  "es": "Grabar y salir en vivo",
+  "fr": "Enregistrer et passer en direct",
+  "it": "Registrare e andare in diretta",
+  "ja": "録画とライブ配信",
+  "ko": "녹화와 라이브",
+  "pt-BR": "Gravar e entrar ao vivo",
+  "zh-Hans": "录制与直播"
+ },
+ "Record saves the show to a file on this device. Go Live sends it to the destinations you set up. Use both to do both. Nothing leaves this device until you press one.": {
+  "de": "„Aufnehmen“ speichert die Show als Datei auf diesem Gerät. „Live gehen“ sendet sie an die eingerichteten Ziele. Für beides nutzt du beide. Nichts verlässt dieses Gerät, bevor du eines davon drückst.",
+  "es": "Grabar guarda el programa en un archivo en este dispositivo. Salir en vivo lo envía a los destinos que configuraste. Usa los dos para hacer ambas cosas. Nada sale de este dispositivo hasta que pulses uno.",
+  "fr": "Enregistrer sauvegarde l’émission dans un fichier sur cet appareil. Passer en direct l’envoie aux destinations que vous avez configurées. Utilisez les deux pour faire les deux. Rien ne quitte cet appareil tant que vous n’avez pas appuyé sur l’un d’eux.",
+  "it": "Registra salva lo show in un file su questo dispositivo. Vai in diretta lo invia alle destinazioni che hai configurato. Usali entrambi per fare entrambe le cose. Nulla lascia questo dispositivo finché non ne premi uno.",
+  "ja": "「録画」は番組をこのデバイス上のファイルに保存します。「配信を開始」は設定した配信先に送ります。両方行うには両方を使います。どちらかを押すまで、このデバイスから何も送信されません。",
+  "ko": "녹화는 쇼를 이 기기의 파일로 저장합니다. 라이브 시작은 설정한 대상으로 보냅니다. 둘 다 하려면 둘 다 사용하세요. 하나를 누르기 전에는 아무것도 이 기기를 떠나지 않습니다.",
+  "pt-BR": "Gravar salva o show em um arquivo neste dispositivo. Entrar ao vivo o envia aos destinos que você configurou. Use os dois para fazer as duas coisas. Nada sai deste dispositivo até você pressionar um deles.",
+  "zh-Hans": "“录制”会把节目保存为此设备上的文件。“开始直播”会把节目发送到你设置的目的地。两者都要就同时使用。在你按下其中之一之前，任何内容都不会离开此设备。"
+ },
+ "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Next cue in the Rundown to run the next one. Red marks the cue you are on, green the next one.": {
+  "de": "Ein Cue ist ein Schritt deiner Show, etwa „Begrüßung“ oder „Interview“. Er kann die Szene wechseln, einen Titel einblenden oder einen Clip starten. Drücke im Ablauf „Nächster Cue“, um den nächsten auszuführen. Rot markiert den aktuellen Cue, Grün den nächsten.",
+  "es": "Un cue es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar la escena, mostrar un título o iniciar un clip. Pulsa Cue siguiente en la Escaleta para ejecutar el siguiente. El rojo marca el cue actual y el verde el siguiente.",
+  "fr": "Un cue est une étape de votre émission, comme « Bienvenue » ou « Interview ». Il peut changer de scène, afficher un titre ou lancer un clip. Appuyez sur Cue suivant dans le Conducteur pour lancer le suivant. Le rouge indique le cue en cours, le vert le suivant.",
+  "it": "Un cue è un passaggio del tuo show, come «Benvenuto» o «Intervista». Può cambiare scena, mostrare un titolo o avviare una clip. Premi Cue successivo nella Scaletta per eseguire il prossimo. Il rosso indica il cue attuale, il verde il successivo.",
+  "ja": "キューは番組の1ステップです(「オープニング」や「インタビュー」など)。シーンの切り替え、タイトルの表示、クリップの再生ができます。進行表の「次のキュー」を押すと次のキューが実行されます。赤は現在のキュー、緑は次のキューです。",
+  "ko": "큐는 쇼의 한 단계입니다(예: \"환영 인사\", \"인터뷰\"). 장면을 바꾸거나 타이틀을 표시하거나 클립을 시작할 수 있습니다. 런다운에서 다음 큐를 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
+  "pt-BR": "Um cue é uma etapa do seu show, como “Boas-vindas” ou “Entrevista”. Ele pode mudar a cena, mostrar um título ou iniciar um clipe. Pressione Próximo cue no Roteiro para executar o seguinte. O vermelho marca o cue atual, e o verde, o próximo.",
+  "zh-Hans": "提示点是节目中的一个步骤，例如“开场”或“访谈”。它可以切换场景、显示标题或播放片段。在节目流程中按“下一个提示点”即可执行下一步。红色表示当前提示点，绿色表示下一个。"
+ },
+ "Keyboard shortcuts": {
+  "de": "Tastaturkurzbefehle",
+  "es": "Atajos de teclado",
+  "fr": "Raccourcis clavier",
+  "it": "Scorciatoie da tastiera",
+  "ja": "キーボードショートカット",
+  "ko": "키보드 단축키",
+  "pt-BR": "Atalhos de teclado",
+  "zh-Hans": "键盘快捷键"
+ },
+ "What red and green mean, Take and Cut, cues, Record and Go Live.": {
+  "de": "Was Rot und Grün bedeuten, Übernehmen und Schnitt, Cues, Aufnehmen und Live gehen.",
+  "es": "Qué significan el rojo y el verde, Emitir y Corte, los cues, Grabar y Salir en vivo.",
+  "fr": "Ce que signifient le rouge et le vert, Prendre et Coupe, les cues, Enregistrer et Passer en direct.",
+  "it": "Cosa significano rosso e verde, In onda e Taglio, i cue, Registra e Vai in diretta.",
+  "ja": "赤と緑の意味、テイクとカット、キュー、録画とライブ配信について。",
+  "ko": "빨간색과 초록색의 의미, 테이크와 컷, 큐, 녹화와 라이브에 대해 알아보세요.",
+  "pt-BR": "O que significam vermelho e verde, Ao ar e Corte, cues, Gravar e Entrar ao vivo.",
+  "zh-Hans": "红色和绿色的含义、切到节目与切换、提示点、录制与直播。"
+ },
+ "Hide all": {
+  "de": "Alle ausblenden",
+  "es": "Ocultar todo",
+  "fr": "Tout masquer",
+  "it": "Nascondi tutto",
+  "ja": "すべて非表示",
+  "ko": "모두 숨기기",
+  "pt-BR": "Ocultar tudo",
+  "zh-Hans": "全部隐藏"
+ },
+ "Add a title or overlay": {
+  "de": "Titel oder Einblendung hinzufügen",
+  "es": "Añadir un título o una superposición",
+  "fr": "Ajouter un titre ou une incrustation",
+  "it": "Aggiungi un titolo o un overlay",
+  "ja": "タイトルまたはオーバーレイを追加",
+  "ko": "타이틀 또는 오버레이 추가",
+  "pt-BR": "Adicionar um título ou uma sobreposição",
+  "zh-Hans": "添加标题或叠加图文"
+ },
+ "Nothing here yet. Add a title or overlay below.": {
+  "de": "Noch nichts vorhanden. Füge unten einen Titel oder eine Einblendung hinzu.",
+  "es": "Aún no hay nada. Añade abajo un título o una superposición.",
+  "fr": "Rien pour l’instant. Ajoutez un titre ou une incrustation ci-dessous.",
+  "it": "Ancora niente. Aggiungi qui sotto un titolo o un overlay.",
+  "ja": "まだ何もありません。下でタイトルまたはオーバーレイを追加してください。",
+  "ko": "아직 아무것도 없습니다. 아래에서 타이틀이나 오버레이를 추가하세요.",
+  "pt-BR": "Ainda não há nada. Adicione abaixo um título ou uma sobreposição.",
+  "zh-Hans": "这里还没有内容。请在下方添加标题或叠加图文。"
+ },
+ "Change the words, look and position": {
+  "de": "Text, Aussehen und Position ändern",
+  "es": "Cambia el texto, el aspecto y la posición",
+  "fr": "Modifier le texte, l’apparence et la position",
+  "it": "Cambia testo, aspetto e posizione",
+  "ja": "文字、見た目、位置を変更",
+  "ko": "문구, 모양, 위치 변경",
+  "pt-BR": "Altere o texto, a aparência e a posição",
+  "zh-Hans": "更改文字、外观和位置"
+ },
+ "Delete…": {
+  "de": "Löschen …",
+  "es": "Eliminar…",
+  "fr": "Supprimer…",
+  "it": "Elimina…",
+  "ja": "削除…",
+  "ko": "삭제…",
+  "pt-BR": "Excluir…",
+  "zh-Hans": "删除…"
+ },
+ "Delete \"%@\"?": {
+  "de": "„%@“ löschen?",
+  "es": "¿Eliminar «%@»?",
+  "fr": "Supprimer « %@ » ?",
+  "it": "Eliminare «%@»?",
+  "ja": "「%@」を削除しますか?",
+  "ko": "\"%@\"을(를) 삭제할까요?",
+  "pt-BR": "Excluir “%@”?",
+  "zh-Hans": "要删除“%@”吗？"
+ },
+ "Preview: not on air": {
+  "de": "Vorschau: nicht auf Sendung",
+  "es": "Vista previa: no está en el aire",
+  "fr": "Aperçu : pas à l’antenne",
+  "it": "Anteprima: non in onda",
+  "ja": "プレビュー: オンエアされていません",
+  "ko": "프리뷰: 온에어 아님",
+  "pt-BR": "Prévia: fora do ar",
+  "zh-Hans": "预览：未播出"
+ },
+ "Preview not available": {
+  "de": "Vorschau nicht verfügbar",
+  "es": "Vista previa no disponible",
+  "fr": "Aperçu non disponible",
+  "it": "Anteprima non disponibile",
+  "ja": "プレビューは利用できません",
+  "ko": "프리뷰를 사용할 수 없음",
+  "pt-BR": "Prévia indisponível",
+  "zh-Hans": "预览不可用"
+ },
+ "On air now: changes show to viewers as you make them.": {
+  "de": "Jetzt auf Sendung: Änderungen sind für Zuschauer sofort sichtbar.",
+  "es": "En el aire ahora: los espectadores ven los cambios a medida que los haces.",
+  "fr": "À l’antenne : les spectateurs voient vos modifications au fur et à mesure.",
+  "it": "In onda adesso: gli spettatori vedono le modifiche mentre le fai.",
+  "ja": "オンエア中: 変更はそのまま視聴者に表示されます。",
+  "ko": "지금 온에어 중: 변경 사항이 바로 시청자에게 보입니다.",
+  "pt-BR": "No ar agora: os espectadores veem as alterações enquanto você as faz.",
+  "zh-Hans": "正在播出：你所做的更改会立即显示给观众。"
+ },
+ "Look": {
+  "de": "Aussehen",
+  "es": "Aspecto",
+  "fr": "Apparence",
+  "it": "Aspetto",
+  "ja": "見た目",
+  "ko": "모양",
+  "pt-BR": "Aparência",
+  "zh-Hans": "外观"
+ },
+ "Timing": {
+  "de": "Timing",
+  "es": "Tiempos",
+  "fr": "Minutage",
+  "it": "Tempi",
+  "ja": "タイミング",
+  "ko": "타이밍",
+  "pt-BR": "Tempo",
+  "zh-Hans": "时间"
+ },
+ "Layers": {
+  "de": "Ebenen",
+  "es": "Capas",
+  "fr": "Calques",
+  "it": "Livelli",
+  "ja": "レイヤー",
+  "ko": "레이어",
+  "pt-BR": "Camadas",
+  "zh-Hans": "图层"
+ },
+ "Select a layer to style": {
+  "de": "Wähle eine Ebene zum Gestalten",
+  "es": "Selecciona una capa para darle estilo",
+  "fr": "Sélectionnez un calque à mettre en forme",
+  "it": "Seleziona un livello da personalizzare",
+  "ja": "スタイルを変えるレイヤーを選択",
+  "ko": "꾸밀 레이어를 선택하세요",
+  "pt-BR": "Selecione uma camada para estilizar",
+  "zh-Hans": "选择要设置样式的图层"
+ },
+ "Comment": {
+  "de": "Kommentar",
+  "es": "Comentario",
+  "fr": "Commentaire",
+  "it": "Commento",
+  "ja": "コメント",
+  "ko": "댓글",
+  "pt-BR": "Comentário",
+  "zh-Hans": "评论"
+ },
+ "Words shown at zero": {
+  "de": "Text bei null",
+  "es": "Texto que se muestra al llegar a cero",
+  "fr": "Texte affiché à zéro",
+  "it": "Testo mostrato allo zero",
+  "ja": "ゼロになったときに表示する文字",
+  "ko": "0이 되면 표시할 문구",
+  "pt-BR": "Texto mostrado ao chegar a zero",
+  "zh-Hans": "归零时显示的文字"
+ },
+ "Reset look": {
+  "de": "Aussehen zurücksetzen",
+  "es": "Restablecer aspecto",
+  "fr": "Réinitialiser l’apparence",
+  "it": "Ripristina aspetto",
+  "ja": "見た目をリセット",
+  "ko": "모양 재설정",
+  "pt-BR": "Redefinir aparência",
+  "zh-Hans": "重置外观"
+ },
+ "Time on air": {
+  "de": "Zeit auf Sendung",
+  "es": "Tiempo en el aire",
+  "fr": "Durée à l’antenne",
+  "it": "Tempo in onda",
+  "ja": "オンエア時間",
+  "ko": "온에어 시간",
+  "pt-BR": "Tempo no ar",
+  "zh-Hans": "播出时长"
+ },
+ "Until hidden": {
+  "de": "Bis zum Ausblenden",
+  "es": "Hasta que se oculte",
+  "fr": "Jusqu’au masquage",
+  "it": "Finché non viene nascosto",
+  "ja": "非表示にするまで",
+  "ko": "숨길 때까지",
+  "pt-BR": "Até ser ocultado",
+  "zh-Hans": "直到隐藏"
+ },
+ "Hide when it reaches zero": {
+  "de": "Bei null ausblenden",
+  "es": "Ocultar al llegar a cero",
+  "fr": "Masquer à zéro",
+  "it": "Nascondi quando arriva a zero",
+  "ja": "ゼロになったら非表示",
+  "ko": "0이 되면 숨기기",
+  "pt-BR": "Ocultar ao chegar a zero",
+  "zh-Hans": "归零时隐藏"
+ },
+ "Start counting only when I press Start": {
+  "de": "Erst zählen, wenn ich „Start“ drücke",
+  "es": "Empezar a contar solo cuando pulse Iniciar",
+  "fr": "Ne lancer le décompte que lorsque j’appuie sur Démarrer",
+  "it": "Inizia a contare solo quando premo Avvia",
+  "ja": "「開始」を押したときだけカウントを始める",
+  "ko": "시작을 누를 때만 카운트 시작",
+  "pt-BR": "Começar a contar só quando eu pressionar Iniciar",
+  "zh-Hans": "仅在我按“开始”后才开始计时"
+ },
+ "Save as my preset": {
+  "de": "Als mein Preset sichern",
+  "es": "Guardar como mi preajuste",
+  "fr": "Enregistrer comme mon préréglage",
+  "it": "Salva come mio preset",
+  "ja": "自分のプリセットとして保存",
+  "ko": "내 프리셋으로 저장",
+  "pt-BR": "Salvar como minha predefinição",
+  "zh-Hans": "存储为我的预设"
+ },
+ "This title has no words to retype. Its text is on its layers, in Look.": {
+  "de": "Dieser Titel hat keinen Text zum Neueingeben. Sein Text steht auf den Ebenen, unter „Aussehen“.",
+  "es": "Este título no tiene texto para reescribir. Su texto está en sus capas, en Aspecto.",
+  "fr": "Ce titre n’a pas de texte à retaper. Son texte se trouve sur ses calques, dans Apparence.",
+  "it": "Questo titolo non ha testo da riscrivere. Il testo è nei suoi livelli, in Aspetto.",
+  "ja": "このタイトルには入力し直す文字がありません。文字は「見た目」のレイヤーにあります。",
+  "ko": "이 타이틀에는 다시 입력할 문구가 없습니다. 문구는 모양의 레이어에 있습니다.",
+  "pt-BR": "Este título não tem texto para redigitar. O texto está nas camadas, em Aparência.",
+  "zh-Hans": "此标题没有需要重新输入的文字。它的文字在“外观”的图层中。"
+ },
+ "A picture has no words. Choose the picture in Look.": {
+  "de": "Ein Bild hat keinen Text. Wähle das Bild unter „Aussehen“.",
+  "es": "Una imagen no tiene texto. Elige la imagen en Aspecto.",
+  "fr": "Une image n’a pas de texte. Choisissez l’image dans Apparence.",
+  "it": "Un’immagine non ha testo. Scegli l’immagine in Aspetto.",
+  "ja": "画像には文字がありません。「見た目」で画像を選んでください。",
+  "ko": "이미지에는 문구가 없습니다. 모양에서 이미지를 선택하세요.",
+  "pt-BR": "Uma imagem não tem texto. Escolha a imagem em Aparência.",
+  "zh-Hans": "图片没有文字。请在“外观”中选择图片。"
+ },
+ "Layers with the same number animate together; each later number follows after a short delay.": {
+  "de": "Ebenen mit derselben Nummer werden gemeinsam animiert; jede höhere Nummer folgt nach kurzer Verzögerung.",
+  "es": "Las capas con el mismo número se animan juntas; cada número posterior sigue tras una breve pausa.",
+  "fr": "Les calques portant le même numéro s’animent ensemble ; chaque numéro suivant arrive après un court délai.",
+  "it": "I livelli con lo stesso numero si animano insieme; ogni numero successivo segue dopo un breve ritardo.",
+  "ja": "同じ番号のレイヤーは一緒にアニメーションし、後の番号は少し遅れて続きます。",
+  "ko": "같은 번호의 레이어는 함께 움직이고, 뒤 번호는 잠시 후에 이어집니다.",
+  "pt-BR": "Camadas com o mesmo número são animadas juntas; cada número seguinte vem após um breve intervalo.",
+  "zh-Hans": "编号相同的图层会一起播放动画；之后的编号会稍后依次出现。"
+ },
+ "Length": {
+  "de": "Dauer",
+  "es": "Duración",
+  "fr": "Durée",
+  "it": "Durata",
+  "ja": "長さ",
+  "ko": "길이",
+  "pt-BR": "Duração",
+  "zh-Hans": "时长"
+ },
+ "Drag the title on the picture to put it anywhere.": {
+  "de": "Ziehe den Titel im Bild an eine beliebige Stelle.",
+  "es": "Arrastra el título sobre la imagen para colocarlo donde quieras.",
+  "fr": "Faites glisser le titre sur l’image pour le placer où vous voulez.",
+  "it": "Trascina il titolo sull’immagine per metterlo dove vuoi.",
+  "ja": "映像の上でタイトルをドラッグして好きな位置に置けます。",
+  "ko": "화면에서 타이틀을 끌어 원하는 곳에 놓으세요.",
+  "pt-BR": "Arraste o título sobre a imagem para colocá-lo onde quiser.",
+  "zh-Hans": "在画面上拖动标题，可将它放到任意位置。"
+ },
+ "Slide left": {
+  "de": "Nach links schieben",
+  "es": "Deslizar a la izquierda",
+  "fr": "Glisser vers la gauche",
+  "it": "Scorri a sinistra",
+  "ja": "左へスライド",
+  "ko": "왼쪽으로 슬라이드",
+  "pt-BR": "Deslizar para a esquerda",
+  "zh-Hans": "向左滑动"
+ },
+ "Slide right": {
+  "de": "Nach rechts schieben",
+  "es": "Deslizar a la derecha",
+  "fr": "Glisser vers la droite",
+  "it": "Scorri a destra",
+  "ja": "右へスライド",
+  "ko": "오른쪽으로 슬라이드",
+  "pt-BR": "Deslizar para a direita",
+  "zh-Hans": "向右滑动"
+ },
+ "Slide up": {
+  "de": "Nach oben schieben",
+  "es": "Deslizar hacia arriba",
+  "fr": "Glisser vers le haut",
+  "it": "Scorri in alto",
+  "ja": "上へスライド",
+  "ko": "위로 슬라이드",
+  "pt-BR": "Deslizar para cima",
+  "zh-Hans": "向上滑动"
+ },
+ "Slide down": {
+  "de": "Nach unten schieben",
+  "es": "Deslizar hacia abajo",
+  "fr": "Glisser vers le bas",
+  "it": "Scorri in basso",
+  "ja": "下へスライド",
+  "ko": "아래로 슬라이드",
+  "pt-BR": "Deslizar para baixo",
+  "zh-Hans": "向下滑动"
+ },
+ "Zoom": {
+  "de": "Zoom",
+  "es": "Zoom",
+  "fr": "Zoom",
+  "it": "Zoom",
+  "ja": "ズーム",
+  "ko": "줌",
+  "pt-BR": "Zoom",
+  "zh-Hans": "缩放"
+ },
+ "Remove…": {
+  "de": "Entfernen …",
+  "es": "Quitar…",
+  "fr": "Retirer…",
+  "it": "Rimuovi…",
+  "ja": "取り除く…",
+  "ko": "제거…",
+  "pt-BR": "Remover…",
+  "zh-Hans": "移除…"
+ },
+ "Remove the brand mark?": {
+  "de": "Senderlogo entfernen?",
+  "es": "¿Quitar la marca de la emisora?",
+  "fr": "Retirer le logo de marque ?",
+  "it": "Rimuovere il logo del brand?",
+  "ja": "ブランドマークを取り除きますか?",
+  "ko": "브랜드 마크를 제거할까요?",
+  "pt-BR": "Remover a marca da emissora?",
+  "zh-Hans": "要移除品牌标志吗？"
+ },
+ "Remove \"%@\"?": {
+  "de": "„%@“ entfernen?",
+  "es": "¿Quitar «%@»?",
+  "fr": "Retirer « %@ » ?",
+  "it": "Rimuovere «%@»?",
+  "ja": "「%@」を取り除きますか?",
+  "ko": "\"%@\"을(를) 제거할까요?",
+  "pt-BR": "Remover “%@”?",
+  "zh-Hans": "要移除“%@”吗？"
+ },
+ "Stream and record": {
+  "de": "Streamen und aufnehmen",
+  "es": "Transmitir y grabar",
+  "fr": "Diffuser et enregistrer",
+  "it": "Streaming e registrazione",
+  "ja": "配信と録画",
+  "ko": "스트림 및 녹화",
+  "pt-BR": "Transmitir e gravar",
+  "zh-Hans": "直播与录制"
+ },
+ "Streaming destinations": {
+  "de": "Streaming-Ziele",
+  "es": "Destinos de transmisión",
+  "fr": "Destinations de diffusion",
+  "it": "Destinazioni di streaming",
+  "ja": "配信先",
+  "ko": "스트리밍 대상",
+  "pt-BR": "Destinos de transmissão",
+  "zh-Hans": "直播目的地"
+ },
+ "Other outputs": {
+  "de": "Weitere Ausgänge",
+  "es": "Otras salidas",
+  "fr": "Autres sorties",
+  "it": "Altre uscite",
+  "ja": "その他の出力",
+  "ko": "기타 출력",
+  "pt-BR": "Outras saídas",
+  "zh-Hans": "其他输出"
+ },
+ "Backup and network": {
+  "de": "Sicherung und Netzwerk",
+  "es": "Copia de seguridad y red",
+  "fr": "Sauvegarde et réseau",
+  "it": "Backup e rete",
+  "ja": "バックアップとネットワーク",
+  "ko": "백업 및 네트워크",
+  "pt-BR": "Backup e rede",
+  "zh-Hans": "备份与网络"
+ },
+ "Include in Go Live": {
+  "de": "Bei „Live gehen“ einbeziehen",
+  "es": "Incluir al salir en vivo",
+  "fr": "Inclure dans le direct",
+  "it": "Includi in Vai in diretta",
+  "ja": "配信開始に含める",
+  "ko": "라이브 시작에 포함",
+  "pt-BR": "Incluir ao entrar ao vivo",
+  "zh-Hans": "开始直播时包含"
+ },
+ "Stop this one": {
+  "de": "Dieses stoppen",
+  "es": "Detener este",
+  "fr": "Arrêter celle-ci",
+  "it": "Interrompi questa",
+  "ja": "この配信先を停止",
+  "ko": "이 대상만 중지",
+  "pt-BR": "Parar este",
+  "zh-Hans": "停止此目的地"
+ },
+ "Remove \"%@\"? Its stream key is deleted.": {
+  "de": "„%@“ entfernen? Der Stream-Schlüssel wird gelöscht.",
+  "es": "¿Quitar «%@»? Se eliminará su clave de transmisión.",
+  "fr": "Retirer « %@ » ? Sa clé de diffusion sera supprimée.",
+  "it": "Rimuovere «%@»? La sua chiave di streaming verrà eliminata.",
+  "ja": "「%@」を取り除きますか? ストリームキーは削除されます。",
+  "ko": "\"%@\"을(를) 제거할까요? 스트림 키가 삭제됩니다.",
+  "pt-BR": "Remover “%@”? A chave de transmissão será excluída.",
+  "zh-Hans": "要移除“%@”吗？它的推流密钥将被删除。"
+ },
+ "Keep a copy on this device while streaming": {
+  "de": "Beim Streamen eine Kopie auf diesem Gerät behalten",
+  "es": "Guardar una copia en este dispositivo mientras se transmite",
+  "fr": "Conserver une copie sur cet appareil pendant la diffusion",
+  "it": "Conserva una copia su questo dispositivo durante lo streaming",
+  "ja": "配信中にこのデバイスにコピーを保存",
+  "ko": "스트리밍하는 동안 이 기기에 사본 보관",
+  "pt-BR": "Manter uma cópia neste dispositivo durante a transmissão",
+  "zh-Hans": "直播时在此设备上保留一份副本"
+ },
+ "Record and Go Live are under the picture.": {
+  "de": "„Aufnehmen“ und „Live gehen“ befinden sich unter dem Bild.",
+  "es": "Grabar y Salir en vivo están debajo de la imagen.",
+  "fr": "Enregistrer et Passer en direct se trouvent sous l’image.",
+  "it": "Registra e Vai in diretta sono sotto l’immagine.",
+  "ja": "「録画」と「配信を開始」は映像の下にあります。",
+  "ko": "녹화와 라이브 시작은 화면 아래에 있습니다.",
+  "pt-BR": "Gravar e Entrar ao vivo ficam abaixo da imagem.",
+  "zh-Hans": "“录制”和“开始直播”位于画面下方。"
+ },
+ "Studio plan": {
+  "de": "Studio-Tarif",
+  "es": "Plan Studio",
+  "fr": "Forfait Studio",
+  "it": "Piano Studio",
+  "ja": "Studioプラン",
+  "ko": "Studio 플랜",
+  "pt-BR": "Plano Studio",
+  "zh-Hans": "Studio 方案"
+ },
+ "Send its sound to": {
+  "de": "Ton senden an",
+  "es": "Enviar su sonido a",
+  "fr": "Envoyer son audio vers",
+  "it": "Invia il suo audio a",
+  "ja": "音声の送り先",
+  "ko": "소리를 보낼 곳",
+  "pt-BR": "Enviar o som para",
+  "zh-Hans": "将其声音发送到"
+ },
+ "Other apps then pick it as their microphone.": {
+  "de": "Andere Apps wählen es dann als ihr Mikrofon.",
+  "es": "Después, otras apps lo eligen como micrófono.",
+  "fr": "Les autres apps le choisissent ensuite comme micro.",
+  "it": "Le altre app lo scelgono poi come microfono.",
+  "ja": "ほかのアプリでは、これをマイクとして選びます。",
+  "ko": "그러면 다른 앱에서 이를 마이크로 선택할 수 있습니다.",
+  "pt-BR": "Depois, outros apps o escolhem como microfone.",
+  "zh-Hans": "之后，其他 App 可将它选作麦克风。"
+ },
+ "Open slides…": {
+  "de": "Folien öffnen …",
+  "es": "Abrir diapositivas…",
+  "fr": "Ouvrir des diapositives…",
+  "it": "Apri diapositive…",
+  "ja": "スライドを開く…",
+  "ko": "슬라이드 열기…",
+  "pt-BR": "Abrir slides…",
+  "zh-Hans": "打开幻灯片…"
+ },
+ "No slides yet. Open a deck, then control it here.": {
+  "de": "Noch keine Folien. Öffne ein Deck und steuere es dann hier.",
+  "es": "Aún no hay diapositivas. Abre una presentación y contrólala desde aquí.",
+  "fr": "Pas encore de diapositives. Ouvrez un diaporama, puis pilotez-le ici.",
+  "it": "Ancora nessuna diapositiva. Apri una presentazione e controllala da qui.",
+  "ja": "スライドはまだありません。デッキを開くと、ここで操作できます。",
+  "ko": "아직 슬라이드가 없습니다. 덱을 열면 여기서 조작할 수 있습니다.",
+  "pt-BR": "Ainda não há slides. Abra um deck e controle-o aqui.",
+  "zh-Hans": "还没有幻灯片。打开演示文稿后即可在这里控制。"
+ },
+ "Effects": {
+  "de": "Effekte",
+  "es": "Efectos",
+  "fr": "Effets",
+  "it": "Effetti",
+  "ja": "エフェクト",
+  "ko": "효과",
+  "pt-BR": "Efeitos",
+  "zh-Hans": "效果"
+ },
+ "Switching help": {
+  "de": "Hilfe beim Umschalten",
+  "es": "Ayuda para conmutar",
+  "fr": "Aide à la commutation",
+  "it": "Aiuto per la regia",
+  "ja": "切り替えの補助",
+  "ko": "전환 도우미",
+  "pt-BR": "Ajuda na troca de cenas",
+  "zh-Hans": "切换辅助"
+ },
+ "Rotate and crop a source": {
+  "de": "Quelle drehen und zuschneiden",
+  "es": "Girar y recortar una fuente",
+  "fr": "Faire pivoter et rogner une source",
+  "it": "Ruota e ritaglia una sorgente",
+  "ja": "ソースを回転・切り抜き",
+  "ko": "소스 회전 및 자르기",
+  "pt-BR": "Girar e cortar uma fonte",
+  "zh-Hans": "旋转和裁剪来源"
+ },
+ "Reset rotation and crop": {
+  "de": "Drehung und Zuschnitt zurücksetzen",
+  "es": "Restablecer giro y recorte",
+  "fr": "Réinitialiser la rotation et le rognage",
+  "it": "Ripristina rotazione e ritaglio",
+  "ja": "回転と切り抜きをリセット",
+  "ko": "회전 및 자르기 재설정",
+  "pt-BR": "Redefinir giro e corte",
+  "zh-Hans": "重置旋转和裁剪"
+ },
+ "How it will be turned": {
+  "de": "So wird es gedreht",
+  "es": "Cómo quedará girada",
+  "fr": "Comment elle sera orientée",
+  "it": "Come verrà ruotata",
+  "ja": "回転後の向き",
+  "ko": "회전된 모습",
+  "pt-BR": "Como ficará girada",
+  "zh-Hans": "旋转后的效果"
+ },
+ "Add to show": {
+  "de": "Zur Show hinzufügen",
+  "es": "Añadir al programa",
+  "fr": "Ajouter à l’émission",
+  "it": "Aggiungi allo show",
+  "ja": "番組に追加",
+  "ko": "쇼에 추가",
+  "pt-BR": "Adicionar ao show",
+  "zh-Hans": "添加到节目"
+ },
+ "In the show": {
+  "de": "In der Show",
+  "es": "En el programa",
+  "fr": "Dans l’émission",
+  "it": "Nello show",
+  "ja": "番組に追加済み",
+  "ko": "쇼에 있음",
+  "pt-BR": "No show",
+  "zh-Hans": "已在节目中"
+ },
+ "Run this cue now": {
+  "de": "Diesen Cue jetzt ausführen",
+  "es": "Ejecutar este cue ahora",
+  "fr": "Lancer ce cue maintenant",
+  "it": "Esegui questo cue adesso",
+  "ja": "このキューを今すぐ実行",
+  "ko": "이 큐를 지금 실행",
+  "pt-BR": "Executar este cue agora",
+  "zh-Hans": "立即执行此提示点"
+ },
+ "Run": {
+  "de": "Ausführen",
+  "es": "Ejecutar",
+  "fr": "Lancer",
+  "it": "Esegui",
+  "ja": "実行",
+  "ko": "실행",
+  "pt-BR": "Executar",
+  "zh-Hans": "执行"
+ },
+ "Add cue from the next scene": {
+  "de": "Cue aus der nächsten Szene hinzufügen",
+  "es": "Añadir cue a partir de la escena siguiente",
+  "fr": "Ajouter un cue à partir de la scène suivante",
+  "it": "Aggiungi cue dalla scena successiva",
+  "ja": "次のシーンからキューを追加",
+  "ko": "다음 장면으로 큐 추가",
+  "pt-BR": "Adicionar cue a partir da próxima cena",
+  "zh-Hans": "用下一个场景添加提示点"
+ },
+ "Pick a scene first": {
+  "de": "Wähle zuerst eine Szene",
+  "es": "Elige primero una escena",
+  "fr": "Choisissez d’abord une scène",
+  "it": "Scegli prima una scena",
+  "ja": "先にシーンを選んでください",
+  "ko": "먼저 장면을 선택하세요",
+  "pt-BR": "Escolha uma cena primeiro",
+  "zh-Hans": "请先选择一个场景"
+ },
+ "No cues yet. Press Edit to add the steps of your show.": {
+  "de": "Noch keine Cues. Drücke „Bearbeiten“, um die Schritte deiner Show hinzuzufügen.",
+  "es": "Aún no hay cues. Pulsa Editar para añadir los pasos de tu programa.",
+  "fr": "Pas encore de cues. Appuyez sur Modifier pour ajouter les étapes de votre émission.",
+  "it": "Ancora nessun cue. Premi Modifica per aggiungere i passaggi del tuo show.",
+  "ja": "キューはまだありません。「編集」を押して番組のステップを追加してください。",
+  "ko": "아직 큐가 없습니다. 편집을 눌러 쇼의 단계를 추가하세요.",
+  "pt-BR": "Ainda não há cues. Pressione Editar para adicionar as etapas do seu show.",
+  "zh-Hans": "还没有提示点。按“编辑”添加节目的各个步骤。"
+ },
+ "Transition length": {
+  "de": "Dauer des Übergangs",
+  "es": "Duración de la transición",
+  "fr": "Durée de la transition",
+  "it": "Durata della transizione",
+  "ja": "トランジションの長さ",
+  "ko": "트랜지션 길이",
+  "pt-BR": "Duração da transição",
+  "zh-Hans": "转场时长"
+ },
+ "Back to the start": {
+  "de": "Zurück zum Anfang",
+  "es": "Volver al principio",
+  "fr": "Revenir au début",
+  "it": "Torna all’inizio",
+  "ja": "最初に戻る",
+  "ko": "처음으로",
+  "pt-BR": "Voltar ao início",
+  "zh-Hans": "回到开头"
+ },
+ "Follow speech": {
+  "de": "Sprache folgen",
+  "es": "Seguir la voz",
+  "fr": "Suivre la parole",
+  "it": "Segui il parlato",
+  "ja": "音声に追従",
+  "ko": "음성 따라가기",
+  "pt-BR": "Seguir a fala",
+  "zh-Hans": "跟随语音"
+ },
+ "Follow speech is not available.": {
+  "de": "„Sprache folgen“ ist nicht verfügbar.",
+  "es": "Seguir la voz no está disponible.",
+  "fr": "Suivre la parole n’est pas disponible.",
+  "it": "Segui il parlato non è disponibile.",
+  "ja": "「音声に追従」は利用できません。",
+  "ko": "음성 따라가기를 사용할 수 없습니다.",
+  "pt-BR": "Seguir a fala não está disponível.",
+  "zh-Hans": "“跟随语音”不可用。"
+ },
+ "Advance slides as the words are spoken": {
+  "de": "Folien weiterschalten, während gesprochen wird",
+  "es": "Avanzar las diapositivas a medida que se dicen las palabras",
+  "fr": "Faire avancer les diapositives au fil des paroles",
+  "it": "Avanza le diapositive man mano che vengono pronunciate le parole",
+  "ja": "言葉に合わせてスライドを進める",
+  "ko": "말에 맞춰 슬라이드 넘기기",
+  "pt-BR": "Avançar os slides conforme as palavras são ditas",
+  "zh-Hans": "随着话语自动翻页"
+ },
+ "What is being followed": {
+  "de": "Was verfolgt wird",
+  "es": "Qué se sigue",
+  "fr": "Ce qui est suivi",
+  "it": "Cosa viene seguito",
+  "ja": "追従する対象",
+  "ko": "따라갈 대상",
+  "pt-BR": "O que é seguido",
+  "zh-Hans": "跟随的内容"
+ },
+ "Sung words": {
+  "de": "Gesungener Text",
+  "es": "Texto cantado",
+  "fr": "Paroles chantées",
+  "it": "Parole cantate",
+  "ja": "歌われる言葉",
+  "ko": "노래 가사",
+  "pt-BR": "Palavras cantadas",
+  "zh-Hans": "演唱的词句"
+ },
+ "Spoken words": {
+  "de": "Gesprochener Text",
+  "es": "Texto hablado",
+  "fr": "Paroles prononcées",
+  "it": "Parole pronunciate",
+  "ja": "話される言葉",
+  "ko": "말하는 내용",
+  "pt-BR": "Palavras faladas",
+  "zh-Hans": "说出的词句"
+ },
+ "Editing scene": {
+  "de": "Szene in Bearbeitung",
+  "es": "Escena en edición",
+  "fr": "Scène en cours de modification",
+  "it": "Scena in modifica",
+  "ja": "編集中のシーン",
+  "ko": "편집 중인 장면",
+  "pt-BR": "Cena em edição",
+  "zh-Hans": "正在编辑的场景"
+ },
+ "Show / Hide": {
+  "de": "Einblenden / Ausblenden",
+  "es": "Mostrar / Ocultar",
+  "fr": "Afficher / Masquer",
+  "it": "Mostra / Nascondi",
+  "ja": "表示 / 非表示",
+  "ko": "표시 / 숨기기",
+  "pt-BR": "Mostrar / Ocultar",
+  "zh-Hans": "显示 / 隐藏"
+ },
+ "Add a source to this scene": {
+  "de": "Quelle zu dieser Szene hinzufügen",
+  "es": "Añadir una fuente a esta escena",
+  "fr": "Ajouter une source à cette scène",
+  "it": "Aggiungi una sorgente a questa scena",
+  "ja": "このシーンにソースを追加",
+  "ko": "이 장면에 소스 추가",
+  "pt-BR": "Adicionar uma fonte a esta cena",
+  "zh-Hans": "向此场景添加来源"
+ },
+ "Send to headphones": {
+  "de": "An Kopfhörer senden",
+  "es": "Enviar a los auriculares",
+  "fr": "Envoyer au casque",
+  "it": "Invia alle cuffie",
+  "ja": "ヘッドフォンに送る",
+  "ko": "헤드폰으로 보내기",
+  "pt-BR": "Enviar para os fones de ouvido",
+  "zh-Hans": "发送到耳机"
+ },
+ "Hear the program in headphones": {
+  "de": "Programm im Kopfhörer hören",
+  "es": "Escuchar el programa en los auriculares",
+  "fr": "Écouter le programme au casque",
+  "it": "Ascolta il programma in cuffia",
+  "ja": "プログラムをヘッドフォンで聴く",
+  "ko": "헤드폰으로 프로그램 듣기",
+  "pt-BR": "Ouvir o programa nos fones de ouvido",
+  "zh-Hans": "在耳机中收听节目"
+ },
+ "+ Plugin": {
+  "de": "+ Plug-in",
+  "es": "+ Plug-in",
+  "fr": "+ Module",
+  "it": "+ Plug-in",
+  "ja": "+ プラグイン",
+  "ko": "+ 플러그인",
+  "pt-BR": "+ Plug-in",
+  "zh-Hans": "+ 插件"
+ },
+ "Back to the picture": {
+  "de": "Zurück zum Bild",
+  "es": "Volver a la imagen",
+  "fr": "Retour à l’image",
+  "it": "Torna all’immagine",
+  "ja": "映像に戻る",
+  "ko": "화면으로 돌아가기",
+  "pt-BR": "Voltar à imagem",
+  "zh-Hans": "返回画面"
+ },
+ "Make it a scene": {
+  "de": "Zur Szene machen",
+  "es": "Convertir en escena",
+  "fr": "En faire une scène",
+  "it": "Trasforma in scena",
+  "ja": "シーンにする",
+  "ko": "장면으로 만들기",
+  "pt-BR": "Transformar em cena",
+  "zh-Hans": "设为场景"
+ },
+ "Main content": {
+  "de": "Hauptinhalt",
+  "es": "Contenido principal",
+  "fr": "Contenu principal",
+  "it": "Contenuto principale",
+  "ja": "メインコンテンツ",
+  "ko": "주요 콘텐츠",
+  "pt-BR": "Conteúdo principal",
+  "zh-Hans": "主要内容"
+ },
+ "Camera %d": {
+  "de": "Kamera %d",
+  "es": "Cámara %d",
+  "fr": "Caméra %d",
+  "it": "Videocamera %d",
+  "ja": "カメラ %d",
+  "ko": "카메라 %d",
+  "pt-BR": "Câmera %d",
+  "zh-Hans": "摄像头 %d"
+ },
+ "No layout (scene as built)": {
+  "de": "Kein Layout (Szene wie erstellt)",
+  "es": "Sin disposición (la escena tal como se creó)",
+  "fr": "Aucune disposition (scène telle qu’elle a été créée)",
+  "it": "Nessun layout (scena così com’è)",
+  "ja": "レイアウトなし(作成したままのシーン)",
+  "ko": "레이아웃 없음(만든 그대로의 장면)",
+  "pt-BR": "Sem layout (cena como foi criada)",
+  "zh-Hans": "无布局（保持场景原样）"
+ },
+ "Bottom": {
+  "de": "Unten",
+  "es": "Abajo",
+  "fr": "Bas",
+  "it": "In basso",
+  "ja": "下",
+  "ko": "아래",
+  "pt-BR": "Embaixo",
+  "zh-Hans": "底部"
+ },
+ "Small": {
+  "de": "Klein",
+  "es": "Pequeño",
+  "fr": "Petit",
+  "it": "Piccolo",
+  "ja": "小",
+  "ko": "작게",
+  "pt-BR": "Pequeno",
+  "zh-Hans": "小"
+ },
+ "Medium": {
+  "de": "Mittel",
+  "es": "Mediano",
+  "fr": "Moyen",
+  "it": "Medio",
+  "ja": "中",
+  "ko": "보통",
+  "pt-BR": "Médio",
+  "zh-Hans": "中"
+ },
+ "Large": {
+  "de": "Groß",
+  "es": "Grande",
+  "fr": "Grand",
+  "it": "Grande",
+  "ja": "大",
+  "ko": "크게",
+  "pt-BR": "Grande",
+  "zh-Hans": "大"
+ },
+ "Good": {
+  "de": "Gut",
+  "es": "Buena",
+  "fr": "Bonne",
+  "it": "Buona",
+  "ja": "良好",
+  "ko": "좋음",
+  "pt-BR": "Boa",
+  "zh-Hans": "良好"
+ },
+ "Fair": {
+  "de": "Mittelmäßig",
+  "es": "Aceptable",
+  "fr": "Correcte",
+  "it": "Discreta",
+  "ja": "普通",
+  "ko": "보통",
+  "pt-BR": "Razoável",
+  "zh-Hans": "一般"
+ },
+ "Poor": {
+  "de": "Schlecht",
+  "es": "Mala",
+  "fr": "Mauvaise",
+  "it": "Scarsa",
+  "ja": "不良",
+  "ko": "나쁨",
+  "pt-BR": "Ruim",
+  "zh-Hans": "较差"
+ },
+ "Matched": {
+  "de": "Angeglichen",
+  "es": "Sincronizado",
+  "fr": "Synchronisé",
+  "it": "Sincronizzato",
+  "ja": "同期済み",
+  "ko": "맞춰짐",
+  "pt-BR": "Sincronizado",
+  "zh-Hans": "已对齐"
+ },
+ "Drifted": {
+  "de": "Abgewichen",
+  "es": "Desfasado",
+  "fr": "Décalé",
+  "it": "Fuori sincrono",
+  "ja": "ずれあり",
+  "ko": "어긋남",
+  "pt-BR": "Fora de sincronia",
+  "zh-Hans": "已偏移"
+ }
+}

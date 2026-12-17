@@ -52,7 +52,7 @@ final class SnapEyeUITests: XCTestCase {
         studio.launch(); app = studio   // failures dump the Studio tree
         XCTAssertTrue(studio.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
         XCTAssertEqual(studio.webViews.count, 0, "Studio is native, never a web view")
-        // The new layout: a rail of panels on the right; the Mac's own outputs are in Destinations.
+        // The new layout: a rail of panels on the right; the Mac's own outputs are in Outputs.
         XCTAssertTrue(studio.descendants(matching: .any)["studio-go-live"].waitForExistence(timeout: 20), "the Go Live button")
         let rail = studio.descendants(matching: .any)["studio-rail-destinations"]
         XCTAssertTrue(rail.waitForExistence(timeout: 20), "the rail")
@@ -64,11 +64,11 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(titlesRail.waitForExistence(timeout: 20)); titlesRail.click()
         let use = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 20), "designs to start from"); use.click()
-        XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the designer's picture")
+        XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the edit canvas on the picture")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-play"].exists, "play the animation")
-        studio.buttons["Animation"].click()
+        studio.descendants(matching: .any)["studio-title-tab-timing"].click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-anim_in-kind"].waitForExistence(timeout: 10), "entrance picker")
-        studio.buttons["Text"].click()
+        studio.descendants(matching: .any)["studio-title-tab-text"].click()
         let word = studio.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-word-'")).firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 10), "a field to retype")
         studio.buttons["studio-title-done"].click()

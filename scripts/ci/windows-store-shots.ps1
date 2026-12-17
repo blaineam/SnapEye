@@ -277,12 +277,19 @@ if ($studio -ne [IntPtr]::Zero) {
         Take-StudioShots ''
         # The title designer over the real program picture.
         Panel 'titles'
-        [void](Invoke-StudioPage "document.querySelector('#subtabs [data-tab=designer]').click(); 'ok'")
+        [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=designer]') || {click(){}}).click(); 'ok'")
         Start-Sleep -Seconds 1
-        [void](Invoke-StudioPage "(document.querySelector('[data-dpick]') || {click(){}}).click(); (document.querySelector('[data-dadd]') || {click(){}}).click(); 'ok'")
+        # Adding a title from the list opens its editor, with the not-on-air preview over the picture.
+        [void](Invoke-StudioPage "(document.querySelector('[data-tadd-design]') || {click(){}}).click(); 'ok'")
         Start-Sleep -Seconds 4
+        $editing = Invoke-StudioPage "document.querySelector('[data-testid=title-editor]') ? 'yes' : 'no'"
+        if ($editing -ne 'yes') { throw 'the title editor did not open for the studio-designer picture' }
         Shot 'studio-designer' { Snap-Studio 'studio-designer' }
-        [void](Invoke-StudioPage "(document.querySelector('[data-ddelete]') || {click(){}}).click(); 'ok'")
+        # Deleting asks first: press Delete in the editor, then the confirm button.
+        [void](Invoke-StudioPage "(document.querySelector('[data-tdelete]') || {click(){}}).click(); 'ok'")
+        Start-Sleep -Milliseconds 600
+        [void](Invoke-StudioPage "(document.querySelector('[data-testid=confirm-yes]') || {click(){}}).click(); 'ok'")
+        Start-Sleep -Milliseconds 600
         Close-Panel
         # The page is translated: the same Studio shots in each store language.
         foreach ($lang in @('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans')) {

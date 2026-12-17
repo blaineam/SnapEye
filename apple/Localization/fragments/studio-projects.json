@@ -259,45 +259,35 @@
   "pt-BR": "No ar e próximo",
   "zh-Hans": "直播中与下一个"
  },
- "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the shot picked next; it is not on air yet.": {
-  "de": "Das große Bild ist auf Sendung: Es sehen die Zuschauer, es wird aufgezeichnet und gestreamt. Ein roter Rahmen markiert, was auf Sendung ist. Ein grüner Rahmen markiert die nächste gewählte Einstellung; sie ist noch nicht auf Sendung.",
-  "es": "La imagen grande está en el aire: es lo que reciben los espectadores, la grabación y la transmisión. Un contorno rojo marca lo que está en el aire. Un contorno verde marca el plano elegido como siguiente; todavía no está en el aire.",
-  "fr": "La grande image est à l'antenne : c'est ce que reçoivent les spectateurs, l'enregistrement et la diffusion. Un contour rouge marque ce qui est à l'antenne. Un contour vert marque le plan choisi pour la suite ; il n'est pas encore à l'antenne.",
-  "it": "L'immagine grande è in onda: è ciò che ricevono gli spettatori, la registrazione e la diretta. Un contorno rosso indica ciò che è in onda. Un contorno verde indica l'inquadratura scelta per dopo; non è ancora in onda.",
-  "ja": "大きな映像が放送中の映像で、視聴者・録画・配信に届くものです。赤い枠は放送中、緑の枠は次に選んだ映像で、まだ放送されていません。",
-  "ko": "큰 화면이 방송 중인 화면이며 시청자, 녹화, 스트림에 전달됩니다. 빨간 테두리는 방송 중, 초록 테두리는 다음으로 고른 화면이며 아직 방송되지 않습니다.",
+ "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the scene picked next; it is not on air yet.": {
+  "de": "Das große Bild ist auf Sendung: Es sehen die Zuschauer, es wird aufgezeichnet und gestreamt. Ein roter Rahmen markiert, was auf Sendung ist. Ein grüner Rahmen markiert die als Nächstes gewählte Szene; sie ist noch nicht auf Sendung.",
+  "es": "La imagen grande está en el aire: es lo que reciben los espectadores, la grabación y la transmisión. Un contorno rojo marca lo que está en el aire. Un contorno verde marca la escena elegida como siguiente; todavía no está en el aire.",
+  "fr": "La grande image est à l'antenne : c'est ce que reçoivent les spectateurs, l'enregistrement et la diffusion. Un contour rouge marque ce qui est à l'antenne. Un contour vert marque la scène choisie pour la suite ; elle n'est pas encore à l'antenne.",
+  "it": "L'immagine grande è in onda: è ciò che ricevono gli spettatori, la registrazione e la diretta. Un contorno rosso indica ciò che è in onda. Un contorno verde indica la scena scelta per dopo; non è ancora in onda.",
+  "ja": "大きな映像が放送中の映像で、視聴者・録画・配信に届くものです。赤い枠は放送中、緑の枠は次に選んだシーンで、まだ放送されていません。",
+  "ko": "큰 화면이 방송 중인 화면이며 시청자, 녹화, 스트림에 전달됩니다. 빨간 테두리는 방송 중, 초록 테두리는 다음으로 고른 장면이며 아직 방송되지 않습니다.",
   "pt-BR": "A imagem grande está no ar: é o que os espectadores, a gravação e a transmissão recebem. Um contorno vermelho marca o que está no ar. Um contorno verde marca a cena escolhida como próxima; ela ainda não está no ar.",
-  "zh-Hans": "大画面就是正在播出的画面,观众、录制和直播得到的都是它。红色边框表示正在播出,绿色边框表示选作下一个的画面,尚未播出。"
+  "zh-Hans": "大画面就是正在播出的画面,观众、录制和直播得到的都是它。红色边框表示正在播出,绿色边框表示选作下一个的场景,尚未播出。"
  },
  "Take and Cut": {
-  "de": "Überblenden und Schnitt",
-  "es": "Transición y corte",
-  "fr": "Transition et coupe",
-  "it": "Transizione e taglio",
+  "de": "Übernehmen und Schnitt",
+  "es": "Emitir y Corte",
+  "fr": "Prendre et Coupe",
+  "it": "In onda e Taglio",
   "ja": "テイクとカット",
   "ko": "테이크와 컷",
-  "pt-BR": "Transição e corte",
-  "zh-Hans": "切换与直切"
+  "pt-BR": "Ao ar e Corte",
+  "zh-Hans": "切到节目与切换"
  },
- "Take brings the green shot on air with the transition you chose. Cut does it at once, with no transition.": {
-  "de": "Überblenden bringt die grüne Einstellung mit dem gewählten Übergang auf Sendung. Schnitt tut das sofort, ohne Übergang.",
-  "es": "Transición lleva el plano verde al aire con la transición elegida. Corte lo hace al instante, sin transición.",
-  "fr": "Transition amène le plan vert à l'antenne avec la transition choisie. Coupe le fait aussitôt, sans transition.",
-  "it": "Transizione porta in onda l'inquadratura verde con la transizione scelta. Taglio lo fa subito, senza transizione.",
-  "ja": "テイクは緑の映像を選んだトランジションで放送に出します。カットはトランジションなしですぐに切り替えます。",
-  "ko": "테이크는 초록 화면을 선택한 전환 효과로 방송에 내보냅니다. 컷은 전환 효과 없이 즉시 바꿉니다.",
-  "pt-BR": "Transição leva a cena verde ao ar com a transição escolhida. Corte faz isso na hora, sem transição.",
-  "zh-Hans": "“切换”会用你选的转场把绿色画面送上播出;“直切”则立即切换,没有转场。"
- },
- "Cues": {
-  "de": "Cues",
-  "es": "Pistas",
-  "fr": "Repères",
-  "it": "Cue",
-  "ja": "キュー",
-  "ko": "큐",
-  "pt-BR": "Deixas",
-  "zh-Hans": "提示点"
+ "Take brings the green scene on air with the transition you chose. Cut does it at once, with no transition.": {
+  "de": "„Übernehmen“ bringt die grüne Szene mit dem gewählten Übergang auf Sendung. „Schnitt“ tut das sofort, ohne Übergang.",
+  "es": "Emitir lleva la escena verde al aire con la transición elegida. Corte lo hace al instante, sin transición.",
+  "fr": "Prendre amène la scène verte à l'antenne avec la transition choisie. Coupe le fait aussitôt, sans transition.",
+  "it": "«In onda» manda in onda la scena verde con la transizione scelta. «Taglio» lo fa subito, senza transizione.",
+  "ja": "テイクは緑のシーンを選んだトランジションで放送に出します。カットはトランジションなしですぐに切り替えます。",
+  "ko": "테이크는 초록 장면을 선택한 전환 효과로 방송에 내보냅니다. 컷은 전환 효과 없이 즉시 바꿉니다.",
+  "pt-BR": "“Ao ar” leva a cena verde ao ar com a transição escolhida. “Corte” faz isso na hora, sem transição.",
+  "zh-Hans": "“切到节目”会用你选的转场把绿色场景送上播出；“切换”则立即切换，没有转场。"
  },
  "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
   "de": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Einstellung wechseln, einen Titel zeigen oder einen Clip starten. Mit der Leertaste oder „Los“ im Ablauf läuft der nächste Cue. Rot markiert den aktuellen Cue, Grün den nächsten.",
@@ -398,36 +388,6 @@
   "ko": "먼저 다른 장면을 추가하세요. 화면을 비워 둘 수 없습니다.",
   "pt-BR": "Adicione antes outra cena: a tela não pode ficar vazia.",
   "zh-Hans": "请先添加另一个场景：画面不能空着。"
- },
- "Delete a scene": {
-  "de": "Eine Szene löschen",
-  "es": "Eliminar una escena",
-  "fr": "Supprimer une scène",
-  "it": "Elimina una scena",
-  "ja": "シーンを削除",
-  "ko": "장면 삭제",
-  "pt-BR": "Excluir uma cena",
-  "zh-Hans": "删除场景"
- },
- "Delete title": {
-  "de": "Titel löschen",
-  "es": "Eliminar título",
-  "fr": "Supprimer le titre",
-  "it": "Elimina titolo",
-  "ja": "タイトルを削除",
-  "ko": "타이틀 삭제",
-  "pt-BR": "Excluir título",
-  "zh-Hans": "删除标题"
- },
- "Delete this title?": {
-  "de": "Diesen Titel löschen?",
-  "es": "¿Eliminar este título?",
-  "fr": "Supprimer ce titre ?",
-  "it": "Eliminare questo titolo?",
-  "ja": "このタイトルを削除しますか？",
-  "ko": "이 타이틀을 삭제할까요?",
-  "pt-BR": "Excluir este título?",
-  "zh-Hans": "要删除此标题吗？"
  },
  "Picture": {
   "de": "Bild",
@@ -649,46 +609,6 @@
   "pt-BR": "Topo",
   "zh-Hans": "顶部"
  },
- "Overlays": {
-  "de": "Einblendungen",
-  "es": "Superposiciones",
-  "fr": "Incrustations",
-  "it": "Sovrapposizioni",
-  "ja": "オーバーレイ",
-  "ko": "오버레이",
-  "pt-BR": "Sobreposições",
-  "zh-Hans": "叠加层"
- },
- "Delete overlay": {
-  "de": "Einblendung löschen",
-  "es": "Eliminar superposición",
-  "fr": "Supprimer l'incrustation",
-  "it": "Elimina sovrapposizione",
-  "ja": "オーバーレイを削除",
-  "ko": "오버레이 삭제",
-  "pt-BR": "Excluir sobreposição",
-  "zh-Hans": "删除叠加层"
- },
- "Add an overlay": {
-  "de": "Einblendung hinzufügen",
-  "es": "Añadir una superposición",
-  "fr": "Ajouter une incrustation",
-  "it": "Aggiungi una sovrapposizione",
-  "ja": "オーバーレイを追加",
-  "ko": "오버레이 추가",
-  "pt-BR": "Adicionar uma sobreposição",
-  "zh-Hans": "添加叠加层"
- },
- "Choose a picture": {
-  "de": "Bild wählen",
-  "es": "Elegir imagen",
-  "fr": "Choisir une image",
-  "it": "Scegli immagine",
-  "ja": "画像を選ぶ",
-  "ko": "그림 선택",
-  "pt-BR": "Escolher imagem",
-  "zh-Hans": "选择图片"
- },
  "Time (minutes:seconds)": {
   "de": "Zeit (Minuten:Sekunden)",
   "es": "Tiempo (minutos:segundos)",
@@ -699,16 +619,6 @@
   "pt-BR": "Tempo (minutos:segundos)",
   "zh-Hans": "时间(分:秒)"
  },
- "Take it down at zero": {
-  "de": "Bei Null ausblenden",
-  "es": "Quitarlo al llegar a cero",
-  "fr": "Le retirer à zéro",
-  "it": "Toglilo a zero",
-  "ja": "ゼロで消す",
-  "ko": "0이 되면 내리기",
-  "pt-BR": "Tirar ao chegar a zero",
-  "zh-Hans": "到零时撤下"
- },
  "We are live": {
   "de": "Wir sind live",
   "es": "Estamos en directo",
@@ -718,36 +628,6 @@
   "ko": "라이브 중입니다",
   "pt-BR": "Estamos ao vivo",
   "zh-Hans": "正在直播"
- },
- "Words at zero": {
-  "de": "Text bei Null",
-  "es": "Texto al llegar a cero",
-  "fr": "Texte à zéro",
-  "it": "Testo a zero",
-  "ja": "ゼロのときの文言",
-  "ko": "0이 되면 문구",
-  "pt-BR": "Texto em zero",
-  "zh-Hans": "归零时的文字"
- },
- "Wait for Start when it goes up": {
-  "de": "Beim Einblenden auf Start warten",
-  "es": "Esperar a Iniciar cuando aparezca",
-  "fr": "Attendre Démarrer à l'affichage",
-  "it": "Attendi Avvia quando compare",
-  "ja": "表示時は開始を待つ",
-  "ko": "표시될 때 시작을 기다림",
-  "pt-BR": "Esperar o Iniciar ao entrar",
-  "zh-Hans": "显示时等待开始"
- },
- "Starts counting when you show it, unless it waits for Start. Hide it to reset.": {
-  "de": "Zählt los, sobald du es einblendest, außer es wartet auf Start. Ausblenden setzt zurück.",
-  "es": "Empieza a contar al mostrarlo, salvo que espere a Iniciar. Ocúltalo para reiniciar.",
-  "fr": "Le décompte commence à l'affichage, sauf s'il attend Démarrer. Masquez-le pour le remettre à zéro.",
-  "it": "Parte quando lo mostri, a meno che non attenda Avvia. Nascondilo per azzerarlo.",
-  "ja": "表示するとカウントが始まります（開始待ちの場合を除く）。非表示にするとリセットされます。",
-  "ko": "표시하면 카운트가 시작됩니다(시작 대기 설정 시 제외). 숨기면 초기화됩니다.",
-  "pt-BR": "Começa a contar ao ser exibido, a menos que espere o Iniciar. Oculte para reiniciar.",
-  "zh-Hans": "显示后开始计时（设为等待开始时除外）。隐藏即重置。"
  },
  "Items, one per line": {
   "de": "Einträge, einer pro Zeile",
@@ -809,36 +689,6 @@
   "pt-BR": "Tamanho do texto",
   "zh-Hans": "文字大小"
  },
- "Original look": {
-  "de": "Ursprüngliches Aussehen",
-  "es": "Aspecto original",
-  "fr": "Aspect d'origine",
-  "it": "Aspetto originale",
-  "ja": "元の見た目",
-  "ko": "원래 모양",
-  "pt-BR": "Aparência original",
-  "zh-Hans": "恢复原样"
- },
- "Take off air": {
-  "de": "Aus der Sendung nehmen",
-  "es": "Quitar del aire",
-  "fr": "Retirer de l’antenne",
-  "it": "Togli dall’onda",
-  "ja": "放送から外す",
-  "ko": "방송에서 내리기",
-  "pt-BR": "Tirar do ar",
-  "zh-Hans": "撤下"
- },
- "Show on air": {
-  "de": "Auf Sendung zeigen",
-  "es": "Mostrar en el aire",
-  "fr": "Afficher à l'antenne",
-  "it": "Mostra in onda",
-  "ja": "オンエアで表示",
-  "ko": "온에어로 표시",
-  "pt-BR": "Mostrar no ar",
-  "zh-Hans": "播出显示"
- },
  "Running": {
   "de": "Läuft",
   "es": "En marcha",
@@ -888,26 +738,6 @@
   "ko": "배경색",
   "pt-BR": "Cor de fundo",
   "zh-Hans": "背景颜色"
- },
- "No overlays yet. Add a ticker, a countdown or a banner below.": {
-  "de": "Noch keine Overlays. Füge unten einen Ticker, einen Countdown oder ein Banner hinzu.",
-  "es": "Aún no hay superposiciones. Añade abajo un teletipo, una cuenta atrás o un banner.",
-  "fr": "Aucune incrustation pour l'instant. Ajoutez ci-dessous un bandeau défilant, un compte à rebours ou une bannière.",
-  "it": "Ancora nessun overlay. Aggiungi qui sotto un ticker, un conto alla rovescia o un banner.",
-  "ja": "オーバーレイはまだありません。下からティッカー、カウントダウン、バナーを追加できます。",
-  "ko": "아직 오버레이가 없습니다. 아래에서 티커, 카운트다운 또는 배너를 추가하세요.",
-  "pt-BR": "Ainda não há sobreposições. Adicione abaixo um letreiro, uma contagem regressiva ou um banner.",
-  "zh-Hans": "还没有叠加层。请在下方添加滚动字幕、倒计时或横幅。"
- },
- "Delete this overlay?": {
-  "de": "Dieses Overlay löschen?",
-  "es": "¿Eliminar esta superposición?",
-  "fr": "Supprimer cette incrustation ?",
-  "it": "Eliminare questo overlay?",
-  "ja": "このオーバーレイを削除しますか？",
-  "ko": "이 오버레이를 삭제할까요?",
-  "pt-BR": "Excluir esta sobreposição?",
-  "zh-Hans": "要删除此叠加层吗？"
  },
  "Box": {
   "de": "Feld",

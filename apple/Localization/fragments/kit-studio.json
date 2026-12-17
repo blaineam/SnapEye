@@ -99,16 +99,6 @@
   "pt-BR": "Plug-in",
   "zh-Hans": "插件"
  },
- "On": {
-  "de": "An",
-  "es": "Activado",
-  "fr": "Activé",
-  "it": "Attivo",
-  "ja": "オン",
-  "ko": "켬",
-  "pt-BR": "Ativado",
-  "zh-Hans": "开"
- },
  "Remove plug-in": {
   "de": "Plug-in entfernen",
   "es": "Quitar plug-in",
@@ -118,16 +108,6 @@
   "ko": "플러그인 삭제",
   "pt-BR": "Remover plug-in",
   "zh-Hans": "移除插件"
- },
- "Add plug-in": {
-  "de": "Plug-in hinzufügen",
-  "es": "Añadir plug-in",
-  "fr": "Ajouter un module externe",
-  "it": "Aggiungi plug-in",
-  "ja": "プラグインを追加",
-  "ko": "플러그인 추가",
-  "pt-BR": "Adicionar plug-in",
-  "zh-Hans": "添加插件"
  },
  "Centre": {
   "de": "Mitte",
@@ -308,16 +288,6 @@
   "ko": "SnapEye에서 마이크를 사용할 수 없습니다. 시스템 설정의 개인정보 보호 및 보안에서 허용해 주세요.",
   "pt-BR": "O SnapEye não tem permissão para usar o microfone. Permita em Ajustes do Sistema, Privacidade e Segurança.",
   "zh-Hans": "SnapEye 无权使用麦克风。请在“系统设置”的“隐私与安全性”中允许。"
- },
- "Unsolo": {
-  "de": "Solo aus",
-  "es": "Quitar solo",
-  "fr": "Désactiver le solo",
-  "it": "Disattiva solo",
-  "ja": "ソロ解除",
-  "ko": "솔로 해제",
-  "pt-BR": "Desativar solo",
-  "zh-Hans": "取消独奏"
  },
  "Solo": {
   "de": "Solo",
@@ -569,16 +539,6 @@
   "pt-BR": "Corta entre as fontes por você, conforme quem está falando.",
   "zh-Hans": "根据谁在说话,自动在信号源之间切换。"
  },
- "Cameras on this device": {
-  "de": "Kameras dieses Geräts",
-  "es": "Cámaras de este dispositivo",
-  "fr": "Caméras de cet appareil",
-  "it": "Fotocamere di questo dispositivo",
-  "ja": "このデバイスのカメラ",
-  "ko": "이 기기의 카메라",
-  "pt-BR": "Câmeras deste dispositivo",
-  "zh-Hans": "此设备上的摄像头"
- },
  "A camera you switch on becomes a scene you can cut to.": {
   "de": "Eine eingeschaltete Kamera wird zu einer Szene, auf die du schneiden kannst.",
   "es": "Una cámara que enciendes se convierte en una escena a la que puedes cortar.",
@@ -608,26 +568,6 @@
   "ko": "파일 또는 사진에서 비디오를 추가하세요. 장면이 테이크되거나 큐가 시작하면 소리와 함께 재생됩니다.",
   "pt-BR": "Adicione um vídeo de Arquivos ou Fotos. Ele toca com som quando a cena vai ao ar ou um cue o inicia.",
   "zh-Hans": "从“文件”或“照片”添加视频。其场景切到节目或提示点触发时,会连同声音一起播放。"
- },
- "Clip ready": {
-  "de": "Clip bereit",
-  "es": "Clip listo",
-  "fr": "Clip prêt",
-  "it": "Clip pronto",
-  "ja": "クリップ準備完了",
-  "ko": "클립 준비됨",
-  "pt-BR": "Clipe pronto",
-  "zh-Hans": "片段已就绪"
- },
- "Make clip": {
-  "de": "Clip erstellen",
-  "es": "Crear clip",
-  "fr": "Créer le clip",
-  "it": "Crea clip",
-  "ja": "クリップを作成",
-  "ko": "클립 만들기",
-  "pt-BR": "Criar clipe",
-  "zh-Hans": "创建片段"
  },
  "Couldn't play this clip": {
   "de": "Clip lässt sich nicht abspielen",
@@ -749,16 +689,6 @@
   "pt-BR": "Cues",
   "zh-Hans": "提示点"
  },
- "No cues in this show.": {
-  "de": "Diese Sendung hat keine Cues.",
-  "es": "Este programa no tiene cues.",
-  "fr": "Cette émission n’a aucun cue.",
-  "it": "Questo programma non ha cue.",
-  "ja": "この番組にはキューがありません。",
-  "ko": "이 방송에는 큐가 없습니다.",
-  "pt-BR": "Este programa não tem cues.",
-  "zh-Hans": "此节目没有提示点。"
- },
  "Move up": {
   "de": "Nach oben",
   "es": "Subir",
@@ -799,16 +729,6 @@
   "pt-BR": "Nome do novo cue",
   "zh-Hans": "新提示点名称"
  },
- "Add cue for the preview": {
-  "de": "Cue für die Vorschau hinzufügen",
-  "es": "Añadir cue para la previsualización",
-  "fr": "Ajouter un cue pour la prévisualisation",
-  "it": "Aggiungi cue per l’anteprima",
-  "ja": "プレビュー用のキューを追加",
-  "ko": "프리뷰용 큐 추가",
-  "pt-BR": "Adicionar cue para a prévia",
-  "zh-Hans": "为预览添加提示点"
- },
  "Cue": {
   "de": "Cue",
   "es": "Cue",
@@ -839,16 +759,6 @@
   "pt-BR": "Próximo cue",
   "zh-Hans": "下一个提示点"
  },
- "Mixer": {
-  "de": "Mixer",
-  "es": "Mezclador",
-  "fr": "Mélangeur",
-  "it": "Mixer",
-  "ja": "ミキサー",
-  "ko": "믹서",
-  "pt-BR": "Mixer",
-  "zh-Hans": "调音台"
- },
  "No microphones in this show.": {
   "de": "Diese Sendung hat keine Mikrofone.",
   "es": "Este programa no tiene micrófonos.",
@@ -868,16 +778,6 @@
   "ko": "이 마이크 정리하기",
   "pt-BR": "Limpar este microfone",
   "zh-Hans": "为此麦克风降噪"
- },
- "Autopilot": {
-  "de": "Autopilot",
-  "es": "Piloto automático",
-  "fr": "Pilote automatique",
-  "it": "Pilota automatico",
-  "ja": "オートパイロット",
-  "ko": "오토파일럿",
-  "pt-BR": "Piloto automático",
-  "zh-Hans": "自动跟随"
  },
  "Speech recognition is not available on this device.": {
   "de": "Die Spracherkennung ist auf diesem Gerät nicht verfügbar.",
@@ -1001,26 +901,6 @@
   "pt-BR": "Texto a acompanhar",
   "zh-Hans": "要跟随的文字"
  },
- "Follows": {
-  "de": "Folgt",
-  "es": "Sigue",
-  "fr": "Suit",
-  "it": "Segue",
-  "ja": "対象",
-  "ko": "따라갈 대상",
-  "pt-BR": "Acompanha",
-  "zh-Hans": "跟随对象"
- },
- "A speaker": {
-  "de": "Ein Redner",
-  "es": "Un orador",
-  "fr": "Un orateur",
-  "it": "Un oratore",
-  "ja": "話し手",
-  "ko": "연설자",
-  "pt-BR": "Um orador",
-  "zh-Hans": "演讲者"
- },
  "Load these slides": {
   "de": "Diese Folien laden",
   "es": "Cargar estas diapositivas",
@@ -1040,16 +920,6 @@
   "ko": "빈 줄이 새 슬라이드를 시작합니다. SnapEye에는 포함된 텍스트가 없습니다.",
   "pt-BR": "Uma linha em branco começa um novo slide. O SnapEye não traz nenhum texto.",
   "zh-Hans": "空一行即开始新的一张幻灯片。SnapEye 不自带任何文本。"
- },
- "Autopilot is not available.": {
-  "de": "Der Autopilot ist nicht verfügbar.",
-  "es": "El piloto automático no está disponible.",
-  "fr": "Le pilote automatique n’est pas disponible.",
-  "it": "Il pilota automatico non è disponibile.",
-  "ja": "オートパイロットは利用できません。",
-  "ko": "오토파일럿을 사용할 수 없습니다.",
-  "pt-BR": "O piloto automático não está disponível.",
-  "zh-Hans": "自动跟随不可用。"
  },
  "No speech engine is installed yet. It downloads once, about the size of a photo album, and stays on this device.": {
   "de": "Es ist noch keine Spracherkennungs-Engine installiert. Sie wird einmal geladen, ist etwa so groß wie ein Fotoalbum und bleibt auf diesem Gerät.",
@@ -1291,16 +1161,6 @@
   "pt-BR": "Roteiro",
   "zh-Hans": "节目流程"
  },
- "Destinations": {
-  "de": "Ziele",
-  "es": "Destinos",
-  "fr": "Destinations",
-  "it": "Destinazioni",
-  "ja": "配信先",
-  "ko": "대상",
-  "pt-BR": "Destinos",
-  "zh-Hans": "目的地"
- },
  "Scenes": {
   "de": "Szenen",
   "es": "Escenas",
@@ -1381,26 +1241,6 @@
   "pt-BR": "Todos os destinos serão interrompidos. A gravação não é afetada.",
   "zh-Hans": "所有目的地都会停止。录制不受影响。"
  },
- "Panel": {
-  "de": "Bereich",
-  "es": "Panel",
-  "fr": "Panneau",
-  "it": "Pannello",
-  "ja": "パネル",
-  "ko": "패널",
-  "pt-BR": "Painel",
-  "zh-Hans": "面板"
- },
- "PREVIEW": {
-  "de": "VORSCHAU",
-  "es": "PREVISUALIZACIÓN",
-  "fr": "PRÉVISU.",
-  "it": "ANTEPRIMA",
-  "ja": "プレビュー",
-  "ko": "프리뷰",
-  "pt-BR": "PRÉVIA",
-  "zh-Hans": "预览"
- },
  "Source": {
   "de": "Quelle",
   "es": "Fuente",
@@ -1411,36 +1251,6 @@
   "pt-BR": "Fonte",
   "zh-Hans": "信号源"
  },
- "Output": {
-  "de": "Ausgabe",
-  "es": "Salida",
-  "fr": "Sortie",
-  "it": "Uscita",
-  "ja": "出力",
-  "ko": "출력",
-  "pt-BR": "Saída",
-  "zh-Hans": "输出"
- },
- "Preview mode": {
-  "de": "Vorschaumodus",
-  "es": "Modo de previsualización",
-  "fr": "Mode prévisualisation",
-  "it": "Modalità anteprima",
-  "ja": "プレビューモード",
-  "ko": "프리뷰 모드",
-  "pt-BR": "Modo de prévia",
-  "zh-Hans": "预览模式"
- },
- "Preview Mode": {
-  "de": "Vorschaumodus",
-  "es": "Modo de previsualización",
-  "fr": "Mode prévisualisation",
-  "it": "Modalità anteprima",
-  "ja": "プレビューモード",
-  "ko": "프리뷰 모드",
-  "pt-BR": "Modo de prévia",
-  "zh-Hans": "预览模式"
- },
  "Close panel": {
   "de": "Bereich schließen",
   "es": "Cerrar panel",
@@ -1450,16 +1260,6 @@
   "ko": "패널 닫기",
   "pt-BR": "Fechar painel",
   "zh-Hans": "关闭面板"
- },
- "Add a source": {
-  "de": "Quelle hinzufügen",
-  "es": "Añadir una fuente",
-  "fr": "Ajouter une source",
-  "it": "Aggiungi una sorgente",
-  "ja": "ソースを追加",
-  "ko": "소스 추가",
-  "pt-BR": "Adicionar uma fonte",
-  "zh-Hans": "添加信号源"
  },
  "Preparing": {
   "de": "Wird vorbereitet",
@@ -1521,26 +1321,6 @@
   "pt-BR": "Adicione primeiro um destino e depois toque em “Entrar ao vivo”.",
   "zh-Hans": "请先添加目的地,再点“开始直播”。"
  },
- "Also": {
-  "de": "Außerdem",
-  "es": "Además",
-  "fr": "Aussi",
-  "it": "Inoltre",
-  "ja": "その他",
-  "ko": "추가 옵션",
-  "pt-BR": "Também",
-  "zh-Hans": "其他"
- },
- "Keep a local copy while streaming": {
-  "de": "Beim Streamen lokale Kopie behalten",
-  "es": "Guardar una copia local mientras se transmite",
-  "fr": "Garder une copie locale pendant la diffusion",
-  "it": "Conserva una copia locale durante lo streaming",
-  "ja": "配信中にローカルにも保存",
-  "ko": "스트리밍 중 로컬 사본 보관",
-  "pt-BR": "Manter uma cópia local durante a transmissão",
-  "zh-Hans": "推流时保留本地副本"
- },
  "Send the picture out as NDI": {
   "de": "Bild als NDI senden",
   "es": "Enviar la imagen por NDI",
@@ -1550,16 +1330,6 @@
   "ko": "화면을 NDI로 내보내기",
   "pt-BR": "Enviar a imagem como NDI",
   "zh-Hans": "以 NDI 输出画面"
- },
- "Remove destination": {
-  "de": "Ziel entfernen",
-  "es": "Quitar destino",
-  "fr": "Supprimer la destination",
-  "it": "Rimuovi destinazione",
-  "ja": "配信先を削除",
-  "ko": "대상 삭제",
-  "pt-BR": "Remover destino",
-  "zh-Hans": "移除目的地"
  },
  "No key stored yet.": {
   "de": "Noch kein Schlüssel gespeichert.",
@@ -1661,16 +1431,6 @@
   "pt-BR": "Chave",
   "zh-Hans": "密钥"
  },
- "Add destination": {
-  "de": "Ziel hinzufügen",
-  "es": "Añadir destino",
-  "fr": "Ajouter la destination",
-  "it": "Aggiungi destinazione",
-  "ja": "配信先を追加",
-  "ko": "대상 추가",
-  "pt-BR": "Adicionar destino",
-  "zh-Hans": "添加目的地"
- },
  "Preview picture": {
   "de": "Vorschaubild",
   "es": "Imagen de previsualización",
@@ -1700,16 +1460,6 @@
   "ko": "라이브",
   "pt-BR": "Ao vivo",
   "zh-Hans": "直播"
- },
- "End": {
-  "de": "Beenden",
-  "es": "Finalizar",
-  "fr": "Terminer",
-  "it": "Termina",
-  "ja": "終了",
-  "ko": "종료",
-  "pt-BR": "Encerrar",
-  "zh-Hans": "结束"
  },
  "Go Live": {
   "de": "Live gehen",
@@ -1930,17 +1680,6 @@
   "ko": "스트림",
   "pt-BR": "Transmissão",
   "zh-Hans": "推流",
-  "manual": true
- },
- "Stream + Record": {
-  "de": "Stream + Aufnahme",
-  "es": "Transmisión + grabación",
-  "fr": "Diffusion + enregistrement",
-  "it": "Streaming + registrazione",
-  "ja": "配信 + 録画",
-  "ko": "스트림 + 녹화",
-  "pt-BR": "Transmissão + gravação",
-  "zh-Hans": "推流 + 录制",
   "manual": true
  },
  "Reconnecting…": {
@@ -2449,16 +2188,6 @@
   "zh-Hans": "%lld kbps · 丢弃 %lld",
   "manual": true
  },
- "Not chosen": {
-  "de": "Nicht ausgewählt",
-  "es": "No elegido",
-  "fr": "Non choisi",
-  "it": "Non scelto",
-  "ja": "未選択",
-  "ko": "선택 안 됨",
-  "pt-BR": "Não escolhido",
-  "zh-Hans": "未选择"
- },
  "Your new choice applies from the next Go Live.": {
   "de": "Die neue Auswahl gilt ab dem nächsten „Live gehen“.",
   "es": "La nueva elección se aplica la próxima vez que salgas en directo.",
@@ -2468,26 +2197,6 @@
   "ko": "새 선택은 다음에 방송을 시작할 때 적용됩니다.",
   "pt-BR": "A nova escolha vale a partir da próxima transmissão ao vivo.",
   "zh-Hans": "新的选择将在下次开始直播时生效。"
- },
- "Go Live sends to the chosen places only.": {
-  "de": "„Live gehen“ sendet nur an die ausgewählten Ziele.",
-  "es": "Al salir en directo solo se envía a los destinos elegidos.",
-  "fr": "Le passage en direct n’envoie qu’aux destinations choisies.",
-  "it": "La diretta va solo alle destinazioni scelte.",
-  "ja": "配信は選択した配信先にのみ送られます。",
-  "ko": "방송은 선택한 곳으로만 보냅니다.",
-  "pt-BR": "Ao entrar ao vivo, o envio vai só para os destinos escolhidos.",
-  "zh-Hans": "开始直播时只发送到所选的目标。"
- },
- "Use all of them": {
-  "de": "Alle verwenden",
-  "es": "Usar todos",
-  "fr": "Tout utiliser",
-  "it": "Usa tutte",
-  "ja": "すべて使う",
-  "ko": "모두 사용",
-  "pt-BR": "Usar todos",
-  "zh-Hans": "全部使用"
  },
  "None of the chosen destinations is set up any more. Choose where to stream.": {
   "de": "Keines der ausgewählten Ziele ist noch eingerichtet. Wähle, wohin gestreamt wird.",

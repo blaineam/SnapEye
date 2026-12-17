@@ -379,15 +379,15 @@ struct BridgeTraceProbe: View {
 
 extension StudioScreen {
     var importButtons: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            HStack(spacing: StudioTheme.s1) {
                 Button { pickingFile = true } label: { Label("From Files", systemImage: "folder") }
-                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-media-files")
+                    .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-files")
                 PhotosPicker(selection: $photo, matching: .videos) { Label("From Photos", systemImage: "photo.on.rectangle") }
-                    .buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("studio-media-photos")
+                    .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-photos")
                 Spacer()
             }
-            if let m = controller.importMessage { Text(m).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("studio-media-message") }
+            if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
         }
     }
 }

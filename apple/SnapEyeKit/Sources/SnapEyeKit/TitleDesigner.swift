@@ -167,32 +167,49 @@ extension JSONValue {
 
 // MARK: small controls
 
-/// A slider that moves smoothly under the finger and sends each change; the engine's answer re-syncs it when not dragging.
+/// A slider that moves smoothly under the finger. While it is dragged each value goes to `preview` (the edit canvas redraws
+/// from the local draft); the value is sent with `commit` once, on release. A change that is not a drag (a key, an assistive
+/// tool) is committed at once.
 struct LiveSlider: View {
     var title: LocalizedStringKey
     var value: Double
     var range: ClosedRange<Double>
     var format: (Double) -> String = { String(format: "%.2f", $0) }
     var id: String
+    var preview: ((Double) -> Void)?
     var commit: (Double) -> Void
     @State private var local: Double = 0
     @State private var dragging = false
+
+    init(title: LocalizedStringKey, value: Double, range: ClosedRange<Double>, format: @escaping (Double) -> String = { String(format: "%.2f", $0) }, id: String,
+         preview: ((Double) -> Void)? = nil, commit: @escaping (Double) -> Void) {
+        self.title = title; self.value = value; self.range = range; self.format = format; self.id = id; self.preview = preview; self.commit = commit
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack { Text(title).font(.footnote).foregroundStyle(SE.muted); Spacer(); Text(format(dragging ? local : value)).font(.footnote.monospacedDigit()) }
-            Slider(value: Binding(get: { dragging ? local : value }, set: { local = $0; commit($0) }), in: range) { dragging = $0; if $0 { local = value } }
-                .accessibilityIdentifier(id).accessibilityLabel(title)
+            HStack { Text(title).studioHelper(); Spacer(); Text(format(dragging ? local : value)).font(StudioTheme.helper.monospacedDigit()).foregroundStyle(StudioTheme.text) }
+            Slider(value: Binding(get: { dragging ? local : value }, set: { v in
+                local = v
+                if dragging { preview?(v) } else { commit(v) }
+            }), in: range) { editing in
+                if editing { local = value; dragging = true } else if dragging { dragging = false; commit(local) }
+            }
+            .accessibilityIdentifier(id).accessibilityLabel(title)
         }
     }
 }
 
 /// A colour well with a few ready colours and the ones used lately (no yellow, gold or amber among the ready colours).
+/// `change` gets the colour and whether it is final: a swatch is, the system colour panel (which reports every movement) is not.
 struct ColorRow: View {
     var title: LocalizedStringKey
     var hex: String
     var id: String
-    var commit: (String) -> Void
+    var change: (String, Bool) -> Void
     @State private var recent: [String] = ColorRow.loadRecent()
+    /// The colour last chosen in the system colour panel: remembered once it settles, not for every movement.
+    @State private var picked: String?
     static let ready = ["#ffffff", "#0f172a", "#38bdf8", "#14b8a6", "#6366f1", "#a855f7", "#ef4444", "#22c55e", "#64748b", "#000000"]
     static let recentKey = "snapeye.title.recentColors"
     static func loadRecent() -> [String] { UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
@@ -201,25 +218,37 @@ struct ColorRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioTheme.s0 + 2) {
             HStack {
-                Text(title).font(.footnote)
+                Text(title).studioHelper()
                 Spacer()
-                ColorPicker("", selection: Binding(get: { Color(hex: hex) ?? .white }, set: { set($0.hexString) }), supportsOpacity: true)
-                    .labelsHidden().scaleEffect(1.25).frame(width: 52, height: 34).accessibilityLabel(title).accessibilityIdentifier(id)
+                ColorPicker("", selection: Binding(get: { Color(hex: hex) ?? .white }, set: { let c = $0.hexString; picked = c; set(c, final: false) }), supportsOpacity: true)
+                    .labelsHidden().frame(width: 52, height: StudioTheme.inputHeight).accessibilityLabel(title).accessibilityIdentifier(id)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: StudioTheme.s1) {
                     ForEach(recent + Self.ready.filter { !recent.contains($0) }, id: \.self) { c in
-                        Button { set(c) } label: {
+                        Button { set(c, final: true) } label: {
                             Circle().fill(Color(hex: c) ?? .clear).frame(width: 28, height: 28)
-                                .overlay(Circle().stroke(SE.line, lineWidth: 1))
-                                .overlay(Circle().stroke(SE.accent, lineWidth: c.lowercased() == hex.lowercased() ? 3 : 0).padding(-3))
+                                .overlay(Circle().stroke(StudioTheme.line, lineWidth: 1))
+                                .overlay(Circle().stroke(StudioTheme.accent, lineWidth: c.lowercased() == hex.lowercased() ? 3 : 0).padding(-3))
                         }.buttonStyle(.plain).accessibilityLabel(c).accessibilityIdentifier(id + "-swatch-" + c.dropFirst())
                     }
                 }.padding(3)
             }
         }
+        // A colour from the panel joins the recent ones when the person stops moving it.
+        .task(id: picked) {
+            guard let c = picked else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { remember(c); picked = nil }
+        }
     }
-    private func set(_ c: String) { recent = Self.remember(c, in: recent); UserDefaults.standard.set(recent, forKey: Self.recentKey); commit(c) }
+    private func remember(_ c: String) {
+        recent = Self.remember(c, in: recent); UserDefaults.standard.set(recent, forKey: Self.recentKey)
+    }
+    private func set(_ c: String, final: Bool) {
+        if final { picked = nil; remember(c) }
+        change(c, final)
+    }
 }

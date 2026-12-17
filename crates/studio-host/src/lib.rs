@@ -2863,15 +2863,17 @@ fn start(
     }
 }
 
-/// The live preview of a designed title: `{"overlay": <the overlay as the editor has it>}` or
-/// `{"preset": "<design id>", "fields": {...}}`, with `width` (default 640), `moment` (`in`, `hold`
-/// or `out`, default `hold`), `at_ms` (into the entrance or exit), `bg` (`#rrggbb`, or `none` for a
-/// picture with its own alpha) and `safe_area` (`off`, `action`, `title`). The picture is straight
-/// RGBA at 16:9; see design/STUDIO-PROTOCOL.md.
+/// The live preview of a title or overlay of any kind: `{"overlay": <the overlay as the editor has
+/// it: the state item unchanged, or the stored form>}` or `{"preset": "<design id>", "fields":
+/// {...}}`, with `width` (default 640), `moment` (`in`, `hold` or `out`, default `hold`), `at_ms`
+/// (into the entrance or exit; in the hold it moves a ticker along and runs a countdown down), `bg`
+/// (`#rrggbb`, or `none` for a picture with its own alpha) and `safe_area` (`off`, `action`,
+/// `title`). The picture is straight RGBA at 16:9; see design/STUDIO-PROTOCOL.md.
 pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, String> {
     use studio_video::designrender::{render_preview, Backdrop, Moment};
     let mut overlay: studio_core::overlay::Overlay = match request.get("overlay") {
-        Some(o) => serde_json::from_value(o.clone()).map_err(|e| format!("the overlay: {e}"))?,
+        Some(o) => serde_json::from_value(preview_overlay(o))
+            .map_err(|e| format!("the overlay: {e}"))?,
         None => {
             let preset = request["preset"]
                 .as_str()
@@ -2887,8 +2889,10 @@ pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, Str
             }
         }
     }
-    if overlay.design.is_none() {
-        return Err("this title has no design to draw".into());
+    if overlay.kind == studio_core::overlay::OverlayKind::Image
+        && overlay.image.as_deref().is_none_or(|p| p.trim().is_empty())
+    {
+        return Err("choose a picture first".into());
     }
     if let Some(p) = overlay.problems().into_iter().next() {
         return Err(p);
@@ -2915,7 +2919,180 @@ pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, Str
     };
     let at_us = (request["at_ms"].as_f64().unwrap_or(0.0).max(0.0) * 1000.0) as u64;
     let width = request["width"].as_u64().unwrap_or(640) as u32;
-    render_preview(&overlay, width, moment, at_us, bg, safe).ok_or_else(|| "nothing to draw".into())
+    if overlay.design.is_some() {
+        return render_preview(&overlay, width, moment, at_us, bg, safe)
+            .ok_or_else(|| "nothing to draw".into());
+    }
+    overlay_preview(&overlay, width, moment, at_us, bg, safe)
+        .ok_or_else(|| "nothing to draw".into())
+}
+
+/// The overlay of a preview request in the form it is stored in. An editor may send the state item
+/// as it got it (`overlay_kind`, animation and hold times in milliseconds, the look at the top
+/// level); a request already in the stored form comes back unchanged.
+fn preview_overlay(sent: &Value) -> Value {
+    let mut o = sent.clone();
+    let Some(m) = o.as_object_mut() else {
+        return o;
+    };
+    if let Some(kind) = m.remove("overlay_kind") {
+        if !kind.is_null() {
+            m.insert("kind".into(), kind);
+        }
+    }
+    let micros = |ms: &Value| ms.as_f64().map(|v| (v.max(0.0) * 1000.0).round() as u64);
+    for k in ["anim_in", "anim_out"] {
+        if let Some(a) = m.get_mut(k).and_then(Value::as_object_mut) {
+            if !a.contains_key("duration_us") {
+                let us = a.get("duration_ms").and_then(micros).unwrap_or(0);
+                a.insert("duration_us".into(), us.into());
+            }
+        }
+    }
+    if !m.contains_key("hold_us") {
+        if let Some(ms) = m.get("hold_ms") {
+            // No time, or none at all, both mean "until it is hidden".
+            let us = micros(ms).filter(|us| *us > 0);
+            m.insert("hold_us".into(), us.map_or(Value::Null, Value::from));
+        }
+    }
+    if !m.contains_key("style") {
+        let mut style = serde_json::Map::new();
+        for k in ["text_color", "bg_color", "text_scale"] {
+            if let Some(v) = m.get(k).filter(|v| !v.is_null()) {
+                style.insert(k.into(), v.clone());
+            }
+        }
+        if !style.is_empty() {
+            m.insert("style".into(), Value::Object(style));
+        }
+    }
+    if let Some(c) = m.get_mut("countdown").and_then(Value::as_object_mut) {
+        if !c.contains_key("duration_us") {
+            if let Some(us) = c.get("duration_ms").and_then(micros) {
+                c.insert("duration_us".into(), us.into());
+            }
+        }
+    }
+    o
+}
+
+/// An overlay that is not a designed title (a banner, a lower third, a news ticker, a countdown, a
+/// picture, a social handle, a comment) drawn on its own, the way [`design_preview`] draws a design:
+/// `width` by `width * 9 / 16`, at `moment`, placed with the project's `safe` area. In the hold,
+/// `at_us` is how long it has been up, so a ticker moves along and a countdown runs down.
+fn overlay_preview(
+    overlay: &studio_core::overlay::Overlay,
+    width: u32,
+    moment: studio_video::designrender::Moment,
+    at_us: Micros,
+    backdrop: studio_video::designrender::Backdrop,
+    safe: studio_core::bug::SafeArea,
+) -> Option<studio_video::frame::Frame> {
+    use studio_core::overlay::OverlayRt;
+    use studio_video::designrender::{Backdrop, Moment};
+    use studio_video::frame::Frame;
+    // The preview has its own clock: a countdown counts from the moment it is shown here.
+    let mut overlay = overlay.clone();
+    if let Some(c) = overlay.countdown.as_mut() {
+        c.state = studio_core::overlay::CountState::Auto;
+    }
+    let w = width.clamp(64, 3840);
+    let h = (w * 9 / 16).max(36);
+    let (tin, tout) = (overlay.in_us(), overlay.out_us());
+    let (rt, now) = match moment {
+        Moment::In => (
+            OverlayRt {
+                shown_at: 0,
+                hiding_at: None,
+            },
+            at_us.min(tin.saturating_sub(1)),
+        ),
+        Moment::Hold => (
+            OverlayRt {
+                shown_at: 0,
+                hiding_at: None,
+            },
+            tin + 500_000 + at_us,
+        ),
+        Moment::Out => (
+            OverlayRt {
+                shown_at: 0,
+                hiding_at: Some(tin + 1_000_000),
+            },
+            tin + 1_000_000 + at_us.min(tout.saturating_sub(1)),
+        ),
+    };
+    // Nothing left to draw (an exit with no length, at its end) is an empty picture, not a refusal.
+    let draws: Vec<_> = rt.draw(&overlay, now, None, safe).into_iter().collect();
+    let mut painter = studio_video::overlay::OverlayPainter::new();
+    let mut paint = |bg: [u8; 3]| {
+        let mut frame = Frame::new(
+            w,
+            h,
+            [bg[0], bg[1], bg[2], 255].repeat(w as usize * h as usize),
+            0,
+        );
+        painter.paint(&mut frame, &draws);
+        frame
+    };
+    match backdrop {
+        Backdrop::Color(c) => Some(paint(c)),
+        Backdrop::Transparent => {
+            let (black, white) = (paint([0, 0, 0]), paint([255, 255, 255]));
+            Some(straight_alpha(&black, &white))
+        }
+    }
+}
+
+/// Straight RGBA from the same picture painted over black and over white: the two differ only by
+/// what shows through, which gives each pixel's alpha (1 - the difference) and its own colour (the
+/// black one over alpha). The blend is done in linear light, so the maths is too. This is what
+/// `studio_video::designrender::render_preview` does for a designed title.
+fn straight_alpha(
+    black: &studio_video::frame::Frame,
+    white: &studio_video::frame::Frame,
+) -> studio_video::frame::Frame {
+    let lin = |v: u8| {
+        let c = f32::from(v) / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let enc = |l: f32| {
+        let l = l.clamp(0.0, 1.0);
+        let c = if l <= 0.003_130_8 {
+            l * 12.92
+        } else {
+            1.055 * l.powf(1.0 / 2.4) - 0.055
+        };
+        (c * 255.0).round() as u8
+    };
+    let mut out = black.clone();
+    for (o, (b, wh)) in out
+        .rgba
+        .chunks_exact_mut(4)
+        .zip(black.rgba.chunks_exact(4).zip(white.rgba.chunks_exact(4)))
+    {
+        if b[..3] == wh[..3] {
+            // Unchanged by the background: fully drawn there.
+            o[3] = 255;
+            continue;
+        }
+        let diff = (0..3).map(|k| lin(wh[k]) - lin(b[k])).sum::<f32>() / 3.0;
+        let alpha = (1.0 - diff).clamp(0.0, 1.0);
+        for k in 0..3 {
+            o[k] = if alpha > 0.001 {
+                enc(lin(b[k]) / alpha)
+            } else {
+                0
+            };
+        }
+        o[3] = (alpha * 255.0).round() as u8;
+    }
+    out
 }
 
 /// The words a title preview request carries: the draft's own and any sent beside it.
