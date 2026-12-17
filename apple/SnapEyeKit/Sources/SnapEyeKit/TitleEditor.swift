@@ -430,7 +430,7 @@ struct TitlesPanel: View {
             .buttonStyle(StudioButtonStyle(.secondary, onAir: row.on)).fixedSize()
             .accessibilityValue(row.on ? tr("on air") : tr("off"))
             .accessibilityIdentifier("studio-title-show-" + row.id)
-        StudioMoreMenu(label: trf("More for %@", tr(row.name)), id: "studio-title-more-" + row.id) {
+        StudioMoreMenu(label: trf("More for %@", tr(row.name)), id: "studio-title-more-" + row.id, stamp: row.canDuplicate ? "d" : "") {
             if row.canDuplicate { Button("Duplicate") { Task { await Self.duplicate(row, model: model, open: open) } } }
             Button("Delete…", role: .destructive) { deleting = row }
         }

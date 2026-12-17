@@ -221,7 +221,9 @@ public struct StudioButtonStyle: ButtonStyle {
             let quiet = look.fill == .clear
             configuration.label
                 .font(StudioTheme.button).foregroundStyle(look.label).lineLimit(1)
-                .padding(.horizontal, quiet ? StudioTheme.s1 : StudioTheme.s2)
+                // A quiet button keeps its own padding when it is the selected one (a tab of the title editor): with the wider
+                // padding of a filled button the selected tab had less room than its neighbours and cut its word short ("Timi…").
+                .padding(.horizontal, quiet || style.kind == .quiet ? StudioTheme.s1 : StudioTheme.s2)
                 .frame(maxWidth: style.wide ? .infinity : nil, minHeight: style.height)
                 .background(configuration.isPressed && quiet ? StudioTheme.surface2 : look.fill, in: Capsule())
                 .overlay(Capsule().strokeBorder(look.edge, lineWidth: 1))
@@ -370,20 +372,39 @@ public struct StudioSwitch: View {
 }
 
 /// The quiet "…" beside a row: what else can be done with it (Duplicate, Delete…, Remove…).
+///
+/// The menu is built once for a row and again only when its name, its id or `stamp` changes. The lists it sits in are redrawn
+/// several times a second while a show runs (meters, clocks, thumbnails); without this an open menu was rebuilt under the
+/// finger each time and its items could not be pressed. Put in `stamp` whatever else decides which items there are.
 public struct StudioMoreMenu<Items: View>: View {
     var label: String
     var id: String
+    var stamp: String
     var items: Items
-    public init(label: String, id: String, @ViewBuilder items: () -> Items) { self.label = label; self.id = id; self.items = items() }
+    public init(label: String, id: String, stamp: String = "", @ViewBuilder items: () -> Items) { self.label = label; self.id = id; self.stamp = stamp; self.items = items() }
     public var body: some View {
-        Menu { items } label: {
+        StudioStableMenu(key: label + "\u{1F}" + id + "\u{1F}" + stamp, items: items) {
             Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(StudioTheme.muted)
                 .frame(width: StudioTheme.iconButton, height: StudioTheme.iconButton).contentShape(Rectangle())
         }
+        .equatable()
+        .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
+    }
+}
+
+/// A menu that SwiftUI leaves alone while `key` is the same, so it stays steady while it is open in a view that redraws often.
+/// Its items must not read anything that changes without `key` changing: they look up what they need when they are pressed.
+public struct StudioStableMenu<Items: View, Mark: View>: View, Equatable {
+    var key: String
+    var items: Items
+    var mark: Mark
+    public init(key: String, items: Items, @ViewBuilder mark: () -> Mark) { self.key = key; self.items = items; self.mark = mark() }
+    public static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+    public var body: some View {
+        Menu { items } label: { mark }
         #if os(macOS)
         .menuStyle(.borderlessButton)
         #endif
         .menuIndicator(.hidden).fixedSize()
-        .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 }

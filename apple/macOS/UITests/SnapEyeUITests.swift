@@ -66,8 +66,29 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(use.waitForExistence(timeout: 20), "designs to start from"); use.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the edit canvas on the picture")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-play"].exists, "play the animation")
+        // HITDIAG (temporary, CI round 2): which controls of the floating panel does accessibility find at their own place?
+        func hitDiag(_ when: String) {
+            let ids = ["studio-title-done", "studio-title-name", "studio-title-toggle", "studio-title-play", "studio-title-tab-text", "studio-title-tab-look",
+                       "studio-title-tab-position", "studio-title-tab-timing", "studio-title-tab-layers", "studio-panel-close", "studio-go-live", "studio-record",
+                       "studio-rail-audio", "studio-title-preview", "studio-program-picture", "studio-title-preview-badge"]
+            var lines = ["HITDIAG \(when)"]
+            for id in ids {
+                let e = studio.descendants(matching: .any)[id]
+                lines.append(e.exists ? "HITDIAG   \(id) \(e.frame) hittable=\(e.isHittable)" : "HITDIAG   \(id) absent")
+            }
+            FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+        }
+        hitDiag("editor just opened (Text group)")
+        Thread.sleep(forTimeInterval: 3)
+        hitDiag("3 s later (Text group)")
         studio.descendants(matching: .any)["studio-title-tab-timing"].click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-anim_in-kind"].waitForExistence(timeout: 10), "entrance picker")
+        hitDiag("Timing group")
+        // A click at the tab's own place, whatever accessibility says is there: does the tab get it?
+        studio.descendants(matching: .any)["studio-title-tab-look"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        Thread.sleep(forTimeInterval: 1)
+        FileHandle.standardError.write(Data("HITDIAG a plain click at Look's place selected it: \(studio.descendants(matching: .any)["studio-title-tab-look"].isSelected)\n".utf8))
+        hitDiag("after the plain click (Look group if it was taken)")
         studio.descendants(matching: .any)["studio-title-tab-text"].click()
         let word = studio.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-word-'")).firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 10), "a field to retype")

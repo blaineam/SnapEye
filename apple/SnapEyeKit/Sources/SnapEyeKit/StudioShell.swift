@@ -541,6 +541,12 @@ extension StudioView {
         Button(role: .destructive) { askDelete(scene: sc) } label: { Label("Delete scene…", systemImage: "trash") }
     }
 
+    /// The same items for a menu that is kept while the strip is redrawn: the scene is looked up when an item is pressed.
+    @ViewBuilder func sceneMenu(id: String) -> some View {
+        Button { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { editScene(sc) } } label: { Label("Edit scene", systemImage: "slider.horizontal.3") }
+        Button(role: .destructive) { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { askDelete(scene: sc) } } label: { Label("Delete scene…", systemImage: "trash") }
+    }
+
     /// Open the Scenes panel on this scene. With Preview first on it also becomes the next scene, so it is the one being looked at.
     func editScene(_ sc: StudioItem) {
         panel = .scenes
@@ -582,10 +588,13 @@ extension StudioView {
             .accessibilityIdentifier("studio-strip-" + sc.itemID)
             // A finger has no right-click: the scene that is on air or next carries the "…" itself.
             if StudioTheme.touch && (sc.program || sc.preview) {
-                Menu { sceneMenu(sc) } label: {
+                // The tile is redrawn with every new thumbnail; the menu is not (see StudioStableMenu), so it holds still while open.
+                // Its items find the scene again when pressed, so they act on it as it is then.
+                StudioStableMenu(key: sc.itemID + "\u{1F}" + sc.name, items: sceneMenu(id: sc.itemID)) {
                     Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).foregroundStyle(StudioTheme.text)
                         .frame(width: 28, height: 22).studioGlassCapsule().padding(StudioTheme.s0)
                 }
+                .equatable()
                 .accessibilityLabel(trf("More for %@", sc.name)).accessibilityIdentifier("studio-scene-more-" + sc.itemID)
             }
         }
@@ -770,7 +779,7 @@ extension StudioView {
                 }
                 Spacer(minLength: StudioTheme.s1)
                 StudioStatePill(tr(d.stateLabel), live: d.state == "live", tone: tone).accessibilityIdentifier("studio-dest-state-" + d.id)
-                StudioMoreMenu(label: trf("More for %@", d.name), id: "studio-dest-more-" + d.id) {
+                StudioMoreMenu(label: trf("More for %@", d.name), id: "studio-dest-more-" + d.id, stamp: d.canRemove ? "r" : "") {
                     Button("Remove…", role: .destructive) { removingDestination = d }.disabled(!d.canRemove)
                 }
             }

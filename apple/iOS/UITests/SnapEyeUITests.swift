@@ -90,6 +90,24 @@ final class SnapEyeUITests: XCTestCase {
     var panelCloseButton: XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR (label == 'Done' AND NOT identifier BEGINSWITH 'studio-')")).firstMatch
     }
+    /// Bring a control of a long panel into reach the way a person does: by scrolling the panel. The "Add a title or overlay"
+    /// grid is built as it scrolls, so a design below the fold is not there to find until the list has been moved to it.
+    /// `marker` is the identifier of something inside the panel's list (the list itself has none).
+    @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
+        let anchor = app.descendants(matching: .any)[marker]
+        guard anchor.waitForExistence(timeout: timeout) else { return false }
+        let list = app.scrollViews.containing(.any, identifier: marker).firstMatch
+        for _ in 0..<14 {
+            if element.exists && element.isHittable { return true }
+            if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        }
+        return element.waitForExistence(timeout: 2) && element.isHittable
+    }
+    /// A Toggle's element spans its whole row and a tap at the middle lands on the label, which does not flip it: press the
+    /// switch itself, at the trailing edge.
+    func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    }
     func closePanel() {
         let close = panelCloseButton
         if close.exists { close.tap() }
@@ -655,7 +673,7 @@ final class SnapEyeUITests: XCTestCase {
         }
         right.tap()
         XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
-        app.switches["studio-picture-mirror"].tap()
+        flip(app.switches["studio-picture-mirror"])
         XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
         let reset = app.buttons["studio-picture-reset"]
         reset.tap()
@@ -667,7 +685,7 @@ final class SnapEyeUITests: XCTestCase {
         launchStudio([])
         openPanel("titles")
         let add = app.buttons["studio-title-add-countdown-corner"]
-        XCTAssertTrue(add.waitForExistence(timeout: 30), "a countdown can be added")
+        XCTAssertTrue(scrollPanel(to: add, listWith: "studio-title-presets"), "a countdown can be added")
         add.tap()
         // Adding opens its editor: the picture of it (not on air), the time in Text, the clock and Start in Timing.
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview-badge"].waitForExistence(timeout: 20), "its editor opens with the preview")
@@ -693,7 +711,7 @@ final class SnapEyeUITests: XCTestCase {
         launchStudio([])
         openPanel("titles")
         let add = app.buttons["studio-title-add-banner-top"]
-        XCTAssertTrue(add.waitForExistence(timeout: 30), "a banner can be added")
+        XCTAssertTrue(scrollPanel(to: add, listWith: "studio-title-presets"), "a banner can be added")
         add.tap()
         XCTAssertTrue(app.buttons["studio-title-done"].waitForExistence(timeout: 20), "adding opens its editor")
         app.buttons["studio-title-done"].tap()
