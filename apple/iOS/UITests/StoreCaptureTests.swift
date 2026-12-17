@@ -43,7 +43,7 @@ final class StoreCaptureTests: XCTestCase {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phone only") }
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_CRISP", "-SNAPEYE_DEMO_STUDIO", "-SNAPEYE_TAB", "Studio",
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_CRISP", "-SNAPEYE_DEMO_STUDIO", "-SNAPEYE_TAB", "studio",
                                "-SNAPEYE_STUDIO_PLAN", "free", "-SNAPEYE_STORE_PRODUCTS"]
         app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"
         app.launch()
