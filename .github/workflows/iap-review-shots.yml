@@ -6,8 +6,6 @@ name: IAP review shots
 
 on:
   workflow_dispatch: {}
-  push:
-    branches: [ci/try-iap-shots]
 
 permissions:
   contents: read
