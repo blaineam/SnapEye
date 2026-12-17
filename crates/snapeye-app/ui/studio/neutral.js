@@ -38,9 +38,13 @@ const SWAPS = [
   ["SmartArt diagram is not drawn by the editable import", "a diagram is not drawn by the editable import"],
   ["the table uses a built-in PowerPoint style that is rebuilt from its known recipe", "the table uses a built-in style that is rebuilt from its known recipe"],
   ["Imported from PowerPoint (editable)", "Imported from a slide deck (editable)"],
+  // the network video output (same wording as the Apple app): the protocol's name stays only in the
+  // sentences that say which runtime to install
+  ["NDI is not available on this platform.", "Network video is not available on this device."],
+  ["NDI could not start", "Network video could not start"],
 ];
 // One cheap test first: nearly all text has none of these, and esc() runs for every piece of it.
-const HINT = /Windows|macOS|System Settings|on a Mac|BlackHole|VB-CABLE|PowerPoint|Microsoft|Media Foundation|VideoToolbox|SmartArt/;
+const HINT = /Windows|macOS|System Settings|on a Mac|BlackHole|VB-CABLE|PowerPoint|Microsoft|Media Foundation|VideoToolbox|SmartArt|NDI (?:is not available on this platform|could not start)/;
 
 /** The same text with every known name-carrying engine sentence said neutrally. */
 export function neutral(text) {
@@ -54,8 +58,9 @@ export function neutral(text) {
   return out;
 }
 
-/** A slide output's name as shown: the engine prefixes a found cast device with a product name. */
-export const outputName = (o) => (o?.kind === "cast" ? String(o.name ?? "").replace(/^Chromecast: ?/, "Cast device: ") : String(o?.name ?? ""));
+/** A slide output's name as shown: the engine prefixes a found cast device with a product name, and the
+    network video output with its protocol's name. */
+export const outputName = (o) => (o?.kind === "cast" ? String(o.name ?? "").replace(/^Chromecast: ?/, "Cast device: ") : o?.kind === "ndi" ? String(o.name ?? "").replace(/^NDI: ?/, "Network video: ") : String(o?.name ?? ""));
 
 // What the engine says about a found cast device, each sent alone as the output's note. Matched as the
 // whole note and only there, so the same words typed by a person anywhere else stay as typed.
@@ -73,8 +78,3 @@ export const outputProblem = (o) => { const p = String(o?.problem ?? ""); return
     only another maker's devices can send to (kind "airplay", always unavailable here): it is left out,
     so "only outputs this computer can do are listed" holds and no product name is needed. */
 export const listedOutputs = (outputs) => (outputs ?? []).filter((o) => o.kind !== "airplay");
-
-/** Stream presets the picker offers: the engine's protocol presets (custom RTMP, SRT, WHIP). Presets
-    for named services (those that cite the service's own pages in `sources`) are not offered, because
-    a service cannot be told apart without its name; the person pastes the address and key instead. */
-export const offeredPresets = (presets) => (presets ?? []).filter((p) => !p.sources?.length);

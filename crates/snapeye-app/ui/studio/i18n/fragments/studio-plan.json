@@ -229,15 +229,15 @@
   "pt-BR": "O que o plano cobre",
   "zh-Hans": "方案涵盖的内容"
  },
- "Recording and going live (streaming, NDI, the virtual camera and microphone, and slides sent to another screen) need the plan. Everything else works without it.": {
-  "de": "Aufnehmen und Live-Gehen (Streaming, NDI, die virtuelle Kamera und das virtuelle Mikrofon sowie Folien auf einem zweiten Bildschirm) erfordern den Tarif. Alles andere funktioniert auch ohne.",
-  "es": "Grabar y emitir en directo (streaming, NDI, la cámara y el micrófono virtuales y las diapositivas enviadas a otra pantalla) requieren el plan. Todo lo demás funciona sin él.",
-  "fr": "L’enregistrement et la diffusion en direct (streaming, NDI, la caméra et le micro virtuels, et les diapositives envoyées vers un autre écran) nécessitent la formule. Tout le reste fonctionne sans elle.",
-  "it": "Registrare e andare in diretta (streaming, NDI, la fotocamera e il microfono virtuali e le diapositive inviate a un altro schermo) richiedono il piano. Tutto il resto funziona senza.",
-  "ja": "録画とライブ配信（ストリーミング、NDI、仮想カメラ・仮想マイク、別の画面へ送るスライド）にはプランが必要です。それ以外はプランなしで使えます。",
-  "ko": "녹화와 라이브 송출(스트리밍, NDI, 가상 카메라·마이크, 다른 화면으로 보내는 슬라이드)에는 플랜이 필요합니다. 그 밖의 기능은 플랜 없이 쓸 수 있습니다.",
-  "pt-BR": "Gravar e transmitir ao vivo (streaming, NDI, a câmera e o microfone virtuais e os slides enviados a outra tela) exigem o plano. Todo o resto funciona sem ele.",
-  "zh-Hans": "录制和直播（串流、NDI、虚拟摄像头和麦克风，以及发送到另一块屏幕的幻灯片）需要方案。其他功能无需方案即可使用。"
+ "Recording and going live (streaming, network video, the virtual camera and microphone, and slides sent to another screen) need the plan. Everything else works without it.": {
+  "de": "Aufnehmen und Live-Gehen (Streaming, Netzwerkvideo, die virtuelle Kamera und das virtuelle Mikrofon sowie Folien auf einem zweiten Bildschirm) erfordern den Tarif. Alles andere funktioniert auch ohne.",
+  "es": "Grabar y emitir en directo (streaming, vídeo en red, la cámara y el micrófono virtuales y las diapositivas enviadas a otra pantalla) requieren el plan. Todo lo demás funciona sin él.",
+  "fr": "L’enregistrement et la diffusion en direct (streaming, vidéo réseau, la caméra et le micro virtuels, et les diapositives envoyées vers un autre écran) nécessitent la formule. Tout le reste fonctionne sans elle.",
+  "it": "Registrare e andare in diretta (streaming, video di rete, la fotocamera e il microfono virtuali e le diapositive inviate a un altro schermo) richiedono il piano. Tutto il resto funziona senza.",
+  "ja": "録画とライブ配信（ストリーミング、ネットワーク映像、仮想カメラ・仮想マイク、別の画面へ送るスライド）にはプランが必要です。それ以外はプランなしで使えます。",
+  "ko": "녹화와 라이브 송출(스트리밍, 네트워크 비디오, 가상 카메라·마이크, 다른 화면으로 보내는 슬라이드)에는 플랜이 필요합니다. 그 밖의 기능은 플랜 없이 쓸 수 있습니다.",
+  "pt-BR": "Gravar e transmitir ao vivo (streaming, vídeo em rede, a câmera e o microfone virtuais e os slides enviados a outra tela) exigem o plano. Todo o resto funciona sem ele.",
+  "zh-Hans": "录制和直播（串流、网络视频、虚拟摄像头和麦克风，以及发送到另一块屏幕的幻灯片）需要方案。其他功能无需方案即可使用。"
  },
  "Nothing you made is ever removed: recordings, projects, edits and exports stay open and editable whatever the plan.": {
   "de": "Nichts, was du erstellt hast, wird je entfernt: Aufnahmen, Projekte, Schnitte und Exporte bleiben in jedem Tarif offen und bearbeitbar.",

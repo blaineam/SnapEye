@@ -94,7 +94,7 @@ export const planView = {
       ${platform()?.restoreByKey ? `<div class="row"><input data-plankey data-testid="plan-key" type="text" autocomplete="off" spellcheck="false" placeholder="Licence key or sign-in code" aria-label="Licence key or sign-in code"></div>` : ""}
       <p class="small" data-plannote role="status" data-testid="plan-note"></p></div>
       <div class="card"><h2>What the plan covers</h2>
-      <p class="muted small">Recording and going live (streaming, NDI, the virtual camera and microphone, and slides sent to another screen) need the plan. Everything else works without it.</p>
+      <p class="muted small">Recording and going live (streaming, network video, the virtual camera and microphone, and slides sent to another screen) need the plan. Everything else works without it.</p>
       <p class="muted small">Nothing you made is ever removed: recordings, projects, edits and exports stay open and editable whatever the plan.</p>
       <p class="muted small" data-testid="plan-support">${esc(optionalSupport)}</p></div></div>`;
   },

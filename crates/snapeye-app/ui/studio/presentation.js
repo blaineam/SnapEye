@@ -9,7 +9,7 @@ const KINDS = { announce: "Announcement", song: "Song", scripture: "Reference te
 const FONTS = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, 'Segoe UI', sans-serif", mono: "ui-monospace, monospace" };
 /** A picked file as base64 (the engine takes the bytes in the press). */
 const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
-const OUT_KIND = { display: "Screen", browser: "Browser on this computer", ndi: "NDI", cast: "Cast device", airplay: "Wireless display" };
+const OUT_KIND = { display: "Screen", browser: "Browser on this computer", ndi: "Network video", cast: "Cast device", airplay: "Wireless display" };
 const CONTENT = [["slides", "Slides"], ["stage", "Presenter screen"], ["key", "Key (lower third)"]];
 const SUBS = [["run", "Run"], ["autopilot", "Follow speech"], ["songs", "Songs and reference text"], ["outputs", "Outputs"], ["stage", "Presenter screen"], ["looks", "Looks"]];
 const SENS = [["lyrics", "Following the performers"], ["scripture", "Reference quotes"], ["points", "Key points of a talk"]];

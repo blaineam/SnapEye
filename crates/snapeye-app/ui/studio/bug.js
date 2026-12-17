@@ -3,7 +3,7 @@
 import { esc, chooseFile, canChoose, switchRow } from "./ui-lib.js";
 
 export const ANCHORS = [["top_left", "Top left"], ["top_center", "Top centre"], ["top_right", "Top right"], null, null, null, ["bottom_left", "Bottom left"], ["bottom_center", "Bottom centre"], ["bottom_right", "Bottom right"]];
-const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "NDI"], ["srt", "SRT"], ["preview", "Preview"]];
+const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "Network video"], ["srt", "SRT"], ["preview", "Preview"]];
 
 /** Where a mark sits in a picture, as CSS percentages (size is of the width; the mark is square for the preview). */
 export function markBox(m, safe = 0) {

@@ -17,7 +17,7 @@ export const fieldLabel = (key, kind) => {
 export const fieldKeys = (o) => { const first = (FIELD_ORDER[o.kind] ?? []).filter((k) => k in (o.fields ?? {}) || o.kind !== "comment"); return [...first, ...Object.keys(o.fields ?? {}).filter((k) => !first.includes(k))]; };
 export const STYLED = ["banner", "ticker", "countdown", "lower_third", "social", "comment"];
 export const MOVES = [["none", "No movement"], ["fade", "Fade"], ["slide_left", "Slide from the left"], ["slide_right", "Slide from the right"], ["slide_up", "Slide up"], ["slide_down", "Slide down"], ["zoom", "Zoom"]];
-export const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "NDI"], ["srt", "SRT"], ["preview", "Preview"]];
+export const OUTPUTS = [["stream", "Stream"], ["recording", "Recording"], ["virtual_camera", "Virtual camera"], ["ndi", "Network video"], ["srt", "SRT"], ["preview", "Preview"]];
 export const clockText = (c) => { const t = Math.max(0, Math.ceil((c?.left_ms ?? 0) / 1000)); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 /** "2:30", "90" (seconds) or "1:02:03" are all understood. */
 export const seconds = (t) => String(t).trim().split(":").reduce((a, p) => a * 60 + (+p || 0), 0);

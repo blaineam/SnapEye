@@ -535,7 +535,13 @@ New `StudioPolishTests.swift` (plus updates where noted):
     The fake engine's `neutral_demo` press sends engine sentences as the engine words them today (a clip
     and a phone picture that cannot be decoded, a cast device's note and problem, import report rows);
     the block proves each is shown in its neutral form.
-    `stream-presets`: only the protocol presets are offered.
+    The streaming services of the destination picker are the one exception (7.7, kept pending the owner):
+    their names pass only in the picker and in their own table entries.
+    `stream-presets`: every preset the engine sends is offered, the services first; a service fills its
+    name, kind and address, shows where to find the key, a service without a fixed address says to paste
+    it, a region changes the address, and a Custom kind leaves the name and address to the person.
+    `stream` and `stream-no-ndi-platform`: the network video switch reads "Send the picture to other apps
+    on this network" with no protocol name, and is absent where the output cannot exist.
 
 ### 6.3 Engine: `crates/studio-host/tests/design_preview.rs` (web lane)
 
@@ -602,7 +608,8 @@ unchanged; only what is displayed changed.
 | Slide output kind "AirPlay" | Label "Wireless display"; the engine's always-unavailable placeholder output of that kind is not listed on the web (it existed only to explain why this computer cannot send to it) | The explanation and its list of alternatives |
 | Found cast devices as "Chromecast: <name>", notes "Verified Chromecast" and so on | "Cast device: <name>", "Verified cast device", "Answered like a cast device (maker not checked)", "Did not prove it is a cast device" | Nothing |
 | Camera kind "Camera brand (detected)" with a list of five makers | "Network camera with its own controls", the line "Detected automatically. If the camera is not recognised, add it as an ONVIF camera or a PTZ camera instead." and no list; the press carries no `profile`, so the engine detects | Forcing a maker's control method by hand when detection fails; the ONVIF and PTZ (VISCA over IP) kinds are the way out |
-| Destination picker with the engine's presets for named streaming services | Only the engine's protocol presets are offered ("Custom RTMP or RTMPS", "Custom SRT", "Custom WHIP"); presets that cite a service (`sources` not empty) are not shown (`offeredPresets` in `neutral.js`, one line to undo) | The filled-in server address, the choice of region and the "where to find your key" line for those services: the person pastes the address and the key |
+| Destination picker with the engine's presets for named streaming services | **Kept pending the owner** (coordinator decision, 2026-12-17). The picker offers every preset the engine sends: the named services first, then "Custom RTMP or RTMPS", "Custom SRT", "Custom WHIP"; a service fills in its server address, offers its choice of region and shows its "where to find your key" line, in nine languages. The owner was asked about a wireless display label, a list of camera makers and a virtual cable message, not about streaming services; hiding them removed a real feature and broke parity with the Apple app, which shows them from the same engine table (`studio_io::presets`). The names are allowed in the picker and in their own table entries only (block `neutral-names` refuses them anywhere else) | Nothing |
+| Network video output: switch "Send the program out over NDI", output label "NDI", slide output "NDI: <name>" | Same wording as the Apple app: the switch reads "Send the picture to other apps on this network", the output label and the slide output kind read "Network video", the slide output is "Network video: <name>", the plan sentence says "network video". The protocol's name stays only in the sentences that tell the person which runtime to install ("NDI is not installed on this computer. Install the free NDI runtime from…", "NDI is not available: … Install the NDI runtime…", "The NDI runtime found at … could not be used") | The protocol's name on the switch; it is still named where the person has to install its runtime |
 | Virtual camera and microphone sentences naming operating systems, a camera program and virtual audio cables | Neutral sentences ("This computer needs a virtual audio cable for a virtual microphone… Install one you trust, then pick it here.") | The example of which cable or program to install |
 | Slide import refusal naming three slide apps | "Studio imports slide decks (.pptx) and PDF files. From other slide apps, export to .pptx or PDF first" | Nothing |
 | "Use a phone or iPad as a wireless camera", "macOS is waiting…in System Settings" | "phone or tablet", "Your computer is waiting for you to approve the SnapEye camera extension in its settings." | Nothing |
@@ -631,8 +638,9 @@ key messages (`crates/studio-io/src/chat.rs`, a video service and its maker) and
 `crates/studio-video/src/gstmedia.rs` and `crates/studio-io/src/encode.rs`. They need the same rewording
 before a page shows them.
 
-Kept on purpose, to be confirmed or changed by the owner: protocol and format identifiers a person must
-match against their own equipment or files (RTMP, RTMPS, SRT, WHIP, WebRTC, NDI, ONVIF, VISCA, VST3, H.264,
+Kept on purpose, to be confirmed or changed by the owner: the named streaming services of the destination
+picker (see the table); protocol and format identifiers a person must
+match against their own equipment or files (RTMP, RTMPS, SRT, WHIP, WebRTC, ONVIF, VISCA, VST3, H.264,
 AAC, FCPXML, EDL, PDF, .pptx); open-source components a message tells the person to install (PipeWire,
 PulseAudio, v4l2loopback, GStreamer, ffmpeg, LibreOffice); names the person's own devices report (a
 camera's model, an audio device's name) and names the person types. Not in the web lane and still naming

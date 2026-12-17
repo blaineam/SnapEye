@@ -1,10 +1,9 @@
 // Streaming out: a list of destinations (a service, a server, an SRT or WHIP address), each with its
 // own size and bitrate and a switch that says whether Go Live includes it; the stream key goes to the
-// computer's credential store and never comes back; a local backup and NDI out beside them.
+// computer's credential store and never comes back; a local backup and network video (NDI) out beside them.
 // Go Live itself is under the picture, once: nothing here starts a stream.
 import { esc, fmtTime, icon, switchRow, openMenu } from "./ui-lib.js";
 import { lockMark } from "./plan.js";
-import { offeredPresets } from "./neutral.js";
 
 const KINDS = [["rtmp", "RTMP or RTMPS server"], ["srt", "SRT"], ["whip", "WebRTC (WHIP)"]];
 const STATE = { idle: "Ready", connecting: "Starting…", live: "On air", reconnecting: "Reconnecting…", error: "Problem" };
@@ -32,7 +31,7 @@ function destRow(d) {
 
 export function streamCard(s, ctx) {
   const S = s.streamOut, sel = ctx.ui.selection;
-  const presets = offeredPresets(S.presets), chosen = sel.dest === "new" ? presets.find((p) => p.id === sel.preset) : null;
+  const presets = S.presets ?? [], chosen = sel.dest === "new" ? presets.find((p) => p.id === sel.preset) : null;
   const picking = sel.dest === "new" && !sel.preset && presets.length > 0;
   const base = sel.dest === "new" ? { id: "", name: "", kind: "rtmp", url: "", width: 1920, height: 1080, fps: 30, video_kbps: 6000, audio_kbps: 160, keySet: false } : S.destinations.find((d) => d.id === sel.dest);
   // What has been typed is kept while the form is open, so a refusal doesn't wipe it.
@@ -53,7 +52,7 @@ export function streamCard(s, ctx) {
   <div class="card" data-testid="dest-add-card"><h2>${edit?.id ? "Change a destination" : "Add a destination"}</h2><div class="stack">${form || `<div><button class="btn" data-destnew data-testid="dest-new">${icon("plus")}Add a destination</button></div>`}</div></div>
   <div class="card" data-testid="backup-card"><h2>Backup and network</h2><div class="stack">
     <div data-testid="backup-row">${switchRow("Keep a copy on this device while streaming", !!S.backup.on, "data-backup-on")}<div class="muted small" data-no-i18n>${esc(S.backup.dir ?? "")}</div></div>
-    ${S.ndi.available === false ? "" : `<div>${switchRow(`Send the program out over NDI${lockMark(s, "live")}`, !!S.ndi.on, "data-ndi-on")}${S.ndi.on ? `<div class="muted small">as “<span data-no-i18n>${esc(S.ndi.name)}</span>”</div>` : ""}</div>
+    ${S.ndi.available === false ? "" : `<div>${switchRow(`Send the picture to other apps on this network${lockMark(s, "live")}`, !!S.ndi.on, "data-ndi-on")}${S.ndi.on ? `<div class="muted small">as “<span data-no-i18n>${esc(S.ndi.name)}</span>”</div>` : ""}</div>
     ${S.ndi.note ? `<div class="muted small" role="status" data-testid="ndi-note">${esc(S.ndi.note)}</div>` : ""}`}
   </div></div>`;
 }

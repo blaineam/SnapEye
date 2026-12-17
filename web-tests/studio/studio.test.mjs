@@ -63,6 +63,15 @@ const check = (ok, good, bad) => { lastStep = ok ? good : bad; console.log(`${ok
 // A timeout names where it happened: the check before it, and the block that was running.
 process.on("uncaughtException", (e) => { console.log(`CRASH after the check: "${lastStep}"; running block: ${process.env.STUDIO_BLOCK || "?"}`); console.log(e?.stack || e); process.exit(1); });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
+// One block of checks. A block that crashes (a wait that ran out, a thrown error) is a failure, named with the
+// check before it; its pages are closed and the blocks after it still run, so one crash does not hide the rest.
+async function block(run) {
+  try { await run(); }
+  catch (e) {
+    failures++; console.log(`FAIL  CRASH after the check: "${lastStep}"; running block: ${process.env.STUDIO_BLOCK || "?"}`); console.log(e?.stack || e);
+    for (const c of browser.contexts()) await c.close().catch(() => {});
+  }
+}
 
 async function open(query = "", opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1400, height: 900 }, colorScheme: opts.colorScheme || "light", reducedMotion: opts.reducedMotion || "no-preference" });
@@ -90,7 +99,7 @@ const tab = async (page, name) => {
 const tid = (page, id) => page.getByTestId(id);
 
 // ---- shell, tabs, accessibility basics
-if (want("shell-tabs-accessibility-basics")) {
+if (want("shell-tabs-accessibility-basics")) await block(async () => {
   const page = await open();
   const names = await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label")));
   check(names.join() === "Scenes and layouts,Titles and overlays,Audio mixer,Effects,Media,Rundown,Outputs,Settings".split(",").filter((n) => n !== "Media").join(), "every Studio section has a rail button", `rail: ${names}`);
@@ -108,10 +117,10 @@ if (want("shell-tabs-accessibility-basics")) {
     check(over <= 0, `${t}: no sideways scrolling`, `${t}: overflows by ${over}px`);
   }
   await page.context().close();
-}
+});
 
 // ---- switcher: preview, take, cut, transitions, hotkeys, origin shown
-if (want("switcher")) {
+if (want("switcher")) await block(async () => {
   const page = await open();
   let s = await state(page);
   check(s.program === "wide" && s.preview === "closeup", "Preview and Program start on different scenes", `${s.program}/${s.preview}`);
@@ -143,10 +152,10 @@ if (want("switcher")) {
   check(await page.locator("dialog[open]").count() === 1, "? opens the shortcut list", "no help dialog");
   await page.keyboard.press("Escape");
   await page.context().close();
-}
+});
 
 // ---- rundown and cues
-if (want("rundown-and-cues")) {
+if (want("rundown-and-cues")) await block(async () => {
   const page = await open();
   await page.keyboard.press(" ");
   let s = await state(page);
@@ -171,10 +180,10 @@ if (want("rundown-and-cues")) {
   check((await state(page)).cueIndex === 3, "Run jumps to any cue", "goto failed");
   await page.screenshot({ path: join(shots, "rundown-light.png") });
   await page.context().close();
-}
+});
 
 // ---- scenes editor: drag, resize, keyboard, luma key
-if (want("scenes-editor")) {
+if (want("scenes-editor")) await block(async () => {
   const page = await open();
   await tab(page, "Scenes");
   await page.locator("[data-scenepick]").selectOption("slides");
@@ -210,10 +219,10 @@ if (want("scenes-editor")) {
   await page.locator("[data-luma]").check();
   await page.screenshot({ path: join(shots, "scenes-light.png") });
   await page.context().close();
-}
+});
 
 // ---- chroma key and background removal
-if (want("chroma-key-and-background-removal")) {
+if (want("chroma-key-and-background-removal")) await block(async () => {
   const page = await open();
   await tab(page, "Scenes");
   await page.locator("[data-scenepick]").selectOption("closeup");
@@ -283,11 +292,11 @@ if (want("chroma-key-and-background-removal")) {
   await page.getByRole("button", { name: /Close-up/ }).first().click();
   check(await page.locator("#stage .mon.pvw .lyr.keyed").count() === 1, "the preview monitor shows a keyed layer", "monitor not keyed");
   await page.context().close();
-}
+});
 
 // ---- titles
 // ---- mixer
-if (want("mixer")) {
+if (want("mixer")) await block(async () => {
   const page = await open();
   await tab(page, "Mixer");
   check(await page.locator(".strip").count() === 5, "four inputs and the master have strips", "wrong strip count");
@@ -309,10 +318,10 @@ if (want("mixer")) {
   check((await state(page)).mixer.master.chain.length === 1, "a plugin can be removed", "remove failed");
   await page.screenshot({ path: join(shots, "mixer-light.png") });
   await page.context().close();
-}
+});
 
 // ---- auto-director: indicators, manual override with countdown, pace, test mode
-if (want("auto-director")) {
+if (want("auto-director")) await block(async () => {
   const page = await open();
   await tab(page, "Auto-director");
   await tid(page, "director-toggle").click();
@@ -342,10 +351,10 @@ if (want("auto-director")) {
   check(t0 === (await state(page)).log.length, "and nothing went to air", "test mode switched the program");
   await page.screenshot({ path: join(shots, "director-light.png") });
   await page.context().close();
-}
+});
 
 // ---- standby by voice, with confirmation, cancel, undo window
-if (want("standby-by-voice-with-confirmation-cancel-undo-window")) {
+if (want("standby-by-voice-with-confirmation-cancel-undo-window")) await block(async () => {
   const page = await open();
   await tab(page, "Auto-director");
   await tid(page, "hear-unsure").click();
@@ -370,10 +379,10 @@ if (want("standby-by-voice-with-confirmation-cancel-undo-window")) {
   s = await state(page);
   check(!s.standby.active && s.program === "wide", "the resume phrase returns to the scene that was on", s.program);
   await page.context().close();
-}
+});
 
 // ---- self-tuning clean-up (check boxes)
-if (want("self-tuning-clean-up")) {
+if (want("self-tuning-clean-up")) await block(async () => {
   const page = await open();
   await tab(page, "Mixer");
   const cu = async () => (await state(page)).cleanup;
@@ -405,10 +414,10 @@ if (want("self-tuning-clean-up")) {
   check(await page.locator('[data-cufeat="ducking"]').count() === 1 && await page.locator('[data-cufeat="gate"]').count() === 0, "a music feed offers ducking instead of the voice clean-ups", "music profile");
   await page.screenshot({ path: join(shots, "cleanup-light.png") });
   await page.context().close();
-}
+});
 
 // ---- camera control, IP cameras and colour matching
-if (want("camera-control-ip-cameras-and-colour-matching")) {
+if (want("camera-control-ip-cameras-and-colour-matching")) await block(async () => {
   const page = await open();
   await tab(page, "Cameras");
   const cam = async (id) => (await state(page)).cameras.find((c) => c.id === id);
@@ -425,7 +434,9 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   await page.getByRole("button", { name: "Delete preset Altar" }).click();
   check((await cam("cam1")).presets.length === 3 && (await tid(page, "confirm-title").textContent()) === 'Delete "Altar"?', "deleting a preset asks first, naming it", "the preset went without a question");
   await tid(page, "confirm-yes").click();
-  check((await cam("cam1")).presets.length === 2, "a preset can be deleted", "preset stayed");
+  // the dialog's answer reaches the page a moment after the button is pressed
+  await page.waitForFunction(() => window.studioTest.engine.state().cameras.find((c) => c.id === "cam1").presets.length === 2, null, { timeout: 5000 }).catch(() => {});
+  check((await cam("cam1")).presets.length === 2, "a preset can be deleted", `preset stayed: ${JSON.stringify((await cam("cam1")).presets.map((p) => p.name))}, dialog open: ${await page.locator("#confirm").evaluate((d) => d.open)}`);
   // controls only if the camera has them, auto toggles
   check(await page.locator('[data-ctl="zoom"]').count() === 1 && await page.locator('[data-ctl="gain"]').count() === 0, "only the controls this camera reports are shown", "wrong controls");
   check(await page.locator('[data-ctl="exposure"]').isDisabled(), "a control in automatic mode can't be set by hand", "auto slider enabled");
@@ -493,10 +504,10 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   check((await state(page)).match.reference === "cam3" && (await tid(page, "match-cam3").textContent()).includes("Reference"), "any camera can be the reference", "reference change");
   await page.screenshot({ path: join(shots, "cameras-light.png") });
   await page.context().close();
-}
+});
 
 // ---- presentation mode (optional): slides, songs, outputs, stage display, looks, phone clicker
-if (want("stage")) {
+if (want("stage")) await block(async () => {
   const page = await open();
   check((await page.locator("#studio-rail-media").count()) === 0, "a user who only wants cameras never sees Presentation", "Presentation tab shown by default");
   await tab(page, "Setup");
@@ -545,8 +556,11 @@ if (want("stage")) {
   check(!(await P()).playlist.some((x) => x.name === "Potluck on Sunday"), "and removed", "remove");
   await tid(page, "prog-toggle").click(); await page.locator("[data-pprogmode]").selectOption("luma");
   check((await P()).program.on && (await P()).program.mode === "luma" && (await tid(page, "prog-toggle").isChecked()), "slides can be sent to the livestream as a luma-keyed layer, and the switch shows it", "program layer");
-  await page.locator("[data-cdsec]").fill("90"); await page.locator("[data-pcount]").click(); await advance(page, 5000);
-  check((await tid(page, "countdown").textContent()).includes("1:25"), "a countdown runs on the page", await tid(page, "countdown").textContent());
+  await page.locator("[data-cdsec]").fill("90"); await page.locator("[data-pcount]").click();
+  // the clock is moved only once the engine has the countdown
+  const cdSet = await page.waitForFunction(() => !!window.studioTest.engine.state().presentation.countdown, null, { timeout: 5000 }).then(() => true, () => false);
+  await advance(page, 5000);
+  check((await tid(page, "countdown").textContent()).includes("1:25"), "a countdown runs on the page", `${await tid(page, "countdown").textContent()}; the engine took the countdown: ${cdSet}; field: ${await page.locator("[data-cdsec]").inputValue()}; state: ${JSON.stringify(await page.evaluate(() => { const P = window.studioTest.engine.state().presentation; return [P.countdown ?? null, P.countdownLeft ?? null]; }))}; banners: ${(await page.locator(".banner").allTextContents()).join(" / ").slice(0, 200)}`);
   // songs and reference text
   await page.getByRole("radio", { name: "Songs and reference text" }).click();
   await page.locator('[data-sf="title"]').fill("How Great Thou Art"); await page.locator('[data-sectext]').first().fill("O Lord my God, when I in awesome wonder");
@@ -671,10 +685,10 @@ if (want("stage")) {
   await page.getByRole("radio", { name: "Follow speech" }).click(); await tid(page, "ap-switch").click();
   await page.screenshot({ path: join(shots, "presentation-light.png") });
   await page.context().close();
-}
+});
 
 // ---- phone clicker
-if (want("phone-clicker")) {
+if (want("phone-clicker")) await block(async () => {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
   await tab(page, "Presentation");
@@ -688,10 +702,10 @@ if (want("phone-clicker")) {
   check(over <= 0, "the clicker fits a phone", `overflow ${over}`);
   await page.screenshot({ path: join(shots, "clicker-phone.png") });
   await page.context().close();
-}
+});
 
 // ---- multi-view layouts
-if (want("layouts")) {
+if (want("layouts")) await block(async () => {
   const page = await open();
   await tab(page, "Layouts");
   const S = async () => state(page);
@@ -743,7 +757,8 @@ if (want("layouts")) {
   await tid(page, "lay-delete").click();
   check((await S()).layouts.some((l) => l.id === L.id) && (await tid(page, "confirm-title").textContent()) === 'Delete "Lobby look"?', "deleting a layout asks first, naming it", "the layout went without a question");
   await tid(page, "confirm-yes").click();
-  check(!(await S()).layouts.some((l) => l.id === L.id), "a custom layout can be deleted", "delete");
+  await page.waitForFunction((id) => !window.studioTest.engine.state().layouts.some((l) => l.id === id), L.id, { timeout: 5000 }).catch(() => {});
+  check(!(await S()).layouts.some((l) => l.id === L.id), "a custom layout can be deleted", `the layout stayed, dialog open: ${await page.locator("#confirm").evaluate((d) => d.open)}`);
   check((await page.evaluate(() => window.studioTest.engine.press("layout_delete", "pip-br").then(() => "ok", (e) => e.message))).includes("can't be deleted"), "built-in layouts can't be", "built-in deleted");
   await page.locator("[data-layname]").fill(""); await tid(page, "lay-save").click();
   check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Name the layout"), "saving without a name says so", "no name error");
@@ -761,13 +776,14 @@ if (want("layouts")) {
   await tid(page, "al-switch").click();
   // rundown cue
   await tab(page, "Rundown");
+  if (await page.locator('[data-cuelayout="2"]').count() === 0) await tid(page, "rd-edit").click();   // what a cue does is set in the rundown's edit mode
   await page.locator('[data-cuelayout="2"]').selectOption("side-by-side");
   check((await S()).cues[2].layout === "side-by-side", "a rundown cue can switch the layout", "cue layout");
   await page.evaluate(() => window.studioTest.engine.press("cue_goto", 2));
   check((await S()).layout.active === "side-by-side", "and running the cue does it", "cue did not switch");
   await page.screenshot({ path: join(shots, "layouts-light.png") });
   await page.context().close();
-}
+});
 {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   await tab(page, "Layouts");
@@ -780,7 +796,7 @@ if (want("layouts")) {
 }
 
 // ---- virtual camera and microphone
-if (want("virtual-camera-and-microphone")) {
+if (want("virtual-camera-and-microphone")) await block(async () => {
   const page = await open();
   await tab(page, "Record & stream");
   const V = async () => (await state(page)).vcam;
@@ -808,10 +824,10 @@ if (want("virtual-camera-and-microphone")) {
   check(await page.locator("[data-vcamon]").isDisabled() && (await tid(page, "vcam-status").textContent()).includes("can't offer a camera"), "a phone or browser says it isn't possible", "phone vcam");
   await page.screenshot({ path: join(shots, "vcam-light.png") });
   await page.context().close();
-}
+});
 
 // ---- live captions
-if (want("live-captions")) {
+if (want("live-captions")) await block(async () => {
   const page = await open();
   await tab(page, "Captions");
   await tid(page, "captions-toggle").click();
@@ -844,10 +860,10 @@ if (want("live-captions")) {
   check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("speech model"), "turning them on without a model explains what to do", "no explanation");
   await page.screenshot({ path: join(shots, "captions-light.png") });
   await page.context().close();
-}
+});
 
 // ---- recording, edit list, editor, export
-if (want("recording-edit-list-editor-export")) {
+if (want("recording-edit-list-editor-export")) await block(async () => {
   const page = await open();
   await tab(page, "Edit");
   check(await tid(page, "edit-empty").count() === 1, "before any recording the editor explains what to do", "no empty state");
@@ -891,10 +907,10 @@ if (want("recording-edit-list-editor-export")) {
   check((await tid(page, "export-text").textContent()).includes("<fcpxml"), "FCPXML export is produced", "no FCPXML");
   await page.screenshot({ path: join(shots, "edit-light.png") });
   await page.context().close();
-}
+});
 
 // ---- stream and local backup
-if (want("stream-and-local-backup")) {
+if (want("stream-and-local-backup")) await block(async () => {
   const page = await open();
   await tab(page, "Record & stream");
   await tid(page, "golive-bar").click();
@@ -911,10 +927,10 @@ if (want("stream-and-local-backup")) {
   await tid(page, "golive-bar").click();
   check(!(await state(page)).stream.live && (await state(page)).recording.on, "ending the stream keeps the local recording going", "recording stopped with stream");
   await page.context().close();
-}
+});
 
 // ---- setup wizard
-if (want("setup-wizard")) {
+if (want("setup-wizard")) await block(async () => {
   const page = await open("", {});
   await page.context().close();
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -931,10 +947,10 @@ if (want("setup-wizard")) {
   check(await p.evaluate(() => window.studioTest.engine.login.get()) === true, "setup: Studio can be set to open at sign-in", "login toggle not saved");
   await p.screenshot({ path: join(shots, "setup-light.png") });
   await ctx.close();
-}
+});
 
 // ---- the picture alone (Preview first off): a tile goes straight to air; Record and Go Live are always both there
-if (want("live-mode")) {
+if (want("live-mode")) await block(async () => {
   const page = await open("", { live: true });
   check(await tid(page, "take").count() === 0 && await tid(page, "cut").count() === 0 && await tid(page, "take-with").count() === 0 && !(await page.locator(".pvwwrap").isVisible()), "without Preview first there is no Take, no Cut, no transition picker and no second picture", "preview controls shown");
   await page.getByTestId("studio-strip-side").click();
@@ -950,28 +966,28 @@ if (want("live-mode")) {
   await page.locator("#previewmode").click();
   check(await tid(page, "take").count() === 0, "and turning it off takes the Take group away again", "Take stayed");
   await page.context().close();
-}
+});
 
 // ---- live pictures in the source strip come from the host when it has them
-if (want("strip-thumbnails")) {
+if (want("strip-thumbnails")) await block(async () => {
   const page = await open("&thumbs=1", { live: true });
   check(await page.locator("#stage .sourcestrip img.thumb").count() === 5, "every source tile shows the host's picture when it has one", "tiles not drawn from pictures");
   const plain = await open("", { live: true });
   check(await plain.locator("#stage .sourcestrip img.thumb").count() === 0, "and the drawn stand-in otherwise", "pictures without a host");
   await page.context().close(); await plain.context().close();
-}
+});
 
 // ---- the engine's own scenes (Paused, audio only) stay out of the strip until they are used
-if (want("hidden-scenes")) {
+if (want("hidden-scenes")) await block(async () => {
   const page = await open("&builtin=1", { live: true });
   check(await page.locator("#stage .sourcestrip .scene").count() === 5, "a hidden built-in scene is left out of the strip", "hidden scene listed");
   await page.keyboard.press("6");
   check((await state(page)).program !== "pause-card", "and the digit keys skip it", "a key chose the hidden scene");
   await page.context().close();
-}
+});
 
 // ---- pause: the holding card, the button next to Go live, Ctrl+H, the card's settings in Scenes
-if (want("pause")) {
+if (want("pause")) await block(async () => {
   const page = await open("&builtin=1", { live: true });
   check(await page.getByTestId("pause").count() === 0, "Pause only shows once there is something to pause", "pause shown when idle");
   await page.evaluate(() => window.studioTest.engine.press("record")); await advance(page, 300);
@@ -995,19 +1011,19 @@ if (want("pause")) {
   await page.getByTestId("pause-card-nocount").click();
   check((await state(page)).pauseCard.countdown_to_us === null, "Remove the countdown clears it", "the countdown stayed");
   await page.context().close();
-}
+});
 
 // ---- the stage clock follows this computer's time zone
-if (want("clock-offset")) {
+if (want("clock-offset")) await block(async () => {
   const page = await open();
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true)); await advance(page, 300);
   const [got, want_] = await page.evaluate(() => [window.studioTest.engine.state().clockOffset, -new Date().getTimezoneOffset()]);
   check(got === want_, "the page tells the slides engine its time zone once", `sent ${got}, expected ${want_}`);
   await page.context().close();
-}
+});
 
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
-if (want("panels-three-widths")) {
+if (want("panels-three-widths")) await block(async () => {
   const outDir = process.env.STUDIO_SHOTS || shots;
   for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844]].map((r) => [c, ...r]))) {
     const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1", { live: true, viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: scheme === "dark" ? "reduce" : "no-preference" });
@@ -1029,10 +1045,10 @@ if (want("panels-three-widths")) {
     }
     await page.context().close();
   }
-}
+});
 
 // ---- Settings › Support: the same rows as MillerKit's support sections, nine languages, links to the system browser
-if (want("support-rows")) {
+if (want("support-rows")) await block(async () => {
   const outDir = process.env.STUDIO_SHOTS || shots;
   const openSupport = async (q, o = {}) => { const page = await open(q, o); await tab(page, "Support"); return page; };
   const page = await openSupport("&lang=en", { viewport: { width: 1100, height: 900 } });
@@ -1069,10 +1085,10 @@ if (want("support-rows")) {
   const dark = await openSupport("&lang=en", { viewport: { width: 1100, height: 900 }, colorScheme: "dark" });
   await dark.screenshot({ path: join(outDir, "support-dark-wide.png") });
   await dark.context().close();
-}
+});
 
 // ---- phone remote view
-if (want("phone-remote-view")) {
+if (want("phone-remote-view")) await block(async () => {
   const page = await open("&remote=1", { viewport: { width: 390, height: 844 } });
   const names = await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.getAttribute("aria-label")));
   check(names.join() === "Scenes and layouts,Audio mixer,Effects,Rundown,Outputs", "the phone remote shows only the live panels", `remote rail: ${names}`);
@@ -1095,10 +1111,10 @@ if (want("phone-remote-view")) {
   check(await page.locator("[data-cuemove]").first().isHidden(), "editing controls are hidden on the remote, running controls stay", "editing shown on remote");
   await page.screenshot({ path: join(shots, "remote-phone.png") });
   await page.context().close();
-}
+});
 
 // ---- the page against the real wire format (state, press, set_option), through the adapter
-if (want("the-page-against-the-real-wire-format")) {
+if (want("the-page-against-the-real-wire-format")) await block(async () => {
   const page = await open("&remote=1&t=tok");
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/index.html?remote=1&t=tok`);
   await page.waitForSelector(".scene");
@@ -1154,10 +1170,10 @@ if (want("the-page-against-the-real-wire-format")) {
     await full.context().close();
   }
   await page.context().close();
-}
+});
 
 // ---- keyboard cue input: the engine's key map, rebinding in Setup
-if (want("keyboard-cue-input")) {
+if (want("keyboard-cue-input")) await block(async () => {
   const page = await open("&keys=1");
   const keys = (await state(page)).keys;
   check(keys.bindings.some((b) => b.chord === "Space" && b.press === "take") && keys.bindings.some((b) => b.chord === "1" && b.press === "preview:wide"), "the usual keys are there: Space takes, 1-9 choose the preview", JSON.stringify(keys.bindings.slice(0, 3)));
@@ -1203,10 +1219,10 @@ if (want("keyboard-cue-input")) {
   await page.keyboard.press("?");
   check((await page.locator("#help").innerText()).includes("Space"), "the help lists the real keys", "help");
   await page.context().close();
-}
+});
 
 // ---- slide autopilot (follow): arm, where, confidence, undo, sensitivity, teleprompter
-if (want("slide-autopilot")) {
+if (want("slide-autopilot")) await block(async () => {
   const page = await open("&follow=1");
   await tab(page, "Autopilot");
   check((await tid(page, "follow-status").textContent()).includes("Off") && await tid(page, "follow-pos").innerText() === "No slides loaded", "autopilot starts off with no slides", `${await tid(page, "follow-status").textContent()} / ${await tid(page, "follow-pos").innerText()}`);
@@ -1281,10 +1297,10 @@ if (want("slide-autopilot")) {
   await tab(ph, "Autopilot");
   check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "the phone shows the switch and the slider, not the loader", "remote");
   await ph.context().close();
-}
+});
 
 // ---- titles: one list, an editor per title, the picture previewed on the on-air monitor before it goes out
-if (want("title-designer")) {
+if (want("title-designer")) await block(async () => {
   const page = await open("&designer=1"); await tab(page, "Titles");
   const st = () => page.evaluate(() => window.studioTest.engine.state().designer);
   const D = async () => (await st()).designs[0];
@@ -1401,10 +1417,10 @@ if (want("title-designer")) {
   const snapped = await sn.evaluate(async () => { const m = await import("./designer.js"); return [m.snapRect({ x: 0.012, y: 0.3, w: 0.5, h: 0.4 }), m.boxRect({ anchor: "bottom_left", margin_pct: 0, size_pct: 50, design: { aspect: 0.2 } })]; });
   check(snapped[0].x === 0 && snapped[0].y === 0.3 && Math.abs(snapped[1].y + snapped[1].h - 1) < 1e-9, "a layer snaps to the box edge, and the box follows the engine's placement rule", JSON.stringify(snapped));
   await sn.context().close();
-}
+});
 
 // ---- slim state: catalogs are fetched once per revision and put back
-if (want("slim-state")) {
+if (want("slim-state")) await block(async () => {
   const page = await open();
   const got = await page.evaluate(async () => {
     const { slimCaller } = await import("./slim.js");
@@ -1420,10 +1436,10 @@ if (want("slim-state")) {
   check(JSON.stringify([got.tiles, got.gallery, got.presets, got.keys, got.font, got.plug, got.left]) === JSON.stringify([[1], ["shipped", "mine"], ["p"], ["k"], true, true, 0]), "the full shape is put back", JSON.stringify(got));
   check(JSON.stringify(got.usual) === JSON.stringify([[false, true], false, { noise: { on: false } }]), "left-out usual values come back and nothing is invented", JSON.stringify(got.usual));
   await page.context().close();
-}
+});
 
 // ---- the program is the engine's picture, asked for at the size it is shown
-if (want("live-pictures")) {
+if (want("live-pictures")) await block(async () => {
   const page = await open("&live=1");
   await page.waitForFunction(() => document.querySelector('img[data-live="program"]')?.getAttribute("src"), null, { timeout: 5000 }).catch(() => {});
   const got = await page.evaluate(() => { const i = document.querySelector('img[data-live="program"]'); return { src: !!i?.getAttribute("src"), shown: i?.parentElement.clientWidth ?? 0, asked: window.studioTest.engine.asked.filter((a) => a[0] === "program").at(-1)?.[1] ?? 0 }; });
@@ -1448,18 +1464,18 @@ if (want("live-pictures")) {
   await marks.waitForTimeout(500);
   check(await marks.locator('[data-testid="demo-samples"]:visible, [data-testid="sample-badge"]:visible').count() === 0, "the capture switch hides the sample banner and tags", "still shown");
   await marks.context().close();
-}
+});
 
 // ---- a missing video decoder is said in our words, with what to install after them
-if (want("media-support-missing")) {
+if (want("media-support-missing")) await block(async () => {
   const page = await open();
   const said = await page.evaluate(async () => { const { refusal } = await import("./transports.js"); return [refusal({ code: "media_support_missing", error: "Install openh264" }), refusal({ error: "plain" })]; });
   check(/can't read this video yet: Install openh264$/.test(said[0]) && said[1] === "plain", "a missing decoder keeps the install advice beside our sentence", JSON.stringify(said));
   await page.context().close();
-}
+});
 
 // ---- nothing covers the program: the strip sits under it, and it fits with a banner showing
-if (want("program-uncovered")) {
+if (want("program-uncovered")) await block(async () => {
   for (const [w, h] of [[1362, 860], [1000, 640], [1920, 1080]]) {
     const page = await open("&samples=1&live=1", { viewport: { width: w, height: h } });
     if (await page.locator("#previewmode").isChecked()) await page.locator("#previewmode").click();   // the normal view
@@ -1468,10 +1484,10 @@ if (want("program-uncovered")) {
     check(g.scroll <= 1 && g.next >= g.picture - 1 && g.picture <= g.strip + 1 && g.stripEnd <= g.stage + 1 && g.width > 300, `the whole program and the strip fit at ${w}x${h}`, JSON.stringify(g));
     await page.context().close();
   }
-}
+});
 
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove
-if (want("mixer-channels")) {
+if (want("mixer-channels")) await block(async () => {
   const page = await open("&inputs=1"); await tab(page, "Mixer");
   const st = () => page.evaluate(() => window.studioTest.engine.state().mixer.channels);
   check(/Input missing/.test(await tid(page, "ch-state-mic2").textContent()), "a channel whose input is unplugged says so", "no badge");
@@ -1495,11 +1511,11 @@ if (want("mixer-channels")) {
   await page.waitForFunction((k) => window.studioTest.engine.state().mixer.channels.length === k, n, { timeout: 5000 }).catch(() => {});
   check((await st()).length === n, "and the channel can be removed", String((await st()).length));
   await page.context().close();
-}
+});
 
 // ---- an open panel floats over the program (owner decision 2026-12-17): the picture keeps its room, the
 // strip, the docked row and the Next picture sit beside the panel, Record and Go Live stay in reach
-if (want("panel-floats")) {
+if (want("panel-floats")) await block(async () => {
   for (const [w, h] of [[1664, 960], [1280, 800], [900, 760]]) {
     const page = await open("&inputs=1", { viewport: { width: w, height: h } }); await page.waitForTimeout(200);
     const boxes = () => page.evaluate(() => { const b = (q) => { const e = document.querySelector(q); if (!e || e.hidden) return null; const x = e.getBoundingClientRect(); return { left: Math.round(x.left), right: Math.round(x.right), top: Math.round(x.top), bottom: Math.round(x.bottom), width: Math.round(x.width), height: Math.round(x.height) }; };
@@ -1545,20 +1561,20 @@ if (want("panel-floats")) {
   const pb = await ph.locator("#panel").boundingBox();
   check(pb.x <= 10 && pb.width >= 390 - 20 && pb.y > 844 * 0.15, "on a narrow window the panel is still a sheet across the width", JSON.stringify(pb));
   await ph.context().close();
-}
+});
 
 // ---- the level meters can be seen
-if (want("meters-visible")) {
+if (want("meters-visible")) await block(async () => {
   const page = await open("&inputs=1", { viewport: { width: 1362, height: 860 } }); await tab(page, "Mixer");
   // measure once the strips have been laid out (right after the tab switch they can still be 0 wide)
   await page.waitForFunction(() => { const m = [...document.querySelectorAll(".strips .meter")]; return m.length > 1 && m.every((e) => e.getBoundingClientRect().width > 0); }, null, { timeout: 5000 }).catch(() => {});
   const widths = await page.locator(".strips .meter").evaluateAll((m) => m.map((e) => e.getBoundingClientRect().width));
   check(widths.length > 1 && widths.every((w) => w >= 10), "every channel's level meter has room to be seen", JSON.stringify(widths));
   await page.context().close();
-}
+});
 
 // ---- the sample studio is marked and cleared in one action
-if (want("sample-studio-marks")) {
+if (want("sample-studio-marks")) await block(async () => {
   const page = await open("&samples=1");
   await page.locator('[data-testid="sample-badge"]').first().waitFor({ timeout: 5000 }).catch(() => {});
   check(await tid(page, "demo-samples").count() === 1 && await page.locator('[data-testid="sample-badge"]').count() === 1, "sample sources are marked and a banner says they are samples", "no mark");
@@ -1569,10 +1585,10 @@ if (want("sample-studio-marks")) {
   const plain = await open();
   check(await tid(plain, "demo-samples").count() === 0, "no sample banner without samples", "banner");
   await plain.context().close();
-}
+});
 
 // ---- overlays (owner feedback D13): every overlay has Edit, Show and a Delete that asks; the draft is previewed first
-if (want("overlays-panel")) {
+if (want("overlays-panel")) await block(async () => {
   const page = await open("&designer=1"); await tab(page, "Titles");
   const O = () => page.evaluate(() => window.studioTest.engine.state().overlays.items);
   const one = async (id) => (await O()).find((o) => o.id === id);
@@ -1767,10 +1783,10 @@ if (want("overlays-panel")) {
   const narrow = await small.evaluate(() => ({ panel: document.querySelectorAll('#main [data-testid="design-canvas"]').length, stage: document.querySelectorAll('#stage [data-testid="design-canvas"]').length, width: window.studioTest.engine.previewAsked.filter((r) => r?.overlay).at(-1)?.width }));
   check(narrow.panel === 1 && narrow.stage === 0 && narrow.width === 640, "in a narrow window the edit picture sits at the top of the panel and is asked for at 640", JSON.stringify(narrow));
   await small.context().close();
-}
+});
 
 // ---- the page explains itself, in place (owner feedback A3): what red and green mean is what is drawn
-if (want("how-it-works")) {
+if (want("how-it-works")) await block(async () => {
   const page = await open();
   await page.locator("#helpbtn").click();
   const help = await tid(page, "howto").textContent();
@@ -1786,10 +1802,10 @@ if (want("how-it-works")) {
   await tab(page, "Rundown");
   check((await tid(page, "rundown-help").textContent()).includes("Red is the cue you are on"), "the Rundown says what a cue is and what red and green mean", "no help");
   await page.context().close();
-}
+});
 
 // ---- projects: first-run choice, save, open, launch choice
-if (want("projects")) {
+if (want("projects")) await block(async () => {
   const page = await open("&firstrun=1", { firstrun: true });
   const P = () => page.evaluate(() => window.studioTest.engine.state().projects);
   check(await tid(page, "first-sample").count() === 1 && await tid(page, "first-blank").count() === 1, "the first launch offers the sample project or a blank studio", "no choice shown");
@@ -1821,10 +1837,10 @@ if (want("projects")) {
   await page.waitForFunction(() => window.studioTest.engine.state().projects.list.length === 0);
   check((await P()).launch === "last", "deleting the launch project returns to the last one", JSON.stringify(await P()));
   await page.context().close();
-}
+});
 
 // ---- mixer: real inputs on every channel, listen, listen to program
-if (want("mixer-inputs-listen")) {
+if (want("mixer-inputs-listen")) await block(async () => {
   const page = await open("&inputs=1&samplech=1"); await tab(page, "Mixer");
   const row = page.locator('[data-ch="demo-voice"]');
   await page.evaluate(() => document.querySelectorAll("details.chedit").forEach((d) => (d.open = true)));
@@ -1843,10 +1859,10 @@ if (want("mixer-inputs-listen")) {
   await page.waitForFunction(() => window.studioTest.engine.state().mixer.listenProgram === true);
   check(true, "Listen to program can be switched on", "");
   await page.context().close();
-}
+});
 
 // ---- picture: rotate, mirror and crop a source, with a live preview
-if (want("picture-section")) {
+if (want("picture-section")) await block(async () => {
   const page = await open(); await tab(page, "Picture");
   const P = () => page.evaluate(() => window.studioTest.engine.state().pictures[0]);
   const pv = () => tid(page, "picture-preview");
@@ -1883,10 +1899,10 @@ if (want("picture-section")) {
   const r = await P();
   check(r.turn === 0 && !r.mirror && r.crop.left === 0 && r.crop.top === 0, "Reset puts the picture back as the camera sends it", JSON.stringify(r));
   await page.context().close();
-}
+});
 
 // ---- scenes can be deleted, even the one on air
-if (want("scene-delete")) {
+if (want("scene-delete")) await block(async () => {
   const page = await open();
   const S = () => page.evaluate(() => { const s = window.studioTest.engine.state(); return { ids: s.scenes.map((x) => x.id), program: s.program, preview: s.preview }; });
   const before = await S();
@@ -1908,10 +1924,10 @@ if (want("scene-delete")) {
   check(after.program && after.program !== live && after.ids.includes(after.program), "another scene is put on air first, so the stage is never empty", JSON.stringify(after));
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "scene-delete.png") });
   await page.context().close();
-}
+});
 
 // ---- Slides in the rail: control the deck without leaving the broadcast
-if (want("slides-rail")) {
+if (want("slides-rail")) await block(async () => {
   const page = await open();
   check(await page.locator("#studio-rail-slides").count() === 0, "with presentations off there is no Slides button", "shown");
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
@@ -1931,10 +1947,10 @@ if (want("slides-rail")) {
   check(await page.locator("#stage .pgmwrap").count() > 0, "the program picture stays in view while the panel is open", "stage gone");
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "slides-rail.png") });
   await page.context().close();
-}
+});
 
 // ---- saved rundowns, shows and looks: save, use and delete
-if (want("saved-library")) {
+if (want("saved-library")) await block(async () => {
   const page = await open(); await tab(page, "Saved");
   const Lb = () => page.evaluate(() => window.studioTest.engine.state().library);
   for (const [key, label] of [["rundowns", "Opening night"], ["shows", "Friday show"], ["presets", "Two cameras"]]) {
@@ -1951,10 +1967,10 @@ if (want("saved-library")) {
     check(await box.locator("[data-lib]").count() === 0, `and it can be deleted again (${key})`, JSON.stringify(await Lb()));
   }
   await page.context().close();
-}
+});
 
 // ---- the page's own bars never collide: top bar, picture, rail, panel and the control bar, at phone and desktop sizes
-if (want("chrome-no-overlap")) {
+if (want("chrome-no-overlap")) await block(async () => {
   for (const [w, h] of [[390, 844], [768, 1024], [900, 600], [1400, 900]]) {
     for (const open of [false, true]) {
       const page = await open_(w, h);
@@ -1976,10 +1992,10 @@ if (want("chrome-no-overlap")) {
       await page.context().close();
     }
   }
-}
+});
 
 // ---- edit timeline shows the titles that were on air
-if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
+if (want("edit-timeline-shows-the-titles-that-were-on-air")) await block(async () => {
   const page = await open();
   await page.evaluate(() => window.studioTest.engine.press("record"));
   await advance(page, 2000);
@@ -2007,10 +2023,10 @@ if (want("edit-timeline-shows-the-titles-that-were-on-air")) {
   const p2 = await open(); await tab(p2, "Edit");
   check(await tid(p2, "title-lane").count() === 0, "no title lane when no title was shown", "lane");
   await p2.context().close();
-}
+});
 
 // ---- the editor: cuts, trims, titles, undo and redo
-if (want("the-editor")) {
+if (want("the-editor")) await block(async () => {
   const page = await open("&editreal=1");
   const rec = async () => { await page.evaluate(() => window.studioTest.engine.press("record")); };
   await rec(); await advance(page, 2000);
@@ -2114,10 +2130,10 @@ if (want("the-editor")) {
   await p2.evaluate(() => window.studioTest.engine.press("record")); await advance(p2, 1000);
   await tab(p2, "Edit");
   await p2.context().close();
-}
+});
 
 // ---- focus survives a redraw on every tab (keyboard and screen-reader users keep their place)
-if (want("focus")) {
+if (want("focus")) await block(async () => {
   const tabsToTry = ["Setup", "Switcher", "Scenes", "Titles", "Rundown", "Mixer", "Layouts", "Cameras", "Auto-director", "Captions", "Presentation", "Autopilot", "Edit", "Record & stream"];
   const page = await open("&follow=1&keys=1");
   await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
@@ -2153,10 +2169,10 @@ if (want("focus")) {
   const caret = await page.evaluate(() => { const e = document.activeElement; return [e.getAttribute("data-e"), e.selectionStart, e.selectionEnd, e.value]; });
   check(caret[0] === "fields.text" && caret[1] === 2 && caret[2] === 4 && caret[3] === "Dana Reyes", "a text field keeps its text and caret across a redraw", JSON.stringify(caret));
   await page.context().close();
-}
+});
 
 // ---- phone camera: pair, see pictures arrive, lose the signal, disconnect
-if (want("phone-camera")) {
+if (want("phone-camera")) await block(async () => {
   const page = await open("&phone=1");
   await tab(page, "Cameras");
   check((await tid(page, "phone-status").textContent()).includes("Not paired"), "the phone card starts unpaired", "initial");
@@ -2193,10 +2209,10 @@ if (want("phone-camera")) {
   const ph = await open("&phone=1&remote=1", { viewport: { width: 390, height: 844 } }); await tab(ph, "Cameras");
   check(await tid(ph, "phone-card").count() === 0, "the phone does not offer pairing from the remote", "remote");
   await ph.context().close();
-}
+});
 
 // ---- recording starts without freezing the page: "Starting…", then Recording; a second press cancels
-if (want("record-start")) {
+if (want("record-start")) await block(async () => {
   const page = await open("&slowstart=1");
   await tab(page, "Record & stream");
   await tid(page, "rec-top").click();
@@ -2218,10 +2234,10 @@ if (want("record-start")) {
   await advance(page, 2000);
   check((await state(page)).recording.on === false, "pressing again while starting cancels it", "not cancelled");
   await page.context().close();
-}
+});
 
 // ---- the window says so when the engine never answers (instead of staying blank)
-if (want("engine-error")) {
+if (want("engine-error")) await block(async () => {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   const page = await ctx.newPage();
   page.on("console", () => {});
@@ -2231,10 +2247,10 @@ if (want("engine-error")) {
   const text = await tid(page, "engine-error").textContent();
   check(text.includes("isn't answering") && text.includes("no graphics adapter") && text.includes("Try again"), "an engine that can't start shows why, with a Try again button", text);
   await ctx.close();
-}
+});
 
 // ---- media: a pool of clips, a transport, a clip scene with progress, cue actions
-if (want("media")) {
+if (want("media")) await block(async () => {
   const page = await open("&media=1&keys=1");
   await tab(page, "Media");
   check(await tid(page, "media-empty").count() === 1, "the media pool starts empty with a plain message", "empty");
@@ -2324,10 +2340,10 @@ if (want("media")) {
   const ph = await open("&media=1&remote=1", { viewport: { width: 390, height: 844 } }); await tab(ph, "Media");
   check(await ph.locator("[data-dropzone]").count() === 0, "the phone has transport but no import", "remote import");
   await ph.context().close();
-}
+});
 
 // ---- brand mark (the bug): picture, corner, size, outputs, fades, show and hide
-if (want("brand-mark")) {
+if (want("brand-mark")) await block(async () => {
   const page = await open("&bug=1&keys=1&media=1");
   await tab(page, "Brand mark");
   check(await tid(page, "brand-card").count() === 1 && (await tid(page, "bug-state").textContent()).includes("None"), "the brand card starts with no mark", "initial");
@@ -2399,10 +2415,10 @@ if (want("brand-mark")) {
   await page.waitForFunction(() => window.studioTest.engine.state().bug.marks.length === 0);
   check((await tid(page, "bug-state").textContent()).includes("None"), "removing the mark leaves the card empty again", "removed");
   await page.context().close();
-}
+});
 
 // ---- the system's file window: Choose… fills in a path; a cancel does nothing; none without a window
-if (want("file-picker")) {
+if (want("file-picker")) await block(async () => {
   const page = await open("&bug=1&media=1");
   await page.addInitScript(() => { window.__picks = []; window.studioPickFile = async (kind, multiple) => { window.__picks.push([kind, multiple]); return window.__answer ?? []; }; });
   await page.reload(); await page.waitForSelector("#rail .railbtn");
@@ -2428,10 +2444,10 @@ if (want("file-picker")) {
   const plain = await open("&bug=1&media=1"); await tab(plain, "Media");
   check(await tid(plain, "media-choose").count() === 0, "without a file window the path box is all there is", "button shown");
   await plain.context().close();
-}
+});
 
 // ---- streaming out: destinations, key, start and stop, states, backup and NDI
-if (want("stream-out")) {
+if (want("stream-out")) await block(async () => {
   const page = await open("&stream=1&bug=1");
   await tab(page, "Record & stream");
   check(await tid(page, "no-dests").count() === 1, "with no destinations the card says so", "empty");
@@ -2500,7 +2516,9 @@ if (want("stream-out")) {
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.backup.on === false);
   await page.locator("[data-ndi-on]").check();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.ndi.on === true);
-  check((await page.content()).includes("SnapEye Studio"), "NDI shows the name it is sent as", "ndi name");
+  check((await page.content()).includes("SnapEye Studio"), "the network video output shows the name it is sent as", "ndi name");
+  { const card = await tid(page, "backup-card").innerText();
+    check(card.includes("Send the picture to other apps on this network") && !/\bNDI\b/.test(card), "the network video switch is worded as on the Apple app, without the protocol's name", card.replace(/\s+/g, " ").slice(0, 200)); }
   await tid(page, "dest-more-event-site").click(); await tid(page, "menu-remove").click();
   check(await tid(page, "confirm-yes").count() === 1 && (await state(page)).streamOut.destinations.length === 2 && (await tid(page, "confirm-title").textContent()).includes("Event site") && (await tid(page, "confirm-title").textContent()).includes("stream key is deleted"), "removing a destination asks first and says its key goes too", "removed at once");
   await tid(page, "confirm-yes").click();
@@ -2508,35 +2526,51 @@ if (want("stream-out")) {
   // the top button is Go live / End stream for all
   check((await page.locator('#recctl [data-act="stream"]').textContent()).includes("Go Live"), "the bar under the picture offers Go Live", "top");
   await page.context().close();
-}
+});
 
 // ---- destination presets: choose a service, the form is filled, only the key is left
-if (want("stream-presets")) {
+if (want("stream-presets")) await block(async () => {
   const page = await open("&stream=1&bug=1");
   await tab(page, "Record & stream");
   await tid(page, "dest-new").click();
   const offered = await page.locator('[data-testid="preset-picker"] [data-preset-pick]').evaluateAll((l) => l.map((e) => e.dataset.presetPick));
-  check(await tid(page, "preset-picker").count() === 1 && offered.join() === "rtmp,srt", "adding a place to stream to offers the kinds of server, and no named service", offered.join());
   const sent = await page.evaluate(() => window.studioTest.engine.state().streamOut.presets.map((p) => p.id));
-  check(sent.includes("twitch") && await tid(page, "preset-twitch").count() === 0 && await tid(page, "preset-youtube").count() === 0 && await tid(page, "preset-mux").count() === 0, "the engine's presets for named services are not offered (their names are other companies')", sent.join());
-  check(!/Twitch|YouTube|Mux/i.test(await page.locator("#panel").innerText()), "and no service name is on the panel", "a service name is shown");
-  await tid(page, "preset-rtmp").click();
+  // the named services are kept (design/STUDIO-POLISH.md 7.7, pending the owner): every preset the engine sends is offered, services first
+  check(await tid(page, "preset-picker").count() === 1 && await tid(page, "preset-twitch").count() === 1 && await tid(page, "preset-rtmp").count() === 1 && [...offered].sort().join() === [...sent].sort().join() && offered.indexOf("twitch") < offered.indexOf("rtmp"), "adding a place to stream to starts with choosing a service, or Custom: every preset the engine sends is offered", `offered ${offered.join()}; sent ${sent.join()}`);
+  await tid(page, "preset-twitch").click();
   const f = async (n) => page.locator(`[data-destform] [name="${n}"]`).inputValue();
-  check(await f("name") === "" && await f("url") === "" && await f("kind") === "rtmp", "a kind of server fills the kind and leaves the name and address to the person", await f("url"));
-  check((await tid(page, "preset-where").textContent()).includes("address and key"), "a line says what to paste", await tid(page, "preset-where").textContent());
+  check(await f("name") === "Twitch" && await f("url") === "rtmp://ingest.example.test/app" && await f("kind") === "rtmp", "a service fills the name, kind and address", await f("url"));
+  check((await tid(page, "preset-where").textContent()).includes("stream key"), "a line says where to find the key", "no where");
   await page.locator("[data-destform] summary").click();
   check(await f("width") === "1280" && await f("video_kbps") === "3000" && await f("audio_kbps") === "128", "and the recommended size and bitrates", await f("video_kbps"));
-  await page.locator('[data-destform] [name="name"]').fill("My channel");
-  await page.locator('[data-destform] [name="url"]').fill("rtmps://ingest.example.test/app");
   await page.locator('[data-destform] [name="key"]').fill("live_key_123");
   await tid(page, "dest-save").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
-  check((await state(page)).streamOut.destinations[0].keySet === true, "pasting the address and the key saves the destination", "not saved");
+  check((await state(page)).streamOut.destinations[0].keySet === true, "pasting only the key is enough to save a service", "not saved");
+  // the picker again, from wherever the form is
+  const again = async () => { if (await tid(page, "dest-new").count() === 0) await page.locator("[data-destcancel]").first().click(); await tid(page, "dest-new").click(); };
+  // a service with no fixed address says to paste it
+  await again(); await tid(page, "preset-youtube").click();
+  check((await tid(page, "preset-where").textContent()).includes("paste it with the key"), "a service without a fixed address says to paste the address too", await tid(page, "preset-where").textContent());
+  // regions change the address
+  await again(); await tid(page, "preset-mux").click();
+  await tid(page, "preset-region").selectOption("us-west");
+  check(await f("url") === "rtmps://us-west.example.test/app", "a region choice changes the address", await f("url"));
+  // a kind of server (Custom) leaves the name and the address to the person
+  await again(); await tid(page, "preset-rtmp").click();
+  check(await f("name") === "" && await f("url") === "" && await f("kind") === "rtmp", "a kind of server fills the kind and leaves the name and address to the person", await f("url"));
+  check((await tid(page, "preset-where").textContent()).includes("address and key"), "a line says what to paste", await tid(page, "preset-where").textContent());
+  await page.locator('[data-destform] [name="name"]').fill("My channel");
+  await page.locator('[data-destform] [name="url"]').fill("rtmps://ingest.example.test/app");
+  await page.locator('[data-destform] [name="key"]').fill("live_key_456");
+  await tid(page, "dest-save").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 2);
+  check((await state(page)).streamOut.destinations[1].keySet === true, "pasting the address and the key saves the destination", "not saved");
   await page.context().close();
-}
+});
 
 // ---- the key field tells the truth about where the key is kept
-if (want("stream-selection")) {
+if (want("stream-selection")) await block(async () => {
   const page = await open("&stream=1");
   await tab(page, "Record & stream");
   for (const name of ["One", "Two"]) {
@@ -2562,9 +2596,9 @@ if (want("stream-selection")) {
   await page.waitForTimeout(300);
   check((await tid(page, "selection-note").count()) === 0, "Use all of them clears the choice", "note");
   await page.context().close();
-}
+});
 
-if (want("stream-key-storage")) {
+if (want("stream-key-storage")) await block(async () => {
   let page = await open("&stream=1");
   await tab(page, "Record & stream");
   await tid(page, "dest-new").click(); await tid(page, "preset-rtmp").click();
@@ -2576,15 +2610,16 @@ if (want("stream-key-storage")) {
   const t = await page.locator("[data-destform]").textContent();
   check(t.includes("until SnapEye closes"), "without one it says the key is kept only until SnapEye closes", t.slice(0, 200));
   await page.context().close();
-}
+});
 
 // ---- NDI cannot exist on phones and tablets: nothing about it is shown
-if (want("stream-no-ndi-platform")) {
+if (want("stream-no-ndi-platform")) await block(async () => {
   const page = await open("&stream=1&bug=1&noNdiPlatform");
   await tab(page, "Record & stream");
   check(await page.locator("[data-ndi-on]").count() === 0 && !/\bNDI\b/.test(await page.locator('[data-testid="stream-card"]').textContent()) && !/\bNDI\b/.test(await page.locator('[data-testid="backup-card"]').textContent()), "where NDI cannot exist the Outputs panel has no NDI at all", "NDI shown");
+  check(!/other apps on this network|Network video/.test(await page.locator('[data-testid="backup-card"]').textContent()), "nor its switch under any other name", await page.locator('[data-testid="backup-card"]').textContent());
   await page.context().close();
-}
+});
 
 // ---- no religious or venue-specific words in what people see (design/STUDIO-UX.md "Words")
 {
@@ -2606,7 +2641,7 @@ if (want("stream-no-ndi-platform")) {
 }
 
 // ---- one design language (design/STUDIO-POLISH.md): one loud button per surface, the same words everywhere
-if (want("design-language")) {
+if (want("design-language")) await block(async () => {
   const page = await open("&designer=1&stream=1&bug=1&inputs=1&follow=1");
   check(await page.locator("#mainsrc, #outmode, #studio-main-source").count() === 0, "the top bar has no Main source or output-mode dropdown", "an unclear dropdown is back");
   const heads = (await page.locator("#stage .mon-head > span:first-child").allTextContents()).map((t) => t.trim());
@@ -2629,7 +2664,7 @@ if (want("design-language")) {
   const hues = await page.evaluate(async () => { const { chipLook } = await import("./views.js"); return [0, 0.5, 1].map((warm) => [...chipLook({ warm, sat: 1, luma: 0.5 }).matchAll(/hsl\((\d+)/g)].map((m) => +m[1])); });
   check(hues.every((h) => h.length === 2 && h.every((x) => x < 30 || x > 70)), "the camera colour chip stays out of the yellow band at every warmth", JSON.stringify(hues));
   await page.context().close();
-}
+});
 // the stylesheet's own rules, read as text
 {
   const css = await readFile(join(root, "studio", "studio.css"), "utf8");
@@ -2646,7 +2681,7 @@ if (want("design-language")) {
 }
 
 // ---- dark mode and reduced motion
-if (want("dark-mode-and-reduced-motion")) {
+if (want("dark-mode-and-reduced-motion")) await block(async () => {
   const page = await open("", { colorScheme: "dark", reducedMotion: "reduce" });
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   check(bg !== "rgb(244, 245, 249)", `dark mode uses its own colours (${bg})`, "dark mode not applied");
@@ -2655,9 +2690,9 @@ if (want("dark-mode-and-reduced-motion")) {
   check(dur === "none", "reduced motion turns off the pulsing", `animation ${dur}`);
   await page.screenshot({ path: join(shots, "switcher-dark.png") });
   await page.context().close();
-}
+});
 // ---- the paid plan: recording and going live are locked in the free preview, everything else works
-if (want("paid-studio")) {
+if (want("paid-studio")) await block(async () => {
   const REASON = "Recording and going live need SnapEye Studio. You can try everything else.";
   const E = (page, f, ...a) => page.evaluate(([f, a]) => window.studioTest.engine[f](...a), [f, a]);
   const S = (page) => page.evaluate(() => window.studioTest.engine.state());
@@ -2717,7 +2752,7 @@ if (want("paid-studio")) {
   check((await tid(page, "plan-subscribe").textContent()).includes("Renew"), "an expired plan is offered Renew", "no renew");
   await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "plan-settings.png") });
   await page.context().close();
-}
+});
 // the desktop plan hook: plans and prices from the service, the trial only on the yearly plan, restore by key
 {
   const tid = (page, id) => page.getByTestId(id);
@@ -2759,15 +2794,31 @@ if (want("paid-studio")) {
 }
 // ---- neutral wording (owner decision 2026-12-17): no other company's product, service or maker name
 // in any string table, or on any panel drawn from the fake engine (which still sends some, as the engine does)
-if (want("neutral-names")) {
+if (want("neutral-names")) await block(async () => {
   const NAMES = ["AirPlay", "Chromecast", "Miracast", "FairPlay", "Apple TV", "iPad", "iPhone", "macOS", "System Settings", "BlackHole", "VB-CABLE", "VB-Audio", "Virtual Audio Driver", "DirectShow",
-    "YouTube", "Twitch", "Facebook", "LinkedIn", "Vimeo", "Restream", "Cloudflare", "Kick", "Mux", "Keynote", "Google", "PowerPoint", "SmartArt", "Microsoft", "Media Foundation", "Media Feature Pack", "VideoToolbox", "GitHub", "Axis", "Reolink", "Dahua", "Amcrest", "Hikvision", "PTZOptics"];
+    "Keynote", "Google", "PowerPoint", "SmartArt", "Microsoft", "Media Foundation", "Media Feature Pack", "VideoToolbox", "GitHub", "Axis", "Reolink", "Dahua", "Amcrest", "Hikvision", "PTZOptics"];
   const rxNames = new RegExp(`(?<![A-Za-z])(?:${NAMES.map((n) => n.replace(/[.*+?^$()|[\]\\-]/g, "\\$&")).join("|")})(?![A-Za-z])`, "i"), rxCaps = /(?<![A-Za-z])OBS(?![A-Za-z])/;
   const rx = { exec: (t) => rxNames.exec(t) ?? rxCaps.exec(t) };
+  // Kept pending the owner (design/STUDIO-POLISH.md 7.7): the streaming services of the "Add a destination" picker.
+  // Exactly these names are allowed, and only in the picker and in their own table entries (the name of each
+  // preset and its "where to find your key" line); anywhere else they are still refused.
+  const SERVICES = ["YouTube", "Twitch", "Facebook", "LinkedIn", "Vimeo", "Restream", "Cloudflare", "Kick", "Mux"];
+  const rxServices = new RegExp(`(?<![A-Za-z])(?:${SERVICES.join("|")})(?![A-Za-z])`, "i");
+  const SERVICE_KEYS = new Set(["YouTube Live", "Twitch", "Facebook Live", "LinkedIn Live", "Kick", "Vimeo", "Restream", "Cloudflare Stream", "Mux",
+    "Copy the Stream URL and the Stream key from YouTube Studio, Create, Go live, Stream (the lock beside the URL shows the secure address).",
+    "Your Twitch creator dashboard shows the stream key: copy it (the server address is filled in).",
+    "Copy the Server URL and the Stream key that Facebook shows when you go live with streaming software (each live video has its own).",
+    "Copy the Stream URL and the Stream key from LinkedIn Live Studio, Manage streams (they open shortly before your event starts).",
+    "Copy the Server URL and the Stream key from your Kick creator dashboard: Channel, Stream URL and Key.",
+    "Copy the RTMPS URL and the Stream key from the Stream panel of your Vimeo live event (create it with an external encoder).",
+    "Copy the server address and the Stream key from Restream: New Stream, Encoder | RTMP.",
+    "Cloudflare dashboard, Stream, Live inputs: create a live input, then copy its RTMPS key (the server address is filled in).",
+    "Mux: create a live stream, then copy its stream key (the server address is filled in; pick the closest region)."]);
   const inTables = [];
   for (const l of ["en", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]) {
     const table = JSON.parse(await readFile(join(root, "studio", "i18n", `${l}.json`), "utf8"));
-    for (const v of Object.values(table)) { const m = rx.exec(String(v)); if (m) inTables.push(`${l}: ${m[0]} in "${String(v).slice(0, 70)}"`); }
+    for (const [k, v] of Object.entries(table)) { const m = rx.exec(String(v)) ?? (SERVICE_KEYS.has(k) ? null : rxServices.exec(String(v))); if (m) inTables.push(`${l}: ${m[0]} in "${String(v).slice(0, 70)}"`); }
+    if (l === "en") { const missing = [...SERVICE_KEYS].filter((k) => !(k in table)); check(missing.length === 0, "the kept streaming services and their key lines have their table entries", `missing: ${missing.join(" | ").slice(0, 300)}`); }
   }
   check(inTables.length === 0, "no string table names another company's product, service or maker, in any of the nine languages", inTables.slice(0, 8).join(" | "));
   const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1&designer=1&inputs=1&phone=1", { live: true });
@@ -2776,10 +2827,10 @@ if (want("neutral-names")) {
   // decoded, a cast device's note and problem, rows of a slide import report
   await page.evaluate(() => window.studioTest.engine.press("neutral_demo"));
   const shown = []; let all = "";
-  const look = async (where) => {
+  const look = async (where, { services = false } = {}) => {
     const text = await page.evaluate(() => [(document.querySelectorAll("details:not([open])").forEach((d) => { d.open = true; }), document.body.innerText), ...[...document.querySelectorAll("option")].map((o) => o.textContent), ...[...document.querySelectorAll("[title],[aria-label],[placeholder],[alt]")].flatMap((e) => ["title", "aria-label", "placeholder", "alt"].map((a) => e.getAttribute(a) || ""))].join("\n"));
     all += "\n" + text;
-    const m = rx.exec(text); if (m) shown.push(`${where}: ${m[0]}`);
+    const m = rx.exec(text) ?? (services ? null : rxServices.exec(text)); if (m) shown.push(`${where}: ${m[0]}`);
     const sys = /(?<![A-Za-z])Windows (?:has|N editions|reported|1\d)/.exec(text); if (sys) shown.push(`${where}: ${sys[0]}`);
   };
   await look("picture");
@@ -2799,7 +2850,7 @@ if (want("neutral-names")) {
         await page.waitForTimeout(80); await look(`${id}/${t}: virtual camera (${os})`);
       }
       // the list of places to stream to
-      if (await tid(page, "dest-new").count()) { await tid(page, "dest-new").click(); await page.waitForTimeout(80); await look(`${id}/${t}: add a destination`); await page.locator("[data-destcancel]").first().click(); }
+      if (await tid(page, "dest-new").count()) { await tid(page, "dest-new").click(); await page.waitForTimeout(80); await look(`${id}/${t}: add a destination`, { services: true }); check(rxServices.test(await tid(page, "preset-picker").innerText()), "(the destination picker is where the kept streaming services are named)", "the picker names no service"); await page.locator("[data-destcancel]").first().click(); await page.waitForTimeout(80); await look(`${id}/${t}: after the picker is closed`); }
       // slide outputs, after looking for cast devices
       if (await page.getByRole("radio", { name: "Outputs" }).count()) { await page.getByRole("radio", { name: "Outputs" }).click(); if (await tid(page, "cast-scan").count()) await tid(page, "cast-scan").click(); await page.waitForTimeout(80); await look(`${id}/${t}: slide outputs`); }
     }
@@ -2812,7 +2863,7 @@ if (want("neutral-names")) {
   check((await page.evaluate(() => JSON.stringify(window.studioTest.engine.state()))).includes("Microsoft Store"), "(the fake engine sent those sentences with the names in them)", "the demo sentences are missing from the fake engine's state");
   check((await page.evaluate(() => JSON.stringify(window.studioTest.engine.state().presentation.outputs))).includes("Chromecast: "), "(the fake engine still sends a cast output named as the engine names it: the page is what words it neutrally)", "the fake engine no longer sends the engine's own name, so this test proves nothing about the page");
   await page.context().close();
-}
+});
 // no yellow, gold or amber: scan the stylesheet for hues in that band
 {
   const css = await readFile(join(root, "studio", "studio.css"), "utf8");
