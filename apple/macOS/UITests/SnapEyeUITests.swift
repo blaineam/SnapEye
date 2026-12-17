@@ -115,32 +115,37 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
     }
 
-    /// AXDIAG (temporary, CI round 3): the title editor is opened with each variant of the edit canvas and says which of the
-    /// panel's controls accessibility finds at their own place.
-    func testAXDIAGWhichPartOfTheCanvasHidesThePanelsControls() throws {
-        for variant in ["", "noimage", "nobg", "nogeo", "nohitflag", "nohidden", "bare", "element"] {
+    /// AXDIAG (temporary, CI round 4): the title editor is opened with each variant of the wide layout and says which of the
+    /// panel's controls accessibility finds at their own place. Its lines carry the word the CI log filter keeps.
+    func testAXDIAGWhichPartOfTheLayoutHidesThePanelsControls() throws {
+        func say(_ line: String) { FileHandle.standardError.write(Data(("AXDIAG (note, not an error:) " + line + "\n").utf8)) }
+        for variant in ["", "base", "noshape", "nopicax", "zindex"] {
             app.terminate()
             let studio = XCUIApplication()
             studio.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
             studio.launchEnvironment["SNAPEYE_AXVARIANT"] = variant
             studio.launch(); app = studio
             let rail = studio.descendants(matching: .any)["studio-rail-titles"]
-            guard rail.waitForExistence(timeout: 30) else { FileHandle.standardError.write(Data("AXDIAG [\(variant)] no rail\n".utf8)); continue }
+            guard rail.waitForExistence(timeout: 30) else { say("[\(variant)] no rail"); continue }
             rail.click()
-            let use = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
-            guard use.waitForExistence(timeout: 20) else { FileHandle.standardError.write(Data("AXDIAG [\(variant)] no designs\n".utf8)); continue }
-            use.click()
-            _ = studio.descendants(matching: .any)["studio-title-done"].waitForExistence(timeout: 20)
-            Thread.sleep(forTimeInterval: 4)
-            var lines = ["AXDIAG [\(variant)]"]
-            for id in ["studio-title-done", "studio-title-name", "studio-title-toggle", "studio-title-play", "studio-title-tab-text", "studio-title-tab-look",
-                       "studio-title-tab-position", "studio-title-tab-timing", "studio-title-tab-layers", "studio-title-preview", "studio-program-picture"] {
+            let chips = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'"))
+            guard chips.firstMatch.waitForExistence(timeout: 20) else { say("[\(variant)] no designs"); continue }
+            Thread.sleep(forTimeInterval: 1)
+            for i in 0..<min(4, chips.count) { let c = chips.element(boundBy: i); say("[\(variant)] list: \(c.identifier) \(c.frame) hittable=\(c.isHittable)") }
+            for id in ["studio-title-hide-all", "studio-program-picture", "studio-panel-close"] {
                 let e = studio.descendants(matching: .any)[id]
-                lines.append(e.exists ? "AXDIAG [\(variant)]   \(id) \(e.frame) hittable=\(e.isHittable) value=\(String(describing: e.value))" : "AXDIAG [\(variant)]   \(id) absent")
+                say("[\(variant)] list: \(id) " + (e.exists ? "\(e.frame) hittable=\(e.isHittable)" : "absent"))
             }
-            FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+            chips.firstMatch.click()
+            _ = studio.descendants(matching: .any)["studio-title-done"].waitForExistence(timeout: 20)
+            Thread.sleep(forTimeInterval: 3)
+            for id in ["studio-title-done", "studio-title-name", "studio-title-toggle", "studio-title-play", "studio-title-tab-text", "studio-title-tab-look",
+                       "studio-title-tab-position", "studio-title-tab-timing", "studio-title-tab-layers", "studio-title-preview", "studio-program-picture",
+                       "studio-title-preview-badge", "studio-go-live", "studio-rail-audio"] {
+                let e = studio.descendants(matching: .any)[id]
+                say("[\(variant)] editor: \(id) " + (e.exists ? "\(e.frame) hittable=\(e.isHittable)" : "absent"))
+            }
         }
-        XCTFail("AXDIAG: temporary diagnostic, always fails so the log is kept")
     }
 
     /// Whatever the window size, a Studio panel stays inside the window and scrolls from its top: nothing is cut off above the window.

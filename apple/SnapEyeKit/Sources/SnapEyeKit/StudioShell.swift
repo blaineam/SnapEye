@@ -86,6 +86,29 @@ public enum StudioStage {
     }
 }
 
+// AXDIAG (temporary, CI round 4): variants that tell which part of the wide layout keeps accessibility from finding a floating
+// panel's controls where the panel lies over the picture. The default is the candidate fix.
+enum AXDiag { static let v = ProcessInfo.processInfo.environment["SNAPEYE_AXVARIANT"] ?? "" }
+struct AXDiagPanel: ViewModifier {
+    var shape: RoundedRectangle
+    func body(content: Content) -> some View { if AXDiag.v == "noshape" { content } else { content.contentShape(shape) } }
+}
+struct AXDiagPriority: ViewModifier {
+    func body(content: Content) -> some View {
+        switch AXDiag.v {
+        case "": content.accessibilitySortPriority(1)
+        case "zindex": content.zIndex(1)
+        default: content
+        }
+    }
+}
+struct AXDiagPicture: ViewModifier {
+    func body(content: Content) -> some View {
+        if AXDiag.v == "nopicax" { content.accessibilityHidden(true) }
+        else { content.accessibilityElement(children: .ignore).accessibilityLabel("Program picture").accessibilityIdentifier("studio-program-picture") }
+    }
+}
+
 extension StudioView {
     var resolvedLayout: StudioLayout { layout ?? (wide ? .wide : .compact) }
     var isWide: Bool { resolvedLayout == .wide }
@@ -299,9 +322,7 @@ extension StudioView {
             .overlay(alignment: .topLeading) { if labelled && !(isWide && titleSession != nil) { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
             // With a panel floating over the picture's right side, the banner (it has buttons) sits at the left, clear of the panel.
             .overlay(alignment: isWide && panel != nil ? .bottomLeading : .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Program picture")
-            .accessibilityIdentifier("studio-program-picture")
+            .modifier(AXDiagPicture())
             .overlay {
                 if isWide, let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
             }
@@ -450,9 +471,10 @@ extension StudioView {
         .overlay(shape.strokeBorder(StudioTheme.line, lineWidth: 1))
         // It floats over the picture: solid, with the panel shadow, and its own shape is all it takes from the pointer (a click
         // on an empty part of the panel does not reach the picture or the edit canvas under it).
-        .contentShape(shape)
+        .modifier(AXDiagPanel(shape: shape))
         .shadow(color: StudioTheme.shadow, radius: 12, y: 8)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-panel-" + p.rawValue)
+        .modifier(AXDiagPriority())
     }
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
@@ -590,12 +612,11 @@ extension StudioView {
             if StudioTheme.touch && (sc.program || sc.preview) {
                 // The tile is redrawn with every new thumbnail; the menu is not (see StudioStableMenu), so it holds still while open.
                 // Its items find the scene again when pressed, so they act on it as it is then.
-                StudioStableMenu(key: sc.itemID + "\u{1F}" + sc.name, items: sceneMenu(id: sc.itemID)) {
+                StudioStableMenu(label: trf("More for %@", sc.name), id: "studio-scene-more-" + sc.itemID, items: sceneMenu(id: sc.itemID)) {
                     Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).foregroundStyle(StudioTheme.text)
                         .frame(width: 28, height: 22).studioGlassCapsule().padding(StudioTheme.s0)
                 }
                 .equatable()
-                .accessibilityLabel(trf("More for %@", sc.name)).accessibilityIdentifier("studio-scene-more-" + sc.itemID)
             }
         }
     }
@@ -654,14 +675,13 @@ extension StudioView {
     }
 
     /// Record on the left, Go Live in the middle of the bar's width, Take and Cut on the right.
+    /// The two sides take equal shares of the room, so Go Live is in the middle whenever both fit; in a narrow bar (an iPad in
+    /// portrait with a panel open) it sits between them instead of lying over Record.
     var wideControls: some View {
-        ZStack {
-            goLive(wide: false)
-            HStack(spacing: StudioTheme.s1) {
-                recordButton
-                Spacer(minLength: 0)
-                takeCut
-            }
+        HStack(spacing: StudioTheme.s1) {
+            HStack(spacing: 0) { recordButton; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
+            goLive(wide: false).layoutPriority(1)
+            HStack(spacing: 0) { Spacer(minLength: 0); takeCut }.frame(maxWidth: .infinity)
         }
         .padding(.horizontal, StudioTheme.s1)
     }

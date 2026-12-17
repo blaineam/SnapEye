@@ -351,8 +351,11 @@ struct TitlesPanel: View {
             if !designs.isEmpty || !overlays.isEmpty {
                 StudioCard(tr("Add a title or overlay")) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: StudioTheme.s1, alignment: .top)], alignment: .leading, spacing: StudioTheme.s1) {
-                        ForEach(Array(designs.enumerated()), id: \.offset) { _, e in chip(e, idPrefix: "studio-title-use-") }
-                        ForEach(Array(overlays.enumerated()), id: \.offset) { _, e in chip(e, idPrefix: "studio-title-add-") }
+                        // One list with one numbering. As two lists numbered from 0 each, the grid (it builds its chips as they
+                        // scroll into view and tells them apart by number) left room for the overlays and never drew them: the
+                        // countdown, the banner and the rest could not be added on iPhone or iPad.
+                        let offered = designs.map { (prefix: "studio-title-use-", entry: $0) } + overlays.map { (prefix: "studio-title-add-", entry: $0) }
+                        ForEach(Array(offered.enumerated()), id: \.offset) { _, o in chip(o.entry, idPrefix: o.prefix) }
                     }
                     .accessibilityElement(children: .contain).accessibilityIdentifier("studio-title-presets")
                 }
@@ -411,12 +414,12 @@ struct TitlesPanel: View {
             Text(tr(row.kindLabel)).studioHelper()
         }
         let dot = Circle().fill(row.on ? StudioTheme.liveText : StudioTheme.line).frame(width: 8, height: 8).accessibilityHidden(true)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: StudioTheme.s1) { dot; name; Spacer(minLength: StudioTheme.s1); rowButtons(row) }
-            VStack(alignment: .leading, spacing: StudioTheme.s1) {
-                HStack(spacing: StudioTheme.s1) { dot; name; Spacer(minLength: 0) }
-                HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); rowButtons(row) }
-            }
+        // Always the name on its line and the buttons on the next. The panel is about as wide on a phone, an iPad and a Mac, and
+        // a name with its three buttons was a few points too wide for one line or a few points narrower: rows of one list came
+        // out in two shapes, and a row at the edge could change shape under its own open "…" menu, which then took no tap.
+        return VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            HStack(spacing: StudioTheme.s1) { dot; name; Spacer(minLength: 0) }
+            HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); rowButtons(row) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -462,7 +465,6 @@ struct TitleEditCanvas: View {
     @State private var dragStart: CGRect?
     @State private var resizeLive: CGRect?
     @State private var moveBy: CGSize = .zero
-    static let axVariant = ProcessInfo.processInfo.environment["SNAPEYE_AXVARIANT"] ?? ""
 
     private var state: StudioEditPreview? { model.editPreview?.overlayID == session.overlayID ? model.editPreview : nil }
     private var onAir: Bool { state?.onAir ?? session.isOn }
@@ -477,28 +479,13 @@ struct TitleEditCanvas: View {
                 StudioTheme.picture
                 if let backdrop { Image(decorative: backdrop, scale: 1).resizable().scaledToFill().accessibilityHidden(true) }
             }
-            // AXDIAG (temporary, CI round 3): which part of the canvas keeps accessibility from finding the panel's controls over it.
-            if let image, Self.axVariant != "noimage" {
-                switch Self.axVariant {
-                case "nohitflag": Image(decorative: image, scale: 1).resizable().scaledToFit().accessibilityHidden(true)
-                case "nohidden": Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false)
-                case "bare": Image(decorative: image, scale: 1).resizable().scaledToFit()
-                case "element": Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false)
-                        .accessibilityElement(children: .ignore).accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview")
-                default: Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
-            if Self.axVariant != "nogeo", let ov = session.draft.flatMap(TitleOverlay.init) { GeometryReader { geo in boxes(ov, in: geo.size) } }
+            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false).accessibilityHidden(true) }
+            if let ov = session.draft.flatMap(TitleOverlay.init) { GeometryReader { geo in boxes(ov, in: geo.size) } }
         }
         .frame(maxWidth: .infinity, maxHeight: onPicture ? .infinity : nil)
         .aspectRatio(onPicture ? nil : TitleGeometry.canvasAspect, contentMode: .fit)
         .clipShape(shape)
-        .background {
-            if Self.axVariant != "nobg" && Self.axVariant != "element" {
-                Color.clear.accessibilityElement().accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview")
-                    .accessibilityValue(Text(verbatim: image.map { "\($0.width)x\($0.height)" } ?? "none"))
-            }
-        }
+        .background(Color.clear.accessibilityElement().accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview"))
         // Top-left: on the wide layout the Titles panel floats over the picture's right side, so the badge is never under it.
         .overlay(alignment: .topLeading) { badge.padding(StudioTheme.s15) }
         .task(id: session.previewKey) {

@@ -383,28 +383,33 @@ public struct StudioMoreMenu<Items: View>: View {
     var items: Items
     public init(label: String, id: String, stamp: String = "", @ViewBuilder items: () -> Items) { self.label = label; self.id = id; self.stamp = stamp; self.items = items() }
     public var body: some View {
-        StudioStableMenu(key: label + "\u{1F}" + id + "\u{1F}" + stamp, items: items) {
+        StudioStableMenu(label: label, id: id, key: stamp, items: items) {
             Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(StudioTheme.muted)
                 .frame(width: StudioTheme.iconButton, height: StudioTheme.iconButton).contentShape(Rectangle())
         }
         .equatable()
-        .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 }
 
-/// A menu that SwiftUI leaves alone while `key` is the same, so it stays steady while it is open in a view that redraws often.
-/// Its items must not read anything that changes without `key` changing: they look up what they need when they are pressed.
+/// A menu that SwiftUI leaves alone while its name, its id and `key` are the same, so it stays steady while it is open in a view
+/// that redraws often. Its items must not read anything that changes without those changing: they look up what they need when
+/// they are pressed. The name and the id are set inside, so nothing is applied to the menu again when the row around it redraws.
 public struct StudioStableMenu<Items: View, Mark: View>: View, Equatable {
+    var label: String
+    var id: String
     var key: String
     var items: Items
     var mark: Mark
-    public init(key: String, items: Items, @ViewBuilder mark: () -> Mark) { self.key = key; self.items = items; self.mark = mark() }
-    public static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+    public init(label: String, id: String, key: String = "", items: Items, @ViewBuilder mark: () -> Mark) {
+        self.label = label; self.id = id; self.key = key; self.items = items; self.mark = mark()
+    }
+    public static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.id == b.id && a.key == b.key }
     public var body: some View {
         Menu { items } label: { mark }
         #if os(macOS)
         .menuStyle(.borderlessButton)
         #endif
         .menuIndicator(.hidden).fixedSize()
+        .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 }
