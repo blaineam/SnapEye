@@ -66,29 +66,8 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(use.waitForExistence(timeout: 20), "designs to start from"); use.click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 20), "the edit canvas on the picture")
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-play"].exists, "play the animation")
-        // HITDIAG (temporary, CI round 2): which controls of the floating panel does accessibility find at their own place?
-        func hitDiag(_ when: String) {
-            let ids = ["studio-title-done", "studio-title-name", "studio-title-toggle", "studio-title-play", "studio-title-tab-text", "studio-title-tab-look",
-                       "studio-title-tab-position", "studio-title-tab-timing", "studio-title-tab-layers", "studio-panel-close", "studio-go-live", "studio-record",
-                       "studio-rail-audio", "studio-title-preview", "studio-program-picture", "studio-title-preview-badge"]
-            var lines = ["HITDIAG \(when)"]
-            for id in ids {
-                let e = studio.descendants(matching: .any)[id]
-                lines.append(e.exists ? "HITDIAG   \(id) \(e.frame) hittable=\(e.isHittable)" : "HITDIAG   \(id) absent")
-            }
-            FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
-        }
-        hitDiag("editor just opened (Text group)")
-        Thread.sleep(forTimeInterval: 3)
-        hitDiag("3 s later (Text group)")
         studio.descendants(matching: .any)["studio-title-tab-timing"].click()
         XCTAssertTrue(studio.descendants(matching: .any)["studio-title-anim_in-kind"].waitForExistence(timeout: 10), "entrance picker")
-        hitDiag("Timing group")
-        // A click at the tab's own place, whatever accessibility says is there: does the tab get it?
-        studio.descendants(matching: .any)["studio-title-tab-look"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        Thread.sleep(forTimeInterval: 1)
-        FileHandle.standardError.write(Data("HITDIAG a plain click at Look's place selected it: \(studio.descendants(matching: .any)["studio-title-tab-look"].isSelected)\n".utf8))
-        hitDiag("after the plain click (Look group if it was taken)")
         studio.descendants(matching: .any)["studio-title-tab-text"].click()
         let word = studio.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-word-'")).firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 10), "a field to retype")
@@ -134,6 +113,34 @@ final class SnapEyeUITests: XCTestCase {
         // Something only the engine can have supplied: the starter project's scenes, with the shared view's ids.
         let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
+    }
+
+    /// AXDIAG (temporary, CI round 3): the title editor is opened with each variant of the edit canvas and says which of the
+    /// panel's controls accessibility finds at their own place.
+    func testAXDIAGWhichPartOfTheCanvasHidesThePanelsControls() throws {
+        for variant in ["", "noimage", "nobg", "nogeo", "nohitflag", "nohidden", "bare", "element"] {
+            app.terminate()
+            let studio = XCUIApplication()
+            studio.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
+            studio.launchEnvironment["SNAPEYE_AXVARIANT"] = variant
+            studio.launch(); app = studio
+            let rail = studio.descendants(matching: .any)["studio-rail-titles"]
+            guard rail.waitForExistence(timeout: 30) else { FileHandle.standardError.write(Data("AXDIAG [\(variant)] no rail\n".utf8)); continue }
+            rail.click()
+            let use = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-use-'")).firstMatch
+            guard use.waitForExistence(timeout: 20) else { FileHandle.standardError.write(Data("AXDIAG [\(variant)] no designs\n".utf8)); continue }
+            use.click()
+            _ = studio.descendants(matching: .any)["studio-title-done"].waitForExistence(timeout: 20)
+            Thread.sleep(forTimeInterval: 4)
+            var lines = ["AXDIAG [\(variant)]"]
+            for id in ["studio-title-done", "studio-title-name", "studio-title-toggle", "studio-title-play", "studio-title-tab-text", "studio-title-tab-look",
+                       "studio-title-tab-position", "studio-title-tab-timing", "studio-title-tab-layers", "studio-title-preview", "studio-program-picture"] {
+                let e = studio.descendants(matching: .any)[id]
+                lines.append(e.exists ? "AXDIAG [\(variant)]   \(id) \(e.frame) hittable=\(e.isHittable) value=\(String(describing: e.value))" : "AXDIAG [\(variant)]   \(id) absent")
+            }
+            FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+        }
+        XCTFail("AXDIAG: temporary diagnostic, always fails so the log is kept")
     }
 
     /// Whatever the window size, a Studio panel stays inside the window and scrolls from its top: nothing is cut off above the window.

@@ -462,6 +462,7 @@ struct TitleEditCanvas: View {
     @State private var dragStart: CGRect?
     @State private var resizeLive: CGRect?
     @State private var moveBy: CGSize = .zero
+    static let axVariant = ProcessInfo.processInfo.environment["SNAPEYE_AXVARIANT"] ?? ""
 
     private var state: StudioEditPreview? { model.editPreview?.overlayID == session.overlayID ? model.editPreview : nil }
     private var onAir: Bool { state?.onAir ?? session.isOn }
@@ -476,13 +477,28 @@ struct TitleEditCanvas: View {
                 StudioTheme.picture
                 if let backdrop { Image(decorative: backdrop, scale: 1).resizable().scaledToFill().accessibilityHidden(true) }
             }
-            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false).accessibilityHidden(true) }
-            if let ov = session.draft.flatMap(TitleOverlay.init) { GeometryReader { geo in boxes(ov, in: geo.size) } }
+            // AXDIAG (temporary, CI round 3): which part of the canvas keeps accessibility from finding the panel's controls over it.
+            if let image, Self.axVariant != "noimage" {
+                switch Self.axVariant {
+                case "nohitflag": Image(decorative: image, scale: 1).resizable().scaledToFit().accessibilityHidden(true)
+                case "nohidden": Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false)
+                case "bare": Image(decorative: image, scale: 1).resizable().scaledToFit()
+                case "element": Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore).accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview")
+                default: Image(decorative: image, scale: 1).resizable().scaledToFit().allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            if Self.axVariant != "nogeo", let ov = session.draft.flatMap(TitleOverlay.init) { GeometryReader { geo in boxes(ov, in: geo.size) } }
         }
         .frame(maxWidth: .infinity, maxHeight: onPicture ? .infinity : nil)
         .aspectRatio(onPicture ? nil : TitleGeometry.canvasAspect, contentMode: .fit)
         .clipShape(shape)
-        .background(Color.clear.accessibilityElement().accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview"))
+        .background {
+            if Self.axVariant != "nobg" && Self.axVariant != "element" {
+                Color.clear.accessibilityElement().accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview")
+                    .accessibilityValue(Text(verbatim: image.map { "\($0.width)x\($0.height)" } ?? "none"))
+            }
+        }
         // Top-left: on the wide layout the Titles panel floats over the picture's right side, so the badge is never under it.
         .overlay(alignment: .topLeading) { badge.padding(StudioTheme.s15) }
         .task(id: session.previewKey) {
