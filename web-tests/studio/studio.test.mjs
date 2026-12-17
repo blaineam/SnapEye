@@ -1500,7 +1500,7 @@ if (want("mixer-channels")) await block(async () => {
   await box.locator("[data-chnum]").selectOption("3");
   check(JSON.stringify((await st()).at(-1).input) === JSON.stringify({ device: "usb", channels: [3] }), "one input channel of a multi-channel interface can be chosen", JSON.stringify((await st()).at(-1).input));
   await box.locator("[data-chname]").fill("Guest mic"); await box.locator("[data-chname]").press("Tab");
-  await box.locator("[data-chsolo]").click();
+  await page.locator(`[data-chsolo="${added.id}"]`).click();   // Solo is on the strip beside Mute, not inside the channel's Edit box
   await box.locator("[data-chpan]").evaluate((e) => { e.value = "-50"; e.dispatchEvent(new Event("change", { bubbles: true })); });
   await box.locator("[data-chmon]").check();
   const c = (await st()).at(-1);
@@ -1545,7 +1545,8 @@ if (want("panel-floats")) await block(async () => {
     check(reach.every(Boolean) && await page.locator("#panel").isVisible(), `${w}px: Record and Go Live can be pressed with the panel open`, reach.join());
     if (w === 1664) {
       const m = await page.evaluate(() => { const strips = document.querySelector("#panel .strips"), body = document.querySelector("#panel .panel-body") ?? document.querySelector("#panel"); return { strips: strips.scrollWidth - strips.clientWidth, body: body.scrollWidth - body.clientWidth }; });
-      check(m.strips <= 1 && m.body <= 1, "the mixer strips wrap instead of scrolling sideways", JSON.stringify(m));
+      const wide = m.body <= 1 ? [] : await page.evaluate(() => { const body = document.querySelector("#panel .panel-body"), edge = body.getBoundingClientRect().right; return [...body.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > edge + 1).slice(0, 6).map((e) => `${e.tagName.toLowerCase()}.${e.className} +${Math.round(e.getBoundingClientRect().right - edge)}`); });
+      check(m.strips <= 1 && m.body <= 1, "the mixer strips wrap and nothing in the mixer panel is wider than the panel", JSON.stringify({ ...m, wide }));
       check(g.panel.left < g.mon.right - 1, "at this size the panel really does cover part of the picture", JSON.stringify({ picture: g.mon, panel: g.panel }));
     }
     // closing: the x, the rail button and Esc

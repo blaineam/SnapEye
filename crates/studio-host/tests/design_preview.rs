@@ -149,10 +149,10 @@ fn state_item(s: &StudioState, id: &str) -> serde_json::Value {
 }
 
 fn alphas(f: &studio_video::frame::Frame) -> (usize, usize) {
-    let px = f.rgba.chunks_exact(4);
+    let px = f.rgba.as_chunks::<4>().0;
     (
-        px.clone().filter(|p| p[3] >= 200).count(),
-        px.filter(|p| p[3] == 0).count(),
+        px.iter().filter(|p| p[3] >= 200).count(),
+        px.iter().filter(|p| p[3] == 0).count(),
     )
 }
 
@@ -227,7 +227,7 @@ fn the_stored_form_draws_the_same_picture_as_the_state_item() {
     }
     // Over a colour the picture is opaque, as for a design.
     let on = design_preview(&json!({"overlay": item, "width": 480, "bg": "#2b2f3a"})).unwrap();
-    assert!(on.rgba.chunks_exact(4).all(|p| p[3] == 255));
+    assert!(on.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
     assert_eq!(&on.rgba[..3], &[43, 47, 58]);
 }
 

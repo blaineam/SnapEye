@@ -3072,11 +3072,14 @@ fn straight_alpha(
         (c * 255.0).round() as u8
     };
     let mut out = black.clone();
-    for (o, (b, wh)) in out
-        .rgba
-        .chunks_exact_mut(4)
-        .zip(black.rgba.chunks_exact(4).zip(white.rgba.chunks_exact(4)))
-    {
+    for (o, (b, wh)) in out.rgba.as_chunks_mut::<4>().0.iter_mut().zip(
+        black
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(white.rgba.as_chunks::<4>().0.iter()),
+    ) {
         if b[..3] == wh[..3] {
             // Unchanged by the background: fully drawn there.
             o[3] = 255;

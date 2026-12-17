@@ -403,7 +403,8 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
    shrinks to what is left of the stage, banners included. */
 @media (min-width: 761px) {
   #stage { container-type: size; }
-  .livestage { width: min(100%, calc((100cqh - 112px) * 16 / 9)); }
+  /* under the picture: 8 + the strip (122: its frame, a tile's picture and a two-line name) */
+  .livestage { width: min(100%, calc((100cqh - 130px) * 16 / 9)); }
   .sourcestrip { position: static; margin-top: var(--s1); }
 }
 /* the presets are one row to swipe, so the title being edited stays in view */
@@ -419,8 +420,10 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 @media (min-width: 761px) {
   /* the docked row between the picture and the strip takes its height from the picture: on the
      picture it always covered something. With Preview first on it may wrap to a second line. */
-  .livestage.docked { width: min(100%, calc((100cqh - 170px) * 16 / 9)); }
-  body.preview-mode .livestage.docked { width: min(100%, calc((100cqh - 222px) * 16 / 9)); }
+  /* the strip's 130, then 8 + the next-cue button (40); with Preview first 8 + the Take row (54) and
+     room for the next-cue button on a second line (8 + 40), which it takes beside an open panel */
+  .livestage.docked { width: min(100%, calc((100cqh - 178px) * 16 / 9)); }
+  body.preview-mode .livestage.docked { width: min(100%, calc((100cqh - 240px) * 16 / 9)); }
 }
 /* Owner decision 2026-12-17: panels float. The picture always fills the space between the bars; an
    open panel lies over its right side and reserves no layout space (solid surface, the panel shadow).
@@ -448,6 +451,8 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .panel .strips { flex-wrap: wrap; overflow-x: visible; }
 .panel .strip { flex: 1 1 8.5rem; width: auto; min-width: 8.5rem; max-width: 13rem; }
 .panel .chedit { min-width: 0; }
+/* the clean-up rows are one column in a panel: their four columns are wider than the panel is */
+.panel .cu-row { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 761px) { .sourcestrip { width: 100cqw; margin-left: calc(50% - 50cqw); justify-content: safe center; box-sizing: border-box; } }
 .sourcestrip .scene .nm { white-space: normal; line-height: 1.2; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sourcestrip .scene .cliptile { bottom: auto; top: 50px; }
