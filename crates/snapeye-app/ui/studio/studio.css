@@ -303,7 +303,6 @@ body { grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 100vh; hei
 .panel-head { display: flex; align-items: center; gap: var(--s1); height: 48px; padding: 0 var(--s1) 0 var(--s3); border-bottom: 1px solid var(--line); } .panel-head h2 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .panel-head > .ic { color: var(--muted); }
 .subtabs { display: flex; gap: var(--s0); padding: var(--s1) var(--s2) 0; overflow-x: auto; scrollbar-width: none; } .subtabs:empty { display: none; }
 .panel-body { overflow: auto; padding: var(--s3); outline: none; }
-.studio.has-panel { grid-template-columns: minmax(0, 1fr) auto; }
 .controls { display: flex; justify-content: center; padding: 0 var(--s1) var(--s1); background: transparent; border: 0; }
 .controls .btn { min-height: 40px; }
 .controls .rec-controls { width: 100%; max-width: 980px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding: 0 16px; }
@@ -423,13 +422,28 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
   .livestage.docked { width: min(100%, calc((100cqh - 170px) * 16 / 9)); }
   body.preview-mode .livestage.docked { width: min(100%, calc((100cqh - 222px) * 16 / 9)); }
 }
-/* a store capture review: the panel sits beside the picture instead of over it, mixer strips wrap
-   instead of scrolling inside a scroller, the strip uses the whole width and names take two lines */
+/* Owner decision 2026-12-17: panels float. The picture always fills the space between the bars; an
+   open panel lies over its right side and reserves no layout space (solid surface, the panel shadow).
+   Nothing but the panel's own frame takes clicks from the picture. Mixer strips wrap instead of
+   scrolling inside a scroller, the strip uses the whole width and names take two lines. */
 @media (min-width: 761px) {
-  .studio:has(> .panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(320px, 36%) auto; }
-  .studio:has(> .panel:not([hidden])) > #stage { grid-column: 1; grid-row: 1; }
-  .studio:has(> .panel:not([hidden])) > .panel { position: static; grid-column: 2; grid-row: 1; width: auto; min-width: 0; min-height: 0; box-shadow: none; margin: var(--s1) var(--s1) var(--s1) 0; }
-  .studio:has(> .panel:not([hidden])) > .rail { grid-column: 3; grid-row: 1; }
+  .studio { --panelw: clamp(340px, 34vw, 520px); }
+  .studio > .panel { width: var(--panelw); min-width: 0; right: calc(var(--railw) + var(--s1)); }
+  /* What must stay in reach while a panel is open sits beside it, not under it: the scene strip and
+     the docked row (Take, Cut, next cue) keep to the part of the stage the panel leaves free, and the
+     small Next picture moves to the picture's left side. Record and Go Live are in the bar below. */
+  body.panel-open .livestage .sourcestrip, body.panel-open .livestage .dock { width: calc(100cqw - var(--panelw) - var(--s1)); margin-left: calc(50% - 50cqw); box-sizing: border-box; }
+  body.panel-open .pvwwrap { right: auto; left: 12px; top: 44px; }
+  /* The picture keeps its rectangle whatever the rows under it do: it is anchored to the top of the
+     stage (centred, a row that wraps when the panel opens moved it up by half the added height, and
+     past the top of the stage where nothing can scroll to it). And the narrower Take row does not grow
+     taller beside a panel: its buttons stay on one line and the row scrolls sideways when the space is
+     too small, Take and Cut first. The next-cue chip may still drop to a second line, which the docked
+     picture's height already allows for. */
+  #stage:has(> .livestage) { align-items: start; }
+  body.panel-open .livestage .floatctl, body.panel-open .livestage .takewith, body.panel-open .livestage .takewith .seg { flex-wrap: nowrap; }
+  body.panel-open .livestage .floatctl { max-width: 100%; overflow-x: auto; overflow-y: hidden; justify-content: safe center; scrollbar-width: thin; }
+  body.panel-open .livestage .floatctl > *, body.panel-open .livestage .takewith > *, body.panel-open .livestage .takewith .seg > button { flex: 0 0 auto; white-space: nowrap; }
 }
 .panel .strips { flex-wrap: wrap; overflow-x: visible; }
 .panel .strip { flex: 1 1 8.5rem; width: auto; min-width: 8.5rem; max-width: 13rem; }
@@ -487,7 +501,8 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .frow { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; } .frow > label.f { flex: 1 1 8rem; }
 label.f > .val { font-weight: 400; color: var(--text); }
 .outgrid { display: grid; gap: var(--s0); }
-/* the edit canvas: on the on-air picture in a wide window, pinned at the top of the panel in a narrow one */
+/* the edit canvas: on the on-air picture in a wide window, pinned at the top of the panel in a narrow one.
+   Its badge is at the picture's top left: the floating panel covers the right side. */
 .editcanvas { position: absolute; inset: 0; z-index: 3; touch-action: none; }
 .editcanvas > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .editcanvas > img:not([src]), .editcanvas > img[hidden] { display: none; }
 .editcanvas.inpanel { position: sticky; top: 0; inset: auto; z-index: 4; width: 100%; aspect-ratio: 16 / 9; margin-bottom: var(--s2); border-radius: var(--r-sm); overflow: hidden; background: var(--mon); border: 1px solid var(--line); }

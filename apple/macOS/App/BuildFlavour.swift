@@ -35,7 +35,7 @@ enum BuildFlavour: String {
     var limitationsNote: String? {
         let c = capabilities
         var missing: [String] = []
-        if !c.ndi { missing.append("NDI") }
+        if !c.ndi { missing.append(tr("network video to and from other apps")) }
         if !c.userPlugins { missing.append(tr("your own audio plug-ins")) }
         if !c.downloadedSpeechEngine { missing.append(tr("the downloadable speech engine (Apple's on-device speech is used instead)")) }
         guard !missing.isEmpty else { return nil }

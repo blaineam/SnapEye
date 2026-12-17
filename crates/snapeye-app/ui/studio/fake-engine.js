@@ -102,7 +102,7 @@ export function createFakeEngine(opts = {}) {
     cleanup: Object.fromEntries([["mic1", "voice"], ["mic2", "room"], ["mic3", "voice"], ["slides", "music"], ["master", "master"]].map(([id, kind]) => [id, { channel: id, source: kind === "master" ? "unknown" : kind, bypass: false, frozen: false, learn: "idle", features: Object.fromEntries(FEATURES_FOR(kind).map((f) => [f, { on: false, strength: 0.5, working: 0 }])), ...(kind === "master" ? { loudness: { preset: "broadcast", lufs: -23, truePeak: -1 } } : {}) }])),
     cameras: [
       mkCam("cam1", "Camera 1 (close-up)", "ip", { zoom: CTL("Zoom", 1, 20, 4, null, 1, "x"), focus: CTL("Focus", 0, 100, 60, true), exposure: CTL("Exposure", 0, 100, 55, true), wb: CTL("White balance", 2800, 8000, 5200, true, 100, " K"), brightness: CTL("Brightness", 0, 100, 50), saturation: CTL("Saturation", 0, 100, 55), sharpness: CTL("Sharpness", 0, 100, 40) },
-        { ptz: { pan: 0, tilt: 0, moving: null }, presets: [{ id: "p1", name: "Close-up" }, { id: "p2", name: "Desk" }], look: { luma: 0.56, warm: -0.12, sat: 0.62 }, ip: { address: "192.168.1.41", model: "PTZOptics 20X-SDI", firmware: "6.3.58", tls: { state: "pinned", fingerprint: "9F:3A:…:C1" }, credentialsSaved: true, dashboardUrl: "dashboard/cam1" } }),
+        { ptz: { pan: 0, tilt: 0, moving: null }, presets: [{ id: "p1", name: "Close-up" }, { id: "p2", name: "Desk" }], look: { luma: 0.56, warm: -0.12, sat: 0.62 }, ip: { address: "192.168.1.41", model: "PTZ camera 20X", firmware: "6.3.58", tls: { state: "pinned", fingerprint: "9F:3A:…:C1" }, credentialsSaved: true, dashboardUrl: "dashboard/cam1" } }),
       mkCam("cam2", "Camera 2 (wide)", "uvc", { zoom: CTL("Zoom", 100, 400, 100, null, 10, "%"), focus: CTL("Focus", 0, 100, 40, true), exposure: CTL("Exposure", 0, 100, 50, true), wb: CTL("White balance", 2800, 8000, 6100, true, 100, " K") }, { look: { luma: 0.46, warm: 0.1, sat: 0.5 } }),
       mkCam("cam3", "Camera 3 (side)", "uvc", { brightness: CTL("Brightness", 0, 100, 48), contrast: CTL("Contrast", 0, 100, 52), saturation: CTL("Saturation", 0, 100, 44) }, { look: { luma: 0.5, warm: 0.02, sat: 0.4 } }),
     ],
@@ -148,7 +148,7 @@ export function createFakeEngine(opts = {}) {
     layout: { active: null, scene: "wide", progress: null, ms: 500, easing: "ease_in_out", changedAt: 0 },
     sceneLayouts: { wide: { layout: null, slots: { content: "slides", cam1: "cam1", cam2: "cam2", cam3: "cam3", cam4: "cam2" } } },
     autoLayout: { armed: false, overridden: false, lastAt: 0 },
-    vcam: { available: true, os: "windows", enabled: false, state: "off", source: "program", layout: "pip-br", format: "1280x720@30", formats: [["1280x720@30", "720p, 30 fps (default)"], ["1920x1080@30", "1080p, 30 fps"], ["1920x1080@60", "1080p, 60 fps (largest)"], ["640x360@30", "360p, 30 fps"]], mirror: false, flip: false, capabilityText: "Windows 11 22H2 or newer can offer SnapEye as a camera in other programs.", approval: false, mic: { mode: "cable", on: false, cable: { found: false, name: null }, guidance: "Install a virtual audio cable, send SnapEye's program sound to it, and choose its output as the microphone in your meeting app." } },
+    vcam: { available: true, os: "windows", enabled: false, state: "off", source: "program", layout: "pip-br", format: "1280x720@30", formats: [["1280x720@30", "720p, 30 fps (default)"], ["1920x1080@30", "1080p, 30 fps"], ["1920x1080@60", "1080p, 60 fps (largest)"], ["640x360@30", "360p, 30 fps"]], mirror: false, flip: false, capabilityText: "This computer can offer SnapEye as a camera in other programs.", approval: false, mic: { mode: "cable", on: false, cable: { found: false, name: null }, guidance: "Install a virtual audio cable, send SnapEye's program sound to it, and choose its output as the microphone in your meeting app." } },
     director: { on: false, pace: 50, speaking: {}, holdMs: 0, holdTotal: 10000, lastShot: 0, lastReason: "Off", test: null },
     standby: { enabled: true, attention: "Studio", phrases: { standby: "cut the feed", resume: "we're back" }, pending: null, active: false, undoUntil: 0, confirmMs: 3000, undoMs: 5000 },
     recording: { on: false, startedAt: 0, isos: [] },
@@ -699,7 +699,7 @@ export function createFakeEngine(opts = {}) {
           if (!["visca", "onvif", "vendor", "uvc", "digital"].includes(type)) throw new Error("Which kind of camera?");
           if (s.cameras.some((c) => c.id === id)) throw new Error("That camera is already added");
           if ((type === "visca" || type === "onvif" || type === "vendor") && !String(arg.address || "").trim()) throw new Error("Give the camera's address");
-          if (type === "vendor" && arg.address === "192.168.1.250") throw new Error("Brand not recognised: pick it from the list");
+          if (type === "vendor" && arg.address === "192.168.1.250") throw new Error("Camera not recognised: add it as an ONVIF camera or a PTZ camera instead");
           if (type === "onvif" && arg.password === "wrong") throw new Error("The camera refused that user name or password");
           const ptz = type === "visca" || type === "onvif" || type === "vendor";
           s.cameras.push(mkCam(id, String(arg.name || "").trim() || `${type} ${arg.address || ""}`.trim(), type === "uvc" ? "uvc" : "ip", { zoom: CTL("Zoom", 1, type === "digital" ? +arg.max_zoom || 4 : 20, 1, null, 1, "x"), ...(ptz ? { focus: CTL("Focus", 0, 100, 50, true) } : {}) }, { ptz: ptz ? { pan: 0, tilt: 0, moving: null } : null }));
@@ -789,8 +789,25 @@ export function createFakeEngine(opts = {}) {
         case "vcam_mirror": s.vcam.mirror = arg ?? !s.vcam.mirror; break;
         case "vcam_flip": s.vcam.flip = arg ?? !s.vcam.flip; break;
         case "vmic_on": { const m = s.vcam.mic; if (m.mode !== "switch") throw new Error("On this system the microphone goes through a virtual audio cable you install"); m.on = arg ?? !m.on; break; }
-        case "vcam_demo_cable": s.vcam.mic.cable = arg ? { found: true, name: "CABLE Input (VB-Audio Virtual Cable)" } : { found: false, name: null }; break;
-        case "vcam_demo_os": { const V = s.vcam; V.os = arg; V.mic = arg === "linux" ? { mode: "switch", on: false, guidance: "" } : { mode: "cable", on: false, cable: { found: false, name: null }, guidance: V.mic.guidance }; V.available = arg !== "phone"; V.capabilityText = arg === "phone" ? "A phone or browser can't offer a camera to other programs." : arg === "macos" ? "macOS needs a one-time approval of the SnapEye camera extension." : V.capabilityText; V.approval = arg === "macos"; break; }
+        case "vcam_demo_cable": s.vcam.mic.cable = arg ? { found: true, name: "Virtual Cable Input" } : { found: false, name: null }; break;
+        case "vcam_demo_os": { const V = s.vcam; V.os = arg; V.mic = arg === "linux" ? { mode: "switch", on: false, guidance: "" } : { mode: "cable", on: false, cable: { found: false, name: null }, guidance: V.mic.guidance }; V.available = arg !== "phone"; V.capabilityText = arg === "phone" ? "A phone or browser can't offer a camera to other programs." : arg === "macos" ? "Your computer needs a one-time approval of the SnapEye camera extension." : V.capabilityText; V.approval = arg === "macos"; break; }
+        // Test hook: sentences as the real engine words them today, names included (crates studio-video,
+        // studio-io, studio-vcam, studio-slides, studio-slides-out). The page must show each one neutrally (neutral.js).
+        case "neutral_demo": {
+          const P = s.presentation, cast = P.outputs.find((o) => o.kind === "cast");
+          if (cast) { cast.note = "Verified Chromecast"; cast.problem = "Chromecast Nursery: the screen stopped answering"; }
+          const items = [
+            { severity: "Approximated", area: "Diagrams", detail: "slide 2: SmartArt is drawn from the picture of it PowerPoint saved (shapes and text, not editable as a diagram)", source: "talk.pptx", count: 1 },
+            { severity: "Approximated", area: "Diagrams", detail: "slide 3: SmartArt (Cycle layout) is redrawn from its text and structure; PowerPoint's exact spacing, shapes and colours are not carried", source: "talk.pptx", count: 1 },
+            { severity: "Approximated", area: "Tables", detail: "slide 4: the table uses a built-in PowerPoint style that is rebuilt from its known recipe; explicit cell fills, borders and text are exact", source: "talk.pptx", count: 1 },
+            { severity: "Dropped", area: "Diagrams", detail: "slide 5: SmartArt diagram is not drawn by the editable import (use the flattened import for this slide)", source: "talk.pptx", count: 1 },
+          ];
+          P.importReport = { name: "talk.pptx", counts: { Preserved: 0, Approximated: 3, Dropped: 1, Unknown: 0 }, items, text: "" };
+          if (s.phone) s.phone.error = "This computer cannot show a phone's or browser's picture yet: it needs the system's H.264 decoder (Media Foundation on Windows, GStreamer on Linux and Mac).";
+          if (s.media) s.media.clips.unshift({ id: "clipnd", name: "no-decoder.mp4", path: "no-decoder.mp4", durationMs: 8000, hasVideo: true, hasAudio: true, width: 1920, height: 1080, thumb: "", sceneId: null, state: "idle", positionMs: 0, loop: false, volume: 1, playOnTake: false, onEnd: "hold", preparing: false, readyAt: 0,
+            error: "Windows has no decoder for the video in this file. H.264 is part of Windows (on an N edition, add the Media Feature Pack in Settings, Apps, Optional features); HEVC, AV1 and VP9 need their video extensions from the Microsoft Store." });
+          break;
+        }
         case "wizard_pick": s.wizard.picked = arg; break;
         case "wizard_layout": s.wizard.layout = arg; break;
         case "wizard_done": s.wizard.done = true; break;

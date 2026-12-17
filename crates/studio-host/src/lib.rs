@@ -2872,8 +2872,9 @@ fn start(
 pub fn design_preview(request: &Value) -> Result<studio_video::frame::Frame, String> {
     use studio_video::designrender::{render_preview, Backdrop, Moment};
     let mut overlay: studio_core::overlay::Overlay = match request.get("overlay") {
-        Some(o) => serde_json::from_value(preview_overlay(o))
-            .map_err(|e| format!("the overlay: {e}"))?,
+        Some(o) => {
+            serde_json::from_value(preview_overlay(o)).map_err(|e| format!("the overlay: {e}"))?
+        }
         None => {
             let preset = request["preset"]
                 .as_str()

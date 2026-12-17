@@ -32,7 +32,7 @@ public enum StudioOverlayKind {
     /// The entrances and exits every overlay has (a designed title lists its own in `design_anim`).
     public static let anims: [(String, String)] = [("none", "None"), ("fade", "Fade"), ("slide_left", "Slide left"), ("slide_right", "Slide right"),
                                                    ("slide_up", "Slide up"), ("slide_down", "Slide down"), ("zoom", "Zoom")]
-    public static let outputKeys: [(String, String)] = [("stream", "Stream"), ("recording", "Recording"), ("virtual_camera", "Virtual camera"), ("ndi", "NDI"), ("srt", "SRT"), ("preview", "Preview")]
+    public static let outputKeys: [(String, String)] = [("stream", "Stream"), ("recording", "Recording"), ("virtual_camera", "Virtual camera"), ("ndi", "Network video"), ("srt", "SRT"), ("preview", "Preview")]
 }
 
 extension Color {

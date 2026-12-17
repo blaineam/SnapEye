@@ -29,7 +29,8 @@ const T = {
     "Não posso consertar o que não sei que existe. Se algo estiver quebrado, confuso ou faltando, me avise — uma só pessoa lê todas as mensagens, e um conserto para você é um conserto para todo mundo.",
     "我不知道的问题，就没法修复。如果有什么出错了、让人困惑或者缺失了，请告诉我——每条消息都由我一个人阅读，为你修好的问题，也就为所有人修好了。"],
   enjoying: ["Enjoying %@?", "Gefällt dir %@?", "¿Te gusta %@?", "Vous aimez %@ ?", "Ti piace %@?", "%@ はいかがですか？", "%@이(가) 마음에 드시나요?", "Gostando de %@?", "喜欢 %@ 吗？"],
-  star: ["Star %@ on GitHub", "%@ auf GitHub mit Stern markieren", "Dar una estrella a %@ en GitHub", "Mettre une étoile à %@ sur GitHub", "Metti una stella a %@ su GitHub", "GitHubで %@ にスターを付ける", "GitHub에서 %@ 별표 주기", "Dar uma estrela ao %@ no GitHub", "在 GitHub 上为 %@ 加星"],
+  // Neutral wording (design/STUDIO-POLISH.md 7.7): the row does not name the site the link opens.
+  star: ["Give %@ a star", "%@ einen Stern geben", "Dar una estrella a %@", "Mettre une étoile à %@", "Metti una stella a %@", "%@ にスターを付ける", "%@에 별표 주기", "Dar uma estrela ao %@", "为 %@ 加星"],
   star_sub: ["Ratings are how people find it", "Über Bewertungen finden Leute die App", "Las valoraciones son lo que hace que la gente descubra la app", "C'est grâce aux notes qu'on découvre l'app", "Le valutazioni sono il modo in cui le persone la scoprono", "評価が見つけてもらう手段です", "평가가 있어야 사람들이 앱을 발견합니다", "As avaliações são o que faz as pessoas encontrarem o app", "人们靠评分找到它"],
   share: ["Share %@", "%@ teilen", "Compartir %@", "Partager %@", "Condividi %@", "%@ を共有", "%@ 공유하기", "Compartilhar %@", "分享 %@"],
   copied: ["Link copied", "Link kopiert", "Enlace copiado", "Lien copié", "Link copiato", "リンクをコピーしました", "링크를 복사했습니다", "Link copiado", "链接已复制"],

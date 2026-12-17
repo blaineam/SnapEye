@@ -16099,6 +16099,65 @@
         }
       }
     },
+    "Height": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höhe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Height"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altezza"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高さ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "높이"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altura"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高度"
+          }
+        }
+      }
+    },
     "Help": {
       "localizations": {
         "de": {
@@ -21630,6 +21689,65 @@
         }
       }
     },
+    "Network video": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerkvideo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vídeo en red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéo réseau"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video di rete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワーク映像"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 비디오"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vídeo em rede"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络视频"
+          }
+        }
+      }
+    },
     "Never ends": {
       "localizations": {
         "de": {
@@ -22388,61 +22506,61 @@
         }
       }
     },
-    "No audio output device found. Install a virtual cable such as BlackHole first.": {
+    "No audio output device found. Install a virtual audio cable first.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kein Audioausgabegerät gefunden. Installieren Sie zuerst ein virtuelles Kabel wie BlackHole."
+            "value": "Kein Audioausgabegerät gefunden. Installieren Sie zuerst ein virtuelles Audiokabel."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No audio output device found. Install a virtual cable such as BlackHole first."
+            "value": "No audio output device found. Install a virtual audio cable first."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se encontró ningún dispositivo de salida de audio. Instala antes un cable virtual como BlackHole."
+            "value": "No se encontró ningún dispositivo de salida de audio. Instala antes un cable de audio virtual."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun périphérique de sortie audio trouvé. Installez d'abord un câble virtuel tel que BlackHole."
+            "value": "Aucun périphérique de sortie audio trouvé. Installez d'abord un câble audio virtuel."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessun dispositivo di uscita audio trovato. Installa prima un cavo virtuale come BlackHole."
+            "value": "Nessun dispositivo di uscita audio trovato. Installa prima un cavo audio virtuale."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オーディオ出力デバイスが見つかりません。先に BlackHole などの仮想ケーブルをインストールしてください。"
+            "value": "オーディオ出力デバイスが見つかりません。先に仮想オーディオケーブルをインストールしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오디오 출력 장치를 찾을 수 없습니다. 먼저 BlackHole 같은 가상 케이블을 설치하세요."
+            "value": "오디오 출력 장치를 찾을 수 없습니다. 먼저 가상 오디오 케이블을 설치하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum dispositivo de saída de áudio encontrado. Instale primeiro um cabo virtual, como o BlackHole."
+            "value": "Nenhum dispositivo de saída de áudio encontrado. Instale primeiro um cabo de áudio virtual."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未找到音频输出设备。请先安装 BlackHole 之类的虚拟声卡线。"
+            "value": "未找到音频输出设备。请先安装虚拟音频线。"
           }
         }
       }
@@ -37394,60 +37512,60 @@
         }
       }
     },
-    "Send the picture out as NDI": {
+    "Send the picture to other apps on this network": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bild als NDI senden"
+            "value": "Bild an andere Apps in diesem Netzwerk senden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send the picture out as NDI"
+            "value": "Send the picture to other apps on this network"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar la imagen por NDI"
+            "value": "Enviar la imagen a otras apps de esta red"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoyer l’image en NDI"
+            "value": "Envoyer l’image à d’autres apps sur ce réseau"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invia l’immagine come NDI"
+            "value": "Invia l’immagine ad altre app su questa rete"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "映像をNDIで送出"
+            "value": "このネットワーク上のほかのアプリに映像を送る"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면을 NDI로 내보내기"
+            "value": "이 네트워크의 다른 앱으로 화면 보내기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar a imagem como NDI"
+            "value": "Enviar a imagem para outros apps nesta rede"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以 NDI 输出画面"
+            "value": "将画面发送给此网络上的其他 App"
           }
         }
       }
@@ -51351,6 +51469,65 @@
         }
       }
     },
+    "Width": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breite"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Width"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largeur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larghezza"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "幅"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "너비"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largura"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宽度"
+          }
+        }
+      }
+    },
     "Window": {
       "localizations": {
         "de": {
@@ -52458,6 +52635,65 @@
           "stringUnit": {
             "state": "translated",
             "value": "已静音"
+          }
+        }
+      }
+    },
+    "network video to and from other apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerkvideo von und zu anderen Apps"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "network video to and from other apps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vídeo en red con otras apps"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la vidéo réseau avec d’autres apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "il video di rete con altre app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのアプリとのネットワーク映像"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 앱과의 네트워크 비디오"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vídeo em rede com outros apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与其他 App 之间的网络视频"
           }
         }
       }

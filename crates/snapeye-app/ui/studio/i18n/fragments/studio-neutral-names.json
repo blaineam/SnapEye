@@ -1,0 +1,332 @@
+{
+ "Wireless display": {
+  "de": "Kabelloser Bildschirm",
+  "es": "Pantalla inalámbrica",
+  "fr": "Écran sans fil",
+  "it": "Schermo wireless",
+  "ja": "ワイヤレスディスプレイ",
+  "ko": "무선 디스플레이",
+  "pt-BR": "Tela sem fio",
+  "zh-Hans": "无线显示器"
+ },
+ "Cast device: {1}": {
+  "de": "Cast-Gerät: {1}",
+  "es": "Dispositivo de transmisión: {1}",
+  "fr": "Appareil de diffusion : {1}",
+  "it": "Dispositivo di trasmissione: {1}",
+  "ja": "キャストデバイス: {1}",
+  "ko": "캐스트 기기: {1}",
+  "pt-BR": "Dispositivo de transmissão: {1}",
+  "zh-Hans": "投放设备:{1}"
+ },
+ "Verified cast device": {
+  "de": "Verifiziertes Cast-Gerät",
+  "es": "Dispositivo de transmisión verificado",
+  "fr": "Appareil de diffusion vérifié",
+  "it": "Dispositivo di trasmissione verificato",
+  "ja": "確認済みのキャストデバイス",
+  "ko": "확인된 캐스트 기기",
+  "pt-BR": "Dispositivo de transmissão verificado",
+  "zh-Hans": "已验证的投放设备"
+ },
+ "Answered like a cast device (maker not checked)": {
+  "de": "Hat wie ein Cast-Gerät geantwortet (Hersteller nicht geprüft)",
+  "es": "Respondió como un dispositivo de transmisión (fabricante sin comprobar)",
+  "fr": "A répondu comme un appareil de diffusion (fabricant non vérifié)",
+  "it": "Ha risposto come un dispositivo di trasmissione (produttore non verificato)",
+  "ja": "キャストデバイスのように応答しました(製造元は未確認)",
+  "ko": "캐스트 기기처럼 응답했습니다(제조사 미확인)",
+  "pt-BR": "Respondeu como um dispositivo de transmissão (fabricante não verificado)",
+  "zh-Hans": "响应方式与投放设备一致(未核实厂商)"
+ },
+ "Did not prove it is a cast device": {
+  "de": "Hat nicht belegt, dass es ein Cast-Gerät ist",
+  "es": "No demostró ser un dispositivo de transmisión",
+  "fr": "N'a pas prouvé être un appareil de diffusion",
+  "it": "Non ha dimostrato di essere un dispositivo di trasmissione",
+  "ja": "キャストデバイスであることを確認できませんでした",
+  "ko": "캐스트 기기임을 증명하지 못했습니다",
+  "pt-BR": "Não provou ser um dispositivo de transmissão",
+  "zh-Hans": "未能证明它是投放设备"
+ },
+ "Network camera with its own controls": {
+  "de": "Netzwerkkamera mit eigener Steuerung",
+  "es": "Cámara de red con controles propios",
+  "fr": "Caméra réseau avec ses propres commandes",
+  "it": "Videocamera di rete con comandi propri",
+  "ja": "独自の操作方式を持つネットワークカメラ",
+  "ko": "자체 제어 방식을 쓰는 네트워크 카메라",
+  "pt-BR": "Câmera de rede com controles próprios",
+  "zh-Hans": "带自有控制方式的网络摄像机"
+ },
+ "Detected automatically. If the camera is not recognised, add it as an ONVIF camera or a PTZ camera instead.": {
+  "de": "Wird automatisch erkannt. Wird die Kamera nicht erkannt, füge sie stattdessen als ONVIF-Kamera oder PTZ-Kamera hinzu.",
+  "es": "Se detecta automáticamente. Si no se reconoce la cámara, añádela como cámara ONVIF o cámara PTZ.",
+  "fr": "Détectée automatiquement. Si la caméra n'est pas reconnue, ajoutez-la plutôt comme caméra ONVIF ou caméra PTZ.",
+  "it": "Rilevata automaticamente. Se la videocamera non viene riconosciuta, aggiungila come videocamera ONVIF o PTZ.",
+  "ja": "自動的に検出されます。カメラが認識されない場合は、ONVIFカメラまたはPTZカメラとして追加してください。",
+  "ko": "자동으로 감지됩니다. 카메라가 인식되지 않으면 ONVIF 카메라나 PTZ 카메라로 추가하세요.",
+  "pt-BR": "Detectada automaticamente. Se a câmera não for reconhecida, adicione-a como câmera ONVIF ou câmera PTZ.",
+  "zh-Hans": "自动检测。如果无法识别摄像机,请改为按 ONVIF 摄像机或 PTZ 摄像机添加。"
+ },
+ "Camera not recognised: add it as an ONVIF camera or a PTZ camera instead": {
+  "de": "Kamera nicht erkannt: Füge sie stattdessen als ONVIF-Kamera oder PTZ-Kamera hinzu",
+  "es": "Cámara no reconocida: añádela como cámara ONVIF o cámara PTZ",
+  "fr": "Caméra non reconnue : ajoutez-la plutôt comme caméra ONVIF ou caméra PTZ",
+  "it": "Videocamera non riconosciuta: aggiungila come videocamera ONVIF o PTZ",
+  "ja": "カメラを認識できません: ONVIFカメラまたはPTZカメラとして追加してください",
+  "ko": "카메라를 인식하지 못했습니다: ONVIF 카메라나 PTZ 카메라로 추가하세요",
+  "pt-BR": "Câmera não reconhecida: adicione-a como câmera ONVIF ou câmera PTZ",
+  "zh-Hans": "无法识别摄像机:请改为按 ONVIF 摄像机或 PTZ 摄像机添加"
+ },
+ "Your computer is waiting for you to approve the SnapEye camera extension in its settings.": {
+  "de": "Dein Computer wartet darauf, dass du die SnapEye-Kameraerweiterung in seinen Einstellungen freigibst.",
+  "es": "Tu ordenador espera a que apruebes la extensión de cámara de SnapEye en sus ajustes.",
+  "fr": "Votre ordinateur attend que vous approuviez l'extension de caméra SnapEye dans ses réglages.",
+  "it": "Il computer attende che tu approvi l'estensione fotocamera di SnapEye nelle sue impostazioni.",
+  "ja": "コンピュータの設定でSnapEyeのカメラ機能拡張を許可するのを待っています。",
+  "ko": "컴퓨터 설정에서 SnapEye 카메라 확장 프로그램을 승인하기를 기다리고 있습니다.",
+  "pt-BR": "Seu computador está aguardando você aprovar a extensão de câmera do SnapEye nos ajustes dele.",
+  "zh-Hans": "电脑正在等待你在其设置中批准 SnapEye 摄像头扩展。"
+ },
+ "Use a phone or tablet as a wireless camera. It connects directly to this computer on your network.": {
+  "de": "Nutze ein Handy oder Tablet als kabellose Kamera. Es verbindet sich im Netzwerk direkt mit diesem Computer.",
+  "es": "Usa un teléfono o una tableta como cámara inalámbrica. Se conecta directamente a este ordenador en tu red.",
+  "fr": "Utilisez un téléphone ou une tablette comme caméra sans fil. L'appareil se connecte directement à cet ordinateur sur votre réseau.",
+  "it": "Usa un telefono o un tablet come videocamera wireless. Si collega direttamente a questo computer sulla tua rete.",
+  "ja": "スマートフォンやタブレットをワイヤレスカメラとして使えます。ネットワーク上でこのコンピュータに直接接続します。",
+  "ko": "휴대폰이나 태블릿을 무선 카메라로 사용하세요. 네트워크에서 이 컴퓨터에 직접 연결됩니다.",
+  "pt-BR": "Use um celular ou tablet como câmera sem fio. Ele se conecta diretamente a este computador na sua rede.",
+  "zh-Hans": "将手机或平板电脑用作无线摄像机。它会在你的网络中直接连接到这台电脑。"
+ },
+ "The virtual camera works on this computer (no driver is installed). Apps that only list older kinds of camera may not see it.": {
+  "de": "Die virtuelle Kamera funktioniert auf diesem Computer (es wird kein Treiber installiert). Apps, die nur ältere Kameraarten auflisten, sehen sie möglicherweise nicht.",
+  "es": "La cámara virtual funciona en este ordenador (no se instala ningún controlador). Las apps que solo muestran tipos de cámara antiguos quizá no la vean.",
+  "fr": "La caméra virtuelle fonctionne sur cet ordinateur (aucun pilote n'est installé). Les apps qui ne listent que d'anciens types de caméra peuvent ne pas la voir.",
+  "it": "La videocamera virtuale funziona su questo computer (non viene installato alcun driver). Le app che elencano solo tipi di videocamera meno recenti potrebbero non vederla.",
+  "ja": "仮想カメラはこのコンピュータで動作します(ドライバはインストールされません)。古い種類のカメラしか一覧に出さないアプリでは表示されないことがあります。",
+  "ko": "가상 카메라가 이 컴퓨터에서 작동합니다(드라이버는 설치되지 않습니다). 오래된 종류의 카메라만 표시하는 앱에서는 보이지 않을 수 있습니다.",
+  "pt-BR": "A câmera virtual funciona neste computador (nenhum driver é instalado). Apps que só listam tipos antigos de câmera podem não vê-la.",
+  "zh-Hans": "虚拟摄像头可在这台电脑上使用(不安装驱动程序)。只列出旧式摄像头的应用可能看不到它。"
+ },
+ "Needs a virtual audio cable you install yourself. SnapEye sends the program audio to its input; pick its output as the microphone in your meeting app.": {
+  "de": "Benötigt ein virtuelles Audiokabel, das du selbst installierst. SnapEye leitet den Programmton an dessen Eingang; wähle seinen Ausgang in deiner Meeting-App als Mikrofon.",
+  "es": "Necesita un cable de audio virtual que instalas tú. SnapEye envía el audio del programa a su entrada; elige su salida como micrófono en tu app de reuniones.",
+  "fr": "Nécessite un câble audio virtuel que vous installez vous-même. SnapEye envoie le son du programme vers son entrée ; choisissez sa sortie comme microphone dans votre app de réunion.",
+  "it": "Richiede un cavo audio virtuale che installi tu. SnapEye invia l'audio del programma al suo ingresso; scegli la sua uscita come microfono nella tua app per riunioni.",
+  "ja": "自分でインストールする仮想オーディオケーブルが必要です。SnapEyeは番組の音声をその入力に送ります。会議アプリではその出力をマイクとして選んでください。",
+  "ko": "직접 설치하는 가상 오디오 케이블이 필요합니다. SnapEye가 프로그램 오디오를 그 입력으로 보내며, 회의 앱에서 그 출력을 마이크로 선택하세요.",
+  "pt-BR": "Requer um cabo de áudio virtual que você mesmo instala. O SnapEye envia o áudio do programa para a entrada dele; escolha a saída dele como microfone no seu app de reuniões.",
+  "zh-Hans": "需要你自行安装的虚拟音频线。SnapEye 会把节目音频送到它的输入端;请在会议应用中把它的输出端选为麦克风。"
+ },
+ "The virtual camera needs a newer version of this computer's system. Until then, use a separate virtual camera program next to SnapEye (SnapEye will not install an unsigned driver).": {
+  "de": "Die virtuelle Kamera benötigt eine neuere Version des Systems dieses Computers. Nutze bis dahin ein separates Programm für virtuelle Kameras neben SnapEye (SnapEye installiert keinen unsignierten Treiber).",
+  "es": "La cámara virtual necesita una versión más reciente del sistema de este ordenador. Hasta entonces, usa un programa de cámara virtual aparte junto a SnapEye (SnapEye no instalará un controlador sin firmar).",
+  "fr": "La caméra virtuelle nécessite une version plus récente du système de cet ordinateur. En attendant, utilisez un programme de caméra virtuelle distinct à côté de SnapEye (SnapEye n'installera pas de pilote non signé).",
+  "it": "La videocamera virtuale richiede una versione più recente del sistema di questo computer. Nel frattempo usa un programma di videocamera virtuale separato accanto a SnapEye (SnapEye non installerà un driver non firmato).",
+  "ja": "仮想カメラには、このコンピュータのより新しいバージョンのシステムが必要です。それまではSnapEyeと並べて別の仮想カメラプログラムを使ってください(SnapEyeは未署名のドライバをインストールしません)。",
+  "ko": "가상 카메라를 사용하려면 이 컴퓨터의 시스템이 더 최신 버전이어야 합니다. 그때까지는 SnapEye와 함께 별도의 가상 카메라 프로그램을 사용하세요(SnapEye는 서명되지 않은 드라이버를 설치하지 않습니다).",
+  "pt-BR": "A câmera virtual precisa de uma versão mais recente do sistema deste computador. Até lá, use um programa de câmera virtual separado junto com o SnapEye (o SnapEye não instala driver não assinado).",
+  "zh-Hans": "虚拟摄像头需要这台电脑的系统更新到较新的版本。在此之前,请在 SnapEye 之外另用一个虚拟摄像头程序(SnapEye 不会安装未签名的驱动程序)。"
+ },
+ "The virtual camera uses a camera extension; your computer asks you to approve it once in its settings.": {
+  "de": "Die virtuelle Kamera nutzt eine Kameraerweiterung; dein Computer bittet dich einmalig, sie in seinen Einstellungen freizugeben.",
+  "es": "La cámara virtual usa una extensión de cámara; tu ordenador te pide aprobarla una vez en sus ajustes.",
+  "fr": "La caméra virtuelle utilise une extension de caméra ; votre ordinateur vous demande de l'approuver une fois dans ses réglages.",
+  "it": "La videocamera virtuale usa un'estensione fotocamera; il computer ti chiede di approvarla una volta nelle sue impostazioni.",
+  "ja": "仮想カメラはカメラ機能拡張を使います。コンピュータの設定で一度だけ許可を求められます。",
+  "ko": "가상 카메라는 카메라 확장 프로그램을 사용합니다. 컴퓨터 설정에서 한 번 승인하라는 요청이 표시됩니다.",
+  "pt-BR": "A câmera virtual usa uma extensão de câmera; seu computador pede que você a aprove uma vez nos ajustes dele.",
+  "zh-Hans": "虚拟摄像头使用摄像头扩展;电脑会要求你在其设置中批准一次。"
+ },
+ "Needs a virtual audio device you install yourself. SnapEye sends the program audio to it; pick it as the microphone in your meeting app.": {
+  "de": "Benötigt ein virtuelles Audiogerät, das du selbst installierst. SnapEye leitet den Programmton dorthin; wähle es in deiner Meeting-App als Mikrofon.",
+  "es": "Necesita un dispositivo de audio virtual que instalas tú. SnapEye le envía el audio del programa; elígelo como micrófono en tu app de reuniones.",
+  "fr": "Nécessite un périphérique audio virtuel que vous installez vous-même. SnapEye lui envoie le son du programme ; choisissez-le comme microphone dans votre app de réunion.",
+  "it": "Richiede un dispositivo audio virtuale che installi tu. SnapEye gli invia l'audio del programma; sceglilo come microfono nella tua app per riunioni.",
+  "ja": "自分でインストールする仮想オーディオデバイスが必要です。SnapEyeは番組の音声をそこに送ります。会議アプリではそれをマイクとして選んでください。",
+  "ko": "직접 설치하는 가상 오디오 기기가 필요합니다. SnapEye가 프로그램 오디오를 그곳으로 보내며, 회의 앱에서 그것을 마이크로 선택하세요.",
+  "pt-BR": "Requer um dispositivo de áudio virtual que você mesmo instala. O SnapEye envia o áudio do programa para ele; escolha-o como microfone no seu app de reuniões.",
+  "zh-Hans": "需要你自行安装的虚拟音频设备。SnapEye 会把节目音频送到该设备;请在会议应用中把它选为麦克风。"
+ },
+ "This computer needs a virtual audio cable for a virtual microphone, and SnapEye does not install a driver. Install one you trust, then pick it here.": {
+  "de": "Dieser Computer braucht für ein virtuelles Mikrofon ein virtuelles Audiokabel, und SnapEye installiert keinen Treiber. Installiere eines, dem du vertraust, und wähle es dann hier aus.",
+  "es": "Este ordenador necesita un cable de audio virtual para un micrófono virtual, y SnapEye no instala ningún controlador. Instala uno de tu confianza y luego elígelo aquí.",
+  "fr": "Cet ordinateur a besoin d'un câble audio virtuel pour un microphone virtuel, et SnapEye n'installe pas de pilote. Installez-en un de confiance, puis choisissez-le ici.",
+  "it": "Questo computer richiede un cavo audio virtuale per un microfono virtuale e SnapEye non installa driver. Installane uno di cui ti fidi, poi sceglilo qui.",
+  "ja": "このコンピュータで仮想マイクを使うには仮想オーディオケーブルが必要で、SnapEyeはドライバをインストールしません。信頼できるものをインストールしてから、ここで選んでください。",
+  "ko": "이 컴퓨터에서 가상 마이크를 쓰려면 가상 오디오 케이블이 필요하며, SnapEye는 드라이버를 설치하지 않습니다. 신뢰하는 것을 설치한 다음 여기에서 선택하세요.",
+  "pt-BR": "Este computador precisa de um cabo de áudio virtual para um microfone virtual, e o SnapEye não instala driver. Instale um em que você confie e depois escolha-o aqui.",
+  "zh-Hans": "这台电脑需要虚拟音频线才能使用虚拟麦克风,而 SnapEye 不会安装驱动程序。请安装一个你信任的,然后在这里选择它。"
+ },
+ "This computer needs a virtual audio device for a virtual microphone. Install one you trust, then pick it here.": {
+  "de": "Dieser Computer braucht für ein virtuelles Mikrofon ein virtuelles Audiogerät. Installiere eines, dem du vertraust, und wähle es dann hier aus.",
+  "es": "Este ordenador necesita un dispositivo de audio virtual para un micrófono virtual. Instala uno de tu confianza y luego elígelo aquí.",
+  "fr": "Cet ordinateur a besoin d'un périphérique audio virtuel pour un microphone virtuel. Installez-en un de confiance, puis choisissez-le ici.",
+  "it": "Questo computer richiede un dispositivo audio virtuale per un microfono virtuale. Installane uno di cui ti fidi, poi sceglilo qui.",
+  "ja": "このコンピュータで仮想マイクを使うには仮想オーディオデバイスが必要です。信頼できるものをインストールしてから、ここで選んでください。",
+  "ko": "이 컴퓨터에서 가상 마이크를 쓰려면 가상 오디오 기기가 필요합니다. 신뢰하는 것을 설치한 다음 여기에서 선택하세요.",
+  "pt-BR": "Este computador precisa de um dispositivo de áudio virtual para um microfone virtual. Instale um em que você confie e depois escolha-o aqui.",
+  "zh-Hans": "这台电脑需要虚拟音频设备才能使用虚拟麦克风。请安装一个你信任的,然后在这里选择它。"
+ },
+ "Waiting for you to approve SnapEye Camera in your computer's settings.": {
+  "de": "Wartet darauf, dass du SnapEye Camera in den Einstellungen deines Computers freigibst.",
+  "es": "Esperando a que apruebes SnapEye Camera en los ajustes de tu ordenador.",
+  "fr": "En attente de votre approbation de SnapEye Camera dans les réglages de votre ordinateur.",
+  "it": "In attesa che tu approvi SnapEye Camera nelle impostazioni del computer.",
+  "ja": "コンピュータの設定でSnapEye Cameraを許可するのを待っています。",
+  "ko": "컴퓨터 설정에서 SnapEye Camera를 승인하기를 기다리고 있습니다.",
+  "pt-BR": "Aguardando você aprovar o SnapEye Camera nos ajustes do seu computador.",
+  "zh-Hans": "正在等待你在电脑的设置中批准 SnapEye Camera。"
+ },
+ "The virtual camera from Studio is not available on this computer yet": {
+  "de": "Die virtuelle Kamera aus Studio ist auf diesem Computer noch nicht verfügbar",
+  "es": "La cámara virtual de Studio aún no está disponible en este ordenador",
+  "fr": "La caméra virtuelle de Studio n'est pas encore disponible sur cet ordinateur",
+  "it": "La videocamera virtuale di Studio non è ancora disponibile su questo computer",
+  "ja": "Studioの仮想カメラはこのコンピュータではまだ使えません",
+  "ko": "Studio의 가상 카메라는 아직 이 컴퓨터에서 사용할 수 없습니다",
+  "pt-BR": "A câmera virtual do Studio ainda não está disponível neste computador",
+  "zh-Hans": "Studio 的虚拟摄像头暂时无法在这台电脑上使用"
+ },
+ "Studio imports slide decks (.pptx) and PDF files. From other slide apps, export to .pptx or PDF first": {
+  "de": "Studio importiert Foliensätze (.pptx) und PDF-Dateien. Aus anderen Folien-Apps zuerst als .pptx oder PDF exportieren",
+  "es": "Studio importa presentaciones (.pptx) y archivos PDF. Desde otras apps de diapositivas, exporta primero a .pptx o PDF",
+  "fr": "Studio importe les présentations (.pptx) et les fichiers PDF. Depuis d'autres apps de diapositives, exportez d'abord en .pptx ou en PDF",
+  "it": "Studio importa presentazioni (.pptx) e file PDF. Da altre app per diapositive, esporta prima in .pptx o PDF",
+  "ja": "Studioはスライドデッキ(.pptx)とPDFファイルを読み込めます。ほかのスライドアプリからは、先に.pptxかPDFに書き出してください",
+  "ko": "Studio는 슬라이드 덱(.pptx)과 PDF 파일을 가져옵니다. 다른 슬라이드 앱에서는 먼저 .pptx나 PDF로 내보내세요",
+  "pt-BR": "O Studio importa apresentações (.pptx) e arquivos PDF. De outros apps de slides, exporte primeiro para .pptx ou PDF",
+  "zh-Hans": "Studio 可导入幻灯片文稿(.pptx)和 PDF 文件。其他幻灯片应用请先导出为 .pptx 或 PDF"
+ },
+ "This computer can offer SnapEye as a camera in other programs.": {
+  "de": "Dieser Computer kann SnapEye in anderen Programmen als Kamera anbieten.",
+  "es": "Este ordenador puede ofrecer SnapEye como cámara en otros programas.",
+  "fr": "Cet ordinateur peut proposer SnapEye comme caméra dans d'autres programmes.",
+  "it": "Questo computer può offrire SnapEye come videocamera in altri programmi.",
+  "ja": "このコンピュータでは、SnapEyeをほかのプログラムのカメラとして提供できます。",
+  "ko": "이 컴퓨터는 다른 프로그램에서 SnapEye를 카메라로 제공할 수 있습니다.",
+  "pt-BR": "Este computador pode oferecer o SnapEye como câmera em outros programas.",
+  "zh-Hans": "这台电脑可以把 SnapEye 作为摄像头提供给其他程序。"
+ },
+ "Your computer needs a one-time approval of the SnapEye camera extension.": {
+  "de": "Dein Computer benötigt eine einmalige Freigabe der SnapEye-Kameraerweiterung.",
+  "es": "Tu ordenador necesita que apruebes una vez la extensión de cámara de SnapEye.",
+  "fr": "Votre ordinateur demande une approbation unique de l'extension de caméra SnapEye.",
+  "it": "Il computer richiede un'approvazione una tantum dell'estensione fotocamera di SnapEye.",
+  "ja": "コンピュータでSnapEyeのカメラ機能拡張を一度だけ許可する必要があります。",
+  "ko": "컴퓨터에서 SnapEye 카메라 확장 프로그램을 한 번 승인해야 합니다.",
+  "pt-BR": "Seu computador precisa de uma aprovação única da extensão de câmera do SnapEye.",
+  "zh-Hans": "电脑需要一次性批准 SnapEye 摄像头扩展。"
+ },
+ "LibreOffice is not installed, so this file cannot be flattened. Install LibreOffice (libreoffice.org, free) and try again, or export the deck to PDF from your slide app and import the PDF instead.": {
+  "de": "LibreOffice ist nicht installiert, daher kann diese Datei nicht umgewandelt werden. Installiere LibreOffice (libreoffice.org, kostenlos) und versuche es erneut, oder exportiere den Foliensatz in deiner Folien-App als PDF und importiere stattdessen das PDF.",
+  "es": "LibreOffice no está instalado, así que este archivo no se puede convertir. Instala LibreOffice (libreoffice.org, gratis) y vuelve a intentarlo, o exporta la presentación a PDF desde tu app de diapositivas e importa el PDF.",
+  "fr": "LibreOffice n'est pas installé, ce fichier ne peut donc pas être converti. Installez LibreOffice (libreoffice.org, gratuit) et réessayez, ou exportez la présentation en PDF depuis votre app de diapositives et importez plutôt le PDF.",
+  "it": "LibreOffice non è installato, quindi questo file non può essere convertito. Installa LibreOffice (libreoffice.org, gratuito) e riprova, oppure esporta la presentazione in PDF dalla tua app per diapositive e importa il PDF.",
+  "ja": "LibreOfficeがインストールされていないため、このファイルを変換できません。LibreOffice(libreoffice.org、無料)をインストールしてもう一度試すか、スライドアプリからデッキをPDFに書き出して、そのPDFを読み込んでください。",
+  "ko": "LibreOffice가 설치되어 있지 않아 이 파일을 변환할 수 없습니다. LibreOffice(libreoffice.org, 무료)를 설치한 뒤 다시 시도하거나, 슬라이드 앱에서 덱을 PDF로 내보낸 다음 그 PDF를 가져오세요.",
+  "pt-BR": "O LibreOffice não está instalado, então este arquivo não pode ser convertido. Instale o LibreOffice (libreoffice.org, gratuito) e tente de novo, ou exporte a apresentação para PDF no seu app de slides e importe o PDF.",
+  "zh-Hans": "未安装 LibreOffice,因此无法转换此文件。请安装 LibreOffice(libreoffice.org,免费)后重试,或者在你的幻灯片应用中把文稿导出为 PDF,再导入该 PDF。"
+ },
+ "This computer has no decoder for the video in this file. H.264 comes with the system (some editions need the system's optional media features, added in its settings); HEVC, AV1 and VP9 need their video extensions from the system's app store.": {
+  "de": "Dieser Computer hat keinen Decoder für das Video in dieser Datei. H.264 gehört zum System (manche Editionen brauchen die optionalen Medienfunktionen des Systems, die in seinen Einstellungen hinzugefügt werden); HEVC, AV1 und VP9 brauchen ihre Videoerweiterungen aus dem App-Store des Systems.",
+  "es": "Este ordenador no tiene un decodificador para el vídeo de este archivo. H.264 viene con el sistema (algunas ediciones necesitan las funciones multimedia opcionales del sistema, que se añaden en sus ajustes); HEVC, AV1 y VP9 necesitan sus extensiones de vídeo de la tienda de apps del sistema.",
+  "fr": "Cet ordinateur n'a pas de décodeur pour la vidéo de ce fichier. H.264 est fourni avec le système (certaines éditions ont besoin des fonctionnalités multimédias facultatives du système, à ajouter dans ses réglages) ; HEVC, AV1 et VP9 ont besoin de leurs extensions vidéo, disponibles dans la boutique d'apps du système.",
+  "it": "Questo computer non ha un decoder per il video di questo file. H.264 è incluso nel sistema (alcune edizioni richiedono le funzionalità multimediali facoltative del sistema, da aggiungere nelle sue impostazioni); HEVC, AV1 e VP9 richiedono le rispettive estensioni video dallo store di app del sistema.",
+  "ja": "このコンピュータには、このファイルのビデオ用のデコーダがありません。H.264 はシステムに含まれています(一部のエディションでは、システムの設定でオプションのメディア機能を追加する必要があります)。HEVC、AV1、VP9 には、システムのアプリストアにあるビデオ拡張機能が必要です。",
+  "ko": "이 컴퓨터에는 이 파일의 비디오를 위한 디코더가 없습니다. H.264는 시스템에 포함되어 있습니다(일부 에디션은 시스템 설정에서 선택적 미디어 기능을 추가해야 합니다). HEVC, AV1, VP9는 시스템의 앱 스토어에서 받는 비디오 확장이 필요합니다.",
+  "pt-BR": "Este computador não tem um decodificador para o vídeo deste arquivo. O H.264 vem com o sistema (algumas edições precisam dos recursos de mídia opcionais do sistema, adicionados nos ajustes dele); HEVC, AV1 e VP9 precisam das extensões de vídeo da loja de apps do sistema.",
+  "zh-Hans": "这台电脑没有可解码此文件中视频的解码器。H.264 是系统自带的(某些版本需要在系统设置中添加可选的媒体功能);HEVC、AV1 和 VP9 需要从系统的应用商店获取相应的视频扩展。"
+ },
+ "This edition of the system lacks its optional media features. Open the system's settings, find the optional features, install the media features and restart SnapEye.": {
+  "de": "Dieser Edition des Systems fehlen die optionalen Medienfunktionen. Öffne die Einstellungen des Systems, suche die optionalen Funktionen, installiere die Medienfunktionen und starte SnapEye neu.",
+  "es": "A esta edición del sistema le faltan sus funciones multimedia opcionales. Abre los ajustes del sistema, busca las funciones opcionales, instala las funciones multimedia y reinicia SnapEye.",
+  "fr": "Il manque à cette édition du système ses fonctionnalités multimédias facultatives. Ouvrez les réglages du système, trouvez les fonctionnalités facultatives, installez les fonctionnalités multimédias et redémarrez SnapEye.",
+  "it": "A questa edizione del sistema mancano le funzionalità multimediali facoltative. Apri le impostazioni del sistema, trova le funzionalità facoltative, installa le funzionalità multimediali e riavvia SnapEye.",
+  "ja": "このエディションのシステムには、オプションのメディア機能がありません。システムの設定を開き、オプション機能を探してメディア機能をインストールし、SnapEye を再起動してください。",
+  "ko": "이 에디션의 시스템에는 선택적 미디어 기능이 없습니다. 시스템 설정을 열고 선택적 기능을 찾아 미디어 기능을 설치한 다음 SnapEye를 다시 시작하세요.",
+  "pt-BR": "Esta edição do sistema não tem os recursos de mídia opcionais. Abra os ajustes do sistema, encontre os recursos opcionais, instale os recursos de mídia e reinicie o SnapEye.",
+  "zh-Hans": "此版本的系统缺少可选的媒体功能。打开系统设置,找到可选功能,安装媒体功能,然后重新启动 SnapEye。"
+ },
+ "No H.264 encoder is available ({1}). This edition of the system lacks its optional media features. Open the system's settings, find the optional features, install the media features and restart SnapEye.": {
+  "de": "Kein H.264-Encoder verfügbar ({1}). Dieser Edition des Systems fehlen die optionalen Medienfunktionen. Öffne die Einstellungen des Systems, suche die optionalen Funktionen, installiere die Medienfunktionen und starte SnapEye neu.",
+  "es": "No hay ningún codificador H.264 disponible ({1}). A esta edición del sistema le faltan sus funciones multimedia opcionales. Abre los ajustes del sistema, busca las funciones opcionales, instala las funciones multimedia y reinicia SnapEye.",
+  "fr": "Aucun encodeur H.264 n'est disponible ({1}). Il manque à cette édition du système ses fonctionnalités multimédias facultatives. Ouvrez les réglages du système, trouvez les fonctionnalités facultatives, installez les fonctionnalités multimédias et redémarrez SnapEye.",
+  "it": "Nessun encoder H.264 disponibile ({1}). A questa edizione del sistema mancano le funzionalità multimediali facoltative. Apri le impostazioni del sistema, trova le funzionalità facoltative, installa le funzionalità multimediali e riavvia SnapEye.",
+  "ja": "利用できる H.264 エンコーダがありません({1})。このエディションのシステムには、オプションのメディア機能がありません。システムの設定を開き、オプション機能を探してメディア機能をインストールし、SnapEye を再起動してください。",
+  "ko": "사용할 수 있는 H.264 인코더가 없습니다({1}). 이 에디션의 시스템에는 선택적 미디어 기능이 없습니다. 시스템 설정을 열고 선택적 기능을 찾아 미디어 기능을 설치한 다음 SnapEye를 다시 시작하세요.",
+  "pt-BR": "Nenhum codificador H.264 disponível ({1}). Esta edição do sistema não tem os recursos de mídia opcionais. Abra os ajustes do sistema, encontre os recursos opcionais, instale os recursos de mídia e reinicie o SnapEye.",
+  "zh-Hans": "没有可用的 H.264 编码器({1})。此版本的系统缺少可选的媒体功能。打开系统设置,找到可选功能,安装媒体功能,然后重新启动 SnapEye。"
+ },
+ "This computer cannot show a phone's or browser's picture yet: it needs the system's H.264 decoder.": {
+  "de": "Dieser Computer kann das Bild eines Handys oder Browsers noch nicht zeigen: Er braucht den H.264-Decoder des Systems.",
+  "es": "Este ordenador aún no puede mostrar la imagen de un teléfono o un navegador: necesita el decodificador H.264 del sistema.",
+  "fr": "Cet ordinateur ne peut pas encore afficher l'image d'un téléphone ou d'un navigateur : il lui faut le décodeur H.264 du système.",
+  "it": "Questo computer non può ancora mostrare l'immagine di un telefono o di un browser: serve il decoder H.264 del sistema.",
+  "ja": "このコンピュータは、スマートフォンやブラウザの映像をまだ表示できません。システムの H.264 デコーダが必要です。",
+  "ko": "이 컴퓨터는 아직 휴대폰이나 브라우저의 화면을 표시할 수 없습니다. 시스템의 H.264 디코더가 필요합니다.",
+  "pt-BR": "Este computador ainda não consegue mostrar a imagem de um celular ou navegador: ele precisa do decodificador H.264 do sistema.",
+  "zh-Hans": "这台电脑暂时无法显示手机或浏览器的画面:需要系统的 H.264 解码器。"
+ },
+ "No H.264 encoder found (install GStreamer with x264)": {
+  "de": "Kein H.264-Encoder gefunden (installiere GStreamer mit x264)",
+  "es": "No se encontró ningún codificador H.264 (instala GStreamer con x264)",
+  "fr": "Aucun encodeur H.264 trouvé (installez GStreamer avec x264)",
+  "it": "Nessun encoder H.264 trovato (installa GStreamer con x264)",
+  "ja": "H.264 エンコーダが見つかりません(x264 付きの GStreamer をインストールしてください)",
+  "ko": "H.264 인코더를 찾지 못했습니다(x264가 포함된 GStreamer를 설치하세요)",
+  "pt-BR": "Nenhum codificador H.264 encontrado (instale o GStreamer com x264)",
+  "zh-Hans": "未找到 H.264 编码器(请安装带 x264 的 GStreamer)"
+ },
+ "The system's media service did not start": {
+  "de": "Der Mediendienst des Systems wurde nicht gestartet",
+  "es": "El servicio multimedia del sistema no se inició",
+  "fr": "Le service multimédia du système n'a pas démarré",
+  "it": "Il servizio multimediale del sistema non si è avviato",
+  "ja": "システムのメディアサービスが起動しませんでした",
+  "ko": "시스템의 미디어 서비스가 시작되지 않았습니다",
+  "pt-BR": "O serviço de mídia do sistema não iniciou",
+  "zh-Hans": "系统的媒体服务未能启动"
+ },
+ "the virtual camera needs a newer version of this computer's system": {
+  "de": "die virtuelle Kamera benötigt eine neuere Version des Systems dieses Computers",
+  "es": "la cámara virtual necesita una versión más reciente del sistema de este ordenador",
+  "fr": "la caméra virtuelle nécessite une version plus récente du système de cet ordinateur",
+  "it": "la videocamera virtuale richiede una versione più recente del sistema di questo computer",
+  "ja": "仮想カメラには、このコンピュータのシステムの新しいバージョンが必要です",
+  "ko": "가상 카메라를 쓰려면 이 컴퓨터 시스템의 최신 버전이 필요합니다",
+  "pt-BR": "a câmera virtual precisa de uma versão mais recente do sistema deste computador",
+  "zh-Hans": "虚拟摄像头需要这台电脑的系统更新到较新的版本"
+ },
+ "The system reported: {1}": {
+  "de": "Das System meldet: {1}",
+  "es": "El sistema informó: {1}",
+  "fr": "Le système a signalé : {1}",
+  "it": "Il sistema ha segnalato: {1}",
+  "ja": "システムからの報告: {1}",
+  "ko": "시스템 보고: {1}",
+  "pt-BR": "O sistema informou: {1}",
+  "zh-Hans": "系统报告:{1}"
+ },
+ "not a slide deck (.pptx) file: {1}": {
+  "de": "keine Foliensatz-Datei (.pptx): {1}",
+  "es": "no es un archivo de presentación (.pptx): {1}",
+  "fr": "ce n'est pas un fichier de présentation (.pptx) : {1}",
+  "it": "non è un file di presentazione (.pptx): {1}",
+  "ja": "スライドデッキ(.pptx)のファイルではありません: {1}",
+  "ko": "슬라이드 덱(.pptx) 파일이 아닙니다: {1}",
+  "pt-BR": "não é um arquivo de apresentação (.pptx): {1}",
+  "zh-Hans": "不是幻灯片(.pptx)文件:{1}"
+ },
+ "Give SnapEye a star": {
+  "de": "SnapEye einen Stern geben",
+  "es": "Dar una estrella a SnapEye",
+  "fr": "Mettre une étoile à SnapEye",
+  "it": "Metti una stella a SnapEye",
+  "ja": "SnapEye にスターを付ける",
+  "ko": "SnapEye에 별표 주기",
+  "pt-BR": "Dar uma estrela ao SnapEye",
+  "zh-Hans": "为 SnapEye 加星"
+ }
+}

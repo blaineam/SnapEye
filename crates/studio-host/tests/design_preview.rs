@@ -185,21 +185,31 @@ fn every_overlay_kind_is_drawn_from_its_state_item_unchanged() {
             .unwrap_or_else(|e| panic!("{preset}: {e}"));
         assert_eq!((f.width, f.height), (640, 360), "{preset}");
         let (solid, clear) = alphas(&f);
-        assert!(solid > 0 && clear > 0, "{preset}: {solid} solid, {clear} clear");
+        assert!(
+            solid > 0 && clear > 0,
+            "{preset}: {solid} solid, {clear} clear"
+        );
         // The wire op answers the same request with a PNG.
         let r = handle(
             &s,
             &json!({"op": "design_preview", "overlay": item, "width": 320, "bg": "none", "moment": "in", "at_ms": 100}),
         );
         assert_eq!(r["ok"], true, "{preset}: {r}");
-        assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(320), Some(180)));
+        assert_eq!(
+            (r["width"].as_u64(), r["height"].as_u64()),
+            (Some(320), Some(180))
+        );
     }
 }
 
 #[test]
 fn the_stored_form_draws_the_same_picture_as_the_state_item() {
     let s = StudioState::default();
-    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "banner-top", "id": "b"}),
+    );
     let item = state_item(&s, "b");
     let stored = studio_core::overlay::Overlay::from_preset("banner-top", "b", "Banner").unwrap();
     let stored = serde_json::to_value(&stored).unwrap();
@@ -224,7 +234,11 @@ fn the_stored_form_draws_the_same_picture_as_the_state_item() {
 #[test]
 fn a_local_edit_changes_the_picture_and_nothing_in_the_engine() {
     let s = StudioState::default();
-    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "banner-top", "id": "b"}),
+    );
     let before = state_item(&s, "b");
     let was = design_preview(&json!({"overlay": before, "width": 640, "bg": "none"})).unwrap();
     let mut draft = before.clone();
@@ -236,7 +250,10 @@ fn a_local_edit_changes_the_picture_and_nothing_in_the_engine() {
     draft["hold_ms"] = json!(0);
     draft["anim_in"] = json!({"kind": "none", "duration_ms": 0});
     let look = design_preview(&json!({"overlay": draft, "width": 640, "bg": "none"})).unwrap();
-    assert!(look.rgba != now.rgba, "a new background colour did not change the picture");
+    assert!(
+        look.rgba != now.rgba,
+        "a new background colour did not change the picture"
+    );
     let after = state_item(&s, "b");
     assert_eq!(after, before, "a preview changed the engine's state");
     assert_eq!(after["on"], false);
@@ -246,7 +263,11 @@ fn a_local_edit_changes_the_picture_and_nothing_in_the_engine() {
 #[test]
 fn the_hold_moment_moves_a_ticker_and_runs_a_countdown() {
     let s = StudioState::default();
-    press(&s, "overlay_add", json!({"preset": "ticker-bottom", "id": "t"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "ticker-bottom", "id": "t"}),
+    );
     press(
         &s,
         "overlay_edit",
@@ -260,7 +281,11 @@ fn the_hold_moment_moves_a_ticker_and_runs_a_countdown() {
         .unwrap()
     };
     assert!(at(0).rgba != at(2000).rgba, "the ticker did not move");
-    press(&s, "overlay_add", json!({"preset": "countdown-corner", "id": "c"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "countdown-corner", "id": "c"}),
+    );
     let item = state_item(&s, "c");
     let at = |ms: u64| {
         design_preview(
@@ -274,18 +299,32 @@ fn the_hold_moment_moves_a_ticker_and_runs_a_countdown() {
 #[test]
 fn a_picture_overlay_with_no_file_is_refused_in_words() {
     let s = StudioState::default();
-    press(&s, "overlay_add", json!({"preset": "image-corner", "id": "p"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "image-corner", "id": "p"}),
+    );
     let item = state_item(&s, "p");
-    let r = handle(&s, &json!({"op": "design_preview", "overlay": item, "bg": "none"}));
+    let r = handle(
+        &s,
+        &json!({"op": "design_preview", "overlay": item, "bg": "none"}),
+    );
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(r["error"], "choose a picture first");
     // A draft that breaks a rule answers with that rule.
-    press(&s, "overlay_add", json!({"preset": "banner-top", "id": "b"}));
+    press(
+        &s,
+        "overlay_add",
+        json!({"preset": "banner-top", "id": "b"}),
+    );
     let mut item = state_item(&s, "b");
     item["size_pct"] = json!(400);
     let r = handle(&s, &json!({"op": "design_preview", "overlay": item}));
     assert_eq!(r["ok"], false, "{r}");
-    assert!(r["error"].as_str().unwrap().contains("size is 1 to 100"), "{r}");
+    assert!(
+        r["error"].as_str().unwrap().contains("size is 1 to 100"),
+        "{r}"
+    );
 }
 
 #[test]
@@ -293,7 +332,11 @@ fn a_designed_titles_draft_previews_with_every_movement_its_design_can_have() {
     // The editor writes a pending "Comes in" / "Goes out" choice into the design only: the design has
     // more movements than the plain overlay field at the top level takes.
     let s = StudioState::default();
-    press(&s, "design_add", json!({"preset": "lower-third-bar", "id": "t"}));
+    press(
+        &s,
+        "design_add",
+        json!({"preset": "lower-third-bar", "id": "t"}),
+    );
     let item = state_item(&s, "t");
     for (kind, label) in studio_core::design::ANIM_KINDS {
         for key in ["anim_in", "anim_out"] {
@@ -311,7 +354,10 @@ fn a_designed_titles_draft_previews_with_every_movement_its_design_can_have() {
     // words, which is why the editor leaves that field as the engine gave it.
     let mut draft = item.clone();
     draft["anim_in"] = json!({"kind": "wipe_left", "duration_ms": 400});
-    let r = handle(&s, &json!({"op": "design_preview", "overlay": draft, "width": 320}));
+    let r = handle(
+        &s,
+        &json!({"op": "design_preview", "overlay": draft, "width": 320}),
+    );
     assert_eq!(r["ok"], false, "{r}");
     assert!(r["error"].as_str().unwrap().contains("the overlay"), "{r}");
 }

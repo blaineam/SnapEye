@@ -452,6 +452,7 @@ struct TitlesPanel: View {
 /// The WYSIWYG picture of the item being edited: the engine's own drawing of it on a clear background, over the live program
 /// picture, with a badge that says it is not on air and, for a designed title, the box to drag. On the wide layout it lies
 /// exactly over the on-air picture (`onPicture`); on a phone it is pinned at the top of the sheet with the program under it.
+/// Every box is placed from the canvas's own size (the whole picture), never from the window or the panel beside it.
 struct TitleEditCanvas: View {
     @ObservedObject var session: TitleEditSession
     @ObservedObject var model: StudioModel
@@ -482,6 +483,7 @@ struct TitleEditCanvas: View {
         .aspectRatio(onPicture ? nil : TitleGeometry.canvasAspect, contentMode: .fit)
         .clipShape(shape)
         .background(Color.clear.accessibilityElement().accessibilityLabel("Preview").accessibilityIdentifier("studio-title-preview"))
+        // Top-left: on the wide layout the Titles panel floats over the picture's right side, so the badge is never under it.
         .overlay(alignment: .topLeading) { badge.padding(StudioTheme.s15) }
         .task(id: session.previewKey) {
             try? await Task.sleep(nanoseconds: 60_000_000)          // let a fast drag settle
@@ -853,6 +855,17 @@ struct TitleEditorBody: View {
             case "shape": shapeInspector(id, l)
             case "image": imageInspector(id, l)
             default: Text("This layer has nothing to change.").studioHelper()
+            }
+            // The same two numbers the grip on the picture changes. On the wide layout the Titles panel floats over the picture's
+            // right side, so a layer there can have its grip under the panel: these are the way to size it that is always in reach.
+            if let r = l["rect"], let x = r["x"]?.double, let y = r["y"]?.double, let w = r["w"]?.double, let h = r["h"]?.double {
+                let maxW = max(0.06, 1 - x), maxH = max(0.06, 1 - y)
+                layerSlider("Width", id, value: min(max(w, 0.05), maxW), range: 0.05...maxW, format: { "\(Int(($0 * 100).rounded()))%" }, tag: "studio-title-layer-width") {
+                    ["rect": ["x": x, "y": y, "w": $0, "h": h]]
+                }
+                layerSlider("Height", id, value: min(max(h, 0.05), maxH), range: 0.05...maxH, format: { "\(Int(($0 * 100).rounded()))%" }, tag: "studio-title-layer-height") {
+                    ["rect": ["x": x, "y": y, "w": w, "h": $0]]
+                }
             }
             layerSlider("Opacity", id, value: l["opacity"]?.double ?? 1, range: 0...1, format: { "\(Int($0 * 100))%" }, tag: "studio-title-layer-opacity") { ["opacity": $0] }
             Stepper("Animates in: \(Self.ordinal(Int(l["step"]?.double ?? 0) + 1))", value: Binding(get: { Int(l["step"]?.double ?? 0) }, set: { patch(id, ["step": max(0, $0)]) }), in: 0...6)

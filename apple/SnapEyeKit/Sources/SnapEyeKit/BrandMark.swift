@@ -27,7 +27,7 @@ public struct BugMark: Identifiable, Equatable, Sendable {
         ("bottom_left", "Bottom left"), ("bottom_center", "Bottom centre"), ("bottom_right", "Bottom right"),
     ]
     public static let outputNames: [(id: String, label: String)] = [
-        ("stream", "Stream"), ("recording", "Recording"), ("virtual_camera", "Virtual camera"), ("ndi", "NDI"), ("srt", "SRT"), ("preview", "Preview"),
+        ("stream", "Stream"), ("recording", "Recording"), ("virtual_camera", "Virtual camera"), ("ndi", "Network video"), ("srt", "SRT"), ("preview", "Preview"),
     ]
     /// The file name of the picture, for the card.
     public var imageName: String { URL(fileURLWithPath: image).lastPathComponent }

@@ -136,6 +136,46 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(first.frame.minY, w.minY, "the top of the panel's content is on screen")
     }
 
+    /// Panels float (owner decision 2026-12-17): opening one leaves the picture exactly where it was and as large, the panel lies
+    /// over it, and Record, Go Live and the strip are still there to press beside the panel.
+    func testAnOpenPanelFloatsOverThePictureAndLeavesItsSizeAlone() throws {
+        app.terminate()
+        let launched = XCUIApplication()
+        launched.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio"]
+        launched.launch(); app = launched
+        let studio = launched.windows["SnapEye Studio"]
+        XCTAssertTrue(studio.waitForExistence(timeout: 20), "Studio window")
+        let picture = studio.descendants(matching: .any)["studio-program-picture"]
+        XCTAssertTrue(picture.waitForExistence(timeout: 30), "the program picture")
+        let rail = studio.descendants(matching: .any)["studio-rail-scenes"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 30), "the Scenes rail item")
+        let before = picture.frame
+        rail.click()
+        let panel = studio.descendants(matching: .any)["studio-panel-scenes"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the Scenes panel")
+        Thread.sleep(forTimeInterval: 0.6)      // the slide-in has ended
+        let after = picture.frame
+        XCTAssertEqual(after.minX, before.minX, accuracy: 1, "the picture did not move")
+        XCTAssertEqual(after.minY, before.minY, accuracy: 1, "the picture did not move")
+        XCTAssertEqual(after.width, before.width, accuracy: 1, "the picture did not shrink for the panel")
+        XCTAssertEqual(after.height, before.height, accuracy: 1, "the picture did not shrink for the panel")
+        XCTAssertLessThanOrEqual(panel.frame.maxX, rail.frame.minX + 1, "the panel is left of the rail, which stays uncovered")
+        for id in ["studio-go-live", "studio-record"] {
+            let control = studio.descendants(matching: .any)[id]
+            XCTAssertTrue(control.exists, id)
+            XCTAssertLessThanOrEqual(control.frame.maxX, panel.frame.minX + 1, "\(id) is beside the panel, not under it")
+        }
+        let tile = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "a scene tile")
+        XCTAssertLessThanOrEqual(tile.frame.maxX, panel.frame.minX + 1, "the strip is beside the panel")
+        // Closing it the obvious way changes nothing about the picture either.
+        studio.descendants(matching: .any)["studio-panel-close"].click()
+        // The panel leaves with a short move-and-fade and is still in the tree meanwhile: wait for it to be gone.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: panel)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the panel closed")
+        XCTAssertEqual(picture.frame.width, before.width, accuracy: 1)
+    }
+
     /// Settings carries the shared MillerKit rows: feedback, rate/other apps, version and privacy.
     func testSettingsHasFeedbackOtherAppsAndVersion() throws {
         XCTAssertTrue(app.buttons["capture-screen"].waitForExistence(timeout: 15))

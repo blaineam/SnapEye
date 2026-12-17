@@ -13,7 +13,7 @@ and the paid gate (Record and Go Live need the Studio plan) is not changed; nine
 changed string; no prices and no third-party product or site names.
 
 Contents: 1 Design language, 2 Title editor, 3 Control clarity, 4 Quiet-down list, 5 Lanes and tasks,
-6 Tests, 7 Out of scope and owner decisions, 8 Canonical strings.
+6 Tests, 7 Out of scope and owner decisions (7.6 panels float, 7.7 neutral wording), 8 Canonical strings.
 
 ---
 
@@ -322,7 +322,7 @@ spec; re-find by identifier.
 | C41 | Web colour-match chip | Can draw orange to yellow hues | Neutral grey toward rose for warm and toward blue for cool; no hue between 30 and 70 degrees |
 | C42 | Web pause card | Bug: saved countdown never shown and cleared by Save; typed path only; duplicate "Pause now" | Shows the stored value; "Choose…" button; duplicate button removed |
 | C43 | Both. Glossary | "Main source", "Sources", "shot", "switcher", "Camera or scene" | **Scene** = what goes on air; **source** = a camera, screen or file inside a scene. Web: "Open the switcher" becomes "Back to the picture", "Put it on the switcher" becomes "Make it a scene", "shot" becomes "scene"; the edit export is named `snapeye-edit` |
-| C44 | Web strings naming other companies' products (meeting, editing and streaming apps, camera brands, cast devices, a font) | Against the standing rule | Neutral wording: "for meeting apps and browsers", "open the same edit in your video editor", "RTMP or RTMPS server", "Camera brand (detected)", "Find cast devices"; placeholders "My channel", "rtmps://…" |
+| C44 | Web strings naming other companies' products (meeting, editing and streaming apps, camera brands, cast devices, a font) | Against the standing rule | Neutral wording: "for meeting apps and browsers", "open the same edit in your video editor", "RTMP or RTMPS server", "Find cast devices"; placeholders "My channel", "rtmps://…". Completed by the owner's decision of 2026-12-17 (7.5, 7.7): "Wireless display", "Cast device: <name>", "Network camera with its own controls" with no list of makers, no named streaming services in the destination picker, and neutral sentences for the virtual camera, virtual microphone and slide import |
 
 ---
 
@@ -521,6 +521,21 @@ New `StudioPolishTests.swift` (plus updates where noted):
     strings ("Main source", "Preview Mode", "Stream + Record", "Go: next cue", "Show on air", "Take off
     air", "Autopilot") is still shown; the forbidden-words lint stays green.
 15. Refresh the screenshots under `web-tests/studio/shots` in CI.
+16. Panels float (7.6), block `panel-floats`: at 1664, 1280 and 900 px wide the stage and the on-air picture
+    have the same rectangle with a panel open; the panel overlaps the stage; the strip, the docked row and
+    the Next picture end left of the panel; the Take row is one line and the stage has no more vertical
+    overflow than with the panel closed; a tile, Take, Record and Go Live can be pressed with the panel
+    open; the x, the rail button and Esc close it; at 390 px it is still a sheet. In `title-designer`: the
+    edit canvas equals the picture's rectangle and the badge is left of the panel. `chrome-no-overlap`:
+    with a panel open the bars, the rail, the panel and the controls do not collide and the picture stays
+    clear of the bars and the rail; the picture and the panel are allowed to overlap (that is 7.6).
+17. Neutral names (7.7), block `neutral-names`: none of the listed names is in any value of the nine
+    tables, nor in the text, options, titles, labels or placeholders of any rail panel and view (camera
+    kinds, the virtual camera on each kind of system, the destination picker and slide outputs included).
+    The fake engine's `neutral_demo` press sends engine sentences as the engine words them today (a clip
+    and a phone picture that cannot be decoded, a cast device's note and problem, import report rows);
+    the block proves each is shown in its neutral form.
+    `stream-presets`: only the protocol presets are offered.
 
 ### 6.3 Engine: `crates/studio-host/tests/design_preview.rs` (web lane)
 
@@ -543,17 +558,86 @@ Decided here (the default is built unless the owner says otherwise):
 2. **The top-left dropdown is removed**, not relabelled. The strip is the scene picker.
 3. **The Stream / Record / Stream + Record control is removed.** Record and Go Live are the two buttons.
 4. **"Show" / "Hide"** is the one wording for titles, overlays and the brand mark.
-5. **Other companies' product names leave the web strings** (C44). If a name is needed for people to
-   recognise a file type or a service, the owner names the exception.
+5. **Other companies' product names leave the web strings** (C44). The owner named no exception
+   (2026-12-17, in the owner's words: "use neutral wording"); what that means on the web is in 7.7.
+6. **Panels float** (owner, 2026-12-17, in the owner's words: "panels should float"). The picture always
+   fills the space between the persistent bars; an open rail panel lies over it and reserves no layout
+   space. This replaces the earlier "panel beside the picture" layout. Web, 761 px and wider:
+   - The panel is `position: absolute` in `.studio`, 8 px from the rail, `--panelw: clamp(340px, 34vw,
+     520px)` wide, solid surface with the panel shadow. `#stage` and the picture have the same size and
+     place with a panel open or closed. Nothing but the panel's own frame takes clicks.
+   - What must stay in reach sits **beside** the panel, not under it: with a panel open the scene strip and
+     the docked row (Take, Cut, "Take with", next cue) are as wide as the part of the stage the panel leaves
+     free (`100cqw - var(--panelw) - 8px`), and the small "Next" picture moves to the picture's top left.
+     Record, Go Live and Pause are in the bar under the stage, which no panel covers.
+   - The narrower docked row must not move the picture. The picture is anchored to the top of the stage
+     (`#stage:has(> .livestage) { align-items: start }`, panel open or closed), and beside a panel the
+     Take group stays on one line and scrolls sideways when the space is too small (Take and Cut first,
+     then "Take with" and the length). The next-cue chip may drop to a second line, which the docked
+     picture's height already allows for, so the stage needs no more scrolling than with the panel
+     closed. Known cost: in a narrow window with a panel open, the last transition buttons are reached by
+     scrolling the Take row sideways.
+   - Closing is unchanged: the panel's x, its rail button, Esc.
+   - Title editor: the edit canvas still covers the whole on-air picture and maps pointer positions from
+     its own rectangle (there never was offset maths for the narrowed stage on the web). Its badge is at
+     the picture's top left, the side away from the panel. Known cost: the right part of the picture, and
+     so of the edit canvas, is under the panel unless the window is very wide; a title placed there is
+     moved with the Position group (place grid) or dragged from its visible part.
+   - Below 761 px the panel is the same sheet as before.
 
 Needs the owner:
 
-6. **Panels beside the picture.** On both platforms an open panel narrows the picture instead of floating
-   over it; code comments say this was deliberate so a strap at the picture's edge is never covered. It
-   conflicts with "panels float" as written. This pass leaves it; the edit canvas works either way.
 7. **Standby helper line** (C21). Proposed: "Shows a holding picture until you come back." The exact
    engine behaviour (are microphones muted?) must be confirmed before the sentence ships; until then the
    card has no helper line.
+
+### 7.7 Neutral wording on the web (owner, 2026-12-17)
+
+No other company's product, service or maker name is shown by the Studio page, in any of the nine
+languages. Wire identifiers (`kind: "airplay"`, `type: "vendor"`, preset ids, `stream_service` values) are
+unchanged; only what is displayed changed.
+
+| Was shown | Now | What a person loses |
+|---|---|---|
+| Slide output kind "AirPlay" | Label "Wireless display"; the engine's always-unavailable placeholder output of that kind is not listed on the web (it existed only to explain why this computer cannot send to it) | The explanation and its list of alternatives |
+| Found cast devices as "Chromecast: <name>", notes "Verified Chromecast" and so on | "Cast device: <name>", "Verified cast device", "Answered like a cast device (maker not checked)", "Did not prove it is a cast device" | Nothing |
+| Camera kind "Camera brand (detected)" with a list of five makers | "Network camera with its own controls", the line "Detected automatically. If the camera is not recognised, add it as an ONVIF camera or a PTZ camera instead." and no list; the press carries no `profile`, so the engine detects | Forcing a maker's control method by hand when detection fails; the ONVIF and PTZ (VISCA over IP) kinds are the way out |
+| Destination picker with the engine's presets for named streaming services | Only the engine's protocol presets are offered ("Custom RTMP or RTMPS", "Custom SRT", "Custom WHIP"); presets that cite a service (`sources` not empty) are not shown (`offeredPresets` in `neutral.js`, one line to undo) | The filled-in server address, the choice of region and the "where to find your key" line for those services: the person pastes the address and the key |
+| Virtual camera and microphone sentences naming operating systems, a camera program and virtual audio cables | Neutral sentences ("This computer needs a virtual audio cable for a virtual microphone… Install one you trust, then pick it here.") | The example of which cable or program to install |
+| Slide import refusal naming three slide apps | "Studio imports slide decks (.pptx) and PDF files. From other slide apps, export to .pptx or PDF first" | Nothing |
+| "Use a phone or iPad as a wireless camera", "macOS is waiting…in System Settings" | "phone or tablet", "Your computer is waiting for you to approve the SnapEye camera extension in its settings." | Nothing |
+| Clip, recording and phone-picture errors naming the operating system, its media components and its store | "This computer has no decoder for the video in this file. H.264 comes with the system (some editions need the system's optional media features, added in its settings); HEVC, AV1 and VP9 need their video extensions from the system's app store.", "This edition of the system lacks its optional media features. Open the system's settings, find the optional features, install the media features and restart SnapEye.", "…it needs the system's H.264 decoder.", "The system's media service did not start", "No H.264 encoder found (install GStreamer with x264)" | The exact settings path and the exact name to search for in the system's optional features |
+| Virtual camera errors "Windows reported: …", "the virtual camera needs Windows 11 22H2 or newer (this is build N)" | "The system reported: …", "the virtual camera needs a newer version of this computer's system" | The version and build numbers |
+| A cast output's problem starting with or containing the product name | "Cast device <name>: …" (only in a cast output's own note and problem: `outputNote`, `outputProblem`) | Nothing |
+| Slide import: "not a PowerPoint file", report rows naming the slide app and its diagram feature | "not a slide deck (.pptx) file: …", "a diagram is drawn from the picture of it saved in the deck…", "a diagram (<kind> layout) is redrawn…; the original's exact spacing, shapes and colours are not carried", "the table uses a built-in style…", "a diagram is not drawn by the editable import…" | Nothing (the report rows are engine text and are shown in English, as before) |
+| Support view row "Star SnapEye on GitHub" | "Give SnapEye a star" (the link is unchanged) | The name of the site the link opens |
+
+How: the page's own strings were reworded. Sentences that come from the engine (crates `studio-vcam`,
+`studio-host`, outside the web lane) are swapped for their neutral form on their way to the page by
+`neutral()` in `crates/snapeye-app/ui/studio/neutral.js`, which `esc()` calls; the neutral sentences are the
+table keys (`i18n/fragments/studio-neutral-names.json`). When the engine is reworded, delete the matching
+entry there. The three short cast notes are matched only as a cast output's whole note, so the same words
+typed by a person are never changed; the swaps in `esc()` are whole engine sentences or long parts of one.
+
+Engine source lines still to be reworded by the engine lane (each is swapped on the web until then):
+`crates/studio-video/src/clip_win.rs:67`, `crates/studio-video/src/win.rs:219`,
+`crates/studio-io/src/phone_decode.rs:9`, `crates/studio-io/src/win_encode.rs:65`,
+`crates/studio-host/src/lib.rs:456,1358`, `crates/studio-host/src/present.rs:409-414,916,1490`,
+`crates/studio-vcam/src/capability.rs:37,43`, `crates/studio-vcam/src/platform/windows.rs:28,37`,
+`crates/studio-slides-out/src/cast.rs:763`, `crates/studio-slides-out/src/airplay.rs:14`,
+`crates/studio-slides/src/import/flatten.rs:23`, `crates/studio-slides/src/import/pptx.rs:17,794,864,868,879,1211,2018`.
+Engine text with names that the Studio page does not show today, so nothing swaps it: the chat reader's
+key messages (`crates/studio-io/src/chat.rs`, a video service and its maker) and the encoder names in
+`crates/studio-video/src/gstmedia.rs` and `crates/studio-io/src/encode.rs`. They need the same rewording
+before a page shows them.
+
+Kept on purpose, to be confirmed or changed by the owner: protocol and format identifiers a person must
+match against their own equipment or files (RTMP, RTMPS, SRT, WHIP, WebRTC, NDI, ONVIF, VISCA, VST3, H.264,
+AAC, FCPXML, EDL, PDF, .pptx); open-source components a message tells the person to install (PipeWire,
+PulseAudio, v4l2loopback, GStreamer, ffmpeg, LibreOffice); names the person's own devices report (a
+camera's model, an audio device's name) and names the person types. Not in the web lane and still naming
+the operating system: the shell windows' strings (`crates/snapeye-app/ui/settings.html`, the tray and the
+installer, for example "Start SnapEye with Windows", "Windows error {1}").
 
 Out of scope for this pass (follow-ups):
 

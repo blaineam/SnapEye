@@ -2,13 +2,14 @@
 // Optional: the tab exists only when it has been turned on in Setup.
 import { esc, fmtTime, switchRow } from "./ui-lib.js";
 import { lockMark } from "./plan.js";
+import { outputName, outputNote, outputProblem, listedOutputs } from "./neutral.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KINDS = { announce: "Announcement", song: "Song", scripture: "Reference text", deck: "Deck", media: "Media" };
 const FONTS = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, 'Segoe UI', sans-serif", mono: "ui-monospace, monospace" };
 /** A picked file as base64 (the engine takes the bytes in the press). */
 const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] ?? ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
-const OUT_KIND = { display: "Screen", browser: "Browser on this computer", ndi: "NDI", cast: "Cast device", airplay: "AirPlay" };
+const OUT_KIND = { display: "Screen", browser: "Browser on this computer", ndi: "NDI", cast: "Cast device", airplay: "Wireless display" };
 const CONTENT = [["slides", "Slides"], ["stage", "Presenter screen"], ["key", "Key (lower third)"]];
 const SUBS = [["run", "Run"], ["autopilot", "Follow speech"], ["songs", "Songs and reference text"], ["outputs", "Outputs"], ["stage", "Presenter screen"], ["looks", "Looks"]];
 const SENS = [["lyrics", "Following the performers"], ["scripture", "Reference quotes"], ["points", "Key points of a talk"]];
@@ -88,11 +89,11 @@ function songsView(s, ctx) {
 function outputsView(s) {
   const P = s.presentation;
   return `<div class="grid"><div class="row between"><p class="muted" style="margin:0">Choose where each output goes. Only outputs this computer can do are listed. Turn one on to see it live.</p><button class="btn small" data-castscan data-testid="cast-scan">Find cast devices</button></div>
-    <div class="grid cols2" data-testid="outputs">${P.outputs.map((o) => `<div class="card" data-out="${o.id}"><h2><span ${o.kind === "display" ? "data-no-i18n" : ""}>${esc(o.name)}</span> <span class="pill ${o.on ? "ok" : ""}" data-testid="out-state-${o.id}"><i></i>${o.on ? "On" : "Off"}</span></h2><div class="stack">
+    <div class="grid cols2" data-testid="outputs">${listedOutputs(P.outputs).map((o) => `<div class="card" data-out="${o.id}"><h2><span ${o.kind === "display" ? "data-no-i18n" : ""}>${esc(outputName(o))}</span> <span class="pill ${o.on ? "ok" : ""}" data-testid="out-state-${o.id}"><i></i>${o.on ? "On" : "Off"}</span></h2><div class="stack">
       <div class="muted small"><span>${OUT_KIND[o.kind] ?? o.kind}</span>${o.address ? ` · <code>${esc(o.address)}</code>` : ""}</div>
       ${o.content === "stage" ? stageThumb(P, o.role) : thumb(P, liveSlide(P)?.slide, { live: true, key: o.content === "key" })}
       <div class="row"><label class="row"><input type="checkbox" data-outon="${o.id}" ${o.on ? "checked" : ""}> Show on this output${lockMark(s, "live")}</label>${sel2("What it shows", CONTENT, o.content, `data-outcontent="${o.id}"`)}${o.content === "stage" ? sel2("Role", P.roles.map((r) => [r.id, r.roleLabel ?? r.name]), o.role, `data-outrole="${o.id}"`) : ""}${o.kind === "display" ? `<button class="btn small" data-ident="${o.id}" data-testid="ident-${o.id}">Identify</button>` : ""}</div>
-      ${o.note ? `<div class="muted small" data-testid="out-note-${o.id}">${esc(o.note)}</div>` : ""}${o.problem ? `<div class="banner warn" style="margin:0" role="status" data-testid="out-problem-${o.id}">${esc(o.problem)}</div>` : ""}
+      ${o.note ? `<div class="muted small" data-testid="out-note-${o.id}">${esc(outputNote(o))}</div>` : ""}${o.problem ? `<div class="banner warn" style="margin:0" role="status" data-testid="out-problem-${o.id}">${esc(outputProblem(o))}</div>` : ""}
       ${o.identify ? `<div class="banner info" style="margin:0" data-testid="ident-banner" role="status">The number ${esc(o.id.replace("o", ""))} is on that screen for a moment.</div>` : ""}</div></div>`).join("")}</div></div>`;
 }
 

@@ -438,7 +438,7 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   check(await page.locator('[data-ctl="brightness"]').count() === 1 && await page.locator('[data-ctl="zoom"]').count() === 0, "a simple webcam shows brightness, contrast, saturation only", "cam3 panel");
   // IP camera card, dashboard
   await page.locator('[data-cam="cam1"]').click();
-  check((await tid(page, "ip-card").textContent()).includes("PTZOptics") && (await tid(page, "health-cam1").first().textContent()).includes("120 ms"), "a network camera shows its model, firmware and latency", "no ip card");
+  check((await tid(page, "ip-card").textContent()).includes("PTZ camera 20X") && (await tid(page, "health-cam1").first().textContent()).includes("120 ms"), "a network camera shows its model, firmware and latency", "no ip card");
   await tid(page, "dash-toggle").click();
   check(await tid(page, "dash").count() === 1, "the camera's own page can be opened inside Studio", "no dashboard");
   await tid(page, "dash-toggle").click();
@@ -468,7 +468,8 @@ if (want("camera-control-ip-cameras-and-colour-matching")) {
   check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("refused that user name") && !JSON.stringify(await state(page)).includes("wrong"), "an ONVIF camera with a wrong login says so in plain words, and the password isn't kept", "onvif error");
   await page.locator("[data-addtype]").selectOption("vendor");
   await page.locator('[data-addf="address"]').fill("192.168.1.250"); await tid(page, "cam-add").click();
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Brand not recognised"), "an unrecognised brand asks you to pick one", "vendor error");
+  check(await page.locator('[data-addf="profile"]').count() === 0 && (await tid(page, "cam-detect").textContent()).includes("Detected automatically"), "a camera with its own controls is detected automatically: there is no list of makers to pick from", "a maker picker is still shown");
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Camera not recognised"), "an unrecognised camera says what to add it as instead", "vendor error");
   await page.locator("[data-addtype]").selectOption("digital"); await page.locator('[data-addf="max_zoom"]').fill("3"); await tid(page, "cam-add").click();
   check((await state(page)).cameras.some((c) => c.id.startsWith("digital:")), "a digital-zoom camera can be added", "digital add");
   await page.evaluate(() => window.studioTest.engine.press("cam_remove", { id: "digital:local" }));
@@ -528,7 +529,7 @@ if (want("stage")) {
   await page.locator("[data-import]").setInputFiles({ name: "notes.docx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
   // the page reads a chosen file before it sends it: wait for each answer before looking or choosing the next
   await page.locator(".banner.warn[role=alert]").first().waitFor({ timeout: 5000 }).catch(() => {});
-  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("Keynote and Google Slides"), "an unsupported file says what to export instead", "no import message");
+  check((await page.locator(".banner.warn[role=alert]").first().textContent()).includes("From other slide apps, export to .pptx or PDF first"), "an unsupported file says what to export instead, without naming other companies' apps", "no import message");
   await page.locator("[data-import]").setInputFiles({ name: "hope.pptx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
   for (let i = 0; i < 100 && !(await P()).playlist.some((x) => x.name.includes("hope.pptx")); i++) await page.waitForTimeout(50);
   check((await P()).playlist.some((x) => x.name.includes("hope.pptx")), "a PowerPoint file is imported into the playlist", "import");
@@ -661,10 +662,12 @@ if (want("stage")) {
   await page.locator("[data-import]").setInputFiles({ name: "lyrics.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await page.waitForFunction(() => window.__sent.some((x) => x[0] === "pres_import" && x[1].data === "aGVsbG8="));
   check(true, "an import sends the file's bytes (base64) with its name", "");
-  // Find Chromecasts
+  // Find cast devices
   await page.getByRole("radio", { name: "Outputs" }).click();
   await tid(page, "cast-scan").click();
-  check(await page.locator('[data-out="cast1"]').count() === 1 && (await tid(page, "out-note-cast1").textContent()).includes("Found"), "Find Chromecasts adds the TV it found, with the note", "no cast output");
+  check(await page.locator('[data-out="cast1"]').count() === 1 && (await tid(page, "out-note-cast1").textContent()).includes("Found"), "Find cast devices adds the TV it found, with the note", "no cast output");
+  { const outs = await tid(page, "outputs").innerText();
+    check(outs.includes("Cast device: Nursery") && !/Chromecast|AirPlay/i.test(outs), "a found cast device is listed as a cast device, with no product name", outs.replace(/\s+/g, " ").slice(0, 200)); }
   await page.getByRole("radio", { name: "Follow speech" }).click(); await tid(page, "ap-switch").click();
   await page.screenshot({ path: join(shots, "presentation-light.png") });
   await page.context().close();
@@ -781,7 +784,7 @@ if (want("virtual-camera-and-microphone")) {
   const page = await open();
   await tab(page, "Record & stream");
   const V = async () => (await state(page)).vcam;
-  check((await tid(page, "vcam-light").textContent()).includes("Off") && (await tid(page, "vcam-status").textContent()).includes("Windows 11"), "the virtual camera starts off, with the system's plain status", "vcam initial");
+  check((await tid(page, "vcam-light").textContent()).includes("Off") && (await tid(page, "vcam-status").textContent()).includes("This computer can offer SnapEye"), "the virtual camera starts off, with the system's plain status", "vcam initial");
   await page.locator("[data-vcamon]").check();
   check((await V()).enabled && (await tid(page, "vcam-light").textContent()).includes("In use"), "turning it on lights an On-air style indicator", "vcam on");
   await page.locator("[data-vcamsrc]").selectOption("layout");
@@ -792,14 +795,15 @@ if (want("virtual-camera-and-microphone")) {
   check((await V()).format === "1920x1080@60", "the size can be picked (up to 1080p at 60)", "vcam format");
   await page.locator("[data-vcammirror]").check(); await page.locator("[data-vcamflip]").check();
   check((await V()).mirror && (await V()).flip, "mirror and flip", "vcam mirror");
-  check((await tid(page, "vmic-cable").textContent()).includes("No virtual audio cable found") && await page.locator("[data-vmicon]").count() === 0, "on Windows the microphone row explains the virtual cable instead of a switch", "vmic windows");
+  check((await tid(page, "vmic-cable").textContent()).includes("No virtual audio cable found") && await page.locator("[data-vmicon]").count() === 0, "where the system needs a virtual cable, the microphone row explains it instead of a switch", "vmic cable needed");
   await page.evaluate(() => window.studioTest.engine.press("vcam_demo_cable", true));
-  check((await tid(page, "vmic-cable").textContent()).includes("CABLE Input"), "and names the cable it found", "vmic cable");
+  check((await tid(page, "vmic-cable").textContent()).includes("Virtual Cable Input"), "and names the cable it found", "vmic cable");
   await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "linux"));
   await page.locator("[data-vmicon]").check();
-  check((await V()).mic.on, "on Linux the microphone is a switch", "vmic linux");
+  check((await V()).mic.on, "where the system makes its own virtual source, the microphone is a switch", "vmic switch");
   await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "macos"));
-  check(await tid(page, "vcam-approval").count() === 1 && (await tid(page, "vcam-light").textContent()).includes("Waiting for approval"), "macOS shows it is waiting for approval of the extension", "macos approval");
+  check(await tid(page, "vcam-approval").count() === 1 && (await tid(page, "vcam-light").textContent()).includes("Waiting for approval"), "a system that asks for approval shows it is waiting for approval of the extension", "approval");
+  check((await tid(page, "vcam-approval").textContent()).trim() === "Your computer is waiting for you to approve the SnapEye camera extension in its settings.", "and says so without naming the system", await tid(page, "vcam-approval").textContent());
   await page.evaluate(() => window.studioTest.engine.press("vcam_demo_os", "phone"));
   check(await page.locator("[data-vcamon]").isDisabled() && (await tid(page, "vcam-status").textContent()).includes("can't offer a camera"), "a phone or browser says it isn't possible", "phone vcam");
   await page.screenshot({ path: join(shots, "vcam-light.png") });
@@ -1012,13 +1016,14 @@ if (want("panels-three-widths")) {
     await page.locator("#previewmode").click(); await page.waitForTimeout(100);
     await page.screenshot({ path: join(outDir, `${scheme}-${label}-preview-mode.png`) });
     await page.locator("#previewmode").click();
+    const alone = await page.locator("#stage").boundingBox();   // the picture's room with no panel open
     for (const id of await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.dataset.panel))) {
       await page.locator(`#studio-rail-${id}`).click(); await page.waitForTimeout(260);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       const pw = await page.locator("#panel").boundingBox(), sw = await page.locator("#stage").boundingBox();
       check(over <= 0 && pw && pw.width <= w, `${scheme} ${label}: the ${id} panel fits (${Math.round(pw?.width ?? 0)}px)`, `${label} ${id}: overflow ${over}, panel ${JSON.stringify(pw)}`);
-      // the panel sits beside the picture, not over it, and the picture still has most of the window
-      if (w >= 1200) check(pw.x >= sw.x + sw.width - 1 && sw.width > w * 0.55, `${scheme} ${label}: the picture keeps most of the window beside the ${id} panel`, `picture ${Math.round(sw.x)}+${Math.round(sw.width)}px, panel at ${Math.round(pw.x)}px`);
+      // the panel floats: the picture's room is the same with it open, and the panel lies over its right side
+      if (w > 760) check(Math.abs(sw.width - alone.width) <= 1 && Math.abs(sw.x - alone.x) <= 1 && pw.x < sw.x + sw.width - 1 && pw.x + pw.width <= sw.x + sw.width + 1, `${scheme} ${label}: the ${id} panel floats over the picture and takes no room from it`, `picture ${Math.round(sw.x)}+${Math.round(sw.width)}px (alone ${Math.round(alone.width)}px), panel at ${Math.round(pw.x)}+${Math.round(pw.width)}px`);
       await page.screenshot({ path: join(outDir, `${scheme}-${label}-${id}.png`) });
       await page.keyboard.press("Escape");
     }
@@ -1037,6 +1042,7 @@ if (want("support-rows")) {
   check(await page.locator("a[data-testid^=support-]").evaluateAll((l) => l.every((e) => e.target === "_blank" && /noopener/.test(e.rel))), "every link opens outside the app, without handing it the window", "link without noopener");
   const text = await tid(page, "support").innerText();
   check(["Feedback & Support", "Report an Issue", "Suggest a Feature", "Ask a Question", "Enjoying SnapEye?", "Support Future Development", "My Other Apps"].every((w) => text.includes(w)), "the rows carry MillerKit's wording", text);
+  check(text.includes("Give SnapEye a star") && !/github/i.test(text), "the star row does not name the site its link opens (neutral wording)", text);
   await page.screenshot({ path: join(outDir, "support-light-wide.png") });
   // sharing copies the link where the browser can't share
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
@@ -1055,7 +1061,7 @@ if (want("support-rows")) {
     const p = await openSupport(`&lang=${lang}`, { viewport: { width: 390, height: 844 } });
     const t = await tid(p, "support").innerText(); seen.add(t);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    check(t.includes(probe) && !/%@/.test(t) && t.includes("SnapEye") && over <= 0, `${lang}: translated, the app name filled in, fits a phone`, `${lang}: ${t.slice(0, 80)} overflow ${over}`);
+    check(t.includes(probe) && !/%@/.test(t) && !/github/i.test(t) && t.includes("SnapEye") && over <= 0, `${lang}: translated, the app name filled in, fits a phone`, `${lang}: ${t.slice(0, 80)} overflow ${over}`);
     if (lang === "de") await p.screenshot({ path: join(outDir, "support-light-phone-de.png") });
     await p.context().close();
   }
@@ -1329,6 +1335,16 @@ if (want("title-designer")) {
   check((await D()).design.layers.at(-1).shape === "ellipse", "a shape can be changed to an oval", "not changed");
   // drag the whole title to the top right of the on-air picture: it snaps to that place
   await group("position");
+  // the panel floats over the right of the picture: the edit canvas still covers the whole on-air picture
+  // (nothing is offset for a narrowed stage), and its badge is on the side away from the panel
+  { const q = await page.evaluate(() => { const r = (sel) => { const x = document.querySelector(sel).getBoundingClientRect(); return { left: x.left, right: x.right, top: x.top, width: x.width, height: x.height }; };
+      return { canvas: r('[data-testid="design-canvas"]'), mon: r("#stage .pgmwrap > .mon"), badge: r('[data-testid="edit-preview-badge"]'), panel: r("#panel") }; });
+    check(Math.abs(q.canvas.width - q.mon.width) <= 8 && Math.abs(q.canvas.left - q.mon.left) <= 4 && Math.abs(q.canvas.height - q.mon.height) <= 8 && q.panel.left < q.mon.right, "with the editor open the edit canvas covers the whole picture, part of it under the floating panel", JSON.stringify(q));
+    check(q.badge.right <= q.panel.left && q.badge.left >= q.mon.left && q.badge.top >= q.mon.top, "the preview badge is at the picture's left, clear of the panel", JSON.stringify({ badge: q.badge, panel: q.panel })); }
+  // a window wide enough for the panel to leave the whole picture free, so the title can be dragged to its right edge
+  await page.setViewportSize({ width: 2200, height: 700 }); await page.waitForTimeout(250);
+  { const q = await page.evaluate(() => ({ mon: document.querySelector("#stage .pgmwrap > .mon").getBoundingClientRect().right, panel: document.querySelector("#panel").getBoundingClientRect().left }));
+    check(q.mon <= q.panel, "in a very wide window the whole picture is clear of the panel", JSON.stringify(q)); }
   const c = await tid(page, "design-canvas").boundingBox(), b = await tid(page, "design-box").boundingBox(), g = await tid(page, "design-grip").boundingBox();
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width * 0.97 - b.width + (g.x + g.width / 2 - b.x), c.y + c.height * 0.0533 + (g.y + g.height / 2 - b.y), { steps: 6 }); await page.mouse.up();
   await layerIs(() => window.studioTest.engine.state().designer.designs[0].anchor === "top_right");
@@ -1337,6 +1353,7 @@ if (want("title-designer")) {
   const c2 = await tid(page, "design-canvas").boundingBox(), g2 = await tid(page, "design-grip").boundingBox();
   await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2); await page.mouse.down(); await page.mouse.move(c2.x + c2.width * 0.22, c2.y + c2.height * 0.4, { steps: 6 }); await page.mouse.up();
   await layerIs(() => window.studioTest.engine.state().designer.designs[0].x != null);
+  await page.setViewportSize({ width: 1400, height: 900 }); await page.waitForTimeout(250);
   const free = await D();
   check(free.x > 0.1 && free.x < 0.35 && free.y > 0.25 && free.y < 0.55, "and anywhere else it stays where it is dropped", JSON.stringify([free.x, free.y]));
   await page.locator('[data-testid="title-anchors"] [data-anchor="bottom_left"]').click();
@@ -1480,14 +1497,54 @@ if (want("mixer-channels")) {
   await page.context().close();
 }
 
-// ---- an open panel sits beside the program, and the mixer needs no sideways scrolling
-if (want("panel-beside-picture")) {
-  const page = await open("&inputs=1", { viewport: { width: 1664, height: 960 } }); await tab(page, "Mixer"); await page.waitForTimeout(300);
-  const g = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const strips = document.querySelector("#panel .strips"), body = document.querySelector("#panel .panel-body") ?? document.querySelector("#panel");
-    return { picture: Math.round(r("#stage .pgmwrap > .mon").right), panel: Math.round(r("#panel").left), strips: strips.scrollWidth - strips.clientWidth, body: body.scrollWidth - body.clientWidth }; });
-  check(g.picture <= g.panel + 1, "the panel does not hide the program", JSON.stringify(g));
-  check(g.strips <= 1 && g.body <= 1, "the mixer strips wrap instead of scrolling sideways", JSON.stringify(g));
-  await page.context().close();
+// ---- an open panel floats over the program (owner decision 2026-12-17): the picture keeps its room, the
+// strip, the docked row and the Next picture sit beside the panel, Record and Go Live stay in reach
+if (want("panel-floats")) {
+  for (const [w, h] of [[1664, 960], [1280, 800], [900, 760]]) {
+    const page = await open("&inputs=1", { viewport: { width: w, height: h } }); await page.waitForTimeout(200);
+    const boxes = () => page.evaluate(() => { const b = (q) => { const e = document.querySelector(q); if (!e || e.hidden) return null; const x = e.getBoundingClientRect(); return { left: Math.round(x.left), right: Math.round(x.right), top: Math.round(x.top), bottom: Math.round(x.bottom), width: Math.round(x.width), height: Math.round(x.height) }; };
+      const st = document.querySelector("#stage");
+      return { stage: b("#stage"), mon: b("#stage .pgmwrap > .mon"), panel: b("#panel"), rail: b("#rail"), strip: b("#stage .sourcestrip"), dock: b("#stage .dock"), next: b("#stage .pvwwrap"), over: Math.max(0, st.scrollHeight - st.clientHeight), scrolled: st.scrollTop }; });
+    const alone = await boxes();
+    await tab(page, "Mixer"); await page.waitForTimeout(300);
+    const g = await boxes();
+    check(g.stage.width === alone.stage.width && g.stage.left === alone.stage.left && g.mon.width === alone.mon.width && g.mon.left === alone.mon.left && g.mon.top === alone.mon.top, `${w}px: the picture is the same size and in the same place with a panel open`, JSON.stringify({ alone: alone.mon, open: g.mon }));
+    // the docked row is narrower beside the panel; it must not grow taller and push the picture or the strip
+    const row = await page.evaluate(() => { const f = document.querySelector("#stage .floatctl"); if (!f) return null; const tops = [...f.querySelectorAll("button, input")].map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)); return Math.max(...tops) - Math.min(...tops); });
+    check(g.over <= alone.over + 1 && g.scrolled === 0 && g.mon.top >= g.stage.top && (row === null || row <= 12), `${w}px: beside a panel the Take row stays on one line, the stage needs no more scrolling than before and the top of the picture is in view`, JSON.stringify({ alone: { dock: alone.dock, over: alone.over }, open: { dock: g.dock, over: g.over, scrolled: g.scrolled, row } }));
+    check(g.panel.left < g.stage.right - 1 && g.panel.right <= g.rail.left + 1 && g.panel.left > g.stage.left, `${w}px: the panel lies over the right side of the stage, beside the rail`, JSON.stringify({ panel: g.panel, stage: g.stage, rail: g.rail }));
+    check(g.strip.right <= g.panel.left + 1 && g.dock.right <= g.panel.left + 1 && g.strip.width > 150, `${w}px: the scene strip and the Take row sit beside the panel, not under it`, JSON.stringify({ strip: g.strip, dock: g.dock, panel: g.panel }));
+    check(g.next && g.next.right <= g.panel.left + 1 && g.next.left >= g.mon.left, `${w}px: the Next picture moves to the side away from the panel`, JSON.stringify({ next: g.next, panel: g.panel }));
+    // the panel takes clicks only inside its own frame
+    const hit = await page.evaluate(({ x1, x2, y }) => { const at = (x) => { const e = document.elementFromPoint(x, y); return e?.closest("#panel") ? "panel" : e?.closest("#stage") ? "stage" : (e?.id || e?.tagName); }; return [at(x1), at(x2)]; }, { x1: g.panel.left - 12, x2: g.panel.left + 12, y: Math.round(g.panel.top + g.panel.height / 2) });
+    check(hit[0] === "stage" && hit[1] === "panel", `${w}px: just outside the panel's frame a click reaches the stage`, hit.join());
+    // the strip, Take, Record and Go Live still work with the panel open
+    const before = await state(page), other = before.scenes.find((sc) => !sc.hidden && sc.id !== before.preview && sc.id !== before.program) ?? before.scenes.find((sc) => !sc.hidden && sc.id !== before.preview);
+    await tid(page, "studio-strip-" + other.id).click();
+    check((await state(page)).preview === other.id, `${w}px: a scene tile can be clicked with the panel open`, (await state(page)).preview);
+    await tid(page, "take").click(); await advance(page, 3000);
+    check((await state(page)).program === other.id, `${w}px: and Take puts it on air`, (await state(page)).program);
+    const reach = [];
+    for (const id of ["#studio-record", "#studio-golive"]) reach.push(await page.locator(id).click({ trial: true, timeout: 3000 }).then(() => true, () => false));
+    check(reach.every(Boolean) && await page.locator("#panel").isVisible(), `${w}px: Record and Go Live can be pressed with the panel open`, reach.join());
+    if (w === 1664) {
+      const m = await page.evaluate(() => { const strips = document.querySelector("#panel .strips"), body = document.querySelector("#panel .panel-body") ?? document.querySelector("#panel"); return { strips: strips.scrollWidth - strips.clientWidth, body: body.scrollWidth - body.clientWidth }; });
+      check(m.strips <= 1 && m.body <= 1, "the mixer strips wrap instead of scrolling sideways", JSON.stringify(m));
+      check(g.panel.left < g.mon.right - 1, "at this size the panel really does cover part of the picture", JSON.stringify({ picture: g.mon, panel: g.panel }));
+    }
+    // closing: the x, the rail button and Esc
+    await page.locator("#panel-close").click();
+    const closed = [await page.locator("#panel").isHidden()];
+    await page.locator("#studio-rail-audio").click(); await page.locator("#studio-rail-audio").click(); closed.push(await page.locator("#panel").isHidden());
+    await page.locator("#studio-rail-audio").click(); await page.locator("#main").focus(); await page.keyboard.press("Escape"); closed.push(await page.locator("#panel").isHidden());
+    check(closed.every(Boolean), `${w}px: the panel closes with its x, its rail button and Esc`, closed.join());
+    await page.context().close();
+  }
+  // a phone keeps its sheet: the panel is a sheet over the lower part of the window, as before
+  const ph = await open("&inputs=1", { viewport: { width: 390, height: 844 } }); await tab(ph, "Mixer"); await ph.waitForTimeout(300);
+  const pb = await ph.locator("#panel").boundingBox();
+  check(pb.x <= 10 && pb.width >= 390 - 20 && pb.y > 844 * 0.15, "on a narrow window the panel is still a sheet across the width", JSON.stringify(pb));
+  await ph.context().close();
 }
 
 // ---- the level meters can be seen
@@ -1904,13 +1961,18 @@ if (want("chrome-no-overlap")) {
       if (open) { await tab(page, "Mixer"); await page.waitForTimeout(700); }
       const r = await page.evaluate(() => {
         const box = (sel) => [...document.querySelectorAll(sel)].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== "hidden"; }).map((e) => { const b = e.getBoundingClientRect(); return { sel, x: b.left, y: b.top, r: b.right, b: b.bottom }; });
-        const narrow = innerWidth < 900, blocks = [...box("header.top"), ...box(narrow ? "#nothing" : ".pgmwrap"), ...box("#rail"), ...box("#panel"), ...box("#controls")];
+        // Panels float (STUDIO-POLISH.md 7.6): an open panel lies over the picture on purpose, so the picture is
+        // only held apart from the bars and the rail then; block panel-floats checks the overlap itself.
+        const narrow = innerWidth < 900, panelOpen = !!document.querySelector("#panel:not([hidden])");
+        const bars = [...box("header.top"), ...box("#rail"), ...box("#controls")], pic = narrow ? [] : box(".pgmwrap");
+        const blocks = panelOpen ? [...bars, ...box("#panel")] : [...bars, ...pic];
+        const picVsBars = panelOpen ? [...bars, ...pic] : [];
         const kids = [...document.querySelectorAll("header.top > *")].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const b = e.getBoundingClientRect(); return { sel: e.id || e.className || e.tagName, x: b.left, y: b.top, r: b.right, b: b.bottom }; });
         const hit = (list) => { const out = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; const ox = Math.min(a.r, b.r) - Math.max(a.x, b.x), oy = Math.min(a.b, b.b) - Math.max(a.y, b.y); if (ox > 2 && oy > 2) out.push(`${a.sel} x ${b.sel} (${Math.round(ox)}x${Math.round(oy)})`); } return out; };
-        return { blocks: hit(blocks), kids: hit(kids), scrollX: document.documentElement.scrollWidth - innerWidth, offscreen: [...blocks, ...kids].filter((b) => b.r > innerWidth + 1 || b.x < -1).map((b) => b.sel) };
+        return { blocks: [...hit(blocks), ...hit(picVsBars)], kids: hit(kids), scrollX: document.documentElement.scrollWidth - innerWidth, offscreen: [...blocks, ...kids].filter((b) => b.r > innerWidth + 1 || b.x < -1).map((b) => b.sel) };
       });
       await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, `chrome-${w}${open ? "-panel" : ""}.png`) });
-      check(r.blocks.length === 0 && r.kids.length === 0 && r.scrollX <= 1 && r.offscreen.length === 0, `${w}x${h}${open ? " with a panel open" : ""}: top bar, picture, rail, panel and controls do not overlap or leave the window`, JSON.stringify(r));
+      check(r.blocks.length === 0 && r.kids.length === 0 && r.scrollX <= 1 && r.offscreen.length === 0, open ? `${w}x${h} with a panel open: the top bar, rail, floating panel and controls do not overlap one another, the picture stays clear of the bars and rail, and nothing leaves the window` : `${w}x${h}: top bar, picture, rail and controls do not overlap or leave the window`, JSON.stringify(r));
       await page.context().close();
     }
   }
@@ -2453,24 +2515,23 @@ if (want("stream-presets")) {
   const page = await open("&stream=1&bug=1");
   await tab(page, "Record & stream");
   await tid(page, "dest-new").click();
-  check(await tid(page, "preset-picker").count() === 1 && await tid(page, "preset-twitch").count() === 1 && await tid(page, "preset-rtmp").count() === 1, "adding a place to stream to starts with choosing a service, or Custom", "no picker");
-  await tid(page, "preset-twitch").click();
+  const offered = await page.locator('[data-testid="preset-picker"] [data-preset-pick]').evaluateAll((l) => l.map((e) => e.dataset.presetPick));
+  check(await tid(page, "preset-picker").count() === 1 && offered.join() === "rtmp,srt", "adding a place to stream to offers the kinds of server, and no named service", offered.join());
+  const sent = await page.evaluate(() => window.studioTest.engine.state().streamOut.presets.map((p) => p.id));
+  check(sent.includes("twitch") && await tid(page, "preset-twitch").count() === 0 && await tid(page, "preset-youtube").count() === 0 && await tid(page, "preset-mux").count() === 0, "the engine's presets for named services are not offered (their names are other companies')", sent.join());
+  check(!/Twitch|YouTube|Mux/i.test(await page.locator("#panel").innerText()), "and no service name is on the panel", "a service name is shown");
+  await tid(page, "preset-rtmp").click();
   const f = async (n) => page.locator(`[data-destform] [name="${n}"]`).inputValue();
-  check(await f("name") === "Twitch" && await f("url") === "rtmp://ingest.example.test/app" && await f("kind") === "rtmp", "a service fills the name, kind and address", await f("url"));
-  check((await tid(page, "preset-where").textContent()).includes("stream key"), "a line says where to find the key", "no where");
+  check(await f("name") === "" && await f("url") === "" && await f("kind") === "rtmp", "a kind of server fills the kind and leaves the name and address to the person", await f("url"));
+  check((await tid(page, "preset-where").textContent()).includes("address and key"), "a line says what to paste", await tid(page, "preset-where").textContent());
   await page.locator("[data-destform] summary").click();
   check(await f("width") === "1280" && await f("video_kbps") === "3000" && await f("audio_kbps") === "128", "and the recommended size and bitrates", await f("video_kbps"));
+  await page.locator('[data-destform] [name="name"]').fill("My channel");
+  await page.locator('[data-destform] [name="url"]').fill("rtmps://ingest.example.test/app");
   await page.locator('[data-destform] [name="key"]').fill("live_key_123");
   await tid(page, "dest-save").click();
   await page.waitForFunction(() => window.studioTest.engine.state().streamOut.destinations.length === 1);
-  check((await state(page)).streamOut.destinations[0].keySet === true, "pasting only the key is enough to save a service", "not saved");
-  // a service with no fixed address says to paste it
-  await tid(page, "dest-new").click(); await tid(page, "preset-youtube").click();
-  check((await tid(page, "preset-where").textContent()).includes("paste it with the key"), "a service without a fixed address says to paste the address too", "no hint");
-  // regions change the address
-  await tid(page, "dest-new").click(); await tid(page, "preset-mux").click();
-  await tid(page, "preset-region").selectOption("us-west");
-  check(await f("url") === "rtmps://us-west.example.test/app", "a region choice changes the address", await f("url"));
+  check((await state(page)).streamOut.destinations[0].keySet === true, "pasting the address and the key saves the destination", "not saved");
   await page.context().close();
 }
 
@@ -2694,6 +2755,62 @@ if (want("paid-studio")) {
   check(JSON.stringify(await page.evaluate(() => window.__calls[3])) === '["restore","ABCD"]', "Settings > Plan restores with the typed key too", "no key sent");
   await tid(page, "plan-subscribe").click();
   check(await tid(page, "paywall").isVisible(), "Subscribe in Settings opens the paywall with the plans", "no paywall");
+  await page.context().close();
+}
+// ---- neutral wording (owner decision 2026-12-17): no other company's product, service or maker name
+// in any string table, or on any panel drawn from the fake engine (which still sends some, as the engine does)
+if (want("neutral-names")) {
+  const NAMES = ["AirPlay", "Chromecast", "Miracast", "FairPlay", "Apple TV", "iPad", "iPhone", "macOS", "System Settings", "BlackHole", "VB-CABLE", "VB-Audio", "Virtual Audio Driver", "DirectShow",
+    "YouTube", "Twitch", "Facebook", "LinkedIn", "Vimeo", "Restream", "Cloudflare", "Kick", "Mux", "Keynote", "Google", "PowerPoint", "SmartArt", "Microsoft", "Media Foundation", "Media Feature Pack", "VideoToolbox", "GitHub", "Axis", "Reolink", "Dahua", "Amcrest", "Hikvision", "PTZOptics"];
+  const rxNames = new RegExp(`(?<![A-Za-z])(?:${NAMES.map((n) => n.replace(/[.*+?^$()|[\]\\-]/g, "\\$&")).join("|")})(?![A-Za-z])`, "i"), rxCaps = /(?<![A-Za-z])OBS(?![A-Za-z])/;
+  const rx = { exec: (t) => rxNames.exec(t) ?? rxCaps.exec(t) };
+  const inTables = [];
+  for (const l of ["en", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]) {
+    const table = JSON.parse(await readFile(join(root, "studio", "i18n", `${l}.json`), "utf8"));
+    for (const v of Object.values(table)) { const m = rx.exec(String(v)); if (m) inTables.push(`${l}: ${m[0]} in "${String(v).slice(0, 70)}"`); }
+  }
+  check(inTables.length === 0, "no string table names another company's product, service or maker, in any of the nine languages", inTables.slice(0, 8).join(" | "));
+  const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1&designer=1&inputs=1&phone=1", { live: true });
+  await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
+  // sentences as the real engine words them today, names included: a clip and a phone picture that cannot be
+  // decoded, a cast device's note and problem, rows of a slide import report
+  await page.evaluate(() => window.studioTest.engine.press("neutral_demo"));
+  const shown = []; let all = "";
+  const look = async (where) => {
+    const text = await page.evaluate(() => [(document.querySelectorAll("details:not([open])").forEach((d) => { d.open = true; }), document.body.innerText), ...[...document.querySelectorAll("option")].map((o) => o.textContent), ...[...document.querySelectorAll("[title],[aria-label],[placeholder],[alt]")].flatMap((e) => ["title", "aria-label", "placeholder", "alt"].map((a) => e.getAttribute(a) || ""))].join("\n"));
+    all += "\n" + text;
+    const m = rx.exec(text); if (m) shown.push(`${where}: ${m[0]}`);
+    const sys = /(?<![A-Za-z])Windows (?:has|N editions|reported|1\d)/.exec(text); if (sys) shown.push(`${where}: ${sys[0]}`);
+  };
+  await look("picture");
+  let views = 0;
+  for (const id of await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.dataset.panel))) {
+    await page.locator(`#studio-rail-${id}`).click(); await page.waitForTimeout(150);
+    const subs = await page.locator("#subtabs [data-tab]").evaluateAll((l) => l.map((e) => e.dataset.tab));
+    for (const t of subs.length ? subs : [null]) {
+      if (t) { await page.locator(`#subtabs [data-tab="${t}"]`).click(); await page.waitForTimeout(150); }
+      views++; await look(`${id}/${t ?? ""}`);
+      // every kind of camera that can be added, the one with its own controls included
+      if (await page.locator("[data-addtype]").count()) for (const kind of await page.locator("[data-addtype] option").evaluateAll((l) => l.map((o) => o.value))) { await page.locator("[data-addtype]").selectOption(kind); await page.waitForTimeout(80); await look(`${id}/${t}: add a ${kind} camera`); }
+      // the virtual camera and microphone as each kind of system words them
+      if (await page.locator("[data-vcamon]").count()) for (const os of ["windows", "macos", "linux"]) {
+        await page.evaluate((o) => window.studioTest.engine.press("vcam_demo_os", o), os); await page.waitForTimeout(80);
+        if (await page.locator("[data-vcamon]").count() && !(await page.locator("[data-vcamon]").isChecked())) await page.locator("[data-vcamon]").check();
+        await page.waitForTimeout(80); await look(`${id}/${t}: virtual camera (${os})`);
+      }
+      // the list of places to stream to
+      if (await tid(page, "dest-new").count()) { await tid(page, "dest-new").click(); await page.waitForTimeout(80); await look(`${id}/${t}: add a destination`); await page.locator("[data-destcancel]").first().click(); }
+      // slide outputs, after looking for cast devices
+      if (await page.getByRole("radio", { name: "Outputs" }).count()) { await page.getByRole("radio", { name: "Outputs" }).click(); if (await tid(page, "cast-scan").count()) await tid(page, "cast-scan").click(); await page.waitForTimeout(80); await look(`${id}/${t}: slide outputs`); }
+    }
+  }
+  check(views >= 9, `every rail panel and its views were looked at (${views})`, `only ${views} views`);
+  check(shown.length === 0, "no panel shows another company's product, service or maker name", [...new Set(shown)].slice(0, 10).join(" | "));
+  const reworded = ["This computer has no decoder for the video in this file.", "it needs the system's H.264 decoder.", "Verified cast device", "Cast device Nursery: the screen stopped answering",
+    "a diagram is drawn from the picture of it saved in the deck", "a diagram (Cycle layout) is redrawn from its text and structure; the original's exact spacing", "the table uses a built-in style that is rebuilt", "a diagram is not drawn by the editable import"].filter((t) => !all.includes(t));
+  check(reworded.length === 0, "the engine's sentences that name a product are shown, each in its neutral form (clip and phone decoder, cast note and problem, import report rows)", `not shown: ${reworded.join(" | ")}`);
+  check((await page.evaluate(() => JSON.stringify(window.studioTest.engine.state()))).includes("Microsoft Store"), "(the fake engine sent those sentences with the names in them)", "the demo sentences are missing from the fake engine's state");
+  check((await page.evaluate(() => JSON.stringify(window.studioTest.engine.state().presentation.outputs))).includes("Chromecast: "), "(the fake engine still sends a cast output named as the engine names it: the page is what words it neutrally)", "the fake engine no longer sends the engine's own name, so this test proves nothing about the page");
   await page.context().close();
 }
 // no yellow, gold or amber: scan the stylesheet for hues in that band

@@ -1321,15 +1321,26 @@
   "pt-BR": "Adicione primeiro um destino e depois toque em “Entrar ao vivo”.",
   "zh-Hans": "请先添加目的地,再点“开始直播”。"
  },
- "Send the picture out as NDI": {
-  "de": "Bild als NDI senden",
-  "es": "Enviar la imagen por NDI",
-  "fr": "Envoyer l’image en NDI",
-  "it": "Invia l’immagine come NDI",
-  "ja": "映像をNDIで送出",
-  "ko": "화면을 NDI로 내보내기",
-  "pt-BR": "Enviar a imagem como NDI",
-  "zh-Hans": "以 NDI 输出画面"
+ "Send the picture to other apps on this network": {
+  "de": "Bild an andere Apps in diesem Netzwerk senden",
+  "es": "Enviar la imagen a otras apps de esta red",
+  "fr": "Envoyer l’image à d’autres apps sur ce réseau",
+  "it": "Invia l’immagine ad altre app su questa rete",
+  "ja": "このネットワーク上のほかのアプリに映像を送る",
+  "ko": "이 네트워크의 다른 앱으로 화면 보내기",
+  "pt-BR": "Enviar a imagem para outros apps nesta rede",
+  "zh-Hans": "将画面发送给此网络上的其他 App"
+ },
+ "Network video": {
+  "de": "Netzwerkvideo",
+  "es": "Vídeo en red",
+  "fr": "Vidéo réseau",
+  "it": "Video di rete",
+  "ja": "ネットワーク映像",
+  "ko": "네트워크 비디오",
+  "pt-BR": "Vídeo em rede",
+  "zh-Hans": "网络视频",
+  "manual": true
  },
  "No key stored yet.": {
   "de": "Noch kein Schlüssel gespeichert.",

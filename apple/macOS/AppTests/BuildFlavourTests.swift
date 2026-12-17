@@ -7,7 +7,8 @@ final class BuildFlavourTests: XCTestCase {
         XCTAssertFalse(c.ndi); XCTAssertFalse(c.userPlugins); XCTAssertFalse(c.downloadedSpeechEngine)
         XCTAssertTrue(c.onDeviceSpeech, "Apple's recogniser is the speech path in both builds")
         let note = BuildFlavour.macAppStore.limitationsNote ?? ""
-        for word in ["NDI", "plug-ins", "speech"] { XCTAssertTrue(note.contains(word), word) }
+        for word in ["network video", "plug-ins", "speech"] { XCTAssertTrue(note.contains(word), word) }
+        XCTAssertFalse(note.contains("NDI"), "the note names no other company's product")
     }
     func testDirectBuildHasEverythingAndNoNote() {
         let c = BuildFlavour.direct.capabilities

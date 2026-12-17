@@ -1,5 +1,8 @@
 import { bugOverlay } from "./bug.js";
-export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+import { neutral } from "./neutral.js";
+// Every piece of engine or user text goes through here on its way to the page; known engine sentences that
+// name other companies' products are said neutrally first (neutral.js).
+export const esc = (v) => neutral(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const user = (v) => `<span data-no-i18n>${esc(v)}</span>`;
 export const COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: "#d65a8a", bed: "#4a5568" };
 export const colorOf = (id) => COLORS[id] || "#5a6a8a";

@@ -819,6 +819,28 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertLessThan(next.frame.maxY, app.buttons["studio-record"].frame.minY + 1, "and above the controls")
     }
 
+    /// Panels float on the iPad's wide layout (owner decision 2026-12-17): opening one leaves the picture where it was and as
+    /// large, and Record and Go Live are beside the panel, not under it. (On a phone a panel is a sheet, as before.)
+    func testOnIPadAnOpenPanelFloatsOverThePicture() throws {
+        openTab("Studio")
+        let program = app.descendants(matching: .any)["studio-program-picture"]
+        XCTAssertTrue(program.waitForExistence(timeout: 30), "the program picture")
+        let before = program.frame
+        openPanel("scenes")
+        let panel = app.descendants(matching: .any)["studio-panel-scenes"]
+        try XCTSkipUnless(panel.waitForExistence(timeout: 3), "wide layout only: on a phone the panel is a sheet")
+        Thread.sleep(forTimeInterval: 0.6)      // the slide-in has ended
+        let after = program.frame
+        XCTAssertEqual(after.minX, before.minX, accuracy: 1, "the picture did not move")
+        XCTAssertEqual(after.minY, before.minY, accuracy: 1, "the picture did not move")
+        XCTAssertEqual(after.width, before.width, accuracy: 1, "the picture did not shrink for the panel")
+        XCTAssertEqual(after.height, before.height, accuracy: 1, "the picture did not shrink for the panel")
+        for id in ["studio-go-live", "studio-record"] {
+            XCTAssertLessThanOrEqual(app.buttons[id].frame.maxX, panel.frame.minX + 1, "\(id) is beside the panel, not under it")
+        }
+        closePanel()
+    }
+
     /// A link from before the secure remote is not accepted, and says what to do.
     func testAnOldRemoteLinkAsksForTheNewCode() {
         openTab("Remote")

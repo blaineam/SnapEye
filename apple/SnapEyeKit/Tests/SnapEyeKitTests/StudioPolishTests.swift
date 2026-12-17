@@ -389,3 +389,121 @@ final class StudioDestinationRowTests: XCTestCase {
         XCTAssertEqual(r.name, "x"); XCTAssertEqual(r.stateLabel, "Ready"); XCTAssertTrue(r.selected); XCTAssertTrue(r.canRemove)
     }
 }
+
+/// Owner decision 2026-12-17: panels float. The picture fills the room between the persistent bars whether a panel is open or
+/// not; the panel lies over the picture; the controls and the strip are never under it.
+final class StudioFloatingPanelTests: XCTestCase {
+    static let windows = [CGSize(width: 1280, height: 800), CGSize(width: 1024, height: 768), CGSize(width: 1728, height: 1080), CGSize(width: 834, height: 1194)]
+
+    func testThePictureKeepsItsRoomWhenAPanelOpens() {
+        for w in Self.windows {
+            let picture = StudioStage.pictureArea(in: w)
+            XCTAssertEqual(picture.minX, StudioTheme.s1); XCTAssertEqual(picture.minY, StudioStage.top)
+            XCTAssertEqual(picture.maxX, w.width - StudioStage.railWidth - StudioTheme.s2, "it ends beside the rail, the one bar on its right")
+            XCTAssertEqual(picture.maxY, w.height - StudioStage.bottom)
+            XCTAssertTrue(picture.intersects(StudioStage.panelFrame(in: w)), "an open panel lies over the picture, not beside it")
+        }
+    }
+
+    func testThePanelFloatsInsideTheWindowBesideTheRail() {
+        for w in Self.windows {
+            let panel = StudioStage.panelFrame(in: w)
+            XCTAssertEqual(panel.width, 392)
+            XCTAssertEqual(panel.maxX, w.width - StudioTheme.s1 - StudioStage.railWidth - StudioTheme.s1, "the rail stays uncovered")
+            XCTAssertGreaterThanOrEqual(panel.minY, StudioStage.top, "under the top bar")
+            XCTAssertLessThanOrEqual(panel.maxY, w.height)
+            XCTAssertGreaterThan(panel.minX, StudioStage.pictureArea(in: w).minX, "part of the picture is always clear of the panel")
+        }
+    }
+
+    func testRecordGoLiveAndTheStripAreNeverUnderThePanel() {
+        for w in Self.windows {
+            let open = StudioStage.barsArea(in: w, panelOpen: true), closed = StudioStage.barsArea(in: w, panelOpen: false)
+            XCTAssertLessThanOrEqual(open.maxX, StudioStage.panelFrame(in: w).minX - StudioTheme.s1, "the bars sit beside an open panel")
+            XCTAssertGreaterThanOrEqual(open.width, StudioTheme.goLiveMinWidth, "Go Live still fits")
+            XCTAssertEqual(closed.maxX, StudioStage.pictureArea(in: w).maxX, "with no panel they are as wide as the picture's room")
+            XCTAssertEqual(closed.minY, StudioStage.pictureArea(in: w).maxY, "and directly under it")
+        }
+    }
+
+    /// The shell lays the picture out from `StudioStage` alone: nothing about the picture depends on the panel.
+    func testTheShellTakesNoRoomFromThePictureForAPanel() throws {
+        let shell = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit/StudioShell.swift"), encoding: .utf8)
+        XCTAssertFalse(shell.contains("stageTrailing"), "the inset that grew with an open panel is gone")
+        XCTAssertTrue(shell.contains(".padding(.trailing, StudioStage.trailing)"), "the picture's right inset is the rail's, always")
+        XCTAssertTrue(shell.contains("StudioStage.barsTrailing(panelOpen: panel != nil)"), "only the bars move beside the panel")
+        let editor = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit/TitleEditor.swift"), encoding: .utf8)
+        XCTAssertTrue(editor.contains(".overlay(alignment: .topLeading) { badge"), "the edit badge is on the side away from the panel")
+    }
+}
+
+/// Owner decision 2026-12-17: neutral wording. No string of the Apple apps names another company's product. Apple's own
+/// system features are allowed in the Apple apps; open protocol acronyms (RTMP, SRT, WHIP) are not names and are not checked.
+final class StudioNeutralWordingTests: XCTestCase {
+    /// Names only: a word that is also an ordinary word in some language (windows, edge, zoom, teams) is not listed, because
+    /// a label such as "All windows" names no product.
+    static let names = ["blackhole", "soundflower", "vb-cable", "youtube", "twitch", "facebook", "linkedin", "instagram", "tiktok", "vimeo", "skype", "discord",
+                        "stream deck", "elgato", "blackmagic", "reolink", "dahua", "hikvision", "ptzoptics", "logitech", "powerpoint", "chromecast", "miracast",
+                        "android", "chrome", "firefox", "google", "microsoft", "adobe", "dropbox", "ndi"]
+
+    /// The names found in a text as whole words, whatever their case: "Monochrome" has no "chrome" in it, and "NDI" is found
+    /// between characters of a script without spaces ("映像をNDIで"). A Latin letter on either side means another word.
+    static func namesFound(in text: String) -> [String] {
+        names.filter { name in
+            let pattern = "(?<![\\p{Latin}])" + NSRegularExpression.escapedPattern(for: name) + "(?![\\p{Latin}])"
+            return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
+
+    func testNamesAreMatchedAsWholeWords() {
+        XCTAssertEqual(Self.namesFound(in: "Monochrome"), [])
+        XCTAssertEqual(Self.namesFound(in: "Candid shots and bandit Ündinen"), [])
+        XCTAssertEqual(Self.namesFound(in: "Send the picture out as NDI"), ["ndi"])
+        XCTAssertEqual(Self.namesFound(in: "映像をNDIで送出"), ["ndi"])
+        XCTAssertEqual(Self.namesFound(in: "Open it in Chrome."), ["chrome"])
+        XCTAssertEqual(Self.namesFound(in: "Install a virtual cable such as BlackHole first."), ["blackhole"])
+    }
+
+    func testNoCatalogStringNamesAnotherCompanysProduct() throws {
+        var hits: [String] = []
+        for file in ["Localization/Localizable.xcstrings", "iOS/Resources/InfoPlist.xcstrings", "macOS/App/Resources/InfoPlist.xcstrings"] {
+            let data = try Data(contentsOf: StudioSourceScanTests.apple.appendingPathComponent(file))
+            let strings = ((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any]) ?? [:]
+            XCTAssertFalse(strings.isEmpty, file)
+            for (key, entry) in strings {
+                let localizations = ((entry as? [String: Any])?["localizations"] as? [String: Any]) ?? [:]
+                let values = localizations.values.compactMap { (($0 as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String }
+                for text in [key] + values {
+                    for name in Self.namesFound(in: text) { hits.append("\(file): \(name) in \"\(text)\"") }
+                }
+            }
+        }
+        XCTAssertTrue(hits.isEmpty, hits.sorted().joined(separator: "\n"))
+    }
+
+    /// The network video output keeps its wire id and is shown by what it does, in the toggle, the "Shows on" lists and the
+    /// App Store build's note.
+    func testTheNetworkVideoOutputIsShownWithoutAProductName() throws {
+        XCTAssertEqual(StudioOverlayKind.outputKeys.first { $0.0 == "ndi" }?.1, "Network video")
+        XCTAssertEqual(BugMark.outputNames.first { $0.id == "ndi" }?.label, "Network video")
+        for (_, label) in StudioOverlayKind.outputKeys { XCTAssertEqual(Self.namesFound(in: label), [], label) }
+        for o in BugMark.outputNames { XCTAssertEqual(Self.namesFound(in: o.label), [], o.label) }
+        let shell = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit/StudioShell.swift"), encoding: .utf8)
+        XCTAssertTrue(shell.contains("Toggle(\"Send the picture to other apps on this network\""))
+        XCTAssertTrue(shell.contains("model.press(\"stream_ndi\""), "the engine's command keeps its name")
+        let flavour = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("macOS/App/BuildFlavour.swift"), encoding: .utf8)
+        XCTAssertTrue(flavour.contains("tr(\"network video to and from other apps\")"))
+        XCTAssertFalse(flavour.contains("append(\"NDI\")"))
+    }
+
+    /// A layer's size has controls in the inspector, so the grip on the picture (which a floating panel can cover) is never the only way.
+    func testALayersSizeCanBeSetInTheInspector() throws {
+        let editor = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit/TitleEditor.swift"), encoding: .utf8)
+        for id in ["studio-title-layer-width", "studio-title-layer-height"] { XCTAssertTrue(editor.contains(id), id) }
+    }
+
+    func testTheVirtualMicrophoneMessageNamesNoProduct() throws {
+        let window = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("macOS/App/StudioWindow.swift"), encoding: .utf8)
+        XCTAssertTrue(window.contains("tr(\"No audio output device found. Install a virtual audio cable first.\")"))
+    }
+}

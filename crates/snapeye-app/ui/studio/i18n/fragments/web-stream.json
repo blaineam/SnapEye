@@ -1279,116 +1279,6 @@
   "pt-BR": "guardada no cofre de credenciais deste computador; nunca é exibida novamente",
   "zh-Hans": "保存在此电脑的凭据库中,不会再次显示"
  },
- "YouTube": {
-  "de": "YouTube",
-  "es": "YouTube",
-  "fr": "YouTube",
-  "it": "YouTube",
-  "ja": "YouTube",
-  "ko": "YouTube",
-  "pt-BR": "YouTube",
-  "zh-Hans": "YouTube"
- },
- "rtmps://a.rtmp.youtube.com/live2": {
-  "de": "rtmps://a.rtmp.youtube.com/live2",
-  "es": "rtmps://a.rtmp.youtube.com/live2",
-  "fr": "rtmps://a.rtmp.youtube.com/live2",
-  "it": "rtmps://a.rtmp.youtube.com/live2",
-  "ja": "rtmps://a.rtmp.youtube.com/live2",
-  "ko": "rtmps://a.rtmp.youtube.com/live2",
-  "pt-BR": "rtmps://a.rtmp.youtube.com/live2",
-  "zh-Hans": "rtmps://a.rtmp.youtube.com/live2"
- },
- "YouTube Live": {
-  "de": "YouTube Live",
-  "es": "YouTube Live",
-  "fr": "YouTube Live",
-  "it": "YouTube Live",
-  "ja": "YouTube Live",
-  "ko": "YouTube Live",
-  "pt-BR": "YouTube Live",
-  "zh-Hans": "YouTube Live"
- },
- "Twitch": {
-  "de": "Twitch",
-  "es": "Twitch",
-  "fr": "Twitch",
-  "it": "Twitch",
-  "ja": "Twitch",
-  "ko": "Twitch",
-  "pt-BR": "Twitch",
-  "zh-Hans": "Twitch"
- },
- "Facebook Live": {
-  "de": "Facebook Live",
-  "es": "Facebook Live",
-  "fr": "Facebook Live",
-  "it": "Facebook Live",
-  "ja": "Facebook Live",
-  "ko": "Facebook Live",
-  "pt-BR": "Facebook Live",
-  "zh-Hans": "Facebook Live"
- },
- "LinkedIn Live": {
-  "de": "LinkedIn Live",
-  "es": "LinkedIn Live",
-  "fr": "LinkedIn Live",
-  "it": "LinkedIn Live",
-  "ja": "LinkedIn Live",
-  "ko": "LinkedIn Live",
-  "pt-BR": "LinkedIn Live",
-  "zh-Hans": "LinkedIn Live"
- },
- "Kick": {
-  "de": "Kick",
-  "es": "Kick",
-  "fr": "Kick",
-  "it": "Kick",
-  "ja": "Kick",
-  "ko": "Kick",
-  "pt-BR": "Kick",
-  "zh-Hans": "Kick"
- },
- "Vimeo": {
-  "de": "Vimeo",
-  "es": "Vimeo",
-  "fr": "Vimeo",
-  "it": "Vimeo",
-  "ja": "Vimeo",
-  "ko": "Vimeo",
-  "pt-BR": "Vimeo",
-  "zh-Hans": "Vimeo"
- },
- "Restream": {
-  "de": "Restream",
-  "es": "Restream",
-  "fr": "Restream",
-  "it": "Restream",
-  "ja": "Restream",
-  "ko": "Restream",
-  "pt-BR": "Restream",
-  "zh-Hans": "Restream"
- },
- "Cloudflare Stream": {
-  "de": "Cloudflare Stream",
-  "es": "Cloudflare Stream",
-  "fr": "Cloudflare Stream",
-  "it": "Cloudflare Stream",
-  "ja": "Cloudflare Stream",
-  "ko": "Cloudflare Stream",
-  "pt-BR": "Cloudflare Stream",
-  "zh-Hans": "Cloudflare Stream"
- },
- "Mux": {
-  "de": "Mux",
-  "es": "Mux",
-  "fr": "Mux",
-  "it": "Mux",
-  "ja": "Mux",
-  "ko": "Mux",
-  "pt-BR": "Mux",
-  "zh-Hans": "Mux"
- },
  "Custom RTMP or RTMPS": {
   "de": "Eigener RTMP- oder RTMPS-Server",
   "es": "Servidor RTMP o RTMPS personalizado",
@@ -1658,16 +1548,6 @@
   "ko": "상하 반전",
   "pt-BR": "Virar de cabeça para baixo",
   "zh-Hans": "上下翻转"
- },
- "macOS is waiting for you to approve the SnapEye camera extension in System Settings.": {
-  "de": "macOS wartet darauf, dass du die SnapEye-Kameraerweiterung in den Systemeinstellungen freigibst.",
-  "es": "macOS está esperando que apruebes la extensión de cámara de SnapEye en Ajustes del Sistema.",
-  "fr": "macOS attend que vous approuviez l'extension caméra de SnapEye dans Réglages Système.",
-  "it": "macOS sta aspettando che tu approvi l'estensione fotocamera di SnapEye in Impostazioni di Sistema.",
-  "ja": "macOSがシステム設定でSnapEyeカメラ拡張機能の承認を待っています。",
-  "ko": "macOS가 시스템 설정에서 SnapEye 카메라 확장 프로그램의 승인을 기다리고 있습니다.",
-  "pt-BR": "O macOS está aguardando você aprovar a extensão de câmera do SnapEye em Ajustes do Sistema.",
-  "zh-Hans": "macOS 正在等待你在“系统设置”中批准 SnapEye 摄像头扩展。"
  },
  "Virtual microphone": {
   "de": "Virtuelles Mikrofon",
@@ -2168,26 +2048,6 @@
   "ko": "NDI",
   "pt-BR": "NDI",
   "zh-Hans": "NDI"
- },
- "Chromecast": {
-  "de": "Chromecast",
-  "es": "Chromecast",
-  "fr": "Chromecast",
-  "it": "Chromecast",
-  "ja": "Chromecast",
-  "ko": "Chromecast",
-  "pt-BR": "Chromecast",
-  "zh-Hans": "Chromecast"
- },
- "AirPlay": {
-  "de": "AirPlay",
-  "es": "AirPlay",
-  "fr": "AirPlay",
-  "it": "AirPlay",
-  "ja": "AirPlay",
-  "ko": "AirPlay",
-  "pt-BR": "AirPlay",
-  "zh-Hans": "AirPlay"
  },
  "Slides": {
   "de": "Folien",
@@ -3729,16 +3589,6 @@
   "pt-BR": "NDI: SnapEye Slides",
   "zh-Hans": "NDI: SnapEye Slides"
  },
- "Chromecast: {1}": {
-  "de": "Chromecast: {1}",
-  "es": "Chromecast: {1}",
-  "fr": "Chromecast : {1}",
-  "it": "Chromecast: {1}",
-  "ja": "Chromecast: {1}",
-  "ko": "Chromecast: {1}",
-  "pt-BR": "Chromecast: {1}",
-  "zh-Hans": "Chromecast:{1}"
- },
  "title": {
   "de": "Titel",
   "es": "título",
@@ -5239,16 +5089,6 @@
   "pt-BR": "Este computador ainda não tem um codificador de vídeo com o qual o SnapEye possa transmitir. Grave em um arquivo.",
   "zh-Hans": "此电脑还没有 SnapEye 可用于推流的视频编码器。请改为录制到文件。"
  },
- "Media Foundation did not start": {
-  "de": "Media Foundation wurde nicht gestartet",
-  "es": "Media Foundation no se inició",
-  "fr": "Media Foundation n'a pas démarré",
-  "it": "Media Foundation non si è avviato",
-  "ja": "Media Foundationが起動しませんでした",
-  "ko": "Media Foundation이 시작되지 않았습니다",
-  "pt-BR": "O Media Foundation não iniciou",
-  "zh-Hans": "Media Foundation 未能启动"
- },
  "the H.264 encoder is not available": {
   "de": "Der H.264-Encoder ist nicht verfügbar",
   "es": "el codificador H.264 no está disponible",
@@ -5458,16 +5298,6 @@
   "ko": "{1}을(를) 만들 수 없습니다: {2}",
   "pt-BR": "Não foi possível criar {1}: {2}",
   "zh-Hans": "无法创建 {1}:{2}"
- },
- "No H.264 encoder found (install GStreamer with x264 or VideoToolbox)": {
-  "de": "Kein H.264-Encoder gefunden (installiere GStreamer mit x264 oder VideoToolbox)",
-  "es": "No se encontró ningún codificador H.264 (instala GStreamer con x264 o VideoToolbox)",
-  "fr": "Aucun encodeur H.264 trouvé (installez GStreamer avec x264 ou VideoToolbox)",
-  "it": "Nessun encoder H.264 trovato (installa GStreamer con x264 o VideoToolbox)",
-  "ja": "H.264エンコーダが見つかりません(x264またはVideoToolbox付きのGStreamerをインストールしてください)",
-  "ko": "H.264 인코더를 찾을 수 없습니다(x264 또는 VideoToolbox가 포함된 GStreamer를 설치하세요)",
-  "pt-BR": "Nenhum codificador H.264 encontrado (instale o GStreamer com x264 ou VideoToolbox)",
-  "zh-Hans": "未找到 H.264 编码器(请安装带 x264 或 VideoToolbox 的 GStreamer)"
  },
  "Saved {1} camera files and the program to {2}": {
   "de": "{1} Kameradateien und das Programm in {2} gesichert",
@@ -5799,16 +5629,6 @@
   "pt-BR": "O componente da câmera (studio_vcam_mf.dll) não está junto ao SnapEye.",
   "zh-Hans": "摄像头组件(studio_vcam_mf.dll)不在 SnapEye 旁边。"
  },
- "The virtual camera from Studio needs Windows or Linux for now; on a Mac it comes with the signed app": {
-  "de": "Die virtuelle Kamera von Studio benötigt vorerst Windows oder Linux; auf dem Mac gehört sie zur signierten App",
-  "es": "La cámara virtual de Studio necesita por ahora Windows o Linux; en Mac viene con la app firmada",
-  "fr": "La caméra virtuelle de Studio nécessite pour l'instant Windows ou Linux ; sur Mac, elle est fournie avec l'app signée",
-  "it": "La fotocamera virtuale di Studio per ora richiede Windows o Linux; su Mac è inclusa nell'app firmata",
-  "ja": "Studioの仮想カメラは現時点ではWindowsまたはLinuxが必要です。Macでは署名済みアプリに含まれています",
-  "ko": "Studio의 가상 카메라는 현재 Windows 또는 Linux가 필요합니다. Mac에서는 서명된 앱에 포함되어 있습니다",
-  "pt-BR": "A câmera virtual do Studio por enquanto exige Windows ou Linux; no Mac ela vem com o app assinado",
-  "zh-Hans": "Studio 的虚拟摄像头目前需要 Windows 或 Linux;在 Mac 上它随已签名的应用提供"
- },
  "The virtual microphone needs PipeWire or PulseAudio with pactl and pacat: {1}": {
   "de": "Das virtuelle Mikrofon benötigt PipeWire oder PulseAudio mit pactl und pacat: {1}",
   "es": "El micrófono virtual necesita PipeWire o PulseAudio con pactl y pacat: {1}",
@@ -5828,76 +5648,6 @@
   "ko": "프로그램 소리는 \"{1}\"(으)로 전달됩니다. 회의 앱에서 마이크로 \"{2}\"을(를) 선택하세요.",
   "pt-BR": "O áudio do programa vai para “{1}”. No seu app de reunião, escolha “{2}” como microfone.",
   "zh-Hans": "节目声音会发送到“{1}”。请在会议应用中选择“{2}”作为麦克风。"
- },
- "Windows needs a virtual audio cable for a virtual microphone, and SnapEye does not install a driver. Install one you trust (VB-CABLE, or the open-source Virtual Audio Driver), then pick it here.": {
-  "de": "Windows braucht für ein virtuelles Mikrofon ein virtuelles Audiokabel, und SnapEye installiert keinen Treiber. Installiere eines, dem du vertraust (VB-CABLE oder den Open-Source-Treiber Virtual Audio Driver), und wähle es dann hier aus.",
-  "es": "Windows necesita un cable de audio virtual para un micrófono virtual, y SnapEye no instala ningún controlador. Instala uno de confianza (VB-CABLE o el Virtual Audio Driver de código abierto) y elígelo aquí.",
-  "fr": "Windows a besoin d'un câble audio virtuel pour un micro virtuel, et SnapEye n'installe aucun pilote. Installez-en un de confiance (VB-CABLE ou le Virtual Audio Driver open source), puis choisissez-le ici.",
-  "it": "Windows richiede un cavo audio virtuale per un microfono virtuale e SnapEye non installa alcun driver. Installane uno di cui ti fidi (VB-CABLE o il Virtual Audio Driver open source), poi sceglilo qui.",
-  "ja": "Windowsで仮想マイクを使うには仮想オーディオケーブルが必要です。SnapEyeはドライバをインストールしません。信頼できるもの(VB-CABLE、またはオープンソースのVirtual Audio Driver)をインストールして、ここで選んでください。",
-  "ko": "Windows에서 가상 마이크를 쓰려면 가상 오디오 케이블이 필요하며, SnapEye는 드라이버를 설치하지 않습니다. 신뢰할 수 있는 것(VB-CABLE 또는 오픈 소스 Virtual Audio Driver)을 설치한 다음 여기서 선택하세요.",
-  "pt-BR": "O Windows precisa de um cabo de áudio virtual para um microfone virtual, e o SnapEye não instala drivers. Instale um em que você confie (VB-CABLE ou o Virtual Audio Driver de código aberto) e escolha-o aqui.",
-  "zh-Hans": "Windows 使用虚拟麦克风需要虚拟音频线,而 SnapEye 不会安装驱动。请安装你信任的(VB-CABLE 或开源的 Virtual Audio Driver),然后在这里选择。"
- },
- "macOS needs a virtual audio device for a virtual microphone. Install one you trust (BlackHole is free and open source), then pick it here.": {
-  "de": "macOS braucht für ein virtuelles Mikrofon ein virtuelles Audiogerät. Installiere eines, dem du vertraust (BlackHole ist kostenlos und Open Source), und wähle es dann hier aus.",
-  "es": "macOS necesita un dispositivo de audio virtual para un micrófono virtual. Instala uno de confianza (BlackHole es gratuito y de código abierto) y elígelo aquí.",
-  "fr": "macOS a besoin d'un périphérique audio virtuel pour un micro virtuel. Installez-en un de confiance (BlackHole est gratuit et open source), puis choisissez-le ici.",
-  "it": "macOS richiede un dispositivo audio virtuale per un microfono virtuale. Installane uno di cui ti fidi (BlackHole è gratuito e open source), poi sceglilo qui.",
-  "ja": "macOSで仮想マイクを使うには仮想オーディオデバイスが必要です。信頼できるもの(BlackHoleは無料のオープンソースです)をインストールして、ここで選んでください。",
-  "ko": "macOS에서 가상 마이크를 쓰려면 가상 오디오 장치가 필요합니다. 신뢰할 수 있는 것(BlackHole은 무료 오픈 소스입니다)을 설치한 다음 여기서 선택하세요.",
-  "pt-BR": "O macOS precisa de um dispositivo de áudio virtual para um microfone virtual. Instale um em que você confie (o BlackHole é gratuito e de código aberto) e escolha-o aqui.",
-  "zh-Hans": "macOS 使用虚拟麦克风需要虚拟音频设备。请安装你信任的(BlackHole 免费且开源),然后在这里选择。"
- },
- "Virtual camera works on this Windows 11 (no driver is installed). Apps that only list DirectShow cameras may not see it.": {
-  "de": "Die virtuelle Kamera funktioniert unter diesem Windows 11 (es wird kein Treiber installiert). Apps, die nur DirectShow-Kameras auflisten, sehen sie möglicherweise nicht.",
-  "es": "La cámara virtual funciona en este Windows 11 (no se instala ningún controlador). Las apps que solo listan cámaras DirectShow pueden no verla.",
-  "fr": "La caméra virtuelle fonctionne sous ce Windows 11 (aucun pilote n'est installé). Les applications qui ne listent que les caméras DirectShow risquent de ne pas la voir.",
-  "it": "La fotocamera virtuale funziona su questo Windows 11 (non viene installato alcun driver). Le app che elencano solo fotocamere DirectShow potrebbero non vederla.",
-  "ja": "仮想カメラはこのWindows 11で動作します(ドライバのインストールは不要)。DirectShowカメラしか一覧に出さないアプリでは認識されないことがあります。",
-  "ko": "이 Windows 11에서 가상 카메라를 사용할 수 있습니다(드라이버를 설치하지 않습니다). DirectShow 카메라만 나열하는 앱에서는 보이지 않을 수 있습니다.",
-  "pt-BR": "A câmera virtual funciona neste Windows 11 (nenhum driver é instalado). Apps que só listam câmeras DirectShow podem não vê-la.",
-  "zh-Hans": "虚拟摄像头可在此 Windows 11 上使用(无需安装驱动)。只列出 DirectShow 摄像头的应用可能看不到它。"
- },
- "Needs a virtual audio cable you install yourself (for example VB-CABLE or Virtual Audio Driver). SnapEye sends the program audio to its input; pick its output as the microphone in your meeting app.": {
-  "de": "Benötigt ein virtuelles Audiokabel, das du selbst installierst (zum Beispiel VB-CABLE oder Virtual Audio Driver). SnapEye leitet den Programmton an dessen Eingang; wähle seinen Ausgang in deiner Meeting-App als Mikrofon.",
-  "es": "Necesita un cable de audio virtual que instalas tú mismo (por ejemplo, VB-CABLE o Virtual Audio Driver). SnapEye envía el audio del programa a su entrada; elige su salida como micrófono en tu app de reuniones.",
-  "fr": "Nécessite un câble audio virtuel que vous installez vous-même (par exemple VB-CABLE ou Virtual Audio Driver). SnapEye envoie le son du programme vers son entrée ; choisissez sa sortie comme micro dans votre application de réunion.",
-  "it": "Richiede un cavo audio virtuale da installare tu (per esempio VB-CABLE o Virtual Audio Driver). SnapEye invia l'audio del programma al suo ingresso; scegli la sua uscita come microfono nella tua app di riunione.",
-  "ja": "ご自身でインストールする仮想オーディオケーブル(VB-CABLEやVirtual Audio Driverなど)が必要です。SnapEyeはプログラムの音声をその入力に送ります。会議アプリでは、その出力をマイクとして選んでください。",
-  "ko": "직접 설치하는 가상 오디오 케이블(예: VB-CABLE 또는 Virtual Audio Driver)이 필요합니다. SnapEye가 프로그램 소리를 그 입력으로 보내며, 회의 앱에서는 그 출력을 마이크로 선택하세요.",
-  "pt-BR": "Requer um cabo de áudio virtual que você mesmo instala (por exemplo, VB-CABLE ou Virtual Audio Driver). O SnapEye envia o áudio do programa para a entrada dele; escolha a saída dele como microfone no seu app de reunião.",
-  "zh-Hans": "需要你自行安装虚拟音频线(例如 VB-CABLE 或 Virtual Audio Driver)。SnapEye 会把节目声音发送到它的输入端;请在会议应用中选择它的输出作为麦克风。"
- },
- "The virtual camera needs Windows 11 22H2 or newer. On older Windows use OBS Virtual Camera next to SnapEye (SnapEye will not install an unsigned driver).": {
-  "de": "Die virtuelle Kamera benötigt Windows 11 22H2 oder neuer. Verwende unter älteren Windows-Versionen die OBS Virtual Camera neben SnapEye (SnapEye installiert keinen unsignierten Treiber).",
-  "es": "La cámara virtual necesita Windows 11 22H2 o posterior. En versiones anteriores de Windows usa OBS Virtual Camera junto con SnapEye (SnapEye no instalará un controlador sin firmar).",
-  "fr": "La caméra virtuelle nécessite Windows 11 22H2 ou plus récent. Sous une version plus ancienne de Windows, utilisez OBS Virtual Camera à côté de SnapEye (SnapEye n'installera pas de pilote non signé).",
-  "it": "La fotocamera virtuale richiede Windows 11 22H2 o successivo. Su versioni precedenti di Windows usa OBS Virtual Camera insieme a SnapEye (SnapEye non installerà un driver non firmato).",
-  "ja": "仮想カメラにはWindows 11 22H2以降が必要です。それより古いWindowsでは、SnapEyeと併せてOBS Virtual Cameraをお使いください(SnapEyeは署名のないドライバをインストールしません)。",
-  "ko": "가상 카메라에는 Windows 11 22H2 이상이 필요합니다. 이전 버전의 Windows에서는 SnapEye와 함께 OBS Virtual Camera를 사용하세요(SnapEye는 서명되지 않은 드라이버를 설치하지 않습니다).",
-  "pt-BR": "A câmera virtual exige o Windows 11 22H2 ou mais recente. Em versões anteriores do Windows, use o OBS Virtual Camera junto com o SnapEye (o SnapEye não instalará um driver sem assinatura).",
-  "zh-Hans": "虚拟摄像头需要 Windows 11 22H2 或更新版本。在更旧的 Windows 上,请配合 SnapEye 使用 OBS Virtual Camera(SnapEye 不会安装未签名的驱动)。"
- },
- "Needs a virtual audio device you install yourself (for example BlackHole). SnapEye sends the program audio to it; pick it as the microphone in your meeting app.": {
-  "de": "Benötigt ein virtuelles Audiogerät, das du selbst installierst (zum Beispiel BlackHole). SnapEye leitet den Programmton dorthin; wähle es in deiner Meeting-App als Mikrofon.",
-  "es": "Necesita un dispositivo de audio virtual que instalas tú mismo (por ejemplo, BlackHole). SnapEye le envía el audio del programa; elígelo como micrófono en tu app de reuniones.",
-  "fr": "Nécessite un périphérique audio virtuel que vous installez vous-même (par exemple BlackHole). SnapEye lui envoie le son du programme ; choisissez-le comme micro dans votre application de réunion.",
-  "it": "Richiede un dispositivo audio virtuale da installare tu (per esempio BlackHole). SnapEye vi invia l'audio del programma; sceglilo come microfono nella tua app di riunione.",
-  "ja": "ご自身でインストールする仮想オーディオデバイス(BlackHoleなど)が必要です。SnapEyeはプログラムの音声をそこへ送ります。会議アプリでは、それをマイクとして選んでください。",
-  "ko": "직접 설치하는 가상 오디오 장치(예: BlackHole)가 필요합니다. SnapEye가 프로그램 소리를 그곳으로 보내며, 회의 앱에서는 그것을 마이크로 선택하세요.",
-  "pt-BR": "Requer um dispositivo de áudio virtual que você mesmo instala (por exemplo, BlackHole). O SnapEye envia o áudio do programa para ele; escolha-o como microfone no seu app de reunião.",
-  "zh-Hans": "需要你自行安装虚拟音频设备(例如 BlackHole)。SnapEye 会把节目声音发送给它;请在会议应用中选择它作为麦克风。"
- },
- "Virtual camera uses a macOS camera extension; macOS asks you to approve it once in System Settings.": {
-  "de": "Die virtuelle Kamera nutzt eine macOS-Kameraerweiterung; macOS bittet dich, sie einmal in den Systemeinstellungen freizugeben.",
-  "es": "La cámara virtual usa una extensión de cámara de macOS; macOS te pide aprobarla una vez en Ajustes del Sistema.",
-  "fr": "La caméra virtuelle utilise une extension caméra de macOS ; macOS vous demande de l'approuver une fois dans Réglages Système.",
-  "it": "La fotocamera virtuale usa un'estensione fotocamera di macOS; macOS ti chiede di approvarla una volta in Impostazioni di Sistema.",
-  "ja": "仮想カメラはmacOSのカメラ拡張機能を使います。システム設定で一度だけ承認が必要です。",
-  "ko": "가상 카메라는 macOS 카메라 확장 프로그램을 사용합니다. macOS가 시스템 설정에서 한 번 승인을 요청합니다.",
-  "pt-BR": "A câmera virtual usa uma extensão de câmera do macOS; o macOS pede que você a aprove uma vez em Ajustes do Sistema.",
-  "zh-Hans": "虚拟摄像头使用 macOS 摄像头扩展;macOS 会要求你在“系统设置”中批准一次。"
  },
  "Virtual camera uses PipeWire; browsers and apps that only read /dev/video get it through v4l2loopback too.": {
   "de": "Die virtuelle Kamera nutzt PipeWire; Browser und Apps, die nur /dev/video lesen, erhalten sie zusätzlich über v4l2loopback.",
@@ -5988,26 +5738,6 @@
   "ko": "웹 페이지에서는 가상 마이크를 사용할 수 없습니다. SnapEye 데스크톱 앱을 사용하세요.",
   "pt-BR": "Um microfone virtual não é possível a partir de uma página web. Use o app de desktop do SnapEye.",
   "zh-Hans": "网页无法使用虚拟麦克风。请使用 SnapEye 桌面应用。"
- },
- "Waiting for you to approve SnapEye Camera in System Settings.": {
-  "de": "Wartet darauf, dass du SnapEye Camera in den Systemeinstellungen freigibst.",
-  "es": "Esperando a que apruebes SnapEye Camera en Ajustes del Sistema.",
-  "fr": "En attente de votre approbation de SnapEye Camera dans Réglages Système.",
-  "it": "In attesa che tu approvi SnapEye Camera in Impostazioni di Sistema.",
-  "ja": "システム設定でSnapEye Cameraを承認するのを待っています。",
-  "ko": "시스템 설정에서 SnapEye Camera를 승인하기를 기다리고 있습니다.",
-  "pt-BR": "Aguardando você aprovar o SnapEye Camera em Ajustes do Sistema.",
-  "zh-Hans": "正在等待你在“系统设置”中批准 SnapEye Camera。"
- },
- "Windows 11 22H2 or newer can offer SnapEye as a camera in other programs.": {
-  "de": "Windows 11 22H2 oder neuer kann SnapEye anderen Programmen als Kamera anbieten.",
-  "es": "Windows 11 22H2 o posterior puede ofrecer SnapEye como cámara en otros programas.",
-  "fr": "Windows 11 22H2 ou plus récent peut proposer SnapEye comme caméra dans d'autres programmes.",
-  "it": "Windows 11 22H2 o successivo può offrire SnapEye come fotocamera in altri programmi.",
-  "ja": "Windows 11 22H2以降では、SnapEyeを他のプログラムのカメラとして提供できます。",
-  "ko": "Windows 11 22H2 이상에서는 SnapEye를 다른 프로그램의 카메라로 제공할 수 있습니다.",
-  "pt-BR": "O Windows 11 22H2 ou mais recente pode oferecer o SnapEye como câmera em outros programas.",
-  "zh-Hans": "Windows 11 22H2 或更新版本可以把 SnapEye 作为摄像头提供给其他程序。"
  },
  "Install a virtual audio cable, send SnapEye's program sound to it, and choose its output as the microphone in your meeting app.": {
   "de": "Installiere ein virtuelles Audiokabel, leite den Programmton von SnapEye dorthin und wähle dessen Ausgang in deiner Meeting-App als Mikrofon.",
@@ -6409,26 +6139,6 @@
   "pt-BR": "Não foi possível usar {1}: {2}",
   "zh-Hans": "无法使用 {1}:{2}"
  },
- "Verified Chromecast": {
-  "de": "Verifizierter Chromecast",
-  "es": "Chromecast verificado",
-  "fr": "Chromecast vérifié",
-  "it": "Chromecast verificato",
-  "ja": "確認済みのChromecast",
-  "ko": "확인된 Chromecast",
-  "pt-BR": "Chromecast verificado",
-  "zh-Hans": "已验证的 Chromecast"
- },
- "Answered like a Chromecast (maker not checked)": {
-  "de": "Hat wie ein Chromecast geantwortet (Hersteller nicht geprüft)",
-  "es": "Respondió como un Chromecast (fabricante sin comprobar)",
-  "fr": "A répondu comme un Chromecast (fabricant non vérifié)",
-  "it": "Ha risposto come un Chromecast (produttore non verificato)",
-  "ja": "Chromecastのように応答しました(製造元は未確認)",
-  "ko": "Chromecast처럼 응답했습니다(제조사 미확인)",
-  "pt-BR": "Respondeu como um Chromecast (fabricante não verificado)",
-  "zh-Hans": "响应方式与 Chromecast 一致(未核实厂商)"
- },
  "Not checked": {
   "de": "Nicht geprüft",
   "es": "Sin comprobar",
@@ -6438,16 +6148,6 @@
   "ko": "확인하지 않음",
   "pt-BR": "Não verificado",
   "zh-Hans": "未检查"
- },
- "Did not prove it is a Chromecast": {
-  "de": "Hat nicht belegt, dass es ein Chromecast ist",
-  "es": "No demostró ser un Chromecast",
-  "fr": "N'a pas prouvé être un Chromecast",
-  "it": "Non ha dimostrato di essere un Chromecast",
-  "ja": "Chromecastであることを確認できませんでした",
-  "ko": "Chromecast임을 증명하지 못했습니다",
-  "pt-BR": "Não provou ser um Chromecast",
-  "zh-Hans": "未能证明它是 Chromecast"
  },
  "Could not be checked: {1}": {
   "de": "Konnte nicht geprüft werden: {1}",
@@ -6498,16 +6198,6 @@
   "ko": "해당 파일에서 가사를 찾지 못했습니다",
   "pt-BR": "Nenhuma letra encontrada nesse arquivo",
   "zh-Hans": "该文件中没有找到歌词"
- },
- "Studio imports PowerPoint (.pptx) and PDF files. Keynote and Google Slides: export to PowerPoint or PDF first": {
-  "de": "Studio importiert PowerPoint-Dateien (.pptx) und PDFs. Keynote und Google Präsentationen: zuerst als PowerPoint oder PDF exportieren",
-  "es": "Studio importa archivos de PowerPoint (.pptx) y PDF. Keynote y Presentaciones de Google: expórtalas antes a PowerPoint o PDF",
-  "fr": "Studio importe les fichiers PowerPoint (.pptx) et PDF. Keynote et Google Slides : exportez d'abord en PowerPoint ou PDF",
-  "it": "Studio importa file PowerPoint (.pptx) e PDF. Keynote e Presentazioni Google: esporta prima in PowerPoint o PDF",
-  "ja": "StudioはPowerPoint(.pptx)とPDFファイルをインポートできます。KeynoteとGoogleスライドは、先にPowerPointまたはPDFに書き出してください",
-  "ko": "Studio는 PowerPoint(.pptx)와 PDF 파일을 가져옵니다. Keynote와 Google 프레젠테이션은 먼저 PowerPoint나 PDF로 내보내세요",
-  "pt-BR": "O Studio importa arquivos PowerPoint (.pptx) e PDF. Keynote e Apresentações Google: exporte antes para PowerPoint ou PDF",
-  "zh-Hans": "Studio 可导入 PowerPoint(.pptx)和 PDF 文件。Keynote 和 Google 幻灯片请先导出为 PowerPoint 或 PDF"
  },
  "That file has no presentations in it": {
   "de": "In dieser Datei sind keine Präsentationen enthalten",
@@ -7508,96 +7198,6 @@
   "ko": "서유럽",
   "pt-BR": "Europa Ocidental",
   "zh-Hans": "西欧"
- },
- "Copy the Stream URL and the Stream key from YouTube Studio, Create, Go live, Stream (the lock beside the URL shows the secure address).": {
-  "de": "Stream-URL und Streamschlüssel kopieren aus YouTube Studio, Erstellen, Livestream starten, Stream (das Schloss neben der URL zeigt die gesicherte Adresse).",
-  "es": "Copia la URL de la transmisión y la clave de transmisión desde YouTube Studio, Crear, Emitir en directo, Transmisión (el candado junto a la URL muestra la dirección segura).",
-  "fr": "Copiez l'URL du stream et la clé de stream depuis YouTube Studio, Créer, Passer en direct, Stream (le cadenas à côté de l'URL affiche l'adresse sécurisée).",
-  "it": "Copia l'URL dello stream e la chiave di streaming da YouTube Studio, Crea, Vai in diretta, Stream (il lucchetto accanto all'URL mostra l'indirizzo sicuro).",
-  "ja": "YouTube Studio の「作成」「ライブ配信を開始」「ストリーム」から、ストリームURLとストリームキーをコピーします（URLの横の鍵のアイコンで安全なアドレスが表示されます）。",
-  "ko": "YouTube 스튜디오의 만들기, 라이브 스트리밍 시작, 스트림에서 스트림 URL과 스트림 키를 복사하세요(URL 옆 자물쇠 아이콘이 보안 주소를 보여 줍니다).",
-  "pt-BR": "Copie o URL da transmissão e a chave de transmissão em YouTube Studio, Criar, Transmitir ao vivo, Transmissão (o cadeado ao lado do URL mostra o endereço seguro).",
-  "zh-Hans": "从 YouTube 工作室的“创建”“直播”“直播”页面复制直播网址和直播密钥（网址旁的锁形图标会显示加密地址）。"
- },
- "Your Twitch creator dashboard shows the stream key: copy it (the server address is filled in).": {
-  "de": "Das Twitch-Creator-Dashboard zeigt den Streamschlüssel: kopieren (die Server-Adresse ist eingetragen).",
-  "es": "El panel de creador de Twitch muestra la clave de transmisión: cópiala (la dirección del servidor ya está rellenada).",
-  "fr": "Le tableau de bord créateur Twitch affiche la clé de stream : copiez-la (l'adresse du serveur est déjà remplie).",
-  "it": "La dashboard creator di Twitch mostra la chiave di streaming: copiala (l'indirizzo del server è già inserito).",
-  "ja": "Twitchクリエイターダッシュボードにストリームキーが表示されます。コピーしてください（サーバーのアドレスは入力済みです）。",
-  "ko": "Twitch 크리에이터 대시보드에 스트림 키가 표시됩니다. 복사하세요(서버 주소는 이미 채워져 있습니다).",
-  "pt-BR": "O painel do criador da Twitch mostra a chave de transmissão: copie-a (o endereço do servidor já vem preenchido).",
-  "zh-Hans": "Twitch 创作者控制台会显示直播密钥：复制即可（服务器地址已填好）。"
- },
- "Copy the Server URL and the Stream key that Facebook shows when you go live with streaming software (each live video has its own).": {
-  "de": "Server-URL und Streamschlüssel kopieren, die Facebook beim Livegang mit Streaming-Software anzeigt (jedes Live-Video hat eigene).",
-  "es": "Copia la URL del servidor y la clave de transmisión que Facebook muestra al emitir con software de transmisión (cada vídeo en directo tiene las suyas).",
-  "fr": "Copiez l'URL du serveur et la clé de stream que Facebook affiche quand vous lancez un direct avec un logiciel de streaming (chaque vidéo en direct a les siennes).",
-  "it": "Copia l'URL del server e la chiave di streaming che Facebook mostra quando vai in diretta con un software di streaming (ogni video live ha le sue).",
-  "ja": "Facebookでストリーミングソフトを使ってライブ配信するときに表示される、サーバーURLとストリームキーをコピーします（ライブ動画ごとに異なります）。",
-  "ko": "Facebook에서 스트리밍 소프트웨어로 라이브를 시작할 때 표시되는 서버 URL과 스트림 키를 복사하세요(라이브 영상마다 다릅니다).",
-  "pt-BR": "Copie a URL do servidor e a chave de transmissão que o Facebook mostra ao transmitir com software de streaming (cada vídeo ao vivo tem as suas).",
-  "zh-Hans": "复制 Facebook 在你用直播软件开播时显示的服务器网址和直播密钥（每个直播视频各不相同）。"
- },
- "Copy the Stream URL and the Stream key from LinkedIn Live Studio, Manage streams (they open shortly before your event starts).": {
-  "de": "Stream-URL und Streamschlüssel kopieren aus LinkedIn Live Studio, Streams verwalten (sie sind kurz vor dem Start der Veranstaltung verfügbar).",
-  "es": "Copia la URL de la transmisión y la clave de transmisión desde LinkedIn Live Studio, Administrar transmisiones (aparecen poco antes de que empiece tu evento).",
-  "fr": "Copiez l'URL du stream et la clé de stream depuis LinkedIn Live Studio, Gérer les streams (disponibles peu avant le début de votre événement).",
-  "it": "Copia l'URL dello stream e la chiave di streaming da LinkedIn Live Studio, Gestisci stream (compaiono poco prima dell'inizio dell'evento).",
-  "ja": "LinkedIn Live Studio の「ストリームの管理」から、ストリームURLとストリームキーをコピーします（イベント開始の少し前に表示されます）。",
-  "ko": "LinkedIn Live Studio의 스트림 관리에서 스트림 URL과 스트림 키를 복사하세요(이벤트 시작 직전에 표시됩니다).",
-  "pt-BR": "Copie a URL do stream e a chave do stream em LinkedIn Live Studio, Gerenciar streams (aparecem pouco antes do início do evento).",
-  "zh-Hans": "从 LinkedIn Live Studio 的“管理直播流”复制推流网址和推流密钥（活动开始前不久才会出现）。"
- },
- "Copy the Server URL and the Stream key from your Kick creator dashboard: Channel, Stream URL and Key.": {
-  "de": "Server-URL und Streamschlüssel kopieren aus dem Kick-Creator-Dashboard: Kanal, Stream-URL und Schlüssel.",
-  "es": "Copia la URL del servidor y la clave de transmisión desde tu panel de creador de Kick: Canal, URL y clave de transmisión.",
-  "fr": "Copiez l'URL du serveur et la clé de stream depuis votre tableau de bord créateur Kick : Chaîne, URL et clé de stream.",
-  "it": "Copia l'URL del server e la chiave di streaming dalla tua dashboard creator di Kick: Canale, URL e chiave dello stream.",
-  "ja": "Kickクリエイターダッシュボードの「チャンネル」「ストリームURLとキー」から、サーバーURLとストリームキーをコピーします。",
-  "ko": "Kick 크리에이터 대시보드의 채널, 스트림 URL 및 키에서 서버 URL과 스트림 키를 복사하세요.",
-  "pt-BR": "Copie a URL do servidor e a chave de transmissão no painel do criador da Kick: Canal, URL e chave de transmissão.",
-  "zh-Hans": "从 Kick 创作者后台的“频道”“推流网址和密钥”复制服务器网址和推流密钥。"
- },
- "Copy the RTMPS URL and the Stream key from the Stream panel of your Vimeo live event (create it with an external encoder).": {
-  "de": "RTMPS-URL und Streamschlüssel kopieren aus dem Bereich Stream des Vimeo-Live-Events (mit externem Encoder angelegt).",
-  "es": "Copia la URL RTMPS y la clave de transmisión desde el panel Stream de tu evento en directo de Vimeo (créalo con un codificador externo).",
-  "fr": "Copiez l'URL RTMPS et la clé de stream depuis le panneau Stream de votre événement en direct Vimeo (créé avec un encodeur externe).",
-  "it": "Copia l'URL RTMPS e la chiave di streaming dal pannello Stream del tuo evento live Vimeo (crealo con un encoder esterno).",
-  "ja": "Vimeoのライブイベント（外部エンコーダーで作成）の Stream パネルから、RTMPS URL とストリームキーをコピーします。",
-  "ko": "Vimeo 라이브 이벤트(외부 인코더로 생성)의 Stream 패널에서 RTMPS URL과 스트림 키를 복사하세요.",
-  "pt-BR": "Copie a URL RTMPS e a chave de transmissão no painel Stream do seu evento ao vivo do Vimeo (criado com codificador externo).",
-  "zh-Hans": "从 Vimeo 直播活动（使用外部编码器创建）的“Stream”面板复制 RTMPS 网址和推流密钥。"
- },
- "Copy the server address and the Stream key from Restream: New Stream, Encoder | RTMP.": {
-  "de": "Server-Adresse und Streamschlüssel kopieren aus Restream: Neuer Stream, Encoder | RTMP.",
-  "es": "Copia la dirección del servidor y la clave de transmisión desde Restream: New Stream, Encoder | RTMP.",
-  "fr": "Copiez l'adresse du serveur et la clé de stream depuis Restream : New Stream, Encoder | RTMP.",
-  "it": "Copia l'indirizzo del server e la chiave di streaming da Restream: New Stream, Encoder | RTMP.",
-  "ja": "Restream の New Stream、Encoder | RTMP から、サーバーのアドレスとストリームキーをコピーします。",
-  "ko": "Restream의 New Stream, Encoder | RTMP에서 서버 주소와 스트림 키를 복사하세요.",
-  "pt-BR": "Copie o endereço do servidor e a chave de transmissão em Restream: New Stream, Encoder | RTMP.",
-  "zh-Hans": "从 Restream 的 New Stream、Encoder | RTMP 复制服务器地址和推流密钥。"
- },
- "Cloudflare dashboard, Stream, Live inputs: create a live input, then copy its RTMPS key (the server address is filled in).": {
-  "de": "Cloudflare-Dashboard, Stream, Live-Eingänge: Live-Eingang anlegen, dann den RTMPS-Schlüssel kopieren (die Server-Adresse ist eingetragen).",
-  "es": "Panel de Cloudflare, Stream, Live inputs: crea una entrada en directo y copia su clave RTMPS (la dirección del servidor ya está rellenada).",
-  "fr": "Tableau de bord Cloudflare, Stream, Live inputs : créez une entrée live et copiez sa clé RTMPS (l'adresse du serveur est déjà remplie).",
-  "it": "Dashboard Cloudflare, Stream, Live inputs: crea un input live e copia la sua chiave RTMPS (l'indirizzo del server è già inserito).",
-  "ja": "Cloudflareダッシュボード、Stream、Live inputs：ライブ入力を作成し、RTMPSキーをコピーします（サーバーのアドレスは入力済みです）。",
-  "ko": "Cloudflare 대시보드, Stream, Live inputs: 라이브 입력을 만든 뒤 RTMPS 키를 복사하세요(서버 주소는 이미 채워져 있습니다).",
-  "pt-BR": "Painel da Cloudflare, Stream, Live inputs: crie uma entrada ao vivo e copie a chave RTMPS (o endereço do servidor já vem preenchido).",
-  "zh-Hans": "Cloudflare 控制台，Stream，Live inputs：创建直播输入，然后复制其 RTMPS 密钥（服务器地址已填好）。"
- },
- "Mux: create a live stream, then copy its stream key (the server address is filled in; pick the closest region).": {
-  "de": "Mux: Livestream anlegen, dann den Streamschlüssel kopieren (die Server-Adresse ist eingetragen; nächstgelegene Region wählen).",
-  "es": "Mux: crea un live stream y copia su clave de transmisión (la dirección del servidor ya está rellenada; elige la región más cercana).",
-  "fr": "Mux : créez un live stream et copiez sa clé de stream (l'adresse du serveur est déjà remplie ; choisissez la région la plus proche).",
-  "it": "Mux: crea un live stream e copia la sua chiave di streaming (l'indirizzo del server è già inserito; scegli la regione più vicina).",
-  "ja": "Mux：ライブストリームを作成し、ストリームキーをコピーします（サーバーのアドレスは入力済みです。最も近いリージョンを選びます）。",
-  "ko": "Mux: 라이브 스트림을 만든 뒤 스트림 키를 복사하세요(서버 주소는 채워져 있으며 가장 가까운 지역을 고르세요).",
-  "pt-BR": "Mux: crie um live stream e copie a chave de transmissão (o endereço do servidor já vem preenchido; escolha a região mais próxima).",
-  "zh-Hans": "Mux：创建直播流，然后复制其推流密钥（服务器地址已填好，请选择最近的区域）。"
  },
  "The address (rtmp:// or rtmps://) and the key your streaming service or server gives you.": {
   "de": "Adresse (rtmp:// oder rtmps://) und Schlüssel vom Streaming-Dienst oder Server.",

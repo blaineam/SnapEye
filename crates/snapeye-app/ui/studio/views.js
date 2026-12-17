@@ -448,11 +448,11 @@ function cameraPanel(s, c, ctx) {
     ${c.online ? "" : `<div class="banner warn" style="margin:0" role="alert">This camera isn't answering. Studio keeps trying and shows the last picture meanwhile.</div>`}
     ${ptz || (c.kind !== "ip" ? "" : "")}${ctls.length ? `<h3 class="h3">Picture</h3><div class="ctls">${sliders}</div>` : `<p class="muted small">This camera reports no controls Studio can change.</p>`}${ip || ""}</div>`;
 }
-const ADD_TYPES = [["ip", "Network camera (test first)"], ["visca", "PTZ camera (VISCA over IP)"], ["onvif", "ONVIF camera"], ["vendor", "Camera brand (detected)"], ["uvc", "USB camera"], ["digital", "Digital zoom only"]];
+const ADD_TYPES = [["ip", "Network camera (test first)"], ["visca", "PTZ camera (VISCA over IP)"], ["onvif", "ONVIF camera"], ["vendor", "Network camera with its own controls"], ["uvc", "USB camera"], ["digital", "Digital zoom only"]];
 function addOther(s, ctx, type) {
   const si = ctx.ui.selection, v = (k) => esc(si["add_" + k] || "");
   const f = (k, label, ph = "", pw = false) => `<label class="f">${label}<input type="${pw ? "password" : "text"}" data-addf="${k}" value="${v(k)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
-  const fields = { visca: f("address", "Address", "192.168.1.70 or host:port") + f("visca_address", "VISCA address (usually 1)"), onvif: f("address", "Address", "192.168.1.71") + f("user", "User") + f("password", "Password", "", true), vendor: f("address", "Address", "192.168.1.72") + `<label class="f">Brand ${sel("Brand", [["", "Detect it"], ...["axis", "reolink", "dahua", "hikvision", "ptzoptics"].map((b) => [b, b, true])], si.add_profile || "", "data-addf=\"profile\"")}</label>` + f("user", "User") + f("password", "Password", "", true), uvc: f("device", "Camera (leave empty for the first one)"), digital: f("max_zoom", "Largest zoom", "4") }[type];
+  const fields = { visca: f("address", "Address", "192.168.1.70 or host:port") + f("visca_address", "VISCA address (usually 1)"), onvif: f("address", "Address", "192.168.1.71") + f("user", "User") + f("password", "Password", "", true), vendor: f("address", "Address", "192.168.1.72") + `<p class="helpline" data-testid="cam-detect">${icon("info")}<span>Detected automatically. If the camera is not recognised, add it as an ONVIF camera or a PTZ camera instead.</span></p>` + f("user", "User") + f("password", "Password", "", true), uvc: f("device", "Camera (leave empty for the first one)"), digital: f("max_zoom", "Largest zoom", "4") }[type];
   return `<div class="stack">${fields}${f("name", "Name", "Camera 5")}<div class="row"><button class="btn primary" data-camadd="${type}" data-testid="cam-add">Add camera</button></div></div>`;
 }
 function addCamera(s, ctx) {
@@ -662,7 +662,7 @@ function vcamCard(s) {
     ${switchRow(`Offer SnapEye as a camera${lockMark(s, "live")}`, !!V.enabled, "data-vcamon", { hint: "for meeting apps and browsers", disabled: !V.available })}
     ${V.available ? `<div class="row"><label class="row small muted">Sends ${sel("What it sends", [["program", "The program"], ["preview", "The preview"], ["layout", "A saved layout"], ["slides", "Slides only"]], V.source, "data-vcamsrc")}</label>${V.source === "layout" ? sel("Layout", s.layouts.map((l) => [l.id, l.name, l.custom]), V.layout, "data-vcamlayout") : ""}<label class="row small muted">Size ${sel("Size", V.formats, V.format, "data-vcamfmt")}</label></div>
     <div class="row"><label class="row small"><input type="checkbox" data-vcammirror ${V.mirror ? "checked" : ""}> Mirror</label><label class="row small"><input type="checkbox" data-vcamflip ${V.flip ? "checked" : ""}> Flip upside down</label></div>
-    ${wait ? `<div class="banner info" style="margin:0" role="status" data-testid="vcam-approval">macOS is waiting for you to approve the SnapEye camera extension in System Settings.</div>` : ""}
+    ${wait ? `<div class="banner info" style="margin:0" role="status" data-testid="vcam-approval">Your computer is waiting for you to approve the SnapEye camera extension in its settings.</div>` : ""}
     <h3 class="h3">Virtual microphone</h3>
     ${m.mode === "switch" ? `${switchRow(`Offer the program sound as a microphone${lockMark(s, "live")}`, !!m.on, "data-vmicon")}` : `<div class="small" data-testid="vmic-cable">${m.cable?.found ? `Found a virtual audio cable: <b data-no-i18n>${esc(m.cable.name)}</b>. Send SnapEye's sound to it, then pick it as the microphone in your meeting app.` : `<b>No virtual audio cable found.</b> ${esc(m.guidance)}`}</div>`}` : ""}</div></div>`;
 }

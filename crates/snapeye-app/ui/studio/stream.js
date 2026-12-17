@@ -4,6 +4,7 @@
 // Go Live itself is under the picture, once: nothing here starts a stream.
 import { esc, fmtTime, icon, switchRow, openMenu } from "./ui-lib.js";
 import { lockMark } from "./plan.js";
+import { offeredPresets } from "./neutral.js";
 
 const KINDS = [["rtmp", "RTMP or RTMPS server"], ["srt", "SRT"], ["whip", "WebRTC (WHIP)"]];
 const STATE = { idle: "Ready", connecting: "Starting…", live: "On air", reconnecting: "Reconnecting…", error: "Problem" };
@@ -31,7 +32,7 @@ function destRow(d) {
 
 export function streamCard(s, ctx) {
   const S = s.streamOut, sel = ctx.ui.selection;
-  const presets = S.presets ?? [], chosen = sel.dest === "new" ? presets.find((p) => p.id === sel.preset) : null;
+  const presets = offeredPresets(S.presets), chosen = sel.dest === "new" ? presets.find((p) => p.id === sel.preset) : null;
   const picking = sel.dest === "new" && !sel.preset && presets.length > 0;
   const base = sel.dest === "new" ? { id: "", name: "", kind: "rtmp", url: "", width: 1920, height: 1080, fps: 30, video_kbps: 6000, audio_kbps: 160, keySet: false } : S.destinations.find((d) => d.id === sel.dest);
   // What has been typed is kept while the form is open, so a refusal doesn't wipe it.

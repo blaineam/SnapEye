@@ -51,6 +51,41 @@ public enum StudioPanel: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Where the wide layout (Mac window, iPad) puts its parts in a window of a given size. The picture fills the room between the
+/// persistent bars (the top bar, the rail, the controls and the strip) and that room never changes: an open panel floats over
+/// the picture and takes none of it (owner decision 2026-12-17, design/STUDIO-POLISH.md 7).
+public enum StudioStage {
+    public static let panelWidth: CGFloat = 392
+    public static let topBarHeight: CGFloat = 44, stripHeight: CGFloat = 100
+    public static var railWidth: CGFloat { StudioTheme.railButton.width + StudioTheme.s2 }
+    /// The room the persistent bars take around the picture, so a strap at the picture's edge is never under one of them.
+    public static var top: CGFloat { StudioTheme.s1 + topBarHeight + StudioTheme.s1 }
+    public static var bottom: CGFloat { StudioTheme.s1 + StudioTheme.goLiveHeight + StudioTheme.s1 + stripHeight + StudioTheme.s1 }
+    public static var leading: CGFloat { StudioTheme.s1 }
+    /// Beside the rail. The same with a panel open and with none.
+    public static var trailing: CGFloat { railWidth + StudioTheme.s2 }
+    /// What Record, Go Live, Take, Cut and the strip keep clear on the right: the rail, and an open panel too. They move beside
+    /// the panel (they are bars, not the picture), so none of them is ever under it and out of reach.
+    public static func barsTrailing(panelOpen: Bool) -> CGFloat {
+        panelOpen ? StudioTheme.s1 + railWidth + StudioTheme.s1 + panelWidth + StudioTheme.s1 : trailing
+    }
+
+    /// The room the picture (or the two pictures, with Preview first on) is fitted into.
+    public static func pictureArea(in window: CGSize) -> CGRect {
+        CGRect(x: leading, y: top, width: max(0, window.width - leading - trailing), height: max(0, window.height - top - bottom))
+    }
+    /// Where an open panel floats: the height of the window under the top bar, left of the rail, over the picture.
+    public static func panelFrame(in window: CGSize) -> CGRect {
+        CGRect(x: window.width - StudioTheme.s1 - railWidth - StudioTheme.s1 - panelWidth, y: top,
+               width: panelWidth, height: max(0, window.height - top - StudioTheme.s1))
+    }
+    /// The room the controls and the strip have.
+    public static func barsArea(in window: CGSize, panelOpen: Bool) -> CGRect {
+        let trailing = barsTrailing(panelOpen: panelOpen)
+        return CGRect(x: leading, y: window.height - bottom, width: max(0, window.width - leading - trailing), height: bottom)
+    }
+}
+
 extension StudioView {
     var resolvedLayout: StudioLayout { layout ?? (wide ? .wide : .compact) }
     var isWide: Bool { resolvedLayout == .wide }
@@ -122,26 +157,27 @@ extension StudioView {
     }
 
     // MARK: wide: Mac window, iPad
-    var panelWidth: CGFloat { 392 }
-    var railWidth: CGFloat { StudioTheme.railButton.width + StudioTheme.s2 }
-    /// The room the floating bars take above and below the picture, so a strap at the picture's edge is never under one.
-    var stageTop: CGFloat { StudioTheme.s1 + 44 + StudioTheme.s1 }
-    var stageBottom: CGFloat { StudioTheme.s1 + StudioTheme.goLiveHeight + StudioTheme.s1 + 100 + StudioTheme.s1 }
-    var stageTrailing: CGFloat { panel == nil ? railWidth + StudioTheme.s2 : railWidth + panelWidth + StudioTheme.s3 }
+    var panelWidth: CGFloat { StudioStage.panelWidth }
+    var railWidth: CGFloat { StudioStage.railWidth }
+    var stageTop: CGFloat { StudioStage.top }
 
-    /// The picture is the window. The top bar, the rail, the panel, the controls and the strip float over it on glass.
+    /// The picture is the window. The top bar, the rail, the controls and the strip are the persistent bars around it; a panel
+    /// floats over it.
     var wideShell: some View {
         ZStack {
-            // The whole program, always: it sits between the bar and the controls (and beside an open panel), never under them,
-            // so a strap or a logo at the edge of the picture is seen by the person running the show.
+            // The whole program between the persistent bars, and the same size whether a panel is open or not: a panel floats
+            // over the picture's right side and takes no room from it. A strap or a logo at the picture's edge is never under a bar.
             wideStage
-                .padding(.top, stageTop).padding(.bottom, stageBottom).padding(.leading, StudioTheme.s1)
-                .padding(.trailing, stageTrailing)
+                .padding(.top, StudioStage.top).padding(.bottom, StudioStage.bottom).padding(.leading, StudioStage.leading)
+                .padding(.trailing, StudioStage.trailing)
             VStack(spacing: StudioTheme.s1) {
                 topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
                 Spacer(minLength: 0)
-                bottomArea.padding(.leading, StudioTheme.s1).padding(.trailing, stageTrailing)
+                // Record, Go Live, Take, Cut and the strip move beside an open panel: none of them is ever under it.
+                bottomArea.padding(.leading, StudioStage.leading).padding(.trailing, StudioStage.barsTrailing(panelOpen: panel != nil))
             }
+            // Only the panel's and the rail's own frames take clicks here (a Spacer takes none): the picture beside the panel,
+            // and the edit canvas on it, stay live.
             HStack(alignment: .top, spacing: StudioTheme.s1) {
                 Spacer(minLength: 0)
                 if let p = panel {
@@ -255,12 +291,14 @@ extension StudioView {
     }
 
     /// What viewers, the recording and the stream get. While a title is being edited in the wide layout the edit canvas lies
-    /// exactly over this picture: nothing new takes room.
+    /// exactly over this picture: nothing new takes room. The picture keeps its size while the Titles panel floats over its
+    /// right side, so the canvas maps to the whole picture; its badge is at the left, away from the panel.
     func onAirPicture(labelled: Bool) -> some View {
         pictureBox(pictures.program)
             .overlay { if labelled { RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.liveText, lineWidth: 2) } }
             .overlay(alignment: .topLeading) { if labelled && !(isWide && titleSession != nil) { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
-            .overlay(alignment: .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
+            // With a panel floating over the picture's right side, the banner (it has buttons) sits at the left, clear of the panel.
+            .overlay(alignment: isWide && panel != nil ? .bottomLeading : .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Program picture")
             .accessibilityIdentifier("studio-program-picture")
@@ -410,6 +448,9 @@ extension StudioView {
         .background(StudioTheme.surface)
         .clipShape(shape)
         .overlay(shape.strokeBorder(StudioTheme.line, lineWidth: 1))
+        // It floats over the picture: solid, with the panel shadow, and its own shape is all it takes from the pointer (a click
+        // on an empty part of the panel does not reach the picture or the edit canvas under it).
+        .contentShape(shape)
         .shadow(color: StudioTheme.shadow, radius: 12, y: 8)
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-panel-" + p.rawValue)
     }
@@ -603,7 +644,7 @@ extension StudioView {
         }
     }
 
-    /// Record on the left, Go Live in the middle of the picture's width whatever is beside it, Take and Cut on the right.
+    /// Record on the left, Go Live in the middle of the bar's width, Take and Cut on the right.
     var wideControls: some View {
         ZStack {
             goLive(wide: false)
@@ -712,7 +753,7 @@ extension StudioView {
             Toggle("Keep a copy on this device while streaming", isOn: Binding(get: { streamItem?["backup"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_backup", arg: ["on": v]) } }))
                 .accessibilityIdentifier("studio-stream-backup")
             if model.state.ndiShown {
-                Toggle("Send the picture out as NDI", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
+                Toggle("Send the picture to other apps on this network", isOn: Binding(get: { streamItem?["ndi"]?["on"]?.bool ?? false }, set: { v in Task { await model.press("stream_ndi", arg: ["on": v]) } }))
                     .accessibilityIdentifier("studio-stream-ndi")
                 if let note = streamItem?["ndi"]?["note"]?.string, !note.isEmpty { Text(tr(note)).studioHelper() }
             }

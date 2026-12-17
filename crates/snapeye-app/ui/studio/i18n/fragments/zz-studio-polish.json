@@ -169,16 +169,6 @@
   "pt-BR": "Base",
   "zh-Hans": "底部"
  },
- "Camera brand (detected)": {
-  "de": "Kameramarke (erkannt)",
-  "es": "Marca de la cámara (detectada)",
-  "fr": "Marque de la caméra (détectée)",
-  "it": "Marca della camera (rilevata)",
-  "ja": "カメラのメーカー（検出済み）",
-  "ko": "카메라 브랜드(감지됨)",
-  "pt-BR": "Marca da câmera (detectada)",
-  "zh-Hans": "摄像机品牌（已检测）"
- },
  "Camera {1}": {
   "de": "Kamera {1}",
   "es": "Cámara {1}",

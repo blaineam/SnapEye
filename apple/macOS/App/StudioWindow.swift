@@ -212,7 +212,7 @@ final class StudioController: ObservableObject {
     func setVirtualMic(_ on: Bool) {
         if on {
             guard !micDevice.isEmpty, host.micStart(device: micDevice) else {
-                outputMessage = micDevices.isEmpty ? tr("No audio output device found. Install a virtual cable such as BlackHole first.") : trf("Could not open %@.", micDevice)
+                outputMessage = micDevices.isEmpty ? tr("No audio output device found. Install a virtual audio cable first.") : trf("Could not open %@.", micDevice)
                 micOn = false; micFailed = true; return
             }
             outputMessage = nil; micOn = true; micFailed = false

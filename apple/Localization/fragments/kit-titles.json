@@ -582,6 +582,28 @@
   "pt-BR": "Cor",
   "zh-Hans": "颜色"
  },
+ "Width": {
+  "de": "Breite",
+  "es": "Ancho",
+  "fr": "Largeur",
+  "it": "Larghezza",
+  "ja": "幅",
+  "ko": "너비",
+  "pt-BR": "Largura",
+  "zh-Hans": "宽度",
+  "manual": true
+ },
+ "Height": {
+  "de": "Höhe",
+  "es": "Alto",
+  "fr": "Hauteur",
+  "it": "Altezza",
+  "ja": "高さ",
+  "ko": "높이",
+  "pt-BR": "Altura",
+  "zh-Hans": "高度",
+  "manual": true
+ },
  "Outline width": {
   "de": "Konturstärke",
   "es": "Grosor del contorno",
