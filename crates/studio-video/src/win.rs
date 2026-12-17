@@ -37,6 +37,7 @@ impl CameraProvider for WinCameras {
             anchor_device_100ns: w::now_100ns(),
             anchor_show: clock.now(),
             last_seq: 0,
+            last_at_100ns: None,
         }))
     }
 }
@@ -46,6 +47,10 @@ struct WinCamera {
     anchor_device_100ns: i64,
     anchor_show: Micros,
     last_seq: u64,
+    /// The device time of the last picture handed on. The camera thread stores a picture and then
+    /// counts it, so a poll between the two sees the old count with the new picture, and the next
+    /// poll sees a new count with that same picture: it must not be delivered twice.
+    last_at_100ns: Option<i64>,
 }
 
 impl VideoSource for WinCamera {
@@ -56,6 +61,10 @@ impl VideoSource for WinCamera {
         }
         self.last_seq = seq;
         let f = self.cam.latest.get()?;
+        if self.last_at_100ns.is_some_and(|t| f.at_100ns <= t) {
+            return None;
+        }
+        self.last_at_100ns = Some(f.at_100ns);
         let pts = ShowClock::from_device(
             f.at_100ns / 10,
             self.anchor_device_100ns / 10,

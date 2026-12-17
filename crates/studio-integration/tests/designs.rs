@@ -434,9 +434,6 @@ fn the_gallery_lists_everything_that_can_go_on_screen_with_one_kind_field() {
     let mut t = studio();
     for i in gallery(&t).iter().filter(|i| i["add"].is_object()) {
         let arg = i["add"]["arg"].clone();
-        if arg["preset"] == "image-corner" {
-            continue; // needs a picture
-        }
         let r = press(&mut t, 0, i["add"]["press"].as_str().unwrap(), arg.clone());
         assert!(ok(&r), "{arg}: {r}");
         // Two of the same ask for the same default id; the second gets another.

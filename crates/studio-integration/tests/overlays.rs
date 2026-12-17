@@ -98,7 +98,6 @@ fn every_preset_makes_a_sound_overlay_and_bad_ones_are_refused() {
         json!({"preset":"banner-top","hold_ms":0}),
         json!({"preset":"banner-top","outputs":{"fax":true}}),
         json!({"preset":"banner-top","image":"/o/x.bmp"}),
-        json!({"preset":"image-corner","id":"nopic"}),
         json!({"preset":"ticker-bottom","id":"t2","ticker":{"items":[]}}),
         json!({"preset":"countdown-corner","id":"c2","countdown":null}),
         json!({"preset":"countdown-corner","id":"c3","countdown":{"duration_ms":0}}),
@@ -106,6 +105,38 @@ fn every_preset_makes_a_sound_overlay_and_bad_ones_are_refused() {
         assert!(!ok(&press(&mut s, 0, "overlay_add", arg.clone())), "{arg}");
         assert_eq!(s.project().overlays, before, "{arg}");
     }
+    // A picture overlay is added before its picture is chosen (the editor is where the file is picked):
+    // it waits, draws nothing, and cannot go on air until it has one.
+    let r = press(
+        &mut s,
+        0,
+        "overlay_add",
+        json!({"preset":"image-corner","id":"nopic"}),
+    );
+    assert!(ok(&r), "{r}");
+    assert!(item(&s, "overlay", "nopic")["image"].is_null());
+    let r = press(&mut s, 0, "overlay_show", json!({"id":"nopic"}));
+    assert!(!ok(&r), "{r}");
+    assert_eq!(r["error"], "choose a picture first");
+    assert_eq!(item(&s, "overlay", "nopic")["on"], false);
+    assert!(layers(&s, 1_000_000)
+        .iter()
+        .all(|d| d.overlay.id != "nopic"));
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_edit",
+        json!({"id":"nopic","image":"/o/logo.png"})
+    )));
+    assert!(ok(&press(&mut s, 0, "overlay_show", json!({"id":"nopic"}))));
+    assert_eq!(item(&s, "overlay", "nopic")["on"], true);
+    assert!(ok(&press(
+        &mut s,
+        0,
+        "overlay_delete",
+        json!({"id":"nopic"})
+    )));
+    assert_eq!(s.project().overlays, before);
     assert!(!ok(&press(
         &mut s,
         0,
