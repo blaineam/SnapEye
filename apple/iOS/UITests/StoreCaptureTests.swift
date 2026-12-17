@@ -37,6 +37,36 @@ final class StoreCaptureTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 10))
     }
 
+    /// App Review pictures for the in-app products: the paywall over the sample Studio with the store configuration's own plans
+    /// (`-SNAPEYE_STORE_PRODUCTS`), one picture per plan with that plan selected. Files: <out>/iap/studio.<plan>.png, plus suite.png.
+    func testIapReviewShots() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phone only") }
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_CRISP", "-SNAPEYE_DEMO_STUDIO", "-SNAPEYE_TAB", "Studio",
+                               "-SNAPEYE_STUDIO_PLAN", "free", "-SNAPEYE_STORE_PRODUCTS"]
+        app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"
+        app.launch()
+        let record = app.buttons["studio-record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 4)
+        record.tap()
+        XCTAssertTrue(app.staticTexts["studio-paywall-sentence"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["studio-option-yearly"].waitForExistence(timeout: 30), "the store's plans loaded")
+        XCTAssertTrue(app.staticTexts["7-day free trial"].exists, "the trial is shown on the yearly plan")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == '7-day free trial'")).count, 1, "and only there")
+        let folder = dir.appendingPathComponent("iap"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func take(_ name: String) throws {
+            Thread.sleep(forTimeInterval: 1.0)
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+        }
+        for plan in ["lifetime", "monthly", "yearly"] {
+            app.buttons["studio-option-" + plan].tap()
+            try take("studio." + plan)
+        }
+        try take("suite")   // the yearly picture again: the Suite plans have no buy screen of their own
+    }
+
     func testPhoneCameraPairingAndRunning() throws {
         try startPhoneCamera()
         try shot("phone-camera-running")

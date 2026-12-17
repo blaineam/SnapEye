@@ -1,0 +1,85 @@
+# App Review pictures for the paid plan's in-app products (manual). Builds the iOS app, boots an iPhone 17 Pro Max simulator on the
+# runner (never a developer's Mac), opens the paywall over the sample Studio with the StoreKit configuration's plans, and uploads
+# one PNG per plan (1320x2868, RGB, no alpha) as a short-lived artifact. The pictures show store prices, so they are NOT committed.
+# Nothing here talks to App Store Connect; attaching is done afterwards with rocket's attach-review-shots.mjs.
+name: IAP review shots
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iap-review-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Paywall pictures (iPhone 17 Pro Max)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Studio engine host for iOS
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Boot the simulator
+        id: sim
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone 17 Pro Max')]
+          print(c[-1]['udid'])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 --cellularMode active
+          xcrun simctl ui "$id" appearance dark
+      - name: Capture the paywall for each plan
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          TEST_RUNNER_SNAPEYE_STORE_SHOTS: ${{ runner.temp }}/shots
+        run: |
+          ../../scripts/ci/xcuitest.sh iap "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -only-testing:SnapEyeUITests/StoreCaptureTests/testIapReviewShots \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO
+      - name: Check size and flatten (no alpha)
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/shots/iap"
+          ls -l
+          for f in *.png; do
+            sips -s format jpeg "$f" --out "$RUNNER_TEMP/flat.jpg" >/dev/null
+            sips -s format png "$RUNNER_TEMP/flat.jpg" --out "$f" >/dev/null
+            echo "$f $(sips -g pixelWidth -g pixelHeight -g hasAlpha "$f" | tr '\n' ' ')"
+            sips -g pixelWidth -g pixelHeight "$f" | grep -q "pixelWidth: 1320" || { echo "unexpected size"; exit 1; }
+          done
+          [ "$(ls *.png | wc -l)" -ge 4 ]
+      - name: Upload the pictures (3 days)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iap-review-shots
+          path: ${{ runner.temp }}/shots/iap/*.png
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload the test output when it failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iap-review-shots-logs
+          path: ${{ runner.temp }}/ui-logs
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all

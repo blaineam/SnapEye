@@ -51,9 +51,12 @@ public final class StudioPlanStore: StudioPlanProviding {
     private static let savedKey = "studio.plan.lastGrant"
     /// UI tests and store pictures fix the plan instead of asking the store: `-SNAPEYE_STUDIO_PLAN free|active|trial`.
     private let fixed: StudioGrant?
+    /// `-SNAPEYE_STORE_PRODUCTS`: keep the fixed plan but still ask the store for the real products (review pictures show the store's prices).
+    private let askStore: Bool
 
     public init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
         self.defaults = defaults
+        self.askStore = arguments.contains("-SNAPEYE_STORE_PRODUCTS")
         var fixed: StudioGrant?
         let testing = arguments.contains("-SNAPEYE_UITEST") || arguments.contains("--fake-capture") || arguments.contains("--store-art")
         if testing {
@@ -106,7 +109,7 @@ public final class StudioPlanStore: StudioPlanProviding {
 
     /// The standalone products with the store's own prices.
     public func loadProducts() async {
-        guard fixed == nil, let found = try? await Product.products(for: StudioProducts.standalone) else { return }
+        guard fixed == nil || askStore, let found = try? await Product.products(for: StudioProducts.standalone) else { return }
         var out: [StudioPlanOption] = []
         products = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
         for id in StudioProducts.standalone {
