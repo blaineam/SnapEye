@@ -18,12 +18,12 @@
   ]
  },
  "labels": {
-  "paid": "Needs a Studio plan",
+  "paid": "Studioプランが必要です",
   "why": "役に立つ理由",
   "how": "使い方",
   "goodToKnow": "知っておくと便利",
   "tryThis": "試してみましょう",
-  "related": "Related",
+  "related": "関連トピック",
   "setup": "準備",
   "show": "本番の進め方",
   "whyEach": "それぞれの機能が欠かせない理由",

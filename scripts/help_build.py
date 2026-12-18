@@ -4,6 +4,7 @@
     python3 scripts/help_build.py            # write both sets of bundles
     python3 scripts/help_build.py --check    # exit 1 if a bundle is missing or is not what the source gives
     python3 scripts/help_build.py --out DIR  # write to DIR/apple and DIR/web instead (for a look, or a test)
+    python3 scripts/help_build.py --side apple   # only that side (apple or web); goes with any of the above
 
 Two sets, nine languages each, nothing fetched at run time:
 
@@ -94,7 +95,7 @@ class Builder:
                     own = sorted(hc.expand(value) & self.devices, key=SIDE[self.side].index)
                     if self.side == "apple" and len(own) < len(self.devices):
                         out["only"] = own
-                elif key in hc.STRUCTURE:
+                elif hc.structure(key, value):
                     out[key] = value
                 else:
                     out[key] = self.build(value, f"{where}.{key}" if where else key)
@@ -111,7 +112,7 @@ def links(node, known):
             links(n, known)
     elif isinstance(node, dict):
         for key in list(node):
-            if key in LINK_LISTS:
+            if key in LINK_LISTS and isinstance(node[key], list):      # `labels.related` is a heading, not a list of links
                 node[key] = [i for i in node[key] if i in known]
             elif key == "topic" and node[key] not in known:
                 del node[key]
@@ -140,6 +141,12 @@ def main():
         print("help_build: the guide does not pass scripts/help_check.py; nothing was built")
         return 1
     cat, problems, stale = hc.Catalogues(), [], []
+    if "--side" in argv:                 # one side only: each app's own CI job checks the bundles that app ships
+        only = argv[argv.index("--side") + 1]
+        if only not in out:
+            print(f"help_build: --side is apple or web, not {only}")
+            return 1
+        out = {only: out[only]}
     for side, folder in out.items():
         for lang in hc.LANGS:
             data = bundle(cat, lang, side, problems)

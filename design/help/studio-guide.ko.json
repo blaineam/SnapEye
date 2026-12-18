@@ -18,12 +18,12 @@
   ]
  },
  "labels": {
-  "paid": "Needs a Studio plan",
+  "paid": "Studio 플랜이 필요합니다",
   "why": "왜 유용한가",
   "how": "사용 방법",
   "goodToKnow": "알아 두면 좋은 점",
   "tryThis": "직접 해 보기",
-  "related": "Related",
+  "related": "관련 주제",
   "setup": "준비하기",
   "show": "쇼 진행하기",
   "whyEach": "각 기능이 제 몫을 하는 이유",

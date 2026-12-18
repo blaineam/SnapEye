@@ -36,6 +36,12 @@ MARK = re.compile(r"\[\[(.+?)\]\]")
 STRUCTURE = {"schema", "language", "id", "topic", "related", "uses", "panels", "only", "paid", "insert", "tags"}
 
 
+def structure(key, value):
+    """Whether `key` holds structure here. `labels.paid` and `labels.related` are headings the apps draw: text, although
+    a node's own `paid` (true or false) and `related` (a list of links) are structure."""
+    return key in STRUCTURE and not (key in ("paid", "related") and isinstance(value, str))
+
+
 def word(*names):
     """A pattern for names in Latin letters that also works inside Chinese, Japanese and Korean sentences."""
     return [r"(?<![A-Za-z])" + re.escape(n) + r"(?![A-Za-z])" for n in names]
@@ -138,7 +144,7 @@ def texts(node, devices, path, out, errors):
                 errors.append(f"{path}: `only` {node['only']} is never shown inside its parent")
             devices = own & devices
         for key, child in node.items():
-            if key not in STRUCTURE:
+            if not structure(key, child):
                 texts(child, devices, f"{path}.{key}" if path else key, out, errors)
 
 
@@ -149,7 +155,7 @@ def skeleton(node):
     if isinstance(node, list):
         return [skeleton(n) for n in node]
     if isinstance(node, dict):
-        return {k: (v if k in STRUCTURE and k != "language" else skeleton(v)) for k, v in node.items() if k != "language"}
+        return {k: (v if structure(k, v) and k != "language" else skeleton(v)) for k, v in node.items() if k != "language"}
     return node
 
 

@@ -18,12 +18,12 @@
   ]
  },
  "labels": {
-  "paid": "Needs a Studio plan",
+  "paid": "需要 Studio 方案",
   "why": "为什么有用",
   "how": "如何使用",
   "goodToKnow": "值得了解",
   "tryThis": "动手试试",
-  "related": "Related",
+  "related": "相关主题",
   "setup": "准备工作",
   "show": "开始节目",
   "whyEach": "每个功能为何不可少",
