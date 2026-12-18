@@ -90,10 +90,18 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
         return (w, h, Data(px))
     }
 
+    /// Three steps that say what they do: the first is on (its scene is the one on air), the second is next.
     var cues: [[String: Any]] {
-        [["kind": "cue", "id": "c1", "name": tr("Welcome"), "current": true, "next": false, "index": 0],
-         ["kind": "cue", "id": "c2", "name": tr("Interview"), "current": false, "next": true, "index": 1],
-         ["kind": "cue", "id": "c3", "name": tr("Wrap-up"), "current": false, "next": false, "index": 2]]
+        func scene(_ id: String) -> [String: Any] { ["type": "scene", "scene": id] }
+        func title(_ on: Bool) -> [String: Any] { ["type": "overlay", "overlay": "lower-third-bar", "on": on] }
+        return [["kind": "cue", "id": "c1", "name": tr("Welcome"), "current": true, "next": false, "index": 0, "actions": [scene("wide"), title(true)]],
+                ["kind": "cue", "id": "c2", "name": tr("Interview"), "current": false, "next": true, "index": 1,
+                 "actions": [scene("guest"), ["type": "layout", "layout": "side-by-side"] as [String: Any], title(false)]],
+                ["kind": "cue", "id": "c3", "name": tr("Wrap-up"), "current": false, "next": false, "index": 2,
+                 "actions": [scene("wide"), ["type": "media", "clip": "intro", "command": ["type": "play"]] as [String: Any]]],
+                ["kind": "rundown_run", "id": "rundown_run", "arm": true, "add_many": true, "armed": NSNull(), "next_in_us": NSNull()],
+                // Follow speech before any words are loaded: one closed row under the rundown.
+                ["kind": "follow", "loaded": false, "hasModel": false, "speech": "", "canInstall": true, "install": ["phase": "idle", "done": 0, "total": 0] as [String: Any]]]
     }
     var clips: [[String: Any]] {
         [["kind": "clip", "id": "intro", "name": tr("Intro bumper"), "state": "paused", "position_us": 1_200_000, "duration_us": 5_000_000,

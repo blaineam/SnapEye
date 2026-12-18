@@ -1,0 +1,744 @@
+{
+ "Next: %@": {
+  "de": "Weiter: %@",
+  "es": "Siguiente: %@",
+  "fr": "Suivant : %@",
+  "it": "Successivo: %@",
+  "ja": "次: %@",
+  "ko": "다음: %@",
+  "pt-BR": "Próximo: %@",
+  "zh-Hans": "下一个：%@"
+ },
+ "Previous: %@": {
+  "de": "Zurück: %@",
+  "es": "Anterior: %@",
+  "fr": "Précédent : %@",
+  "it": "Precedente: %@",
+  "ja": "前: %@",
+  "ko": "이전: %@",
+  "pt-BR": "Anterior: %@",
+  "zh-Hans": "上一个：%@"
+ },
+ "Next step": {
+  "de": "Nächster Schritt",
+  "es": "Paso siguiente",
+  "fr": "Étape suivante",
+  "it": "Passaggio successivo",
+  "ja": "次のステップ",
+  "ko": "다음 단계",
+  "pt-BR": "Próxima etapa",
+  "zh-Hans": "下一步",
+  "manual": true
+ },
+ "Previous step": {
+  "de": "Vorheriger Schritt",
+  "es": "Paso anterior",
+  "fr": "Étape précédente",
+  "it": "Passaggio precedente",
+  "ja": "前のステップ",
+  "ko": "이전 단계",
+  "pt-BR": "Etapa anterior",
+  "zh-Hans": "上一步",
+  "manual": true
+ },
+ "Now": {
+  "de": "Jetzt",
+  "es": "Ahora",
+  "fr": "En cours",
+  "it": "Ora",
+  "ja": "現在",
+  "ko": "지금",
+  "pt-BR": "Agora",
+  "zh-Hans": "当前"
+ },
+ "Plan your show as steps.": {
+  "de": "Plane deine Sendung in Schritten.",
+  "es": "Planifica tu programa por pasos.",
+  "fr": "Préparez votre émission étape par étape.",
+  "it": "Organizza la trasmissione in passaggi.",
+  "ja": "番組をステップで組み立てます。",
+  "ko": "방송을 단계별로 계획하세요.",
+  "pt-BR": "Planeje seu programa em etapas.",
+  "zh-Hans": "把节目安排成一个个步骤。"
+ },
+ "Each step sets the scene, titles and clips at once. During the show you press one button: Next.": {
+  "de": "Jeder Schritt stellt Szene, Titel und Clips auf einmal ein. Während der Sendung drückst du nur eine Taste: Weiter.",
+  "es": "Cada paso ajusta la escena, los títulos y los clips a la vez. Durante el programa pulsas un solo botón: Siguiente.",
+  "fr": "Chaque étape règle la scène, les titres et les clips d’un coup. Pendant l’émission, vous n’appuyez que sur un bouton : Suivant.",
+  "it": "Ogni passaggio imposta scena, titoli e clip in una volta. Durante la trasmissione premi un solo pulsante: Successivo.",
+  "ja": "各ステップでシーン、タイトル、クリップをまとめて切り替えます。本番中に押すボタンは「次」だけです。",
+  "ko": "각 단계가 장면, 타이틀, 클립을 한 번에 바꿉니다. 방송 중에는 ‘다음’ 버튼 하나만 누르면 됩니다.",
+  "pt-BR": "Cada etapa ajusta a cena, os títulos e os clipes de uma vez. Durante o programa você pressiona um só botão: Próximo.",
+  "zh-Hans": "每个步骤会一次设好场景、标题和片段。节目进行时只需按一个按钮：下一个。"
+ },
+ "Add the first step": {
+  "de": "Ersten Schritt hinzufügen",
+  "es": "Añadir el primer paso",
+  "fr": "Ajouter la première étape",
+  "it": "Aggiungi il primo passaggio",
+  "ja": "最初のステップを追加",
+  "ko": "첫 단계 추가",
+  "pt-BR": "Adicionar a primeira etapa",
+  "zh-Hans": "添加第一个步骤"
+ },
+ "Saves what is on air now as step 1.": {
+  "de": "Speichert, was jetzt auf Sendung ist, als Schritt 1.",
+  "es": "Guarda lo que está en el aire ahora como paso 1.",
+  "fr": "Enregistre ce qui est à l’antenne maintenant comme étape 1.",
+  "it": "Salva ciò che è in onda ora come passaggio 1.",
+  "ja": "いまオンエア中の内容をステップ1として保存します。",
+  "ko": "지금 온에어 중인 내용을 1단계로 저장합니다.",
+  "pt-BR": "Salva o que está no ar agora como etapa 1.",
+  "zh-Hans": "把当前播出的内容保存为步骤 1。"
+ },
+ "Start from an example": {
+  "de": "Mit einem Beispiel beginnen",
+  "es": "Empezar con un ejemplo",
+  "fr": "Partir d’un exemple",
+  "it": "Inizia da un esempio",
+  "ja": "例から始める",
+  "ko": "예시로 시작",
+  "pt-BR": "Começar por um exemplo",
+  "zh-Hans": "从示例开始"
+ },
+ "The steps start empty. Open each one and choose what it shows.": {
+  "de": "Die Schritte sind zunächst leer. Öffne jeden und wähle, was er zeigt.",
+  "es": "Los pasos empiezan vacíos. Abre cada uno y elige qué muestra.",
+  "fr": "Les étapes sont vides au départ. Ouvrez chacune et choisissez ce qu’elle montre.",
+  "it": "I passaggi sono vuoti all’inizio. Apri ciascuno e scegli cosa mostra.",
+  "ja": "ステップは最初は空です。それぞれ開いて、表示する内容を選んでください。",
+  "ko": "단계는 처음에 비어 있습니다. 하나씩 열어 무엇을 보여 줄지 고르세요.",
+  "pt-BR": "As etapas começam vazias. Abra cada uma e escolha o que ela mostra.",
+  "zh-Hans": "步骤一开始是空的。逐个打开，选择它要显示的内容。"
+ },
+ "Example: %@": {
+  "de": "Beispiel: %@",
+  "es": "Ejemplo: %@",
+  "fr": "Exemple : %@",
+  "it": "Esempio: %@",
+  "ja": "例: %@",
+  "ko": "예: %@",
+  "pt-BR": "Exemplo: %@",
+  "zh-Hans": "示例：%@"
+ },
+ "Product demo": {
+  "de": "Produktdemo",
+  "es": "Demostración de producto",
+  "fr": "Démo produit",
+  "it": "Demo di prodotto",
+  "ja": "製品デモ",
+  "ko": "제품 데모",
+  "pt-BR": "Demonstração de produto",
+  "zh-Hans": "产品演示"
+ },
+ "Class": {
+  "de": "Unterricht",
+  "es": "Clase",
+  "fr": "Cours",
+  "it": "Lezione in aula",
+  "ja": "授業",
+  "ko": "수업",
+  "pt-BR": "Aula",
+  "zh-Hans": "课堂"
+ },
+ "Opening": {
+  "de": "Eröffnung",
+  "es": "Apertura",
+  "fr": "Ouverture",
+  "it": "Apertura",
+  "ja": "オープニング",
+  "ko": "오프닝",
+  "pt-BR": "Abertura",
+  "zh-Hans": "开场"
+ },
+ "Clip": {
+  "de": "Clip",
+  "es": "Clip",
+  "fr": "Clip",
+  "it": "Clip",
+  "ja": "クリップ",
+  "ko": "클립",
+  "pt-BR": "Clipe",
+  "zh-Hans": "片段"
+ },
+ "Goodbye": {
+  "de": "Verabschiedung",
+  "es": "Despedida",
+  "fr": "Au revoir",
+  "it": "Saluti",
+  "ja": "エンディング",
+  "ko": "마무리 인사",
+  "pt-BR": "Despedida",
+  "zh-Hans": "结束语"
+ },
+ "Demo": {
+  "de": "Demo",
+  "es": "Demostración",
+  "fr": "Démo",
+  "it": "Demo",
+  "ja": "デモ",
+  "ko": "데모",
+  "pt-BR": "Demonstração",
+  "zh-Hans": "演示"
+ },
+ "Questions": {
+  "de": "Fragen",
+  "es": "Preguntas",
+  "fr": "Questions",
+  "it": "Domande",
+  "ja": "質問",
+  "ko": "질문",
+  "pt-BR": "Perguntas",
+  "zh-Hans": "提问"
+ },
+ "Lesson": {
+  "de": "Lektion",
+  "es": "Lección",
+  "fr": "Leçon",
+  "it": "Lezione",
+  "ja": "レッスン",
+  "ko": "강의",
+  "pt-BR": "Lição",
+  "zh-Hans": "讲课"
+ },
+ "Exercise": {
+  "de": "Übung",
+  "es": "Ejercicio",
+  "fr": "Exercice",
+  "it": "Esercizio",
+  "ja": "演習",
+  "ko": "실습",
+  "pt-BR": "Exercício",
+  "zh-Hans": "练习"
+ },
+ "Puts the step before on air again": {
+  "de": "Bringt den Schritt davor wieder auf Sendung",
+  "es": "Vuelve a poner en el aire el paso anterior",
+  "fr": "Remet l’étape précédente à l’antenne",
+  "it": "Rimanda in onda il passaggio precedente",
+  "ja": "ひとつ前のステップをもう一度オンエアします",
+  "ko": "이전 단계를 다시 온에어합니다",
+  "pt-BR": "Coloca a etapa anterior no ar de novo",
+  "zh-Hans": "把上一个步骤重新播出"
+ },
+ "End of the rundown": {
+  "de": "Ende des Ablaufs",
+  "es": "Fin de la escaleta",
+  "fr": "Fin du conducteur",
+  "it": "Fine della scaletta",
+  "ja": "進行表の終わり",
+  "ko": "런다운 끝",
+  "pt-BR": "Fim do roteiro",
+  "zh-Hans": "节目流程结束"
+ },
+ "Undo": {
+  "de": "Widerrufen",
+  "es": "Deshacer",
+  "fr": "Annuler la modification",
+  "it": "Annulla modifica",
+  "ja": "取り消す",
+  "ko": "실행 취소",
+  "pt-BR": "Desfazer",
+  "zh-Hans": "撤销"
+ },
+ "Next puts the step on air.": {
+  "de": "„Weiter“ bringt den Schritt auf Sendung.",
+  "es": "Siguiente pone el paso en el aire.",
+  "fr": "Suivant met l’étape à l’antenne.",
+  "it": "Successivo manda in onda il passaggio.",
+  "ja": "「次」でそのステップがオンエアされます。",
+  "ko": "‘다음’을 누르면 그 단계가 온에어됩니다.",
+  "pt-BR": "Próximo coloca a etapa no ar.",
+  "zh-Hans": "“下一个”会把该步骤播出。"
+ },
+ "Next puts the step on air. It does not wait for Take.": {
+  "de": "„Weiter“ bringt den Schritt auf Sendung. Es wartet nicht auf „Übernehmen“.",
+  "es": "Siguiente pone el paso en el aire. No espera a Emitir.",
+  "fr": "Suivant met l’étape à l’antenne. Il n’attend pas Prendre.",
+  "it": "Successivo manda in onda il passaggio. Non aspetta In onda.",
+  "ja": "「次」でそのステップがオンエアされます。「テイク」を待ちません。",
+  "ko": "‘다음’을 누르면 그 단계가 온에어됩니다. 테이크를 기다리지 않습니다.",
+  "pt-BR": "Próximo coloca a etapa no ar. Não espera por Ao ar.",
+  "zh-Hans": "“下一个”会把该步骤播出，不会等待“切到节目”。"
+ },
+ "This step is empty. Choose what it shows.": {
+  "de": "Dieser Schritt ist leer. Wähle, was er zeigt.",
+  "es": "Este paso está vacío. Elige qué muestra.",
+  "fr": "Cette étape est vide. Choisissez ce qu’elle montre.",
+  "it": "Questo passaggio è vuoto. Scegli cosa mostra.",
+  "ja": "このステップは空です。表示する内容を選んでください。",
+  "ko": "이 단계는 비어 있습니다. 무엇을 보여 줄지 고르세요.",
+  "pt-BR": "Esta etapa está vazia. Escolha o que ela mostra.",
+  "zh-Hans": "这个步骤是空的。请选择它要显示的内容。"
+ },
+ "Does nothing yet. Choose what it shows.": {
+  "de": "Macht noch nichts. Wähle, was er zeigt.",
+  "es": "Aún no hace nada. Elige qué muestra.",
+  "fr": "Ne fait rien pour l’instant. Choisissez ce qu’elle montre.",
+  "it": "Non fa ancora nulla. Scegli cosa mostra.",
+  "ja": "まだ何もしません。表示する内容を選んでください。",
+  "ko": "아직 아무것도 하지 않습니다. 무엇을 보여 줄지 고르세요.",
+  "pt-BR": "Ainda não faz nada. Escolha o que ela mostra.",
+  "zh-Hans": "还不会做任何事。请选择它要显示的内容。"
+ },
+ "All %lld steps": {
+  "de": "Alle %lld Schritte",
+  "es": "Los %lld pasos",
+  "fr": "Les %lld étapes",
+  "it": "Tutti i %lld passaggi",
+  "ja": "全 %lld ステップ",
+  "ko": "전체 %lld단계",
+  "pt-BR": "Todas as %lld etapas",
+  "zh-Hans": "全部 %lld 个步骤"
+ },
+ "Add what is on air now": {
+  "de": "Hinzufügen, was jetzt auf Sendung ist",
+  "es": "Añadir lo que está en el aire ahora",
+  "fr": "Ajouter ce qui est à l’antenne maintenant",
+  "it": "Aggiungi ciò che è in onda ora",
+  "ja": "いまオンエア中の内容を追加",
+  "ko": "지금 온에어 중인 내용 추가",
+  "pt-BR": "Adicionar o que está no ar agora",
+  "zh-Hans": "添加当前播出的内容"
+ },
+ "Add an empty step": {
+  "de": "Leeren Schritt hinzufügen",
+  "es": "Añadir un paso vacío",
+  "fr": "Ajouter une étape vide",
+  "it": "Aggiungi un passaggio vuoto",
+  "ja": "空のステップを追加",
+  "ko": "빈 단계 추가",
+  "pt-BR": "Adicionar uma etapa vazia",
+  "zh-Hans": "添加空步骤"
+ },
+ "%@ copy": {
+  "de": "%@ Kopie",
+  "es": "%@ copia",
+  "fr": "%@ copie",
+  "it": "%@ copia",
+  "ja": "%@ のコピー",
+  "ko": "%@ 사본",
+  "pt-BR": "%@ cópia",
+  "zh-Hans": "%@ 副本"
+ },
+ "Next in %lld s": {
+  "de": "Weiter in %lld s",
+  "es": "Siguiente en %lld s",
+  "fr": "Suivant dans %lld s",
+  "it": "Successivo tra %lld s",
+  "ja": "%lld 秒後に次へ",
+  "ko": "%lld초 후 다음",
+  "pt-BR": "Próximo em %lld s",
+  "zh-Hans": "%lld 秒后进入下一个"
+ },
+ "Step %lld": {
+  "de": "Schritt %lld",
+  "es": "Paso %lld",
+  "fr": "Étape %lld",
+  "it": "Passaggio %lld",
+  "ja": "ステップ %lld",
+  "ko": "%lld단계",
+  "pt-BR": "Etapa %lld",
+  "zh-Hans": "步骤 %lld"
+ },
+ "Step %lld, %@": {
+  "de": "Schritt %lld, %@",
+  "es": "Paso %lld, %@",
+  "fr": "Étape %lld, %@",
+  "it": "Passaggio %lld, %@",
+  "ja": "ステップ %lld、%@",
+  "ko": "%lld단계, %@",
+  "pt-BR": "Etapa %lld, %@",
+  "zh-Hans": "步骤 %lld，%@"
+ },
+ "Opens this step": {
+  "de": "Öffnet diesen Schritt",
+  "es": "Abre este paso",
+  "fr": "Ouvre cette étape",
+  "it": "Apre questo passaggio",
+  "ja": "このステップを開きます",
+  "ko": "이 단계를 엽니다",
+  "pt-BR": "Abre esta etapa",
+  "zh-Hans": "打开这个步骤"
+ },
+ "Makes this step next": {
+  "de": "Macht diesen Schritt zum nächsten",
+  "es": "Hace que este paso sea el siguiente",
+  "fr": "Fait de cette étape la suivante",
+  "it": "Rende questo passaggio il successivo",
+  "ja": "このステップを次にします",
+  "ko": "이 단계를 다음으로 지정합니다",
+  "pt-BR": "Torna esta etapa a próxima",
+  "zh-Hans": "把这个步骤设为下一个"
+ },
+ "Drag to reorder": {
+  "de": "Zum Umsortieren ziehen",
+  "es": "Arrastra para reordenar",
+  "fr": "Faites glisser pour réordonner",
+  "it": "Trascina per riordinare",
+  "ja": "ドラッグして並べ替え",
+  "ko": "드래그하여 순서 변경",
+  "pt-BR": "Arraste para reordenar",
+  "zh-Hans": "拖动以重新排序"
+ },
+ "This step sends a command, so the rest of it is edited on the computer.": {
+  "de": "Dieser Schritt sendet einen Befehl, der Rest wird daher am Computer bearbeitet.",
+  "es": "Este paso envía una orden, así que el resto se edita en el ordenador.",
+  "fr": "Cette étape envoie une commande ; le reste se modifie donc sur l’ordinateur.",
+  "it": "Questo passaggio invia un comando, quindi il resto si modifica sul computer.",
+  "ja": "このステップはコマンドを送るため、残りの部分はコンピュータで編集します。",
+  "ko": "이 단계는 명령을 보내므로 나머지는 컴퓨터에서 편집합니다.",
+  "pt-BR": "Esta etapa envia um comando, então o restante é editado no computador.",
+  "zh-Hans": "这个步骤会发送一条命令，其余部分需在电脑上编辑。"
+ },
+ "Scene": {
+  "de": "Szene",
+  "es": "Escena",
+  "fr": "Scène",
+  "it": "Scena",
+  "ja": "シーン",
+  "ko": "장면",
+  "pt-BR": "Cena",
+  "zh-Hans": "场景"
+ },
+ "No change": {
+  "de": "Keine Änderung",
+  "es": "Sin cambios",
+  "fr": "Aucun changement",
+  "it": "Nessuna modifica",
+  "ja": "変更なし",
+  "ko": "변경 없음",
+  "pt-BR": "Sem alteração",
+  "zh-Hans": "不更改"
+ },
+ "Changes this scene's layout until it is changed again.": {
+  "de": "Ändert das Layout dieser Szene, bis es wieder geändert wird.",
+  "es": "Cambia la disposición de esta escena hasta que se vuelva a cambiar.",
+  "fr": "Change la disposition de cette scène jusqu’au prochain changement.",
+  "it": "Cambia il layout di questa scena finché non viene cambiato di nuovo.",
+  "ja": "このシーンのレイアウトを、次に変更されるまで変えます。",
+  "ko": "다시 바꿀 때까지 이 장면의 레이아웃을 변경합니다.",
+  "pt-BR": "Muda o layout desta cena até que ele seja alterado de novo.",
+  "zh-Hans": "更改此场景的布局，直到再次更改为止。"
+ },
+ "Add a title in Titles to show it from a step.": {
+  "de": "Füge unter „Titel“ einen Titel hinzu, um ihn in einem Schritt zu zeigen.",
+  "es": "Añade un título en Títulos para mostrarlo desde un paso.",
+  "fr": "Ajoutez un titre dans Titres pour l’afficher depuis une étape.",
+  "it": "Aggiungi un titolo in Titoli per mostrarlo da un passaggio.",
+  "ja": "ステップから表示するには、「タイトル」でタイトルを追加してください。",
+  "ko": "단계에서 표시하려면 타이틀에서 타이틀을 추가하세요.",
+  "pt-BR": "Adicione um título em Títulos para mostrá-lo em uma etapa.",
+  "zh-Hans": "在“标题”中添加标题后，才能在步骤中显示它。"
+ },
+ "Set the titles": {
+  "de": "Titel festlegen",
+  "es": "Definir los títulos",
+  "fr": "Régler les titres",
+  "it": "Imposta i titoli",
+  "ja": "タイトルを設定",
+  "ko": "타이틀 설정",
+  "pt-BR": "Definir os títulos",
+  "zh-Hans": "设置标题"
+ },
+ "Titles that are on show. The rest hide.": {
+  "de": "Eingeschaltete Titel werden gezeigt. Die übrigen werden ausgeblendet.",
+  "es": "Los títulos activados se muestran. El resto se oculta.",
+  "fr": "Les titres activés s’affichent. Les autres sont masqués.",
+  "it": "I titoli attivi vengono mostrati. Gli altri vengono nascosti.",
+  "ja": "オンのタイトルは表示され、それ以外は隠れます。",
+  "ko": "켜진 타이틀은 표시되고 나머지는 숨겨집니다.",
+  "pt-BR": "Os títulos ativados aparecem. Os demais ficam ocultos.",
+  "zh-Hans": "打开的标题会显示，其余的会隐藏。"
+ },
+ "Titles stay as they are.": {
+  "de": "Die Titel bleiben, wie sie sind.",
+  "es": "Los títulos se quedan como están.",
+  "fr": "Les titres restent tels quels.",
+  "it": "I titoli restano come sono.",
+  "ja": "タイトルはそのままです。",
+  "ko": "타이틀은 그대로 유지됩니다.",
+  "pt-BR": "Os títulos ficam como estão.",
+  "zh-Hans": "标题保持不变。"
+ },
+ "Add a video in Media to play it from a step.": {
+  "de": "Füge unter „Medien“ ein Video hinzu, um es in einem Schritt abzuspielen.",
+  "es": "Añade un vídeo en Medios para reproducirlo desde un paso.",
+  "fr": "Ajoutez une vidéo dans Médias pour la lire depuis une étape.",
+  "it": "Aggiungi un video in Media per riprodurlo da un passaggio.",
+  "ja": "ステップから再生するには、「メディア」でビデオを追加してください。",
+  "ko": "단계에서 재생하려면 미디어에서 비디오를 추가하세요.",
+  "pt-BR": "Adicione um vídeo em Mídia para reproduzi-lo em uma etapa.",
+  "zh-Hans": "在“媒体”中添加视频后，才能在步骤中播放它。"
+ },
+ "No clip": {
+  "de": "Kein Clip",
+  "es": "Sin clip",
+  "fr": "Aucun clip",
+  "it": "Nessuna clip",
+  "ja": "クリップなし",
+  "ko": "클립 없음",
+  "pt-BR": "Sem clipe",
+  "zh-Hans": "无片段"
+ },
+ "Go on by itself": {
+  "de": "Von selbst weitergehen",
+  "es": "Continuar solo",
+  "fr": "Continuer tout seul",
+  "it": "Prosegui da solo",
+  "ja": "自動で次へ進む",
+  "ko": "자동으로 넘어가기",
+  "pt-BR": "Seguir sozinho",
+  "zh-Hans": "自动继续"
+ },
+ "After %lld s": {
+  "de": "Nach %lld s",
+  "es": "Tras %lld s",
+  "fr": "Après %lld s",
+  "it": "Dopo %lld s",
+  "ja": "%lld 秒後",
+  "ko": "%lld초 후",
+  "pt-BR": "Após %lld s",
+  "zh-Hans": "%lld 秒后"
+ },
+ "The show goes on to the next step after this long.": {
+  "de": "Nach dieser Zeit geht die Sendung zum nächsten Schritt weiter.",
+  "es": "Pasado este tiempo, el programa sigue con el paso siguiente.",
+  "fr": "Après ce délai, l’émission passe à l’étape suivante.",
+  "it": "Dopo questo tempo la trasmissione passa al passaggio successivo.",
+  "ja": "この時間が過ぎると、番組は次のステップへ進みます。",
+  "ko": "이 시간이 지나면 방송이 다음 단계로 넘어갑니다.",
+  "pt-BR": "Depois desse tempo, o programa segue para a próxima etapa.",
+  "zh-Hans": "经过这段时间后，节目会进入下一个步骤。"
+ },
+ "Also does": {
+  "de": "Macht außerdem",
+  "es": "También hace",
+  "fr": "Fait aussi",
+  "it": "Fa anche",
+  "ja": "そのほかの動作",
+  "ko": "함께 하는 일",
+  "pt-BR": "Também faz",
+  "zh-Hans": "还会执行"
+ },
+ "Remove step": {
+  "de": "Schritt entfernen",
+  "es": "Quitar paso",
+  "fr": "Retirer l’étape",
+  "it": "Rimuovi passaggio",
+  "ja": "ステップを取り除く",
+  "ko": "단계 제거",
+  "pt-BR": "Remover etapa",
+  "zh-Hans": "移除步骤"
+ },
+ "The step leaves the rundown. Its scene, titles and clips stay in the project.": {
+  "de": "Der Schritt wird aus dem Ablauf entfernt. Szene, Titel und Clips bleiben im Projekt.",
+  "es": "El paso sale de la escaleta. Su escena, títulos y clips siguen en el proyecto.",
+  "fr": "L’étape quitte le conducteur. Sa scène, ses titres et ses clips restent dans le projet.",
+  "it": "Il passaggio esce dalla scaletta. Scena, titoli e clip restano nel progetto.",
+  "ja": "ステップは進行表から外れます。シーン、タイトル、クリップはプロジェクトに残ります。",
+  "ko": "단계가 런다운에서 빠집니다. 장면, 타이틀, 클립은 프로젝트에 남습니다.",
+  "pt-BR": "A etapa sai do roteiro. A cena, os títulos e os clipes continuam no projeto.",
+  "zh-Hans": "该步骤会从节目流程中移除。它的场景、标题和片段仍留在项目中。"
+ },
+ "The step leaves the rundown. Its scene, titles and clips stay in the project. Nothing changes on air.": {
+  "de": "Der Schritt wird aus dem Ablauf entfernt. Szene, Titel und Clips bleiben im Projekt. Auf Sendung ändert sich nichts.",
+  "es": "El paso sale de la escaleta. Su escena, títulos y clips siguen en el proyecto. Nada cambia en el aire.",
+  "fr": "L’étape quitte le conducteur. Sa scène, ses titres et ses clips restent dans le projet. Rien ne change à l’antenne.",
+  "it": "Il passaggio esce dalla scaletta. Scena, titoli e clip restano nel progetto. In onda non cambia nulla.",
+  "ja": "ステップは進行表から外れます。シーン、タイトル、クリップはプロジェクトに残ります。オンエア中の内容は変わりません。",
+  "ko": "단계가 런다운에서 빠집니다. 장면, 타이틀, 클립은 프로젝트에 남습니다. 온에어 내용은 바뀌지 않습니다.",
+  "pt-BR": "A etapa sai do roteiro. A cena, os títulos e os clipes continuam no projeto. Nada muda no ar.",
+  "zh-Hans": "该步骤会从节目流程中移除。它的场景、标题和片段仍留在项目中。播出内容不会改变。"
+ },
+ "Layout: %@": {
+  "de": "Layout: %@",
+  "es": "Disposición: %@",
+  "fr": "Disposition : %@",
+  "it": "Layout: %@",
+  "ja": "レイアウト: %@",
+  "ko": "레이아웃: %@",
+  "pt-BR": "Layout: %@",
+  "zh-Hans": "布局：%@"
+ },
+ "Shows %@": {
+  "de": "Zeigt %@",
+  "es": "Muestra %@",
+  "fr": "Affiche %@",
+  "it": "Mostra %@",
+  "ja": "%@ を表示",
+  "ko": "%@ 표시",
+  "pt-BR": "Mostra %@",
+  "zh-Hans": "显示 %@"
+ },
+ "Hides titles": {
+  "de": "Blendet Titel aus",
+  "es": "Oculta los títulos",
+  "fr": "Masque les titres",
+  "it": "Nasconde i titoli",
+  "ja": "タイトルを隠す",
+  "ko": "타이틀 숨김",
+  "pt-BR": "Oculta os títulos",
+  "zh-Hans": "隐藏标题"
+ },
+ "Plays %@": {
+  "de": "Spielt %@ ab",
+  "es": "Reproduce %@",
+  "fr": "Lit %@",
+  "it": "Riproduce %@",
+  "ja": "%@ を再生",
+  "ko": "%@ 재생",
+  "pt-BR": "Reproduz %@",
+  "zh-Hans": "播放 %@"
+ },
+ "Pauses %@": {
+  "de": "Pausiert %@",
+  "es": "Pausa %@",
+  "fr": "Met %@ en pause",
+  "it": "Mette in pausa %@",
+  "ja": "%@ を一時停止",
+  "ko": "%@ 일시 정지",
+  "pt-BR": "Pausa %@",
+  "zh-Hans": "暂停 %@"
+ },
+ "Stops %@": {
+  "de": "Stoppt %@",
+  "es": "Detiene %@",
+  "fr": "Arrête %@",
+  "it": "Ferma %@",
+  "ja": "%@ を停止",
+  "ko": "%@ 정지",
+  "pt-BR": "Para %@",
+  "zh-Hans": "停止 %@"
+ },
+ "Restarts %@": {
+  "de": "Startet %@ neu",
+  "es": "Reinicia %@",
+  "fr": "Relance %@",
+  "it": "Riavvia %@",
+  "ja": "%@ を最初から再生",
+  "ko": "%@ 다시 시작",
+  "pt-BR": "Reinicia %@",
+  "zh-Hans": "重新播放 %@"
+ },
+ "Shows the brand mark": {
+  "de": "Blendet das Senderlogo ein",
+  "es": "Muestra la marca de la emisora",
+  "fr": "Affiche le logo de marque",
+  "it": "Mostra il logo del brand",
+  "ja": "ブランドマークを表示",
+  "ko": "브랜드 마크 표시",
+  "pt-BR": "Mostra a marca da emissora",
+  "zh-Hans": "显示品牌标志"
+ },
+ "Hides the brand mark": {
+  "de": "Blendet das Senderlogo aus",
+  "es": "Oculta la marca de la emisora",
+  "fr": "Masque le logo de marque",
+  "it": "Nasconde il logo del brand",
+  "ja": "ブランドマークを隠す",
+  "ko": "브랜드 마크 숨김",
+  "pt-BR": "Oculta a marca da emissora",
+  "zh-Hans": "隐藏品牌标志"
+ },
+ "Goes on after %lld s": {
+  "de": "Geht nach %lld s weiter",
+  "es": "Continúa tras %lld s",
+  "fr": "Continue après %lld s",
+  "it": "Prosegue dopo %lld s",
+  "ja": "%lld 秒後に次へ進む",
+  "ko": "%lld초 후 넘어감",
+  "pt-BR": "Segue após %lld s",
+  "zh-Hans": "%lld 秒后继续"
+ },
+ "Standby card": {
+  "de": "Standby-Karte",
+  "es": "Cartel de espera",
+  "fr": "Carton d’attente",
+  "it": "Cartello di attesa",
+  "ja": "スタンバイカード",
+  "ko": "대기 카드",
+  "pt-BR": "Cartão de espera",
+  "zh-Hans": "待机画面"
+ },
+ "Starts recording": {
+  "de": "Startet die Aufnahme",
+  "es": "Inicia la grabación",
+  "fr": "Démarre l’enregistrement",
+  "it": "Avvia la registrazione",
+  "ja": "録画を開始",
+  "ko": "녹화 시작",
+  "pt-BR": "Inicia a gravação",
+  "zh-Hans": "开始录制"
+ },
+ "Stops recording": {
+  "de": "Beendet die Aufnahme",
+  "es": "Detiene la grabación",
+  "fr": "Arrête l’enregistrement",
+  "it": "Interrompe la registrazione",
+  "ja": "録画を停止",
+  "ko": "녹화 중지",
+  "pt-BR": "Para a gravação",
+  "zh-Hans": "停止录制"
+ },
+ "Starts music": {
+  "de": "Startet Musik",
+  "es": "Inicia la música",
+  "fr": "Lance la musique",
+  "it": "Avvia la musica",
+  "ja": "音楽を開始",
+  "ko": "음악 시작",
+  "pt-BR": "Inicia a música",
+  "zh-Hans": "开始播放音乐"
+ },
+ "Stops music": {
+  "de": "Stoppt Musik",
+  "es": "Detiene la música",
+  "fr": "Arrête la musique",
+  "it": "Ferma la musica",
+  "ja": "音楽を停止",
+  "ko": "음악 정지",
+  "pt-BR": "Para a música",
+  "zh-Hans": "停止音乐"
+ },
+ "Moves the slides": {
+  "de": "Bewegt die Folien",
+  "es": "Mueve las diapositivas",
+  "fr": "Fait avancer les diapositives",
+  "it": "Sposta le diapositive",
+  "ja": "スライドを動かす",
+  "ko": "슬라이드 이동",
+  "pt-BR": "Move os slides",
+  "zh-Hans": "切换幻灯片"
+ },
+ "Sends a command": {
+  "de": "Sendet einen Befehl",
+  "es": "Envía una orden",
+  "fr": "Envoie une commande",
+  "it": "Invia un comando",
+  "ja": "コマンドを送信",
+  "ko": "명령 전송",
+  "pt-BR": "Envia um comando",
+  "zh-Hans": "发送命令"
+ },
+ "Moves your slides as you speak. Add the words of your slides to use it.": {
+  "de": "Bewegt deine Folien, während du sprichst. Füge den Text deiner Folien hinzu, um es zu nutzen.",
+  "es": "Mueve tus diapositivas mientras hablas. Añade el texto de tus diapositivas para usarlo.",
+  "fr": "Fait avancer vos diapositives pendant que vous parlez. Ajoutez le texte de vos diapositives pour l’utiliser.",
+  "it": "Sposta le diapositive mentre parli. Aggiungi il testo delle diapositive per usarlo.",
+  "ja": "話すのに合わせてスライドを進めます。使うにはスライドの文言を追加してください。",
+  "ko": "말하는 대로 슬라이드를 넘깁니다. 사용하려면 슬라이드의 문구를 추가하세요.",
+  "pt-BR": "Move seus slides enquanto você fala. Adicione o texto dos seus slides para usar.",
+  "zh-Hans": "在你说话时自动切换幻灯片。添加幻灯片的文字后即可使用。"
+ },
+ "Set up": {
+  "de": "Einrichten",
+  "es": "Configurar",
+  "fr": "Configurer",
+  "it": "Configura",
+  "ja": "設定",
+  "ko": "설정",
+  "pt-BR": "Configurar",
+  "zh-Hans": "设置"
+ }
+}

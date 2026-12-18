@@ -55,9 +55,6 @@ public struct StudioView: View {
     #else
     var wide: Bool { true }
     #endif
-    @State private var pasted = ""
-    @State private var songs = true
-    @State private var newCue = ""
     @State var panel: StudioPanel?
     /// Preview first: tiles pick the next scene and Take puts it on air.
     @State var previewMode = false
@@ -65,7 +62,6 @@ public struct StudioView: View {
     @State var recordingSince: Date?
     @State var liveSince: Date?
     var layout: StudioLayout?
-    @State private var editingCues = false
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
     /// The title or overlay being edited: its options are in the Titles panel and its canvas is on the picture (wide) or pinned
@@ -274,28 +270,6 @@ public struct StudioView: View {
     }
 
     // MARK: titles and cues
-    /// What a cue does with a clip when it runs (`cue_media {index, op, clip}`; the cue's state item carries `media: {op, clip}`).
-    private func cueClipMenu(index: Int, cue: StudioItem) -> some View {
-        let current = cue.raw["media"]
-        let label = current?["op"]?.string.map { op in tr(Self.cueOps.first { $0.0 == op }?.1 ?? op) + " " + (current?["clip"]?.string ?? "") } ?? tr("No clip action")
-        return HStack(spacing: StudioTheme.s1) {
-            Text("Media").studioHelper()
-            Menu {
-                Button("No clip action") { Task { await model.press("cue_media", arg: ["index": index, "op": NSNull()]) } }
-                ForEach(s.clips) { clip in
-                    Menu(clip.name) {
-                        ForEach(Self.cueOps, id: \.0) { op, title in
-                            Button(tr(title)) { Task { await model.press("cue_media", arg: ["index": index, "op": op, "clip": clip.id]) } }
-                        }
-                    }
-                }
-            } label: { Text(label).font(StudioTheme.helper) }
-            .fixedSize().accessibilityIdentifier("studio-cue-clip-\(index)")
-            Spacer(minLength: 0)
-        }
-    }
-    static let cueOps: [(String, String)] = [("play", "Play"), ("pause", "Pause"), ("stop", "Stop"), ("restart", "Restart")]
-
     var titles: some View {
         TitlesPanel(model: model, session: $titleSession, chooseImage: chooseLogo, quick: AnyView(quickTitles),
                     brandMark: AnyView(brandMarkCard), initialEditing: editingTitle, done: { closeTitleEditor() })
@@ -313,53 +287,8 @@ public struct StudioView: View {
         }
     }
 
-    /// The rundown: each cue is one full-width row that runs it; Next cue is the panel's one primary.
-    var cues: some View {
-        StudioCard(tr("Cues"), trailing: Button(tr(editingCues ? "Done" : "Edit")) { editingCues.toggle() }
-            .buttonStyle(StudioButtonStyle(.quiet, selected: editingCues)).accessibilityIdentifier("studio-cues-edit")) {
-            if s.cues.isEmpty { Text("No cues yet. Press Edit to add the steps of your show.").studioHelper().accessibilityIdentifier("studio-cues-none") }
-            ForEach(Array(s.cues.enumerated()), id: \.element.id) { index, c in
-                VStack(alignment: .leading, spacing: StudioTheme.s0) {
-                    HStack(spacing: StudioTheme.s0) {
-                        Button { Task { await model.press("cue:" + c.itemID) } } label: {
-                            HStack(spacing: StudioTheme.s1) {
-                                Circle().fill(c.current ? StudioTheme.liveText : c.raw["next"]?.bool == true ? StudioTheme.ok : StudioTheme.line).frame(width: 8, height: 8)
-                                Text(c.name).lineLimit(1)
-                                Spacer(minLength: 0)
-                                Image(systemName: "play.fill").font(.system(size: 11)).foregroundStyle(StudioTheme.muted)
-                            }
-                        }
-                        .buttonStyle(StudioButtonStyle(.secondary, wide: true)).help("Run this cue now").accessibilityHint("Run this cue now")
-                        .accessibilityLabel(c.name).accessibilityValue(c.current ? tr("on air") : c.raw["next"]?.bool == true ? tr("Next") : "")
-                        .accessibilityIdentifier("studio-cue-" + c.itemID)
-                        if editingCues {
-                            Button { Task { await model.moveCue(c.itemID, to: index - 1) } } label: { Image(systemName: "arrow.up") }.buttonStyle(StudioIconButtonStyle())
-                                .disabled(index == 0).help("Move up").accessibilityLabel("Move up").accessibilityIdentifier("studio-cue-up-" + c.itemID)
-                            Button { Task { await model.moveCue(c.itemID, to: index + 1) } } label: { Image(systemName: "arrow.down") }.buttonStyle(StudioIconButtonStyle())
-                                .disabled(index == s.cues.count - 1).help("Move down").accessibilityLabel("Move down").accessibilityIdentifier("studio-cue-down-" + c.itemID)
-                            Button { Task { await model.removeCue(c.itemID) } } label: { Image(systemName: "trash") }.buttonStyle(StudioIconButtonStyle(destructive: true))
-                                .help("Remove cue").accessibilityLabel("Remove cue").accessibilityIdentifier("studio-cue-remove-" + c.itemID)
-                        }
-                    }
-                    // What else the cue does is set up in Edit, with a label; the row itself stays one clear action.
-                    if editingCues && !s.clips.isEmpty { cueClipMenu(index: index, cue: c) }
-                }
-            }
-            if editingCues {
-                TextField("New cue name", text: $newCue).studioField().accessibilityIdentifier("studio-cue-name")
-                Button("Add cue from the next scene") {
-                    let name = newCue.trimmingCharacters(in: .whitespaces)
-                    Task { await model.addCue(name: name.isEmpty ? (s.previewScene ?? tr("Cue")) : name, scene: s.previewScene); newCue = "" }
-                }.buttonStyle(StudioButtonStyle(.secondary)).disabled(s.previewScene == nil).accessibilityIdentifier("studio-cue-add")
-                if s.previewScene == nil { Text("Pick a scene first").studioHelper() }
-            }
-            HStack(spacing: StudioTheme.s1) {
-                Button("Previous cue") { Task { await model.press("back") } }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-cue-back")
-                Spacer(minLength: 0)
-                Button("Next cue") { Task { await model.press("go") } }.buttonStyle(StudioButtonStyle(.primary)).disabled(s.control("go")?.disabled ?? true).accessibilityIdentifier("studio-cue-go")
-            }
-        }
-    }
+    /// The rundown: the show planned as steps, and one button, Next, to run it (StudioRundown.swift, design/STUDIO-RUNDOWN.md).
+    var cues: some View { RundownCard(model: model, thumbs: pictures.thumbs, compact: !isWide, previewFirst: previewMode, editing: RundownCard.opensEditing != nil, openStep: RundownCard.opensEditing) }
 
     // MARK: mixer
     var mixer: some View {
@@ -429,85 +358,8 @@ public struct StudioView: View {
 
     // MARK: follow speech
     /// Follow speech: the slides advance as the words are spoken or sung. (Named apart from Auto-director, which switches scenes.)
-    var followSpeech: some View {
-        StudioCard(tr("Follow speech")) {
-            if let f = s.follow {
-                let state = f.raw["state"]?.string ?? "off"
-                let armed = state != "off"
-                Toggle("Advance slides as the words are spoken", isOn: Binding(get: { armed }, set: { v in Task { await model.press("follow_arm", arg: v) } }))
-                    .disabled(!ready(f))
-                    .accessibilityIdentifier("studio-follow-arm")
-                Text(tr(["off": "Off", "armed": "Armed: following", "paused": "Paused: you took over"][state] ?? state))
-                    .studioHelper().accessibilityIdentifier("studio-follow-state")
-                if let e = f.raw["refusal"]?.string, !e.isEmpty { Text(tr(e)).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
-                if let e = f.raw["error"]?.string, !e.isEmpty { Text(tr(e)).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
-                if !ready(f), f.raw["canInstall"]?.bool != false { installCard(f) }
-                else if !ready(f) { Text("Speech recognition is not available on this device.").studioHelper() }
-                if f.raw["loaded"]?.bool ?? false {
-                    let believed = Int(f.raw["believed"]?.double ?? 0), total = Int(f.raw["total"]?.double ?? 0)
-                    Text("Slide \(believed + 1) of \(total)").font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-follow-position")
-                    if let line = f.raw["line"]?.string { Text("“\(line)”").font(StudioTheme.panelTitle).accessibilityIdentifier("studio-teleprompter") }
-                    let conf = f.raw["confidence"]?.double ?? 0
-                    HStack { ProgressView(value: conf).tint(StudioTheme.accent); Text("\(Int(conf * 100))%").font(StudioTheme.helper.monospacedDigit()) }
-                        .accessibilityIdentifier("studio-follow-confidence")
-                    if let why = f.raw["lastMove"]?["why"]?.string { Text("Last move: \(tr(why))").studioHelper() }
-                    HStack(spacing: StudioTheme.s1) {
-                        Button("Back one") { Task { await model.press("slides_prev") } }.buttonStyle(StudioButtonStyle(.secondary))
-                        Button("Next slide") { Task { await model.press("slides_next") } }.buttonStyle(StudioButtonStyle(.secondary))
-                    }
-                } else { Text("No slides loaded.").studioHelper() }
-                if (f.raw["undoUntilMs"]?.double ?? 0) > 0 {
-                    Button("Undo the last move") { Task { await model.press("follow_undo") } }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-follow-undo")
-                }
-                if let sens = s.option("follow_sensitivity") {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack { Text("Sensitivity").studioHelper(); Spacer(); Text("\(Int(sens.number * 100))%").font(StudioTheme.helper.monospacedDigit()) }
-                        Slider(value: Binding(get: { sens.number }, set: { v in Task { await model.press("follow_sensitivity", arg: v) } }), in: 0...1)
-                            .accessibilityIdentifier("studio-follow-sensitivity").accessibilityLabel("Sensitivity")
-                        if let h = sens.hint { Text(tr(h)).studioHelper() }
-                    }
-                }
-                DisclosureGroup("Words to follow") {
-                    VStack(alignment: .leading, spacing: StudioTheme.s1) {
-                        Text("What is being followed").studioHelper()
-                        Picker("What is being followed", selection: $songs) { Text("Sung words").tag(true); Text("Spoken words").tag(false) }.pickerStyle(.segmented).labelsHidden()
-                            .accessibilityIdentifier("studio-follow-mode")
-                        TextEditor(text: $pasted).frame(minHeight: 110).scrollContentBackground(.hidden)
-                            .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
-                            .accessibilityIdentifier("studio-follow-text")
-                        Button("Load these slides") {
-                            let slides = Self.slides(from: pasted)
-                            Task { await model.press("follow_load", arg: ["mode": songs ? "songs" : "speech", "slides": slides]) }
-                        }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-follow-load")
-                        Text("A blank line starts a new slide. Nothing is bundled with SnapEye.").studioHelper()
-                    }.padding(.top, StudioTheme.s1)
-                }
-            } else { Text("Follow speech is not available.").studioHelper() }
-        }
-    }
-
-    /// Whether Follow speech has something to listen with: an installed engine, or the host's own recogniser.
-    private func ready(_ f: StudioItem) -> Bool { (f.raw["hasModel"]?.bool ?? false) || f.raw["speech"]?.string == "external" }
-
-    private func installCard(_ f: StudioItem) -> some View {
-        let i = f.raw["install"]
-        let phase = i?["phase"]?.string ?? "idle"
-        let busy = ["downloading", "verifying", "unpacking"].contains(phase)
-        return VStack(alignment: .leading, spacing: StudioTheme.s1) {
-            Text("No speech engine is installed yet. It downloads once, about the size of a photo album, and stays on this device.")
-                .studioHelper()
-            if busy {
-                let done = i?["done"]?.double ?? 0, total = i?["total"]?.double ?? 0
-                ProgressView(value: total > 0 ? done / total : nil)
-                    .accessibilityIdentifier("studio-install-progress")
-                Text(tr(phase == "verifying" ? "Checking the download" : phase == "unpacking" ? "Unpacking" : "Downloading")).studioHelper()
-            } else if (f.raw["canInstall"]?.bool ?? true) {
-                Button(tr(phase == "failed" ? "Try again" : "Install the speech engine")) { Task { await model.press("follow_install") } }
-                    .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-follow-install")
-            }
-            if phase == "failed", let e = i?["error"]?.string { Text(tr(e)).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
-        }
-    }
+    /// One closed row until the words of the slides are loaded (StudioRundown.swift).
+    var followSpeech: some View { FollowSpeechCard(model: model) }
 
     /// Slides from pasted text: a blank line starts a new slide, each line is one line of it.
     static func slides(from text: String) -> [[String: Any]] {

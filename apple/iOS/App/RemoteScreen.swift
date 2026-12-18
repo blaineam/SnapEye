@@ -105,7 +105,7 @@ struct RemoteStudioView: View {
                 Spacer()
                 Button("Done", action: close).accessibilityIdentifier("remote-studio-done")
             }.padding(.horizontal, 16).padding(.vertical, 8)
-            StudioView(model: model, pictures: pictures)
+            StudioView(model: model, pictures: pictures).environment(\.studioRemote, true)   // the computer decides what a phone may change
         }
         .background(SE.bg).preferredColorScheme(.dark)
         .onAppear { model.startPolling() }

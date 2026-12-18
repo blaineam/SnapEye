@@ -966,8 +966,12 @@ final class SnapEyeUITests: XCTestCase {
     func testStudioHasTheRundownEditorAndTheBrandMarkCard() {
         openTab("Studio")
         openPanel("rundown")
+        // An empty rundown has nothing to edit: Edit comes with the first step (design/STUDIO-RUNDOWN.md).
+        let first = app.buttons["studio-rundown-add-first"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "an empty rundown offers its first step")
+        first.tap()
         let edit = app.buttons["studio-cues-edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the cue card has an Edit mode")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the rundown has an Edit mode")
         XCTAssertEqual(edit.label, "Edit")
         edit.tap()
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Done'"), evaluatedWith: app.buttons["studio-cues-edit"])], timeout: 5), .completed)
