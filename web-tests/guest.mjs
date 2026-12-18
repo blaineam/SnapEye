@@ -88,6 +88,17 @@ check(await guest.evaluate(() => window.__asked.some((a) => a.includes("mic-2"))
 const micDone = await switched(second);
 check(camDone && micDone && await guest.evaluate(() => document.getElementById("self").videoWidth > 0), "the self-view keeps playing after each switch", `self-view went blank: camera switch shown ${camDone}, microphone switch shown ${micDone}, ${await guest.evaluate(() => { const v = document.getElementById("self"), t = v.srcObject?.getTracks() ?? []; return JSON.stringify({ width: v.videoWidth, readyState: v.readyState, paused: v.paused, hidden: v.hidden, visible: document.visibilityState, tracks: t.map((x) => `${x.kind}:${x.readyState}${x.muted ? ":muted" : ""}`), asked: window.__asked.length }); })}`);
 
+// Two choices with no wait between them: the page makes one switch at a time and ends on the newest
+// choice of both pickers, with the self-view playing and only that stream's tracks still running.
+const before = await shown(), askedBefore = await guest.evaluate(() => window.__asked.length);
+await guest.locator("#cam-pick").selectOption("cam-2");
+await guest.locator("#mic-pick").selectOption("mic-1");
+await guest.waitForFunction(() => { const a = window.__asked[window.__asked.length - 1] ?? ""; return a.includes("cam-2") && a.includes("mic-1"); }, null, { timeout: 15000 }).catch(() => {});
+const quickDone = await switched(before);
+await guest.waitForTimeout(500);
+const quick = await guest.evaluate((n) => { const v = document.getElementById("self"), last = window.__asked[window.__asked.length - 1] ?? ""; return { last, asked: window.__asked.length - n, width: v.videoWidth, live: (v.srcObject?.getTracks() ?? []).map((t) => `${t.kind}:${t.readyState}`) }; }, askedBefore);
+check(quickDone && quick.last.includes("cam-2") && quick.last.includes("mic-1") && quick.width > 0 && quick.live.length === 2 && quick.live.every((t) => t.endsWith(":live")), "two quick choices end on the newest camera and microphone, still playing", `after two quick choices: ${JSON.stringify(quick)}, switch shown ${quickDone}`);
+
 await guest.fill("#name", "Alex");
 check(!(await guest.locator("#join").isDisabled()), "a name enables Join", "Join stayed disabled");
 await guest.getByRole("button", { name: "Join" }).click();

@@ -78,7 +78,19 @@ $("allow").onclick = async () => {
   $("allow").disabled = false;
   sync(failed);
 };
-const repick = async () => { try { await open($("cam-pick").value, $("mic-pick").value); } catch (e) { say(friendlyError(e, "camera")); } };
+// One switch at a time, and the newest choice wins: two choices made close together used to start two
+// switches at once, and whichever finished last decided what the page ended on. The choice is read when
+// it is made (a finished switch refills the pickers), and a switch that a newer choice has overtaken
+// before it began is skipped.
+let switching = Promise.resolve(), choice = 0;
+const repick = () => {
+  const mine = ++choice, cam = $("cam-pick").value, mic = $("mic-pick").value;
+  switching = switching.then(async () => {
+    if (mine !== choice) return;
+    try { await open(cam, mic); } catch (e) { say(friendlyError(e, "camera")); }
+  });
+  return switching;
+};
 $("cam-pick").onchange = repick; $("mic-pick").onchange = repick;
 
 // ---- the invite code, if the link did not carry it
