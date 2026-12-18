@@ -207,6 +207,9 @@ export async function openGuide({ dialog, panel = null, tab = null, route = null
     </header>
     <div class="guide-body"><nav class="guide-nav" data-testid="guide-nav" aria-labelledby="guide-title"></nav><article class="guide-article" data-testid="guide-article"></article></div>`;
   const $ = (s) => d.querySelector(s), navEl = $(".guide-nav"), art = $(".guide-article"), input = $("#guide-search");
+  // Scrolling moves only the list or the page, never the dialog around them.
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const bring = (box, el, smooth = false) => box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 12, behavior: smooth && !calm() ? "smooth" : "auto" });
   const draw = (focus) => {
     const [path, anchor] = at.split("#"), searching = !!q.trim();
     d.dataset.route = path; d.dataset.view = searching || path !== "home" ? "page" : "home";
@@ -216,16 +219,17 @@ export async function openGuide({ dialog, panel = null, tab = null, route = null
     art.scrollTop = 0;
     if (searching || !focus) return;
     const target = anchor && art.querySelector(`#g-${CSS.escape(anchor)}`);
-    if (target) { target.scrollIntoView({ block: "start" }); (target.querySelector("summary") ?? target).focus({ preventScroll: true }); }
+    if (target) { bring(art, target); (target.querySelector("summary") ?? target).focus({ preventScroll: true }); }
     else if (path === "home" && getComputedStyle(art).display === "none") navEl.querySelector("button")?.focus({ preventScroll: true });
     else art.querySelector(".gh1")?.focus({ preventScroll: true });
-    navEl.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    const cur = navEl.querySelector("[aria-current]");
+    if (cur && (cur.getBoundingClientRect().top < navEl.getBoundingClientRect().top || cur.getBoundingClientRect().bottom > navEl.getBoundingClientRect().bottom)) bring(navEl, cur);
   };
   const go = (to) => { if (to !== at || q) { if (!q) stack.push(at); q = ""; input.value = ""; at = to; } draw(true); };
   const back = () => { if (q) { q = ""; input.value = ""; } else at = stack.pop() ?? "home"; draw(true); };
   d.onclick = (e) => {
     const g = e.target.closest("[data-go]"); if (g) { go(g.dataset.go); return; }
-    const j = e.target.closest("[data-jump]"); if (j) { const s = art.querySelector("#" + j.dataset.jump); s?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); s?.focus({ preventScroll: true }); return; }
+    const j = e.target.closest("[data-jump]"); if (j) { const s = art.querySelector("#" + j.dataset.jump); if (s) { bring(art, s, true); s.focus({ preventScroll: true }); } return; }
     if (e.target.closest("[data-guide-back]")) { back(); return; }
     if (e.target.closest("[data-guide-close]")) d.close();
   };

@@ -2889,6 +2889,8 @@ if (want("help")) await block(async () => {
   check(navCount === 1 + en.topics.length + en.examples.length + 2 && en.topics.length >= 19 && en.examples.length >= 8, `the list holds the start, every topic (${en.topics.length}), every worked example (${en.examples.length}), the glossary and troubleshooting`, `${navCount} entries`);
   check(await tid(page, "guide-nav").isVisible() && await tid(page, "guide-article").isVisible(), "in a wide window the list stands beside the page", "one of them is hidden");
   check((await page.evaluate(() => document.activeElement?.closest("#help") && document.activeElement.className)) === "gh1", "the page's heading has the keyboard when the guide opens", "focus is elsewhere");
+  const wide = await page.locator("#help").boundingBox();
+  check(wide.width >= 1000 && wide.height >= 700 && wide.y >= 0, "in a wide window the guide is a wide sheet, not a narrow column", JSON.stringify(wide));
   await page.screenshot({ path: join(shots, "help-home-wide.png") });
   // search: "/" goes to the field, a word of the glossary is found, and the result opens at that word
   await page.keyboard.press("/");
@@ -2917,6 +2919,7 @@ if (want("help")) await block(async () => {
   check(await route(page) === "topic:titles" && (await heading(page)) === titles.title && shape.why && shape.tasks === titles.how.length && shape.steps >= shape.tasks && shape.tips > 0 && shape.exercise > 0, "a topic opens with why it is useful, its tasks as numbered steps, good to know and an exercise", JSON.stringify(shape));
   check(shape.chips > 5 && !shape.raw, "control names are drawn as chips, never as raw markers", JSON.stringify(shape));
   check(await page.locator('.guide-nav [aria-current="page"]').getAttribute("data-go") === "topic:titles", "the list marks the page that is open", "not marked");
+  check(await page.evaluate(() => document.querySelector("#help").scrollTop === 0 && document.querySelector(".guide-head").getBoundingClientRect().top >= 0), "opening a topic far down the list never scrolls the guide's own top row away", "the dialog scrolled");
   await page.screenshot({ path: join(shots, "help-topic-wide.png") });
   await page.locator('[data-jump="g-how"]').click();
   check(await page.evaluate(() => document.activeElement?.id === "g-how"), "the jump buttons go to that part of the topic", "focus did not move");

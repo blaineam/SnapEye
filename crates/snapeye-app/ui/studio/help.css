@@ -1,12 +1,13 @@
 /* The Studio guide (help.js). Same design language as studio.css: dark, calm surfaces, the one teal
    accent, the tokens for radius and spacing. No yellow, gold or amber. Three layouts: wide (the list
    beside the page), medium (a narrower list) and phone (the list, then one page at a time). */
-dialog.guide { width: min(1120px, calc(100vw - 32px)); max-width: none; height: min(860px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; }
-dialog.guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+dialog.guide:is(#help, dialog) { width: min(1120px, calc(100vw - 32px)); max-width: none; height: min(860px, calc(100dvh - 32px)); max-height: none; padding: 0; overflow: hidden; }
+dialog.guide:is(#help, dialog)[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .guide-wait { min-height: 120px; }
 .guide > [role=alert] { margin: var(--s4); }
 .guide > form { margin: var(--s4); }
 
+/* (:is(#help, dialog) gives these rules the weight of an id: studio.css sizes #help for the old short help) */
 /* top row: back, the guide's name, search, close */
 .guide-head { display: flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2) var(--s1) var(--s3); border-bottom: 1px solid var(--line); background: var(--surface); }
 .guide-title { margin: 0; font-size: 17px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,7 +127,7 @@ dialog.guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
 /* phone: the whole window; the list is the first screen, then one page at a time with Back */
 @media (max-width: 700px) {
-  dialog.guide { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  dialog.guide:is(#help, dialog) { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .guide-head { flex-wrap: wrap; padding: var(--s1) var(--s1) var(--s1) var(--s2); }
   .guide-head .btn.icon { width: 44px; min-width: 44px; min-height: 44px; }
   .guide-title { font-size: 16px; }
