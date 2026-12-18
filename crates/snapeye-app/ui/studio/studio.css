@@ -135,7 +135,10 @@ button.step-main { cursor: pointer; } button.step-main:hover { background: var(-
 .step-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; } .step-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* what a step does: plain running text that wraps, two lines at most in a row (the editor shows all of it) */
 .step-what, .step-also { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; max-height: 2.9em; overflow: hidden; } .step-also, .step-what:has(.nothing) { max-height: none; }
-.what { display: inline; margin-right: var(--s2); } .what .ic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; } .what.nothing { color: var(--info); }
+/* each part stays whole (its icon never parts from its words) and shortens with "…" when the row is too narrow for it */
+.what { display: inline-block; max-width: 100%; margin-right: var(--s2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } .what:last-child { margin-right: 0; }
+.what .ic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; } .what.nothing { display: inline; white-space: normal; color: var(--info); }
+.step-also .what { display: block; white-space: normal; }
 .rd-editing .step-row .step-thumb { display: none; }   /* the editor's scene tiles show the picture; the row keeps its room for words */
 .step-states { flex: none; display: inline-flex; gap: var(--s1); }
 .step-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; } .step-state i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
