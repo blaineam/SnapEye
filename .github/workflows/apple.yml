@@ -97,11 +97,21 @@ jobs:
         working-directory: apple/iOS
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          # Where the recording viewer's UI tests leave their pictures (the gallery uploaded below).
+          TEST_RUNNER_SNAPEYE_VIEWER_SHOTS: ${{ runner.temp }}/recording-gallery
         run: |
           ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO
+      - name: Upload the recording viewer's pictures (every state, upright and on its side; always, to be looked at)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recording-gallery-${{ matrix.device }}
+          path: ${{ runner.temp }}/recording-gallery
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload the UI test output (full log and results) when it failed or had to be retried
         if: always() && (failure() || env.XCUITEST_RETRIED == '1')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

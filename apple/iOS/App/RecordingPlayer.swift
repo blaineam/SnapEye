@@ -45,6 +45,8 @@ final class RecordingViewerModel: ObservableObject {
     /// Width over height of the recording as it is shown.
     @Published private(set) var aspect: CGFloat = 9.0 / 16.0
     @Published var question: DeleteQuestion?
+    /// Where the last Play began (UI tests read it: the first Play after opening must begin at 0).
+    @Published private(set) var playedFrom: Double?
 
     private(set) var frame = 1.0 / 30
     private var asset: AVURLAsset?
@@ -225,6 +227,7 @@ final class RecordingViewerModel: ObservableObject {
         untouched = false
         pendingSeek = nil
         position = from
+        playedFrom = from
         player.seek(to: CMTime(seconds: from, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         player.play()
     }
@@ -759,6 +762,7 @@ struct RecordingPlayer: View {
             Text(compact ? trf("%@ of %@", kept, whole) : trf("Keeps %@ of %@", kept, whole))
                 .font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityLabel(trf("Keeps %@ of %@", kept, whole))
+                .accessibilityValue(model.uiTest ? String(format: "%.3f %.3f %.3f", trim.start, trim.end, model.position) : "")
                 .accessibilityIdentifier("player-trim-length")
         } else {
             Text(timeText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
@@ -775,6 +779,7 @@ struct RecordingPlayer: View {
             .keyboardShortcut(.space, modifiers: [])
             .disabled(!model.ready)
             .accessibilityLabel(model.playing ? tr("Pause") : tr("Play"))
+            .accessibilityValue(model.uiTest ? String(format: "%.3f", model.playedFrom ?? -1) : "")
             .accessibilityIdentifier("player-play")
     }
 

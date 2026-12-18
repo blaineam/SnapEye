@@ -75,7 +75,7 @@ final class CaptureModel: ObservableObject {
                 _ = try? TestClip.make(seconds: 6, at: f)
             }
         }
-        // A phone's own shape, starting on two seconds of the near-black a real screen recording begins with.
+        // A phone's own shape, starting on three seconds of the near-black a real screen recording begins with.
         if args.contains("-SNAPEYE_SEED_TALL"), let f = absent("SnapEye Recording tall.mp4") {
             _ = try? TestClip.make(seconds: 6, at: f, width: 180, height: 390, colours: TestClip.darkLead)
         }
@@ -128,7 +128,7 @@ final class CaptureModel: ObservableObject {
 }
 
 enum Photos {
-    /// UI tests cannot answer the system's Photos question, so `-SNAPEYE_PHOTOS allow`, `deny` or `slow` (allowed after four
+    /// UI tests cannot answer the system's Photos question, so `-SNAPEYE_PHOTOS allow`, `deny` or `slow` (allowed after six
     /// seconds, to see the waiting state) stands in for the library there. Nothing is saved anywhere.
     private static let standIn: String? = {
         let a = ProcessInfo.processInfo.arguments
@@ -137,7 +137,7 @@ enum Photos {
     }()
     private static func stoodIn() async -> Bool? {
         guard let standIn else { return nil }
-        try? await Task.sleep(for: .milliseconds(standIn == "slow" ? 4000 : 150))
+        try? await Task.sleep(for: .milliseconds(standIn == "slow" ? 6000 : 150))
         return standIn != "deny"
     }
     static func authorized() async -> Bool {

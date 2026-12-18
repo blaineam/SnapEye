@@ -207,30 +207,52 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["screenshot"].exists, "no card for capturing SnapEye's own window")
     }
 
-    /// A finished recording (a generated one is placed in the library): mark three moments, see them listed, trim a copy.
+    /// A finished recording (a generated one is placed in an emptied library): mark three moments, see their three ticks on
+    /// the filmstrip, remove one, trim a copy with a handle, and find the copy listed beside the original.
     func testARecordingCanBeMarkedForStillsAndTrimmed() {
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_SEED_RECORDING"]
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_RESET_LIBRARY", "-SNAPEYE_SEED_RECORDING"]
         app.launch()
         openTab("Capture")
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "the recording is listed")
-        row.tap()
-        XCTAssertTrue(app.buttons["player-mark"].waitForExistence(timeout: 15))
-        let scrub = app.sliders["player-scrub"]
-        for p in [0.2, 0.5, 0.8] {
-            scrub.adjust(toNormalizedSliderPosition: p)
-            app.buttons["player-mark"].tap()
+        let original = app.buttons["recording-SnapEye Recording sample.mp4"], copy = app.buttons["recording-SnapEye Recording sample (trimmed).mp4"]
+        XCTAssertTrue(original.waitForExistence(timeout: 60), "the recording is listed")
+        XCTAssertFalse(copy.exists, "no copy yet")
+        original.tap()
+        let play = app.buttons["player-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 30))
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: play)], timeout: 60), .completed, "the recording is ready")
+        func control(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+        // The filmstrip is the scrubber: time runs between its two 16 pt insets, and a tap seeks there.
+        let scrub = control("player-scrub"), mark = control("player-mark")
+        func place(_ fraction: Double) -> XCUICoordinate {
+            let w = Double(scrub.frame.width)
+            return scrub.coordinate(withNormalizedOffset: CGVector(dx: (16 + fraction * (w - 32)) / w, dy: 0.5))
         }
-        XCTAssertTrue(app.buttons["player-mark-2"].waitForExistence(timeout: 10), "three marked moments are listed")
-        app.buttons["player-mark-remove-1"].tap()
-        XCTAssertFalse(app.buttons["player-mark-2"].exists, "a mark can be removed")
-        XCTAssertTrue(app.buttons["player-save-marked"].exists && app.buttons["player-save-frame"].exists, "save all marked, and one quick frame")
-        app.buttons["player-trim-save"].tap()
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'trimmed'"), evaluatedWith: app.staticTexts["player-note"])], timeout: 60), .completed, "the trimmed copy is saved")
+        for (i, p) in [0.2, 0.5, 0.8].enumerated() {
+            place(p).tap()
+            mark.tap()
+            XCTAssertTrue(app.buttons["player-mark-\(i)"].waitForExistence(timeout: 10), "mark \(i + 1) shows as a tick on the filmstrip")
+        }
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'player-mark-'")).count, 3, "three marked moments are listed")
+        // Remove the middle one: its tick takes the playhead to it, and there the same button removes it.
+        app.buttons["player-mark-1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Remove mark'"), evaluatedWith: mark)], timeout: 10), .completed, "on a mark the button removes it")
+        mark.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["player-mark-2"])], timeout: 10), .completed, "a mark can be removed")
+        XCTAssertTrue(app.buttons["player-mark-1"].exists, "the other two stay")
+        XCTAssertTrue(app.buttons["player-save-marked"].exists && control("player-save-frame").exists, "save all marked, and one quick frame")
+        control("player-trim").tap()
+        let save = app.buttons["player-trim-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "Trim has its own row")
+        XCTAssertFalse(save.isEnabled, "nothing to save until a handle moves")
+        control("player-trim-start").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: place(0.4))
+        XCTAssertTrue(save.isEnabled, "a moved handle gives a copy to save")
+        save.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'trimmed'"), evaluatedWith: app.staticTexts["player-note"])], timeout: 90), .completed, "the trimmed copy is saved")
         app.buttons["player-done"].tap()
-        XCTAssertGreaterThanOrEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).count, 2, "the copy is listed beside the original")
+        XCTAssertTrue(copy.waitForExistence(timeout: 20), "the copy is listed")
+        XCTAssertTrue(original.exists, "beside the original")
     }
 
     func testPresentTabHasAirPlayPickerAndMovesThroughSlides() {

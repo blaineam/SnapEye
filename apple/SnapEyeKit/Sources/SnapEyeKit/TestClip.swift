@@ -7,9 +7,9 @@ public enum TestClip {
     /// Colours per second, as (r, g, b).
     public static let colours: [(UInt8, UInt8, UInt8)] = [(220, 40, 40), (40, 200, 60), (50, 80, 230), (240, 240, 240)]
 
-    /// A screen recording's shape and start: tall like a phone, and its first two seconds are the near-black of SnapEye's own
-    /// Capture screen (what a real recording begins on), then green, blue, white, red.
-    public static let darkLead: [(UInt8, UInt8, UInt8)] = [(11, 13, 20), (11, 13, 20), (40, 200, 60), (50, 80, 230), (240, 240, 240), (220, 40, 40)]
+    /// How a screen recording begins: three seconds of the near-black of SnapEye's own Capture screen (what a real recording
+    /// starts on), then green, blue, white.
+    public static let darkLead: [(UInt8, UInt8, UInt8)] = [(11, 13, 20), (11, 13, 20), (11, 13, 20), (40, 200, 60), (50, 80, 230), (240, 240, 240)]
 
     /// Writes `seconds` of the clip to `url` and returns it. `colours` gives one colour per second (the four above when nil).
     @discardableResult

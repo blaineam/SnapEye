@@ -102,12 +102,12 @@ final class RecordingToolsTests: XCTestCase {
     func testThePosterOfARecordingWithADarkLeadIsTakenPastTheLead() async throws {
         let tall = FileManager.default.temporaryDirectory.appendingPathComponent("tall-\(UUID().uuidString).mp4"); defer { try? FileManager.default.removeItem(at: tall) }
         try TestClip.make(seconds: 6, at: tall, width: 180, height: 390, colours: TestClip.darkLead)
-        let firstFrame = try await RecordingTools.still(from: tall, at: 0), later = try await RecordingTools.still(from: tall, at: 2.5)
+        let firstFrame = try await RecordingTools.still(from: tall, at: 0), later = try await RecordingTools.still(from: tall, at: 3.5)
         XCTAssertEqual(firstFrame.width, 180); XCTAssertEqual(firstFrame.height, 390)
         XCTAssertTrue(RecordingViewer.isDark(luma: RecordingTools.meanLuma(of: firstFrame)), "the first frame is the dark screen")
         XCTAssertFalse(RecordingViewer.isDark(luma: RecordingTools.meanLuma(of: later)))
         let poster = try await unwrap(RecordingTools.poster(of: tall))
-        XCTAssertEqual(poster.time, 2, "the first tested moment that is not dark")
+        XCTAssertEqual(poster.time, 3, "the first tested moment that is not dark")
         XCTAssertLessThan(poster.firstLuma, 0.10); XCTAssertEqual(poster.duration, 6, accuracy: 0.2)
         XCTAssertFalse(RecordingViewer.isDark(luma: RecordingTools.meanLuma(of: poster.image)))
         XCTAssertLessThanOrEqual(max(poster.image.width, poster.image.height), 256); XCTAssertGreaterThan(poster.image.height, poster.image.width, "tall, like the recording")
