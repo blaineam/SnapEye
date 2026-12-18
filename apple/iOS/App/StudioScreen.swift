@@ -85,12 +85,12 @@ final class StudioController: ObservableObject {
     private var cameraStates: [String: CameraState] = [:]
     /// Why a camera could not be switched on (no permission), shown under its switch until it is tried again.
     private var cameraNotes: [String: CameraHold] = [:]
-    /// UI tests with `-SNAPEYE_TEST_CAMERA_SETS`: three generated cameras that behave as device cameras, of which only the
-    /// first two may run together.
+    /// UI tests with `-SNAPEYE_TEST_CAMERA_SETS`: three generated cameras that behave as device cameras; the first may run with
+    /// the second or with the third, but the second and third never together.
     nonisolated static let testCameraSets = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_CAMERA_SETS")
     /// Every Studio camera goes through one rig (one capture session on iPhone and iPad), and the director decides which
     /// run together. Made on first use; neither asks the system anything here (that happens on the director's own queue).
-    private lazy var rig = StudioCameraRig(testSets: Self.testCameraSets ? [["cam-test", "cam-test-2"]] : nil) { [host] id, frame in
+    private lazy var rig = StudioCameraRig(testSets: Self.testCameraSets ? [["cam-test", "cam-test-2"], ["cam-test", "cam-test-3"]] : nil) { [host] id, frame in
         _ = host.pushFrame(source: id, frame: frame)
     }
     private lazy var cameraDirector: CameraDirector = {

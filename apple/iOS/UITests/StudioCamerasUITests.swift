@@ -1,8 +1,8 @@
 import XCTest
 
 /// Several Studio cameras at once. The simulator has no camera, so `-SNAPEYE_TEST_CAMERA_SETS` gives the Studio three generated
-/// cameras that go through the same rig and director as device cameras, with a device rule: only the first two may run
-/// together. What this proves on a simulator: a camera the device cannot run beside the others says so in words, under its
+/// cameras that go through the same rig and director as device cameras, with a device rule: the first runs with the second
+/// or with the third, never the second with the third. What this proves on a simulator: a camera the device cannot run beside the others says so in words, under its
 /// switch and on its scene's tile, the two that can run keep their scenes, and the waiting one starts by itself when one of
 /// the others is switched off. (That real cameras all keep delivering is proved by the director's unit tests and, on hardware,
 /// only on a device.)
@@ -86,7 +86,7 @@ final class StudioCamerasUITests: XCTestCase {
         XCTAssertTrue((app.buttons["studio-strip-cam-test-3"].value as? String ?? "").contains("cannot run at the same time"))
         XCTAssertFalse((app.buttons["studio-strip-cam-test"].value as? String ?? "").contains("cannot run"))
 
-        // Switching one of the running cameras off makes room: the waiting one starts by itself.
+        // Switching off the camera in its way makes room: the waiting one starts by itself beside the first.
         openScenesPanel()
         set("cam-test-2", on: false)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: note("cam-test-3"))
