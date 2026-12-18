@@ -174,7 +174,9 @@ export const pictureView = {
       t.onclick = () => pick(t);
       t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); pick(tiles[(i + d + tiles.length) % tiles.length]); };
     });
-    { const t = main.querySelector('.fx-tile[aria-checked="true"]'), row = t?.parentElement; if (t && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, t.offsetLeft - row.clientWidth / 2 + t.offsetWidth / 2); }
+    // keep the chosen tile in view (the row only scrolls sideways when the tiles do not fit)
+    { const t = main.querySelector('.fx-tile[aria-checked="true"]'), row = t?.parentElement;
+      if (t && row.scrollWidth > row.clientWidth) { const a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2; } }
 
     // Single presses go at once, and end Original.
     const press = (a) => { original = null; draft = null; queued = null; return send(a); };

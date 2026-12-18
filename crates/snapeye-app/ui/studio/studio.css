@@ -507,7 +507,7 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .fx-br { right: -23px; bottom: -23px; cursor: nwse-resize; } .fx-br::after { right: 21px; bottom: 21px; border-right-width: 3px; border-bottom-width: 3px; }
 .fx-badge, .fx-readout, .fx-gone { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; pointer-events: none; max-width: calc(100% - 16px); }
 .fx-badge { top: 8px; left: 8px; } .fx-badge.onair { white-space: normal; }
-.fx-readout { bottom: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; } .fx-readout[hidden] { display: none; }
+.fx-readout { bottom: 8px; left: 8px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }   /* left, clear of the bottom edge's handle */ .fx-readout[hidden] { display: none; }
 .fx-gone { top: 40px; left: 8px; }
 
 .fx-tools { grid-area: tools; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s1); }
