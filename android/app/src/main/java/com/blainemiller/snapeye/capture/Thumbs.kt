@@ -175,20 +175,22 @@ object Thumbs {
 
     /**
      * The filmstrip's [count] tiles, handed over one by one from the left as they are made or found in the
-     * cache. Nearest key frame is near enough for a tile. Stops when the caller is cancelled (the viewer closed,
+     * cache. In a long recording the nearest key frame is near enough for a tile; in a short one, where a tile
+     * stands for a second or two, it is the very frame. Stops when the caller is cancelled (the viewer closed,
      * or the recording was deleted).
      */
     suspend fun tiles(context: Context, r: Recording, durationMs: Long, count: Int, each: suspend (Int, Bitmap) -> Unit) = withContext(Dispatchers.IO) {
         val dir = folder(context.cacheDir, r.key)
         var retriever: MediaMetadataRetriever? = null
         try {
+            val how = if (Viewer.tilesAreExact(durationMs, count)) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
             for ((i, ms) in Viewer.tileTimes(durationMs, count).withIndex()) {
                 ensureActive()
                 val file = File(dir, "strip-$count-$i.jpg")
                 val cached = if (file.isFile) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
                 val tile = cached ?: run {
                     val m = retriever ?: MediaMetadataRetriever().also { it.setDataSource(context, r.uri); retriever = it }
-                    m.getScaledFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 192, 192)?.also { save(it, file) }
+                    m.getScaledFrameAtTime(ms * 1000, how, 192, 192)?.also { save(it, file) }
                 } ?: continue
                 each(i, tile)
             }

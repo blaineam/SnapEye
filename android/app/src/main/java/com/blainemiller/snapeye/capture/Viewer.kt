@@ -33,6 +33,12 @@ object Viewer {
     fun tileTimes(durationMs: Long, count: Int): List<Long> =
         if (durationMs <= 0 || count <= 0) emptyList() else List(count) { ((it + 0.5) / count * durationMs).toLong() }
 
+    /**
+     * Whether each tile shows the very frame of its moment. A key frame can be seconds from it, which nobody
+     * sees when a tile stands for a minute and everybody sees when it stands for a second.
+     */
+    fun tilesAreExact(durationMs: Long, count: Int): Boolean = count > 0 && durationMs / count < 5000
+
     /** Where a moment lies on a strip [width] wide. Time 0 is at the start handle's inner edge, the end at the end handle's. */
     fun x(ms: Long, durationMs: Long, width: Float, inset: Float = INSET): Float {
         val track = (width - 2 * inset).coerceAtLeast(0f)

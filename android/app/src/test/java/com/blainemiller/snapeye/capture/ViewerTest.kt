@@ -26,6 +26,10 @@ class ViewerTest {
         assertEquals(listOf(750L, 2250L, 3750L, 5250L), Viewer.tileTimes(6000, 4))
         assertTrue(Viewer.tileTimes(3_600_000, 40).zipWithNext().all { (a, b) -> a < b })
         assertEquals(emptyList<Long>(), Viewer.tileTimes(0, 4))
+        // A tile that stands for a second shows its very frame; one that stands for a minute, the key frame nearby.
+        assertTrue(Viewer.tilesAreExact(5000, 4))
+        assertFalse(Viewer.tilesAreExact(600_000, 10))
+        assertFalse(Viewer.tilesAreExact(5000, 0))
     }
 
     @Test fun aPlaceOnTheStripAndAMomentAreTheSameThingBothWays() {

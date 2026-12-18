@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -195,7 +196,8 @@ class RecordingViewerTest {
 
     private fun host(r: Recording, onDeleted: () -> Unit = {}): ActivityScenario<ComponentActivity> =
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { a ->
-            a.setContent { SnapEyeTheme { PlayerScreen(r, onDeleted = onDeleted) {} } }
+            // In the window the app itself shows it in, so the pictures are what a person sees.
+            a.setContent { SnapEyeTheme { com.blainemiller.snapeye.ui.ViewerDialog(onClose = {}) { PlayerScreen(r, onDeleted = onDeleted) {} } } }
         }
 
     /** The viewer's own window, without the rest of the app around it. */
@@ -215,6 +217,9 @@ class RecordingViewerTest {
             compose.onNodeWithTag("tab-capture").performClick()
             await("recording-0")
             runCatching { compose.waitUntil(20_000) { compose.onAllNodes(hasTestTag("thumbnail"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
+            // The recordings are below the controls on a small phone: bring the newest into view.
+            compose.onNodeWithTag("recording-0").performScrollTo()
+            compose.waitForIdle()
             save("viewer-list")
             compose.onNodeWithTag("recording-0").performClick()
             await("scrub")

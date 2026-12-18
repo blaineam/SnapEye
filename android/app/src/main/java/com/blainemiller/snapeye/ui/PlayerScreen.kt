@@ -441,8 +441,14 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                 ) { Text(stringResource(R.string.viewer_done)) }
                 val name = if (trimming) stringResource(R.string.trim_title) else shortTitle(context, recording)
                 val sub = dateAndLength(context, recording, duration)
+                // Centred in the window where both lines fit beside Done; on a narrow phone it takes the room
+                // Done leaves, so the date and length are not cut short. Trim has no Done to make room for.
+                val narrow = this@BoxWithConstraints.maxWidth < 400.dp
+                val side = if (trimming) 12.dp else if (narrow) 76.dp else 88.dp
                 Column(
-                    Modifier.align(Alignment.Center).padding(horizontal = 88.dp, vertical = 4.dp).testTag("player-title").semantics(mergeDescendants = true) { },
+                    Modifier.align(Alignment.Center)
+                        .padding(start = side, end = if (narrow) 12.dp else side, top = 4.dp, bottom = 4.dp)
+                        .testTag("player-title").semantics(mergeDescendants = true) { },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (layout.compact) {

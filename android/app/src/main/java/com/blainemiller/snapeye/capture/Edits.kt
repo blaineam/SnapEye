@@ -80,6 +80,10 @@ object Edits {
     /**
      * The key frame at or before [ms], or the first one after it: the only places a copy made without
      * re-encoding can begin. Null when the file cannot be read or has no later key frame.
+     *
+     * A key frame's own time is in microseconds; the answer is that time rounded UP to a millisecond, so that
+     * [trim] asked to start there finds this key frame at or before it. Rounded down, the start would fall a
+     * hair before the key frame and the copy would begin at the one before, up to seconds early.
      */
     fun keyFrame(context: Context, source: Uri, ms: Long, which: Key = Key.AtOrBefore): Long? {
         val extractor = MediaExtractor()
@@ -96,7 +100,7 @@ object Edits {
             }
             val at = extractor.sampleTime
             if (at < 0) return null
-            val found = at / 1000
+            val found = (at + 999) / 1000
             return if (which == Key.After && found <= ms) null else found
         } catch (e: Exception) {
             return null
