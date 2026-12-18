@@ -40,7 +40,9 @@ final class AppEnvironment: ObservableObject {
     @Published var screenshotTick = 0
     /// Slides come from the shared Rust engine; if it cannot open the sample, the plain three-slide deck stands in.
     private(set) lazy var studio = StudioController()
-    let presentation = PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
+    /// `-SNAPEYE_NO_DECK` (UI tests): no deck at all, for the Slides panel's empty state.
+    let presentation = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_NO_DECK") ? PresentationModel(source: nil)
+        : PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
     @Published var deckName = tr("Sample slides")
     @Published var deckError: String?
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")

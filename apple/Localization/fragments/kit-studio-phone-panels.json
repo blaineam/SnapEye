@@ -1,0 +1,32 @@
+{
+ "Expand panel": {
+  "de": "Bereich vergrößern",
+  "es": "Ampliar el panel",
+  "fr": "Agrandir le panneau",
+  "it": "Ingrandisci il pannello",
+  "ja": "パネルを広げる",
+  "ko": "패널 펼치기",
+  "pt-BR": "Ampliar o painel",
+  "zh-Hans": "展开面板"
+ },
+ "Shrink panel": {
+  "de": "Bereich verkleinern",
+  "es": "Reducir el panel",
+  "fr": "Réduire le panneau",
+  "it": "Riduci il pannello",
+  "ja": "パネルを縮める",
+  "ko": "패널 줄이기",
+  "pt-BR": "Reduzir o painel",
+  "zh-Hans": "收起面板"
+ },
+ "Go to": {
+  "de": "Gehe zu",
+  "es": "Ir a",
+  "fr": "Aller à",
+  "it": "Vai a",
+  "ja": "移動",
+  "ko": "이동",
+  "pt-BR": "Ir para",
+  "zh-Hans": "前往"
+ }
+}

@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// How the Studio is laid out: `wide` (Mac window, iPad) has the icon rail and slide-over panels; `compact` (iPhone) has the
-/// picture, the strip, Go Live and a sheet for the panels. Chosen from the platform and size, or forced (tests, screenshots).
-public enum StudioLayout: Equatable, Sendable { case wide, compact }
+/// How the Studio is laid out: `wide` (Mac window, iPad) has the icon rail and slide-over panels; `compact` (iPhone upright) has
+/// the picture, the strip, Go Live and the rail in one column, with a panel floating under the picture; `landscape` (iPhone on
+/// its side) has the picture at the top leading corner, the bars under it, a two-column icon rail and the panel beside the
+/// picture (design/STUDIO-PHONE-PANELS.md). Chosen from the platform and size, or forced (tests, screenshots).
+public enum StudioLayout: Equatable, Sendable { case wide, compact, landscape }
 
 /// The rail's panels, in the one order every platform uses (design/STUDIO-POLISH.md C15). A panel the platform has nothing
 /// for is left out of the rail, not shown empty.
@@ -87,11 +89,10 @@ public enum StudioStage {
 }
 
 extension StudioView {
-    var resolvedLayout: StudioLayout { layout ?? (wide ? .wide : .compact) }
+    /// A phone on its side gets the landscape layout before the width is asked (a Plus or Max phone is regular width there).
+    var resolvedLayout: StudioLayout { layout ?? (phoneLandscape ? .landscape : wide ? .wide : .compact) }
     var isWide: Bool { resolvedLayout == .wide }
-    /// Whether the shell itself may present a sheet: always on the wide layout (panels slide over), and on the compact one only
-    /// while no panel sheet is up (then the panel sheet presents help, the plan and the paywall itself).
-    var rootPresents: Bool { isWide || panel == nil }
+    var isLandscape: Bool { resolvedLayout == .landscape }
     var streamItem: JSONValue? { s.items("stream").first?.raw }
     var isLive: Bool { streamItem?["live"]?.bool ?? false }
     var destinations: [JSONValue] { streamItem?["destinations"]?.array ?? [] }
@@ -123,7 +124,11 @@ extension StudioView {
     var shell: some View {
         ZStack {
             StudioTheme.bg.ignoresSafeArea()
-            if isWide { wideShell } else { compactShell }
+            switch resolvedLayout {
+            case .wide: wideShell
+            case .compact: compactShell
+            case .landscape: landscapeShell
+            }
         }
         .background(StudioTheme.bg)
         .overlay { if wantsWelcome { welcome } }
@@ -136,9 +141,8 @@ extension StudioView {
             Button("End stream", role: .destructive) { Task { await model.press("stream_stop") } }
             Button("Keep going", role: .cancel) {}
         } message: { Text("Every destination will stop. Recording is not affected.") }
-        // On iPhone a panel is itself a sheet, and a view that already presents one cannot present another: while a panel is
-        // up, the panel's own sheet presents the help (see compactShell), not this root.
-        .sheet(isPresented: Binding(get: { showHow && rootPresents }, set: { showHow = $0 })) { howSheet.studioSheet() }
+        // A panel is never a sheet (it floats in the shell on every layout), so the root presents help, the plan and the paywall.
+        .sheet(isPresented: $showHow) { howSheet.studioSheet() }
         .onChange(of: s.recording) { _, on in recordingSince = on ? Date() : nil }
         .onChange(of: isLive) { _, on in liveSince = on ? Date() : nil }
         // The edit canvas belongs to the Titles panel: closing the panel or opening another one takes it away.
@@ -203,64 +207,58 @@ extension StudioView {
         }
     }
 
-    // MARK: compact: iPhone
+    // MARK: compact: iPhone upright
+    /// The column, and over it the floating panel (StudioPhoneLayout.swift). The column ignores the keyboard (nothing behind the
+    /// panel shrinks); the layer the panel is placed in does not, so the panel can rest above the keyboard.
     var compactShell: some View {
-        GeometryReader { geo in compactColumn(tall: geo.size.height > geo.size.width * 1.4) }
+        ZStack {
+            GeometryReader { geo in compactColumn(tall: geo.size.height > geo.size.width * 1.4) }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .overlayPreferenceValue(StudioPhoneAnchors.self) { anchors in phonePanelLayer(anchors) }
+        .onPreferenceChange(StudioPanelContentHeight.self) { h in phonePanelContent = h }
+        .onChange(of: panel) { old, new in if old != new { phonePanelExpanded = false } }
     }
 
     func compactColumn(tall: Bool) -> some View {
         VStack(spacing: StudioTheme.s1) {
-            topBar
+            topBar.anchorPreference(key: StudioPhoneAnchors.self, value: .bounds) { ["topBar": $0] }
             // A tall phone has room for the next picture under the program (the lower third of the screen was empty); the two
-            // share the height and shrink together. A short window or a landscape phone shows the next one only with Preview first on.
+            // share the height and shrink together. A short window shows the next one only with Preview first on.
             if tall {
                 VStack(spacing: StudioTheme.s1) { onAirPicture(labelled: previewMode); nextPicture }.frame(maxHeight: .infinity, alignment: .top).layoutPriority(1)
             } else if previewMode {
                 HStack(spacing: StudioTheme.s1) { onAirPicture(labelled: true); nextPicture }
             } else { onAirPicture(labelled: false) }
             sourceStrip
-            controls
+                .anchorPreference(key: StudioPhoneAnchors.self, value: .bounds) { ["strip": $0] }
+                .accessibilityHidden(panel != nil && phoneCovered.contains("strip"))
+            controls.anchorPreference(key: StudioPhoneAnchors.self, value: .bounds) { ["controls": $0] }
             if !tall { Spacer(minLength: 0) }
             compactRail
         }
         .padding(.horizontal, StudioTheme.s1)
-        .sheet(item: Binding(get: { panel }, set: { panel = $0 })) { p in
-            NavigationStack {
-                VStack(spacing: 0) {
-                    // The edit canvas is pinned at the top of the sheet and does not scroll: the live program with the title over it.
-                    if p == .titles, let session = titleSession {
-                        TitleEditCanvas(session: session, model: model, backdrop: pictures.program, onPicture: false)
-                            .padding(.horizontal, StudioTheme.s2).padding(.bottom, StudioTheme.s1)
-                    }
-                    panelBody(p)
-                }
-                .background(StudioTheme.surface)
-                .navigationTitle(p.title)
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil }.accessibilityIdentifier("studio-panel-close") } }
-            }
-            // Help, the plan and the paywall open over the panel: the root cannot present while this sheet is up.
-            .sheet(isPresented: $showHow) { howSheet.studioSheet() }
-            .modifier(StudioPlanPresenter(model: model, showPlan: $showPlan, active: true))
-            .presentationDetents([.large])
-            .studioSheet()
-        }
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
 
-    /// iPhone: the rail as a row of one-tap icons; each opens its panel as a sheet.
+    /// iPhone: the rail as a row of one-tap icons. The open panel's button is drawn selected and closes it; another one swaps the
+    /// panel's content in place.
     var compactRail: some View {
         HStack(spacing: 0) {
             ForEach(visiblePanels) { p in
-                Button { panel = p } label: {
+                let on = panel == p
+                Button { panel = on ? nil : p } label: {
                     VStack(spacing: StudioTheme.s0) {
                         Image(systemName: p.symbol).font(.system(size: StudioTheme.railIcon, weight: .medium)).frame(height: 22)
-                        Text(p.short).font(StudioTheme.tiny).lineLimit(1).minimumScaleFactor(0.6)
-                    }.frame(maxWidth: .infinity).frame(height: StudioTheme.railButton.height).contentShape(Rectangle())
+                        Text(p.short).font(StudioTheme.tiny.weight(on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity).frame(height: StudioTheme.railButton.height)
+                    .background(on ? StudioTheme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
+                    .foregroundStyle(on ? StudioTheme.accent : StudioTheme.text)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(StudioTheme.text).accessibilityLabel(p.title)
+                .buttonStyle(.plain).accessibilityLabel(p.title)
+                .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("studio-rail-" + p.rawValue)
             }
         }
@@ -296,15 +294,18 @@ extension StudioView {
     func onAirPicture(labelled: Bool) -> some View {
         pictureBox(pictures.program)
             .overlay { if labelled { RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).strokeBorder(StudioTheme.liveText, lineWidth: 2) } }
-            .overlay(alignment: .topLeading) { if labelled && !(isWide && titleSession != nil) { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
+            .overlay(alignment: .topLeading) { if labelled && titleSession == nil { pictureChip(tr("On air"), tone: StudioTheme.liveText) } }
             // With a panel floating over the picture's right side, the banner (it has buttons) sits at the left, clear of the panel.
             .overlay(alignment: isWide && panel != nil ? .bottomLeading : .bottom) { clipBanner(for: onAirScene).padding(.bottom, StudioTheme.s1) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Program picture")
             .accessibilityIdentifier("studio-program-picture")
+            // The edit canvas lies exactly over the program picture on every layout: one program picture on screen, not two.
             .overlay {
-                if isWide, let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
+                if let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
             }
+            // Where the phone's floating panel rests: 8 pt under this picture, never over it (StudioPhoneLayout.swift).
+            .anchorPreference(key: StudioPhoneAnchors.self, value: .bounds) { ["program": $0] }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -315,6 +316,9 @@ extension StudioView {
             .overlay(alignment: .topLeading) { pictureChip(tr("Next"), tone: StudioTheme.ok) }
             .overlay(alignment: .bottom) { clipBanner(for: previewScene).padding(.bottom, StudioTheme.s1) }
             .accessibilityElement(children: .ignore).accessibilityLabel("Preview picture").accessibilityIdentifier("studio-next-picture")
+            // Under the phone's panel it is out of sight, so it is out of VoiceOver's reach too.
+            .accessibilityHidden(!isWide && panel != nil && (isLandscape || phoneCovered.contains("next")))
+            .anchorPreference(key: StudioPhoneAnchors.self, value: .bounds) { ["next": $0] }
             .frame(maxWidth: .infinity, maxHeight: isWide ? .infinity : nil)
     }
 
@@ -431,17 +435,20 @@ extension StudioView {
     }
 
     // MARK: panels
-    func panelView(_ p: StudioPanel) -> some View {
+    /// One panel and one header on every device: the panel's name and the close cross. On a phone (`phone` set) the header also
+    /// carries the grabber when the panel can be taller, and is itself the drag handle (StudioPhoneLayout.swift).
+    func panelView(_ p: StudioPanel, phone: StudioPhonePanelControl? = nil) -> some View {
         let shape = RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous)
         return VStack(spacing: 0) {
             HStack(spacing: StudioTheme.s1) {
-                Image(systemName: p.symbol).foregroundStyle(StudioTheme.muted)
+                Image(systemName: p.symbol).foregroundStyle(StudioTheme.muted).accessibilityHidden(true)
                 Text(p.title).font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { panel = nil } label: { Image(systemName: "xmark") }.buttonStyle(StudioIconButtonStyle())
-                    .help("Close panel").accessibilityLabel("Close panel").accessibilityIdentifier("studio-panel-close")
+                closePanelButton(phone: phone != nil)
             }
             .padding(.horizontal, StudioTheme.s2).frame(height: StudioTheme.panelHeaderHeight)
+            .modifier(StudioPhonePanelHeader(control: phone))
             Divider().overlay(StudioTheme.line)
             panelBody(p)
         }
@@ -469,12 +476,14 @@ extension StudioView {
                 case .audio: mixer
                 case .effects: PictureCard(model: model)
                 case .media: mediaCard
-                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides) }
+                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides, form: isWide ? .card : isLandscape ? .landscape : .compact) }
                 case .rundown: cues; followSpeech
                 case .destinations: destinationsPanel
                 case .settings: settingsPanel
                 }
             }.padding(StudioTheme.s2)
+            // How tall the content is, so a phone's panel can be just that tall (StudioPhoneLayout.swift).
+            .background(GeometryReader { g in Color.clear.preference(key: StudioPanelContentHeight.self, value: g.size.height) })
         }
         // One scroll view per panel: each panel opens at its own top, not at the offset the last (taller) panel was scrolled to.
         .id(p)
@@ -524,7 +533,7 @@ extension StudioView {
             ScrollView(.horizontal, showsIndicators: false) { stripContent }
         }
         .studioGlass()
-        .accessibilityElement(children: .contain).accessibilityLabel("Scenes")
+        .accessibilityElement(children: .contain).accessibilityLabel("Scenes").accessibilityIdentifier("studio-scenes-strip")
     }
 
     /// A scene over a clip shows Preparing… or a warning on its tile.
@@ -619,7 +628,10 @@ extension StudioView {
         .padding(.horizontal, StudioTheme.s0)
     }
 
-    var recordButton: some View {
+    var recordButton: some View { recordButton(iconOnly: false) }
+
+    /// `iconOnly`: the symbol alone where a phone's landscape row is too narrow (its words stay the VoiceOver label).
+    func recordButton(iconOnly: Bool) -> some View {
         let label = stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record"
         let red = s.recording || stopping
         return Button {
@@ -630,7 +642,8 @@ extension StudioView {
             }
             Task { await model.press("record") }
         } label: {
-            Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle")
+            if iconOnly { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").labelStyle(.iconOnly) }
+            else { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle") }
         }
         .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: StudioTheme.barButtonHeight)).disabled(stopping)
         .help(recordLocked ? Self.lockedHelp : "")
@@ -675,7 +688,7 @@ extension StudioView {
     }
 
     /// The one loud button: Go Live, Starting…, Reconnecting… or End stream. Teal at rest; red only while live.
-    func goLive(wide: Bool) -> some View {
+    func goLive(wide: Bool, minWidth: CGFloat = StudioTheme.goLiveMinWidth) -> some View {
         let busy = streamBusy
         let title = tr(busy ?? (isLive ? "End stream" : "Go Live"))
         let locked = liveLocked && !isLive
@@ -686,7 +699,7 @@ extension StudioView {
         } label: {
             HStack(spacing: StudioTheme.s1) { if locked { StudioLockMark() }; Text(title) }.frame(maxWidth: wide ? .infinity : nil)
         }
-        .buttonStyle(StudioGoLiveButtonStyle(live: isLive)).disabled(busy == "Starting…")
+        .buttonStyle(StudioGoLiveButtonStyle(live: isLive, minWidth: minWidth)).disabled(busy == "Starting…")
         .keyboardShortcut("l", modifiers: [.command, .shift])
         .help(locked ? Self.lockedHelp : "").accessibilityHint(locked ? Self.lockedHelp : "")
         .accessibilityIdentifier("studio-go-live").accessibilityLabel(title)

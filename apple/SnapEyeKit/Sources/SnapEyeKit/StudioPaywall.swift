@@ -36,7 +36,7 @@ struct StudioPlanPresenter: ViewModifier {
     @ObservedObject var model: StudioModel
     @Environment(\.studioPlan) private var store
     @Binding var showPlan: Bool
-    /// False while another presenter is in charge: on iPhone an open panel is a sheet, and only that sheet can present over itself.
+    /// False while another presenter is in charge (the Studio itself always presents: its panels are never sheets).
     var active = true
     func body(content: Content) -> some View {
         content
