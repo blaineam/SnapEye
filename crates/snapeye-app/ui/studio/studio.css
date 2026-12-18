@@ -546,3 +546,5 @@ body.preview-mode .picbox:has(.pgmwrap.editing) .pvwwrap { display: none; }
   /* the strip and the docked row start where the picture does (they were centred on a centred picture) */
   body .livestage .sourcestrip, body .livestage .dock, body.panel-open .livestage .sourcestrip, body.panel-open .livestage .dock { margin-left: 0; }
 }
+/* a picture's chip in a panel (Slides' "On screen") sits on its picture, not on the panel's header */
+.panel .mon-wrap { position: relative; }
