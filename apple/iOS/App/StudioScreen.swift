@@ -89,6 +89,9 @@ final class StudioController: ObservableObject {
     private let speech = OnDeviceSpeech(probe: { made in StartStep.run("speech availability") { OnDeviceSpeech.systemProbe(made) } })
     /// The questions the Studio asks the system at start (which outputs, which cameras): asked on this lane, never on the main thread.
     private let systemLane = OffMain("ios.devices")
+    /// When this Studio was built, and whether its first picture turn has been noted in the diary (UI tests read that line).
+    private let built = Date()
+    private var firstTurnNoted = false
     private var externalSpeech = false { didSet { flag.set(externalSpeech) } }
     private let flag = Flag()
     /// Sound inputs for the mixer (device, which channels feed which mixer channel, the missing-device state).
@@ -325,6 +328,10 @@ final class StudioController: ObservableObject {
                 guard let self else { return }
                 for (id, t) in frames.3 { thumbs[id] = Self.image(t) }
                 self.pictures = StudioPictures(program: frames.0.flatMap(Self.image), preview: frames.1.flatMap(Self.image), thumbs: thumbs)
+                if Self.uiTest, !self.firstTurnNoted {   // the main thread has taken the Studio's first picture turn: it is drawing and answering
+                    self.firstTurnNoted = true
+                    ReaderTrace.note("studio start: answering, first picture turn \(Int(Date().timeIntervalSince(self.built) * 1000)) ms after the Studio was built")
+                }
                 // With external speech the engine reports `listening` too (armed): open the microphone for the system recogniser.
                 let wantsMic = frames.2 || (self.externalSpeech && self.model.state.follow?.raw["state"]?.string == "armed")
                 if wantsMic && !self.mic.running {

@@ -435,16 +435,24 @@ final class SnapEyeUITests: XCTestCase {
 
     /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
     /// The Studio is usable soon after a cold launch, every time. The app is launched from nothing several times
-    /// (`SNAPEYE_COLD_OPENS` in the test runner's environment, 3 without it); each time the Studio tab is opened and the clock
-    /// runs from that tap until the program picture is there and a rail button can be pressed. No open may take longer than
-    /// `coldOpenBound`. This is the guard for a start that waits for a system service on the main thread: the speech
-    /// recogniser's availability check did, and on a simulator that was slow to start the service the Studio stood still for
-    /// three to four minutes. Every open is printed (COLDOPEN lines), so a CI log shows the spread and not only the verdict.
+    /// (`SNAPEYE_COLD_OPENS` in the test runner's environment, 3 without it) and the Studio tab is opened. Three things are held:
+    ///
+    /// 1. From the tap on the tab until the program picture is there and a rail button can be pressed is at most
+    ///    `coldOpenBound` (20 s, on this test's clock; about 8 s of it is the test runner's own waiting on a CI simulator).
+    /// 2. The app's main thread has taken the Studio's first picture turn at most `answeringBound` (10 s) after the Studio was
+    ///    built, by the app's own diary. This is the app's side alone, without the test runner's waiting.
+    /// 3. None of the questions the Studio asks the system at start (speech recogniser, cameras, sound inputs and outputs) was
+    ///    asked on the main thread: the diary brackets each one and says which thread it ran on.
+    ///
+    /// This is the guard for a start that waits for a system service on the main thread. The speech recogniser's availability
+    /// check did: about a second every time, and on a simulator that was slow to start the service the Studio stood still for
+    /// minutes. Every open is printed (COLDOPEN lines), so a CI log shows the spread and not only the verdict.
     static let coldOpenBound: TimeInterval = 20
+    static let answeringBound = 10_000   // ms
     func testTheStudioIsUsableSoonAfterEveryColdLaunch() {
         let opens = max(1, Int(ProcessInfo.processInfo.environment["SNAPEYE_COLD_OPENS"] ?? "") ?? 3)
         executionTimeAllowance = TimeInterval(max(900, opens * 150))   // a long repeat run needs more than the 15 minutes of setUp
-        var times: [TimeInterval] = []
+        var times: [TimeInterval] = [], answering: [Int] = [], problems: [String] = []
         for n in 1...opens {
             if n > 1 { app.terminate(); app.launch() }      // setUp made the first launch
             let studio = app.buttons.matching(NSPredicate(format: "label == %@", "Studio")).firstMatch
@@ -456,11 +464,38 @@ final class SnapEyeUITests: XCTestCase {
                 && scenes.waitForExistence(timeout: 120) && scenes.isHittable
             let took = Date().timeIntervalSince(began)
             times.append(usable ? took : .infinity)
-            print("COLDOPEN \(n)/\(opens): \(usable ? String(format: "%.1f s", took) : "NEVER USABLE (gave up after \(Int(took)) s)")")
+            if !usable { problems.append("open \(n): never usable (gave up after \(Int(took)) s)") }
+            else if took > Self.coldOpenBound { problems.append("open \(n): \(String(format: "%.1f", took)) s from the tap to a usable Studio") }
+
+            // The app's own account of this launch (simulator processes share /tmp with the app).
+            var diary = Self.diaryOfTheLastLaunch()
+            let mark = "first picture turn "
+            let waitUntil = Date().addingTimeInterval(15)
+            while diary != nil, !(diary ?? []).contains(where: { $0.contains(mark) }), Date() < waitUntil { Thread.sleep(forTimeInterval: 0.5); diary = Self.diaryOfTheLastLaunch() }
+            var note = "no app diary"
+            if let diary {
+                let ms = diary.first { $0.contains(mark) }.flatMap { line in Int(line.components(separatedBy: mark).last?.split(separator: " ").first ?? "") }
+                if let ms { answering.append(ms); if ms > Self.answeringBound { problems.append("open \(n): the main thread took its first picture turn \(ms) ms after the Studio was built") } }
+                else { problems.append("open \(n): the main thread had not taken a picture turn 15 s after the Studio was usable") }
+                let onMain = diary.filter { $0.contains("start step") && $0.contains("left after") && $0.contains("ON THE MAIN THREAD") }
+                    .map { $0.components(separatedBy: "start step ").last ?? $0 }
+                if !onMain.isEmpty { problems.append("open \(n): asked the system on the main thread: \(onMain.joined(separator: "; "))") }
+                let silences = diary.filter { $0.contains("WATCHDOG main thread answering again after") }.compactMap { Double($0.components(separatedBy: "after ").last?.split(separator: " ").first ?? "") }
+                note = "answering \(ms.map { "\($0) ms" } ?? "never") after the Studio was built, \(onMain.count) system questions on the main thread, longest main-thread silence \(String(format: "%.1f", silences.max() ?? 0)) s"
+            } else if ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil {
+                problems.append("open \(n): the app diary (/tmp/snapeye-diag.log) could not be read")
+            }
+            print("COLDOPEN \(n)/\(opens): \(usable ? String(format: "%.1f s", took) : "NEVER USABLE (gave up after \(Int(took)) s)"); \(note)")
         }
         let slowest = times.max() ?? 0, sorted = times.sorted()
-        print("COLDOPEN-SUMMARY opens=\(opens) slowest=\(String(format: "%.1f", slowest)) s median=\(String(format: "%.1f", sorted[sorted.count / 2])) s bound=\(Int(Self.coldOpenBound)) s over=\(times.filter { $0 > Self.coldOpenBound }.count)")
-        XCTAssertLessThanOrEqual(slowest, Self.coldOpenBound, "the Studio took \(String(format: "%.1f", slowest)) s to become usable after a cold launch (every open: \(times.map { String(format: "%.1f", $0) }.joined(separator: ", ")))")
+        print("COLDOPEN-SUMMARY opens=\(opens) slowest=\(String(format: "%.1f", slowest)) s median=\(String(format: "%.1f", sorted[sorted.count / 2])) s bound=\(Int(Self.coldOpenBound)) s; answering slowest=\(answering.max() ?? -1) ms median=\(answering.sorted().dropFirst(answering.count / 2).first ?? -1) ms bound=\(Self.answeringBound) ms; problems=\(problems.count)")
+        XCTAssertTrue(problems.isEmpty, "the Studio was not usable soon after every cold launch: " + problems.joined(separator: " | "))
+    }
+
+    /// The lines the app wrote to its diary since it was last launched, or nil if the diary cannot be read from here.
+    static func diaryOfTheLastLaunch() -> [String]? {
+        guard let text = try? String(contentsOfFile: "/tmp/snapeye-diag.log", encoding: .utf8) else { return nil }
+        return text.components(separatedBy: "---- app launch\n").last?.split(separator: "\n").map(String.init)
     }
 
     func testAClipPlaysWithTransportControls() {
