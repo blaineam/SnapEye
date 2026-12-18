@@ -320,8 +320,8 @@ private fun edgeExtent(edge: CameraLayout.Edge, heightDp: Float): Dp =
     else (if (CameraLayout.sideInPairs(heightDp)) SideSlot * 2 else RoundSlot) + StripColumnWidth
 
 /**
- * The fixed parts and the free area for a panel, inside the safe area. [round] is the round control, [sides] the four
- * small slots in the order Flip, Fit, Microphone, Dim (null leaves the slot empty, so nothing moves between states).
+ * The fixed parts and the free area for a panel, inside the safe area. [round] is the round control; [flip], [fit],
+ * [mic] and [dim] are the four small slots (null leaves a slot empty, so nothing moves between states).
  */
 @Composable
 private fun Frame(
@@ -339,6 +339,7 @@ private fun Frame(
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(safe()).padding(8.dp)) {
         val extent = edgeExtent(edge, maxHeight.value)
         val alongBottom = edge == CameraLayout.Edge.Bottom
+        val pairs = CameraLayout.sideInPairs(maxHeight.value)
         // The keyboard covers the bottom of the window: the panel's free area ends above it, the controls stay put.
         val keyboard = with(density) { (WindowInsets.ime.getBottom(density) - WindowInsets.systemBars.getBottom(density)).coerceAtLeast(0).toDp() }
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(end = if (alongBottom) 0.dp else extent).height(44.dp), contentAlignment = Alignment.Center) { pill() }
@@ -354,7 +355,7 @@ private fun Frame(
         } else {
             Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.testTag("camera-controls"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    if (CameraLayout.sideInPairs(maxHeight.value)) {
+                    if (pairs) {
                         Row { Slot(flip); Slot(fit) }
                         Box(Modifier.width(SideSlot * 2).height(RoundSlot + 12.dp), contentAlignment = Alignment.Center) { round() }
                         Row { Slot(mic); Slot(dim) }
