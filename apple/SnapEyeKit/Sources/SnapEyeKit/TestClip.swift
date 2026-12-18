@@ -7,9 +7,15 @@ public enum TestClip {
     /// Colours per second, as (r, g, b).
     public static let colours: [(UInt8, UInt8, UInt8)] = [(220, 40, 40), (40, 200, 60), (50, 80, 230), (240, 240, 240)]
 
-    /// Writes `seconds` of the clip to `url` and returns it.
+    /// A screen recording's shape and start: tall like a phone, and its first two seconds are the near-black of SnapEye's own
+    /// Capture screen (what a real recording begins on), then green, blue, white, red.
+    public static let darkLead: [(UInt8, UInt8, UInt8)] = [(11, 13, 20), (11, 13, 20), (40, 200, 60), (50, 80, 230), (240, 240, 240), (220, 40, 40)]
+
+    /// Writes `seconds` of the clip to `url` and returns it. `colours` gives one colour per second (the four above when nil).
     @discardableResult
-    public static func make(seconds: Int = 3, at url: URL, width: Int = 320, height: Int = 180, fps: Int = 30, tone: Bool = true) throws -> URL {
+    public static func make(seconds: Int = 3, at url: URL, width: Int = 320, height: Int = 180, fps: Int = 30, tone: Bool = true,
+                            colours: [(UInt8, UInt8, UInt8)]? = nil) throws -> URL {
+        let colours = (colours?.isEmpty == false ? colours : nil) ?? Self.colours
         let writer = try MP4Writer(url: url, width: width, height: height, fps: Double(fps), audio: tone)
         writer.maxWaitSteps = 6_000   // offline: wait up to 30 s for the encoder on a starved runner instead of dropping pictures
         var phase = 0.0

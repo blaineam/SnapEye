@@ -84,4 +84,54 @@ final class RecordingWriterTests: XCTestCase {
         XCTAssertFalse(RecordingWriter(url: url).finish())
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
+
+    /// A picture of one flat colour at `seconds` on the source clock, as the system hands them to the broadcast extension.
+    func colourBuffer(at seconds: Double, r: UInt8, g: UInt8, b: UInt8, w: Int = 320, h: Int = 240) throws -> CMSampleBuffer {
+        var pb: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
+        let p = try XCTUnwrap(pb)
+        CVPixelBufferLockBaseAddress(p, [])
+        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(p)).assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(p)
+        for y in 0..<h { for x in 0..<w { let o = y * stride + x * 4; base[o] = b; base[o + 1] = g; base[o + 2] = r; base[o + 3] = 255 } }
+        CVPixelBufferUnlockBaseAddress(p, [])
+        var fd: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: p, formatDescriptionOut: &fd)
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30), presentationTimeStamp: CMTime(seconds: seconds, preferredTimescale: 600), decodeTimeStamp: .invalid)
+        var sb: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: p, formatDescription: try XCTUnwrap(fd), sampleTiming: &timing, sampleBufferOut: &sb)
+        return try XCTUnwrap(sb)
+    }
+
+    /// The black-preview question (design/RECORDING-VIEWER.md 0.1): does the writer ever leave an empty stretch before the
+    /// first picture? A broadcast delivers sound before its first picture and its clock does not start at zero. The file must
+    /// still begin on the first picture that was handed over, at time 0.
+    func testSoundBeforeTheFirstPictureLeavesNoEmptyLeadIn() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let w = RecordingWriter(url: url), origin = 5000.0   // the source clock is the device's uptime, never zero
+        for i in 0..<5 { XCTAssertFalse(w.append(try audioBuffer(start: origin - 0.5 + Double(i) * 0.1), as: .appAudio), "sound before the first picture is dropped") }
+        for f in 0..<45 {
+            let t = origin + Double(f) / 30
+            // The first half second is orange, then teal.
+            let buffer = f < 15 ? try colourBuffer(at: t, r: 230, g: 120, b: 20) : try colourBuffer(at: t, r: 20, g: 200, b: 180)
+            XCTAssertTrue(w.append(buffer, as: .video) || w.framesDropped > 0, "frame \(f)")
+            if f % 3 == 0 { _ = w.append(try audioBuffer(start: t), as: .appAudio) }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(w.finish())
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let range = try await track.load(.timeRange)
+        XCTAssertEqual(range.start.seconds, 0, accuracy: 0.02, "the picture track starts at the start of the file")
+        let length = try await asset.load(.duration).seconds
+        XCTAssertEqual(length, 1.5, accuracy: 0.3, "no stretch was added for the source clock's start")
+        let first = try await RecordingTools.still(from: url, at: 0)
+        var px = [UInt8](repeating: 0, count: 4)
+        let ctx = try XCTUnwrap(CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(first, in: CGRect(x: -first.width / 2, y: -first.height / 2, width: first.width, height: first.height))
+        XCTAssertGreaterThan(px[0], 170, "the frame at 0 is the first picture that was handed over (orange): \(px)")
+        XCTAssertLessThan(px[2], 90, "\(px)")
+        XCTAssertFalse(RecordingViewer.isDark(luma: RecordingTools.meanLuma(of: first)), "it is not a black frame")
+    }
 }
