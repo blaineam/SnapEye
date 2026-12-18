@@ -97,6 +97,8 @@ jobs:
         working-directory: apple/iOS
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          # The camera screen's gallery (testGalleryOfTheCameraScreen): every state in portrait and landscape, uploaded below.
+          TEST_RUNNER_SNAPEYE_GALLERY: ${{ runner.temp }}/gallery
         run: |
           ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
@@ -109,6 +111,14 @@ jobs:
           name: ios-ui-${{ matrix.device }}
           path: ${{ runner.temp }}/ui-logs
           if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the camera screen's gallery (on every run, green or red)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-${{ matrix.device }}
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: warn
           retention-days: 14
       - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
         if: always()

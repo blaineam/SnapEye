@@ -67,17 +67,21 @@ final class StoreCaptureTests: XCTestCase {
         try take("suite")   // the yearly picture again: the Suite plans have no buy screen of their own
     }
 
+    /// The camera screen waiting for the computer (the code to send back floats over the picture), then streaming once the
+    /// pretend computer connects (the code panel has gone).
     func testPhoneCameraPairingAndRunning() throws {
+        app.terminate()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_DEMO", "-SNAPEYE_CAMERA_CONNECT_AFTER", "6"]
+        app.launch()
         try startPhoneCamera()
-        try shot("phone-camera-running")
-        // The pairing card (answer code and QR) is below the picture.
-        let code = app.staticTexts["answer-code"]
-        for _ in 0..<4 where !code.isHittable { app.swipeUp() }
         try shot("phone-camera-pairing")
+        let streaming = NSPredicate(format: "label BEGINSWITH 'Streaming'")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: streaming, evaluatedWith: app.descendants(matching: .any)["status"])], timeout: 20), .completed)
+        try shot("phone-camera-running")
     }
 
     func testRemoteControl() throws {
-        app.buttons.matching(NSPredicate(format: "label == 'Remote'")).firstMatch.tap()
+        app.buttons["mode-remote"].tap()   // the camera screen's strip of screens
         // A pairing from an earlier run is kept in the keychain: start from the unpaired screen.
         let unpair = app.buttons["unpair"]
         if unpair.waitForExistence(timeout: 3) { unpair.tap() }
@@ -161,7 +165,7 @@ final class StoreCaptureTests: XCTestCase {
     }
 
     func testStudioWithACamera() throws {
-        app.buttons.matching(NSPredicate(format: "label == 'Studio'")).firstMatch.tap()
+        app.buttons["mode-studio"].tap()   // the camera screen's strip of screens
         app.buttons["studio-rail-scenes"].tap()
         let cam = app.switches["studio-camera-cam-test"]
         XCTAssertTrue(cam.waitForExistence(timeout: 15))

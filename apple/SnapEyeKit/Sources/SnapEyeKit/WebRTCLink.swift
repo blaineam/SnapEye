@@ -61,16 +61,28 @@ public final class CameraSession: ObservableObject {
 public final class FakeCameraLink: CameraLink, @unchecked Sendable {
     public var failWith: Error?
     public private(set) var closed = false
+    /// When the pretend computer connects after the answer: `.zero` at once (the kit's tests), `nil` never (the answer stays on
+    /// screen for the UI tests), or after that long (`-SNAPEYE_CAMERA_CONNECT_AFTER`).
+    public let connectAfter: Duration?
     private let continuation: AsyncStream<LinkState>.Continuation
     public let stateUpdates: AsyncStream<LinkState>
-    public init() {
+    public init(connectAfter: Duration? = .zero) {
+        self.connectAfter = connectAfter
         var c: AsyncStream<LinkState>.Continuation!
         stateUpdates = AsyncStream { c = $0 }
         continuation = c
     }
     public func answer(offer: SessionDescription, front: Bool, microphone: Bool) async throws -> SessionDescription {
         if let failWith { throw failWith }
-        continuation.yield(.connected)
+        if let connectAfter {
+            if connectAfter == .zero { continuation.yield(.connected) }
+            else {
+                Task { [self] in
+                    try? await Task.sleep(for: connectAfter)
+                    if !closed { continuation.yield(.connected) }
+                }
+            }
+        }
         return SessionDescription(type: .answer, sdp: "v=0\r\ns=fake\r\n")
     }
     public func switchCamera() async {}

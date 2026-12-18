@@ -3,9 +3,32 @@ import SnapEyeKit
 
 struct RootView: View {
     @EnvironmentObject var env: AppEnvironment
+    private let onMac = ProcessInfo.processInfo.isiOSAppOnMac
+    /// On an iPhone or iPad the camera screen is drawn over the whole window, above the tab bar, with its own strip of the
+    /// screens (design/CAMERA-SCREEN.md 1.4, plan 2). It stays out of the tab view so the bar can never float over the picture;
+    /// its state lives in `env.camera`, so a stream runs on while another screen is open. On a Mac the sidebar is beside the
+    /// picture, so the camera screen is an ordinary tab there.
+    private var cameraOnTop: Bool { env.tab == .camera && !onMac }
     var body: some View {
+        ZStack {
+            tabs
+                .accessibilityHidden(cameraOnTop)
+            if cameraOnTop {
+                CameraScreen(model: env.camera)
+                    .preferredColorScheme(.dark)
+                    .transition(.opacity)
+            }
+        }
+        .overlay { CameraDimLayer(camera: env.camera) }
+        .onChange(of: env.tab) { _, t in if t != .camera { env.camera.screen(visible: false) } }
+    }
+
+    var tabs: some View {
         TabView(selection: $env.tab) {
-            SwiftUI.Tab("Camera", systemImage: "iphone.rear.camera", value: AppTab.camera) { CameraScreen() }
+            SwiftUI.Tab("Camera", systemImage: "iphone.rear.camera", value: AppTab.camera) {
+                if onMac { CameraScreen(model: env.camera, strip: false) }
+                else { StudioTheme.picture.ignoresSafeArea().toolbarVisibility(.hidden, for: .tabBar) }
+            }
             SwiftUI.Tab("Remote", systemImage: "dot.radiowaves.left.and.right", value: AppTab.remote) { RemoteScreen() }
             // Capture is the iPhone's screen recorder (the system broadcast picker); on a Mac the Mac has its own screen capture,
             // and this app's Studio records the program, so the tab would only be clutter there.
@@ -45,9 +68,20 @@ struct Screen<Content: View>: View {
 
 /// The About button (support, feedback, version, privacy; there are no settings to set, so it is not a gear) as a sheet, which is a form-sheet panel on iPad.
 struct SettingsButton: View {
+    /// On the camera's picture: a glass circle, so it reads on any picture.
+    var glass = false
     @State private var open = false
     var body: some View {
-        Button { open = true } label: { Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44) }
+        Button { open = true } label: {
+            if glass {
+                Image(systemName: "info.circle").font(.system(size: 18, weight: .medium)).foregroundStyle(StudioTheme.text)
+                    .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(StudioTheme.glassLine, lineWidth: 1))
+            } else {
+                Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44)
+            }
+        }
             .accessibilityLabel("About and support").accessibilityIdentifier("open-settings")
             .sheet(isPresented: $open) { SettingsView() }
     }

@@ -47,8 +47,15 @@ final class AppEnvironment: ObservableObject {
     /// `-SNAPEYE_DEMO` (with `-SNAPEYE_UITEST`): the phone camera shows a drawn demo picture, for store captures on a simulator
     /// that has no camera. It carries no user data.
     let demo = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DEMO")
+    /// The camera screen, kept here so a stream outlives the screen. Under UI tests the pretend computer never connects by
+    /// itself, so the code to send back stays on screen, unless `-SNAPEYE_CAMERA_CONNECT_AFTER <seconds>` says when it does.
+    let camera: CameraModel
 
     init() {
+        let args = ProcessInfo.processInfo.arguments
+        var after: Duration?
+        if let i = args.firstIndex(of: "-SNAPEYE_CAMERA_CONNECT_AFTER"), i + 1 < args.count, let s = Double(args[i + 1]) { after = .milliseconds(Int(s * 1000)) }
+        camera = CameraModel(uiTest: args.contains("-SNAPEYE_UITEST"), connectAfter: after)
         // UI tests cannot drive the system document picker, so they name a file to open through the same code path.
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "-SNAPEYE_TAB"), i + 1 < a.count, let t = AppTab(rawValue: a[i + 1]) { tab = t }   // screenshots and tests start on a tab
@@ -70,9 +77,6 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
-    func makeCameraLink() -> CameraLink {
-        uiTest ? FakeCameraLink() : WebRTCCameraLink()
-    }
     /// The phone remote makes its own pinned sessions; UI tests stand a fake computer in them.
     var remoteProtocols: [AnyClass]? { uiTest ? [UITestRemote.self] : nil }
     var urlSession: URLSession {

@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import UIKit
 import WebRTC
 import SnapEyeKit
 
@@ -14,13 +15,19 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
 
     private var pc: RTCPeerConnection?
     private var capturer: RTCCameraVideoCapturer?
+    private var stamp: UprightStamp?
     private var videoSource: RTCVideoSource?
     private var audioTrack: RTCAudioTrack?
     private var useFront = false
+    /// A camera chosen by name (a Mac's cameras, a camera plugged into an iPad), instead of front or back.
+    private var chosenID: String?
     private let continuation: AsyncStream<LinkState>.Continuation
     let stateUpdates: AsyncStream<LinkState>
-    private var previewViews: [RTCVideoRenderer] = []
     private var videoTrack: RTCVideoTrack?
+    /// The camera being sent, once capture runs.
+    private(set) var device: AVCaptureDevice?
+    /// Told the capture session and camera whenever capture (re)starts, so the screen's viewfinder shows exactly this camera.
+    var onCapture: (@Sendable (AVCaptureSession, AVCaptureDevice) -> Void)?
 
     /// Tests: send generated frames instead of opening a camera (CI runners have none).
     let syntheticVideo: Bool
@@ -33,9 +40,6 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         continuation = c
         super.init()
     }
-
-    /// Show what is being sent (call from the main thread, before or after `answer`).
-    func attachPreview(_ r: RTCVideoRenderer) { previewViews.append(r); videoTrack?.add(r) }
 
     func answer(offer: SessionDescription, front: Bool, microphone: Bool) async throws -> SessionDescription {
         close()
@@ -55,14 +59,13 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         videoSource = vs
         let vt = Self.factory.videoTrack(with: vs, trackId: "snapeye-video")
         videoTrack = vt
-        previewViews.forEach { vt.add($0) }
         pc.add(vt, streamIds: ["snapeye"])
         if microphone {
             let at = Self.factory.audioTrack(withTrackId: "snapeye-audio")
             audioTrack = at
             pc.add(at, streamIds: ["snapeye"])
         }
-        try await startCapture(front: front)
+        try await startCapture()
 
         let answer = try await pc.answer(for: c)
         try await pc.setLocal(answer)
@@ -110,14 +113,33 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         }
     }
 
-    private func startCapture(front: Bool) async throws {
+    /// The cameras a person can choose among by name: a Mac's own and plugged-in cameras (there is no front or back there).
+    static func namedCameras() -> [AVCaptureDevice] {
+        ProcessInfo.processInfo.isiOSAppOnMac ? CameraCatalog.macDevices() : []
+    }
+
+    private func pickDevice() -> AVCaptureDevice? {
+        if let chosenID, let d = AVCaptureDevice(uniqueID: chosenID) { return d }
+        let all = RTCCameraVideoCapturer.captureDevices()
+        let position: AVCaptureDevice.Position = useFront ? .front : .back
+        return all.first(where: { $0.position == position }) ?? all.first ?? Self.namedCameras().first
+    }
+
+    private func startCapture() async throws {
         if syntheticVideo { startSynthetic(); return }
         guard let vs = videoSource else { return }
-        let cap = RTCCameraVideoCapturer(delegate: vs)
+        // Every frame passes through the stamp, which marks the quarter turn that stands it upright (the capturer's own guess
+        // follows the device's tilt only, and is wrong lying flat and on a Mac).
+        let stamp = self.stamp ?? UprightStamp(target: vs)
+        self.stamp = stamp
+        // One capturer, and so one capture session, for the whole link: a flip changes its camera, and the viewfinder stays on it.
+        let cap = capturer ?? RTCCameraVideoCapturer(delegate: stamp)
         capturer = cap
-        let position: AVCaptureDevice.Position = front ? .front : .back
-        guard let dev = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == position })
-                ?? RTCCameraVideoCapturer.captureDevices().first else { throw LinkError.noCamera }
+        let session = cap.captureSession
+        if session.isMultitaskingCameraAccessSupported && !session.isMultitaskingCameraAccessEnabled {
+            session.beginConfiguration(); session.isMultitaskingCameraAccessEnabled = true; session.commitConfiguration()   // Split View, Stage Manager
+        }
+        guard let dev = pickDevice() else { throw LinkError.noCamera }
         let formats = RTCCameraVideoCapturer.supportedFormats(for: dev)
         // Largest format up to 1080p, at up to 30 fps.
         let best = formats.filter { CMVideoFormatDescriptionGetDimensions($0.formatDescription).width <= 1920 }
@@ -125,13 +147,26 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
             ?? formats.last
         guard let fmt = best else { throw LinkError.noCamera }
         let fps = Int(min(30, fmt.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 30))
+        let level = ProcessInfo.processInfo.isiOSAppOnMac || dev.deviceType == .external || dev.position == .unspecified
+        let (interface, flat) = await MainActor.run { (CameraUpright.Interface.current, !UIDevice.current.orientation.isValidInterfaceOrientation) }
+        let fallback = CameraUpright.angle(interface: interface, position: dev.position == .front ? .front : .back, mount: level ? .level : .phone)
+        stamp.use(device: dev, fallback: fallback, level: level, deviceIsFlat: flat)
         try await cap.startCapture(with: dev, format: fmt, fps: fps)
+        device = dev
+        onCapture?(session, dev)
     }
 
     func switchCamera() async {
-        useFront.toggle()
+        useFront.toggle(); chosenID = nil
         await capturer?.stopCapture()
-        try? await startCapture(front: useFront)
+        try? await startCapture()
+    }
+
+    /// A camera by its system id (`namedCameras()`).
+    func useCamera(id: String) async {
+        chosenID = id
+        await capturer?.stopCapture()
+        try? await startCapture()
     }
 
     func setMicrophone(enabled: Bool) { audioTrack?.isEnabled = enabled }
@@ -139,6 +174,7 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
     func close() {
         synthTask?.cancel(); synthTask = nil
         Task { [c = capturer] in await c?.stopCapture() }; capturer = nil
+        stamp?.stop(); stamp = nil; device = nil
         pc?.close(); pc = nil
         videoTrack = nil; audioTrack = nil; videoSource = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -189,5 +225,57 @@ private extension RTCPeerConnection {
                 if let d { c.resume(returning: d) } else { c.resume(throwing: e ?? NSError(domain: "snapeye", code: 1)) }
             }
         }
+    }
+}
+
+/// Sits between the camera capturer and the video source and marks each frame with the quarter turn that stands it upright
+/// (design/CAMERA-SCREEN.md 5.2). The angle is the system rotation coordinator's capture angle, the same one Studio's own cameras
+/// use; while the device lies flat at the start (the coordinator then only knows a stale guess) it is the angle for the way the
+/// window is laid out, until the device is first held up. A level camera (a Mac's, a plugged-in one) is never turned.
+/// The pixels are not touched: receivers turn them, or the encoder does before sending.
+final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendable {
+    private let target: RTCVideoSource
+    private let lock = NSLock()
+    private var degrees = 90
+    private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var observation: NSKeyValueObservation?
+    private var orientationWatch: NSObjectProtocol?
+    private var trusted = false
+
+    init(target: RTCVideoSource) { self.target = target }
+
+    func use(device: AVCaptureDevice, fallback: Int, level: Bool, deviceIsFlat: Bool) {
+        stop()
+        set(fallback)
+        guard !level else { return }
+        let c = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        coordinator = c
+        trusted = !deviceIsFlat
+        if trusted { set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture))) }
+        observation = c.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] c, _ in
+            self?.trusted = true
+            self?.set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture)))
+        }
+        // Lifted from flat into the way the coordinator already guessed: it reports no change, so take its angle now.
+        orientationWatch = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, !self.trusted, UIDevice.current.orientation.isValidInterfaceOrientation, let c = self.coordinator else { return }
+            self.trusted = true
+            self.set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture)))
+        }
+    }
+
+    func stop() {
+        observation?.invalidate(); observation = nil; coordinator = nil
+        if let orientationWatch { NotificationCenter.default.removeObserver(orientationWatch) }
+        orientationWatch = nil
+    }
+
+    private func set(_ d: Int) { lock.lock(); degrees = d; lock.unlock() }
+
+    func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) {
+        lock.lock(); let d = degrees; lock.unlock()
+        let rotation: RTCVideoRotation = d == 90 ? ._90 : d == 180 ? ._180 : d == 270 ? ._270 : ._0
+        let stamped = frame.rotation == rotation ? frame : RTCVideoFrame(buffer: frame.buffer, rotation: rotation, timeStampNs: frame.timeStampNs)
+        target.capturer(capturer, didCapture: stamped)
     }
 }
