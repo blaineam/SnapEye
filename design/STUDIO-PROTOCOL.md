@@ -1339,7 +1339,9 @@ The item also says what the source is and where it is used, so the Effects panel
 `source_kind` (the source's type: camera, phone, ndi, screen, window, image, media, text, color,
 generated, presentation_overlay), `scenes: [{id, name}]` (every scene that draws it in a visible
 layer or layout tile, in project order), `on_air` and `next` (the program or the preview scene draws
-it) and `adjustable`. A source is adjustable when its kind is camera, phone, ndi, screen, window,
+it) and `adjustable`. Every slim poll carries these items and its byte budget is tight, so a source that is not
+adjustable carries none of `source_kind`, `scenes`, `on_air` and `next`, and on an adjustable one
+`scenes`, `on_air` and `next` are left out when empty or false: read a missing one as empty or false. A source is adjustable when its kind is camera, phone, ndi, screen, window,
 image or media and it is not a leftover placeholder (a source in no scene whose id is a scene's, as
 `source_add {scene: true}` leaves behind for a scene that was then given other layers). The engine
 decides `adjustable` once; shells read it. An older engine sends none of these: a shell then offers

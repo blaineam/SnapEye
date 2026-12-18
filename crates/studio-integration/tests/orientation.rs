@@ -173,12 +173,13 @@ fn the_item_says_what_the_source_is_where_it_is_used_and_whether_it_can_be_frame
         "every scene that shows it, project order"
     );
     assert_eq!(c1["next"], true);
-    assert_eq!(item(&s, "c2")["next"], false);
-    assert!(c1["on_air"].is_boolean());
+    // False and empty are left out of every poll; a client reads a missing one as such.
+    assert!(item(&s, "c2").get("next").is_none());
+    assert!(c1.get("on_air").is_none_or(|v| v.is_boolean()));
 
     let placeholder = item(&s, "two-up");
-    assert_eq!(placeholder["source_kind"], "phone");
-    assert_eq!(placeholder["scenes"], json!([]));
+    // A source that cannot be framed says only that (the slim poll's byte budget).
+    assert!(placeholder.get("source_kind").is_none() && placeholder.get("scenes").is_none());
     assert_eq!(
         placeholder["adjustable"], false,
         "a scene's leftover placeholder is not offered"
@@ -198,7 +199,6 @@ fn the_item_says_what_the_source_is_where_it_is_used_and_whether_it_can_be_frame
             .into_iter()
             .find(|i| i["id"] == id)
             .expect("a built-in source");
-        assert_eq!(i["source_kind"], "generated");
         assert_eq!(i["adjustable"], false, "{id} is drawn by the engine");
     }
 }

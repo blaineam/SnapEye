@@ -4291,15 +4291,28 @@ impl Studio {
                     .collect();
                 let placeholder = scenes.is_empty() && p.scene(&s.id).is_some();
                 let adjustable = PICTURES.contains(&kind.as_str()) && !placeholder;
-                json!({
+                let mut item = json!({
                     "kind": "source_orient", "id": s.id, "name": s.name,
                     "turn_deg": o.turn_deg, "mirror": o.mirror,
                     "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
-                    "source_kind": kind, "scenes": scenes,
-                    "on_air": in_scene(self.program.as_ref(), &s.id),
-                    "next": in_scene(self.preview.as_ref(), &s.id),
                     "adjustable": adjustable,
-                })
+                });
+                // Every slim poll carries these items and its byte budget is tight (slim_state): a source that cannot be
+                // framed says only that, and `scenes`, `on_air` and `next` are left out when empty or false. Clients read
+                // a missing one as empty or false.
+                if adjustable {
+                    item["source_kind"] = json!(kind);
+                    if !scenes.is_empty() {
+                        item["scenes"] = Value::Array(scenes);
+                    }
+                    if in_scene(self.program.as_ref(), &s.id) {
+                        item["on_air"] = json!(true);
+                    }
+                    if in_scene(self.preview.as_ref(), &s.id) {
+                        item["next"] = json!(true);
+                    }
+                }
+                item
             })
             .collect()
     }
