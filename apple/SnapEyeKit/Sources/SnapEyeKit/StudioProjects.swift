@@ -53,7 +53,7 @@ extension StudioView {
                     HStack(alignment: .top) {
                         Text("Welcome to SnapEye Studio").font(.title2.weight(.semibold)).foregroundStyle(StudioTheme.text)
                         Spacer()
-                        Button { showHow = true } label: { Image(systemName: "questionmark.circle") }.buttonStyle(StudioIconButtonStyle())
+                        Button { openGuide(.place(.start)) } label: { Image(systemName: "questionmark.circle") }.buttonStyle(StudioIconButtonStyle())
                             .help("How Studio works").accessibilityLabel("How Studio works").accessibilityIdentifier("studio-welcome-help")
                     }
                     Text("Start with a ready-made sample project to look around, or begin with a blank studio of your own. You can load the samples later or remove them at any time, and the ? button explains how Studio works.")
@@ -96,50 +96,8 @@ extension StudioView {
         }
     }
 
-    /// "How Studio works": what red and green mean, Take and Cut, cues, Record and Go Live, and the keys.
-    var howSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: StudioTheme.s2) {
-                    ForEach([("On air and next", "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the scene picked next; it is not on air yet."),
-                             ("Take and Cut", "Take brings the green scene on air with the transition you chose. Cut does it at once, with no transition."),
-                             ("Cues", "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Next cue in the Rundown to run the next one. Red marks the cue you are on, green the next one."),
-                             ("Record and Go Live", "Record saves the show to a file on this device. Go Live sends it to the destinations you set up. Use both to do both. Nothing leaves this device until you press one.")], id: \.0) { entry in
-                        VStack(alignment: .leading, spacing: StudioTheme.s0) {
-                            Text(tr(entry.0)).studioCardTitle()
-                            Text(tr(entry.1)).font(StudioTheme.body).foregroundStyle(StudioTheme.muted)
-                        }
-                    }
-                    let keys = s.items("keys").first?.raw["bindings"]?.array ?? []
-                    if !keys.isEmpty && !StudioTheme.touch {
-                        VStack(alignment: .leading, spacing: StudioTheme.s1) {
-                            Text("Keyboard shortcuts").studioCardTitle()
-                            ForEach(Array(keys.enumerated()), id: \.offset) { _, k in
-                                HStack(spacing: StudioTheme.s15) {
-                                    Text(k["chord"]?.string ?? "").font(StudioTheme.helper.monospaced()).foregroundStyle(StudioTheme.text)
-                                        .padding(.horizontal, StudioTheme.s1).padding(.vertical, 2)
-                                        .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rXs, style: .continuous))
-                                        .frame(minWidth: 96, alignment: .leading)
-                                    Text(keyLabel(k["press"]?.string ?? "")).font(StudioTheme.body).foregroundStyle(StudioTheme.muted)
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }.accessibilityElement(children: .contain).accessibilityIdentifier("studio-how-keys")
-                    }
-                }.padding(StudioTheme.s2).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(StudioTheme.bg)
-            .navigationTitle(tr("How Studio works"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showHow = false }.accessibilityIdentifier("studio-how-done") } }
-        }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 520)
-        #endif
-        .accessibilityIdentifier("studio-how")
-    }
+    /// The help sheet: the Studio guide (StudioHelpView.swift), open at what the help button asked for.
+    var howSheet: some View { guideSheet }
 
     /// Save, open, rename, delete, and what opens when Studio starts.
     @ViewBuilder var projectsCard: some View {
