@@ -114,6 +114,11 @@ final class SnapEyeUITests: XCTestCase {
         // Something only the engine can have supplied: the starter project's scenes, with the shared view's ids.
         let scene = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-'")).firstMatch
         XCTAssertTrue(scene.waitForExistence(timeout: 20), "a scene tile in the strip from the engine's state")
+        // With the samples gone nothing made up is left: the mixer is empty, says so, and offers the one thing to do.
+        XCTAssertEqual(studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).count, 0, "no sample scene is left")
+        audio.click()
+        XCTAssertTrue(studio.buttons["studio-mixer-add-input"].waitForExistence(timeout: 20), "an empty mixer offers Add a microphone or input")
+        XCTAssertEqual(studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-solo-'")).count, 0, "and has no channel nobody added")
     }
 
     /// Whatever the window size, a Studio panel stays inside the window and scrolls from its top: nothing is cut off above the window.

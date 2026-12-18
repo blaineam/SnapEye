@@ -105,7 +105,12 @@ final class DemoStudioLoader {
     /// rundown and two empty microphones; with the sample studio on screen they only get in the way. (This runs after the
     /// samples are in, so the program is already a sample. Clearing the samples puts the one empty scene back.)
     private func dropStarterPlaceholders() {
-        _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "scene-1"]])
+        // the blank studio's empty scene, only as the engine made it: one the person renamed or put something in stays
+        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        let named = items.contains { $0["kind"] as? String == "scene" && $0["id"] as? String == "scene-1" && $0["name"] as? String == "Scene 1" }
+        if named && items.filter({ $0["kind"] as? String == "layer" && $0["scene"] as? String == "scene-1" }).count <= 1 {
+            _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "scene-1"]])
+        }
         for cue in ["welcome", "message", "close"] { _ = host.dispatch(["op": "press", "id": "cue_remove", "arg": ["id": cue]]) }
         for source in ["cam1", "cam2", "standby"] { _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": source]]) }   // takes wide, close-up and stand by with them
         for mic in ["mic1", "mic2"] { _ = host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": mic]]) }

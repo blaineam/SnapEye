@@ -361,11 +361,22 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
     let mut problems = vec![];
     // A blank studio's one empty scene makes way for the samples (it comes back when they are
     // cleared); a scene beside others is the person's and stays.
-    let own: Vec<String> = ids(&state(s)?, "scene")
+    // (Empty means as the engine made it: still called "Scene 1" and holding only itself. One the
+    // person renamed or put something in stays beside the samples.)
+    let before = state(s)?;
+    let own: Vec<String> = ids(&before, "scene")
         .into_iter()
         .filter(|i| !is_sample(i) && !BUILTIN.contains(&i.as_str()))
         .collect();
-    let blank = own == ["scene-1"];
+    let untouched = items(&before, "scene")
+        .iter()
+        .any(|i| i["id"] == "scene-1" && i["name"] == "Scene 1")
+        && items(&before, "layer")
+            .iter()
+            .filter(|l| l["scene"] == "scene-1")
+            .count()
+            <= 1;
+    let blank = own == ["scene-1"] && untouched;
     // a clip this computer cannot read (no video decoder) takes its scene and its cue's switch
     // with it, instead of failing three times
     let mut unread: BTreeSet<String> = BTreeSet::new();
