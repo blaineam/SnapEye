@@ -179,12 +179,12 @@ class StoreShotsTest {
                 compose.onNodeWithTag("recording-0").performClick()
                 compose.waitUntil(15_000) { compose.onAllNodesWithTagCount("mark") > 0 }
                 for (at in listOf(2_000f, 6_000f, 10_000f)) {
-                    compose.onNodeWithTag("scrub").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(at) }
+                    compose.onNodeWithTag("scrub").performSemanticsAction(SemanticsActions.SetProgress) { it(at) }
                     compose.waitForIdle()
                     Thread.sleep(700)
-                    compose.onNodeWithTag("mark").performScrollTo().performClick()
+                    compose.onNodeWithTag("mark").performClick()
                 }
-                compose.onNodeWithTag("save-stills").performScrollTo()
+                compose.onNodeWithTag("save-stills").assertExists()
                 Thread.sleep(1500)
                 save("player")
             }

@@ -88,23 +88,55 @@
     <string name="recordings_title">Your recordings</string>
     <string name="recordings_none">No recordings yet.</string>
     <string name="player_title">Recording</string>
-    <string name="player_back">Back</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
-    <string name="player_share">Share the video</string>
+    <string name="player_share">Share recording</string>
     <string name="player_delete">Delete</string>
     <string name="player_delete_title">Delete this recording?</string>
-    <string name="player_delete_text">It is removed from your gallery. This cannot be undone.</string>
+    <string name="player_delete_text">%1$s will be removed from your gallery. Stills you saved and trimmed copies are kept. This cannot be undone.</string>
     <string name="player_failed">That did not work. The recording is unchanged.</string>
-    <string name="stills_title">Stills</string>
-    <string name="stills_text">Pause or play to a moment and mark it. Mark as many as you like, then keep them all at full size.</string>
     <string name="stills_mark">Mark this moment</string>
-    <string name="stills_remove">Remove</string>
-    <string name="stills_share">Share stills</string>
+    <string name="stills_share">Share marked frames</string>
     <string name="trim_title">Trim</string>
-    <string name="trim_keep" formatted="true">Keep %1$s to %2$s</string>
-    <string name="trim_save">Save as a copy</string>
-    <string name="trim_saved">Saved the shorter copy to Movies/SnapEye. The original is unchanged.</string>
+    <string name="trim_save">Save trimmed copy</string>
+    <string name="trim_saved">Saved a trimmed copy, %1$s long. The original is kept.</string>
+    <string name="viewer_done">Done</string>
+    <string name="viewer_screen_recording">Screen recording</string>
+    <string name="viewer_trimmed_copy">Trimmed copy</string>
+    <string name="viewer_position">Position</string>
+    <string name="viewer_position_value">%1$s of %2$s</string>
+    <string name="viewer_frame_back">Back one frame</string>
+    <string name="viewer_frame_forward">Forward one frame</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_mark">Mark</string>
+    <string name="viewer_remove_mark">Remove mark</string>
+    <string name="viewer_mark_at">Mark %1$s at %2$s</string>
+    <string name="viewer_marked">Marked %1$s</string>
+    <string name="viewer_mark_removed">Mark removed</string>
+    <string name="viewer_frame">Save frame</string>
+    <string name="viewer_save_frame">Save this frame</string>
+    <string name="viewer_save_marked">Save all marked frames</string>
+    <string name="viewer_trim_length">Keeps %1$s of %2$s</string>
+    <string name="viewer_trim_start">Trim start</string>
+    <string name="viewer_trim_end">Trim end</string>
+    <string name="viewer_saving">Saving…</string>
+    <string name="viewer_trim_failed">The trimmed copy could not be saved. The original is unchanged.</string>
+    <string name="viewer_too_short">This recording is too short to trim.</string>
+    <string name="viewer_delete_marks">Marks you have not saved as stills are lost too.</string>
+    <string name="viewer_delete_confirm">Delete recording</string>
+    <string name="viewer_delete_failed">The recording could not be deleted.</string>
+    <string name="viewer_frame_failed">That frame could not be saved.</string>
+    <string name="viewer_unplayable">This recording cannot be played.</string>
+    <string name="viewer_unplayable_help">The file may be damaged or unfinished. You can share it or delete it.</string>
+    <string name="viewer_empty">This recording is empty.</string>
+    <string name="viewer_empty_help">It stopped before any picture was saved. You can delete it.</string>
+    <string name="viewer_gone">This recording is no longer on this device.</string>
+    <string name="viewer_show_controls">Show controls</string>
+    <string name="viewer_hide_controls">Hide controls</string>
+    <string name="viewer_date_length" translatable="false">%1$s · %2$s</string>
+    <string name="viewer_time" translatable="false">%1$s / %2$s</string>
+    <string name="viewer_described" translatable="false">%1$s, %2$s, %3$s</string>
+    <string name="viewer_quoted" translatable="false">“%1$s”</string>
     <string name="notif_channel">SnapEye is running</string>
     <string name="notif_stop">Stop</string>
     <string name="notif_camera_title">Phone camera on</string>
@@ -169,10 +201,6 @@
     <string name="sample_titles_out">Titles out</string>
     <string name="sample_start_recording">Start recording</string>
     <string name="sample_stop_recording">Stop recording</string>
-    <plurals name="stills_save">
-        <item quantity="one">Save %d still</item>
-        <item quantity="other">Save %d stills</item>
-    </plurals>
     <plurals name="stills_saved">
         <item quantity="one">Saved %d still to Pictures/SnapEye</item>
         <item quantity="other">Saved %d stills to Pictures/SnapEye</item>
