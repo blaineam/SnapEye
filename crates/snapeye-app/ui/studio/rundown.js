@@ -181,7 +181,7 @@ const stepsSig = (cues) => JSON.stringify(cues.map((c) => [c.id, c.name, c.actio
 
 /* ------------------------------------------------------------------ drawing */
 const fill = (key, args) => esc(key).replace(/\{(\d+)\}/g, (_, n) => { const v = args[+n - 1]; return typeof v === "number" ? String(v) : `<span data-no-i18n>${esc(v)}</span>`; });
-const whatHtml = (parts) => parts.map((p) => `<span class="what${p.empty ? " empty" : ""}">${glyph(p.ic)}<span>${fill(p.key, p.args)}</span></span>`).join("");
+const whatHtml = (parts) => parts.map((p) => `<span class="what${p.empty ? " nothing" : ""}">${glyph(p.ic)}<span>${fill(p.key, p.args)}</span></span>`).join("");
 function thumb(s, ctx, sceneId, cls = "step-thumb") {
   const sc = sceneId && s.scenes.find((x) => x.id === sceneId);
   if (!sc) return `<span class="${cls} none" aria-hidden="true"></span>`;
