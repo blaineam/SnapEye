@@ -96,6 +96,7 @@ body.scanning .reticle { display: block; }
 .panel .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .panel .phone { margin: 0; padding: 0; background: none; border: 0; gap: var(--s2); }
 .panel .phone strong { font-size: 14px; }
+.panel .phone label { line-height: 1.3; }
 .intro-pair { display: grid; gap: var(--s3); align-content: start; }
 .intro-pair > .btn2 { justify-self: start; }
 .panel .foot { margin: 0; font-size: 13px; }
@@ -141,16 +142,17 @@ body.scanning .free { justify-content: flex-end; }
 .round:disabled { cursor: default; }
 .round:disabled .ring { opacity: .45; }
 .round:disabled .core { background: var(--surface-2); color: var(--muted); }
-.round .cap, .side .cap { max-width: 100%; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.round .cap, .side .cap { max-width: 100%; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .side { gap: 3px; width: 100%; max-width: 76px; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--text); }
 .side .disc { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .side .disc .ic { width: 20px; height: 20px; }
+.side .cap { margin-inline: -8px; max-width: calc(100% + 16px); }   /* a caption may use the gap beside its slot, so one word never breaks */
 .side[aria-pressed="true"] .disc, .side[aria-checked="true"] .disc { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .side .slash { display: none; }
 .side[aria-checked="false"] .slash { display: inline; }
 @media (orientation: landscape) {
   .side { width: 104px; max-width: 104px; }
-  .side .cap { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+  .side .cap { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; margin-inline: 0; max-width: 100%; }
 }
 .camshell button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 14px; }
 
@@ -178,8 +180,8 @@ body.scanning .free { justify-content: flex-end; }
 </header>
 
 <main id="main" class="free">
-  <video id="preview" class="finder" autoplay playsinline muted aria-label="What your camera sees"></video>
-  <video id="scan-view" class="finder" playsinline muted hidden aria-label="Point the camera at the code on your computer"></video>
+  <video id="preview" class="finder" autoplay playsinline muted disablepictureinpicture aria-label="What your camera sees"></video>
+  <video id="scan-view" class="finder" playsinline muted disablepictureinpicture hidden aria-label="Point the camera at the code on your computer"></video>
   <div class="thirds" aria-hidden="true"></div>
   <div class="reticle" aria-hidden="true"></div>
   <div class="scrim scrim-top" aria-hidden="true"></div>
