@@ -2,7 +2,7 @@
 // and moves the slides. The window shows whether it is on, where it thinks we are and how sure
 // it is, why it last moved, an Undo while that is possible, a sensitivity slider, a teleprompter
 // view for the person reading, and a box to load the slides to follow.
-import { esc, switchRow } from "./ui-lib.js";
+import { esc, icon, switchRow } from "./ui-lib.js";
 
 const STATE = { off: "Off", armed: "Following", paused: "Paused: you took over" };
 const pct = (v) => Math.round((v ?? 0) * 100);
@@ -22,12 +22,27 @@ function installCard(F) {
     ${I.phase === "failed" ? `<div class="small" role="alert" data-testid="follow-install-error">${esc(I.error ?? "The install failed")}</div>` : ""}</div>`;
 }
 
+/* The words to follow: pasted text, a blank line starts a new slide. */
+const loader = (F) => `<div class="card"><h2>Slides to follow <span class="muted small">${F.loaded ? (F.mode === "speech" ? `${F.total} loaded, a talk` : `${F.total} loaded, songs`) : "none yet"}</span></h2><div class="stack">
+      <p class="muted small" style="margin:0">Paste your own words. A blank line starts a new slide. Nothing is bundled with SnapEye.</p>
+      <label class="f">What is being followed<select data-fmode aria-label="What is being followed"><option value="songs" ${F.mode === "songs" ? "selected" : ""}>Sung words</option><option value="speech" ${F.mode === "speech" ? "selected" : ""}>Spoken words</option></select></label>
+      <textarea rows="6" data-fslides aria-label="Slide text" placeholder="Line one of slide one&#10;Line two&#10;&#10;First line of slide two"></textarea>
+      <div><button class="btn" data-fload data-testid="follow-load">Load these slides</button></div></div></div>`;
+
 export const followView = {
   render(s, ctx) {
     const F = s.follow, sub = ctx.remote ? "run" : (ctx.ui.selection.fsub || "run");
     const nav = ctx.remote ? "" : `<div class="seg" role="tablist" aria-label="Follow speech views" style="margin-bottom:12px">${[["run", "Follow speech"], ["prompt", "Teleprompter"]].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${sub === k}" data-fsub="${k}" data-testid="fsub-${k}">${l}</button>`).join("")}</div>`;
     if (sub === "prompt") return nav + prompter(F, ctx);
     const armed = F.state !== "off";
+    // Until the words of the slides are loaded there is nothing to follow: the panel says what it is for and
+    // what to do first, and shows nothing that looks as if it were running (design/STUDIO-RUNDOWN.md, 8).
+    if (!F.loaded) return nav + `<div class="grid cols2"><div class="card" data-testid="follow"><div class="stack" data-testid="follow-setup">
+      <p style="margin:0">Moves your slides as you speak. Add the words of your slides to use it.</p>
+      <p class="helpline">${icon("info")}<span>${ctx.remote ? "Load the words on the computer first." : "Add the words of your slides first."}</span></p>
+      ${F.refusal ? `<div class="banner" style="margin:0" role="status" data-testid="follow-refusal"><span class="grow">${esc(F.refusal)}</span></div>` : ""}
+      ${F.error ? `<div class="banner" style="margin:0" role="alert" data-testid="follow-error"><span class="grow">${esc(F.error)}</span></div>` : ""}
+      ${!F.hasModel && !ctx.remote ? installCard(F) : ""}</div></div>${ctx.remote ? "" : `<div class="grid">${loader(F)}</div>`}</div>`;
     return nav + `<div class="grid cols2"><div class="card" data-testid="follow"><div class="stack">${switchRow("<b>Advance slides as the words are spoken</b>", armed, 'data-farm data-testid="follow-switch"')}
       <p class="muted small" style="margin:0">The slides follow who is on. Listening happens on this computer, only while this is on. You can take over at any time; it pauses, then carries on from where you put it.</p>
       <div class="pill ${armed ? "info" : ""}" data-testid="follow-status"><i></i>${STATE[F.state] ?? esc(F.state)}${F.state === "armed" && F.listening ? `<span> · listening</span>` : ""}</div>
@@ -45,11 +60,7 @@ export const followView = {
     <div class="grid"><div class="card"><h2>Sensitivity <span class="muted small">how sure it must be to move</span></h2><div class="stack">
       <label class="f">Sensitivity <span data-testid="follow-sens-val">${pct(F.sensitivity)}%</span><input type="range" min="0" max="1" step="0.05" value="${F.sensitivity}" data-fsens aria-label="Sensitivity"></label>
       <p class="muted small" style="margin:0">Higher moves sooner and may guess; lower waits for clearer evidence. When it isn't sure it stays where it is.</p></div></div>
-    ${ctx.remote ? "" : `<div class="card"><h2>Slides to follow <span class="muted small">${F.loaded ? (F.mode === "speech" ? `${F.total} loaded, a talk` : `${F.total} loaded, songs`) : "none yet"}</span></h2><div class="stack">
-      <p class="muted small" style="margin:0">Paste your own words. A blank line starts a new slide. Nothing is bundled with SnapEye.</p>
-      <label class="f">What is being followed<select data-fmode aria-label="What is being followed"><option value="songs" ${F.mode === "songs" ? "selected" : ""}>Sung words</option><option value="speech" ${F.mode === "speech" ? "selected" : ""}>Spoken words</option></select></label>
-      <textarea rows="6" data-fslides aria-label="Slide text" placeholder="Line one of slide one&#10;Line two&#10;&#10;First line of slide two"></textarea>
-      <div><button class="btn" data-fload data-testid="follow-load">Load these slides</button></div></div></div>`}</div></div>`;
+    ${ctx.remote ? "" : loader(F)}</div></div>`;
   },
   mount(main, s, ctx) {
     const send = ctx.send, F = s.follow;

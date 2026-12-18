@@ -140,8 +140,29 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   // menus and questions elsewhere: a scene's menu, adding a source, the rundown's edit mode
   await press('[data-testid^="studio-strip-more-"]'); await press('[data-testid="menu-delete-scene"]'); await press('[data-testid="confirm-no"]');
   await area("scenes", "Scenes"); await press('[data-testid="scene-add-source"]'); await page.keyboard.press("Escape");
-  await area("rundown", "Rundown"); await press('[data-testid="rd-edit"]'); await press('[data-testid="rd-edit"]');
+  // the rundown: running, the step editor with each of its fields, the question before a step is removed
+  await area("rundown", "Rundown"); await press('[data-testid="rd-go"]'); await press('[data-cuearm="3"]'); await press('[data-testid="rd-edit"]');
+  await press('[data-cueopen="0"]');
+  for (const sel of ['[data-testid="step-titles-set"]', '[data-testid="step-auto"]', '[data-testid="step-duplicate"]']) if (await page.locator(sel).count()) await press(sel);
+  await press('[data-testid="step-remove"]'); await press('[data-testid="confirm-no"]');
+  await press('[data-testid="cue-add-empty"]'); await press('[data-testid="rd-edit"]');
   await press('[data-testid="demo-clear"]');
+  await page.context().close();
+}
+// The rundown before it has a step, its examples, and a step that goes on by itself; Follow speech with no words.
+{
+  const page = await newPage("");
+  await page.goto(`${studio}&i18n=audit&lang=en&wizard=done&norundown=1&media=1&bug=1&follow=1`);
+  await page.waitForSelector("#rail .railbtn");
+  const snap = async () => { await page.waitForTimeout(60); for (const s of await drain(page)) found.add(s); };
+  const press = async (sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await snap(); };
+  await press("#studio-rail-rundown");
+  if (await page.locator('#subtabs [data-tab="rundown"]').count()) await press('#subtabs [data-tab="rundown"]');
+  await press('[data-testid="rd-examples"]'); await press('[data-testid="rd-example-interview"]');
+  await press('[data-testid="step-auto"]'); await press('[data-testid="rd-edit"]');
+  await press('[data-testid="rd-go"]');                                             // "Next in 10 s", and the next step is empty
+  await press('[data-testid="rd-go"]'); await press('[data-testid="rd-go"]'); await press('[data-testid="rd-go"]');   // the end
+  if (await page.locator('#subtabs [data-tab="follow"]').count()) await press('#subtabs [data-tab="follow"]');
   await page.context().close();
 }
 // The screens whose translations once vanished unnoticed must stay in this audit's reach: every

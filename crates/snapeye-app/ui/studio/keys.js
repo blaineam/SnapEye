@@ -31,7 +31,7 @@ export function chordOf(e) {
 
 export function bound(keys, chord) { return keys?.bindings?.find((b) => b.chord === chord) ?? null; }
 
-const NICE = { take: "Take", go: "Next cue", back: "Previous cue", hide_titles: "Hide titles", record: "Start or stop recording", cut: "Cut", auto: "Auto-director on/off", standby: "Standby card" };
+const NICE = { take: "Take", go: "Next step", back: "Previous step", hide_titles: "Hide titles", record: "Start or stop recording", cut: "Cut", auto: "Auto-director on/off", standby: "Standby card" };
 export const what = (b) => (b.press.startsWith("preview:") ? `Preview ${b.press.slice(8)}` : NICE[b.press] ?? b.press);
 
 export function keysCard(s) {
