@@ -148,7 +148,7 @@ A 72 pt white ring (4 pt stroke) with a 58 pt inner shape, hit area 88 pt, and a
 | Try | `surface2` disc, `arrow.uturn.backward` | Back to pairing | `try-camera-back` | stops the local camera, back to the first screen |
 | Session (starting, waiting, streaming, reconnecting) | `StudioTheme.live` rounded square, 30 pt, radius 8 | Stop | `stop-camera` | stops at once, back to the first screen, clears the field |
 
-While "Starting…" the ring shows a turning accent arc (still with Reduce Motion). It is the only filled, loud control on the screen: teal starts something, red stops it. The first-screen panel has no Scan button of its own.
+While "Starting…" the ring shows a turning accent arc (a still arc with Reduce Motion). It is the only filled, loud control on the screen: teal starts something, red stops it. The first-screen panel has no Scan button of its own.
 
 ### 3.2 Side controls
 
@@ -464,3 +464,22 @@ Lens chips, pinch zoom, torch and tap to focus. The picture takes no gestures, a
 5. The strip on Camera and the tab bar elsewhere are two drawings of one navigation. On an iPad the position changes when leaving Camera. `remote-after-camera` is in the gallery so this can be judged.
 6. The smallest iPhone in landscape is tight for long translations; `camera-start-de` and the keyboard picture are the check.
 7. Android carries the most change (state into the service, no navigation bar on one tab).
+
+## 14. Decisions made on the owner's behalf
+
+Each can be reversed in one place; the reason is why it was chosen.
+
+1. **The modes are Camera, Remote, Capture, Studio** (not "To computer / Try here"). They are what the device is being used as, which is what a camera's word strip means; Try is a demo of the same camera, not a peer mode, and making it one would bury the exact label App Review relies on.
+2. **The strip replaces the tab bar on the Camera screen only.** Remote, Capture and Studio keep today's bar, and the iPad sidebar option survives. Rewriting navigation for every screen (proposal A) was the riskiest part of any plan and the owner complained only about the bar over the picture.
+3. **The camera is off until the person asks** (Scan code, Start camera, Try). Privacy, the system camera indicator, and Android, whose rules forbid a live picture before Start.
+4. **Scanning happens in the viewfinder,** started by the round control. That is how a camera reads a code; a sheet over a camera screen is a second camera screen. Remote keeps its sheet.
+5. **In iPhone landscape the control edge is the home-indicator end** (left or right). The round control stays under the same thumb either way round, as in the system camera. iPad and Mac use the right edge. One function (`CameraLayout.controlEdge`) to change if the owner wants always-right.
+6. **Fill by default, with a captioned Fit control.** The owner asked for full screen; Fit shows exactly what the computer receives, since fill hides up to a quarter of it on an iPad.
+7. **Side controls carry short captions** (Flip, Fit, Microphone, Dim). Every control must be obvious; icon-only circles are not.
+8. **The Try microphone switch is removed.** It changed nothing, which broke the "obvious" rule. Try still opens no microphone.
+9. **Stop is immediate, no confirmation,** as today and as a camera's stop works. A stream is restarted by scanning a new code.
+10. **Connection lost returns to the first screen with a message,** no retry button: the old code cannot be reused, so a retry would mislead.
+11. **Lens chips, zoom, torch and tap to focus are left out of this pass,** with room kept for them, so the redesign lands in one pass.
+12. **The first-screen sentence is shortened** to one that still says the picture and sound go only to the paired computer.
+13. **The browser page gets the layout and controls but no Try mode and no strip:** it has no other screens, and pairing must stay impossible without a code.
+14. **The UI-test fake link stops connecting by itself** unless told to, so the answer panel (which now leaves on connect) can be tested and photographed.
