@@ -575,7 +575,8 @@ final class SnapEyeUITests: XCTestCase {
         let add = app.buttons["studio-add-channel"]
         XCTAssertTrue(add.waitForExistence(timeout: 5), "an Add channel button")
         add.tap()
-        XCTAssertTrue(app.textFields["studio-addchannel-name"].waitForExistence(timeout: 10), "the add-channel sheet asks for a name")
+        XCTAssertTrue(app.buttons["studio-addchannel-input-0"].waitForExistence(timeout: 10), "the sheet offers the inputs to choose from")
+        XCTAssertFalse(app.textFields["studio-addchannel-name"].exists, "and asks for no name")
         app.buttons["studio-addchannel-cancel"].tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
     }

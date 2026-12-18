@@ -139,55 +139,104 @@ struct CleanupDetail: View {
     }
 }
 
-/// Add a channel: pick the input device, which of its channels feed the new mixer channel, and a name.
+/// Add a channel: choose the input and the channel is there, named after the input as the system names it. Nothing is typed;
+/// renaming stays on the channel (its pencil). A device with several inputs offers each one, and each pair, by number.
 struct AddChannelSheet: View {
     @ObservedObject var model: StudioModel
     var host: any StudioAudioInputHost
     var done: () -> Void
-    @State private var name = ""
-    @State private var device: String = ""
-    @State private var picks: Set<Int> = [0]
 
-    private var current: AudioInputDevice? { host.devices.first { $0.id == device } }
+    /// One thing that can be added: a device, or one input (or a pair) of a device with several. `channels` are 0-based.
+    struct Choice: Identifiable, Equatable {
+        var device: String
+        var channels: [Int]
+        var name: String
+        var id: String { device + ":" + channels.map(String.init).joined(separator: "+") }
+    }
+
+    /// The engine takes channel names of up to this many characters.
+    static let nameLimit = 40
+
+    /// What the connected inputs offer, in the order the system lists them: a device with one input is one choice under its own
+    /// name; a device with several offers each input and each neighbouring pair (mixed into one channel). A device that is not
+    /// connected is not offered.
+    static func choices(_ devices: [AudioInputDevice]) -> [Choice] {
+        devices.filter { $0.available && $0.channels > 0 }.flatMap { d -> [Choice] in
+            let n = min(d.channels, 16)
+            guard n > 1 else { return [Choice(device: d.id, channels: [0], name: fitted(d.name, room: nameLimit))] }
+            let singles = (0..<n).map { Choice(device: d.id, channels: [$0], name: name(d.name, inputs: [$0])) }
+            let pairs = stride(from: 0, to: n - 1, by: 2).map { Choice(device: d.id, channels: [$0, $0 + 1], name: name(d.name, inputs: [$0, $0 + 1])) }
+            return singles + pairs
+        }
+    }
+
+    /// "USB Interface, input 3" or "USB Interface, inputs 1 and 2": the input's name with its number in plain words.
+    static func name(_ device: String, inputs: [Int]) -> String {
+        let key = inputs.count > 1 ? "%@, inputs %lld and %lld" : "%@, input %lld"
+        func make(_ d: String) -> String { inputs.count > 1 ? trf(key, d, inputs[0] + 1, inputs[1] + 1) : trf(key, d, inputs[0] + 1) }
+        let extra = make("").count
+        return make(fitted(device, room: max(1, nameLimit - extra)))
+    }
+
+    private static func fitted(_ text: String, room: Int) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.count <= room ? (t.isEmpty ? tr("Input") : t) : String(t.prefix(room)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The name a new channel gets: the input's own, and with a number after it when a channel is already called that
+    /// ("iPhone Microphone", then "iPhone Microphone 2").
+    static func channelName(_ base: String, existing: [String]) -> String {
+        guard existing.contains(base) else { return base }
+        var n = 2
+        while true {
+            let tail = " \(n)"
+            let name = fitted(base, room: nameLimit - tail.count) + tail
+            if !existing.contains(name) { return name }
+            n += 1
+        }
+    }
+
+    private var offered: [Choice] { Self.choices(host.devices) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: StudioTheme.s15) {
-            Text("Add a channel").font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text)
-            TextField("Name (for example Host)", text: $name).studioField().accessibilityIdentifier("studio-addchannel-name")
-            Picker("Input device", selection: $device) {
-                ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
-            }.accessibilityIdentifier("studio-addchannel-device")
-            if let d = current, d.channels > 0 {
-                Text("Channels from this device").studioHelper()
-                HStack {
-                    ForEach(0..<min(d.channels, 16), id: \.self) { c in
-                        let on = picks.contains(c)
-                        Button("\(c + 1)") { if !on { picks.insert(c) } else if picks.count > 1 { picks.remove(c) } }
-                            .buttonStyle(StudioButtonStyle(.secondary, selected: on, height: 32)).accessibilityAddTraits(on ? .isSelected : [])
-                            .accessibilityIdentifier("studio-addchannel-ch-\(c)")
+            Text("Add a microphone or input").font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text)
+            if offered.isEmpty {
+                Text("No microphone or sound input is connected.").studioHelper().accessibilityIdentifier("studio-addchannel-none")
+            } else {
+                Text("Choose one and its channel is added under the input's name. To call it something else, use the pencil on the channel.").studioHelper()
+                ScrollView {
+                    VStack(spacing: StudioTheme.s1) {
+                        ForEach(Array(offered.enumerated()), id: \.element.id) { i, c in
+                            Button(c.name) { add(c) }.buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-addchannel-input-\(i)")
+                        }
                     }
                 }
-                Text(tr(picks.count > 1 ? "Several channels are mixed together into one." : "One channel, as a mono feed.")).studioHelper()
+                .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 320)
             }
             HStack {
-                Button("Cancel") { done() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-addchannel-cancel")
                 Spacer()
-                Button("Add") { add() }.buttonStyle(StudioButtonStyle(.primary))
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || device.isEmpty).accessibilityIdentifier("studio-addchannel-add")
+                Button("Cancel") { done() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-addchannel-cancel")
             }
         }
         .padding(StudioTheme.s3).frame(minWidth: 320)
         .font(StudioTheme.body).foregroundStyle(StudioTheme.text).tint(StudioTheme.accent)
-        .onAppear { device = host.selectedDeviceID ?? host.devices.first?.id ?? "" }
     }
 
-    func add() {
-        let id = AddChannelSheet.channelID(for: name, existing: Set(model.state.channels.map(\.itemID)))
-        if host.selectedDeviceID != device { host.select(deviceID: device) }
-        Task { await model.press("channel_add", arg: ["id": id, "name": name, "channels": 1, "input": ["device": device, "channels": picks.sorted().prefix(2).map { $0 + 1 }]]); done() }
+    /// What the engine is asked for one choice: a unique id from the name, the name, and the input (its channels 1-based).
+    static func request(_ c: Choice, channels existing: [StudioItem]) -> [String: Any] {
+        let name = channelName(c.name, existing: existing.map(\.name))
+        return ["id": channelID(for: name, existing: Set(existing.map(\.itemID))), "name": name, "channels": 1,
+                "input": ["device": c.device, "channels": c.channels.prefix(2).map { $0 + 1 }]]
     }
 
-    /// A safe, unique channel id from a typed name.
+    func add(_ c: Choice) {
+        let arg = Self.request(c, channels: model.state.channels)
+        if host.selectedDeviceID != c.device { host.select(deviceID: c.device) }
+        Task { await model.press("channel_add", arg: arg); done() }
+    }
+
+    /// A safe, unique channel id from a name.
     static func channelID(for name: String, existing: Set<String>) -> String {
         let base = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }).split(separator: "-").joined(separator: "-")
         let b = base.isEmpty ? "channel" : base
@@ -197,10 +246,31 @@ struct AddChannelSheet: View {
     }
 }
 
+/// The mixer with no channels: one quiet line and the one thing to do. Where this screen cannot reach the inputs (a remote of
+/// another computer's Studio) the line stands alone.
+struct MixerEmptyCard: View {
+    @ObservedObject var model: StudioModel
+    var host: (any StudioAudioInputHost)?
+    @State private var adding = false
+
+    var body: some View {
+        StudioCard {
+            Text("No sound inputs yet.").studioHelper().accessibilityIdentifier("studio-mixer-empty")
+            if let host {
+                Button("Add a microphone or input") { adding = true }
+                    .buttonStyle(StudioButtonStyle(.primary, wide: true)).accessibilityIdentifier("studio-mixer-add-input")
+                    .sheet(isPresented: $adding) { AddChannelSheet(model: model, host: host) { adding = false }.studioSheet() }
+            }
+        }
+    }
+}
+
 /// The input-device status line under the mixer, and the Add channel button.
 struct AudioInputsCard: View {
     @ObservedObject var model: StudioModel
     var host: any StudioAudioInputHost
+    /// The Add channel button. An empty mixer has its own, single action above this card instead.
+    var offersAdd = true
     @State private var adding = false
     @State private var tick = 0
 
@@ -213,7 +283,7 @@ struct AudioInputsCard: View {
                     ForEach(host.devices) { Text($0.available ? $0.name : trf("%@ (not connected)", $0.name)).tag($0.id) }
                 }.labelsHidden().accessibilityLabel("Input").accessibilityIdentifier("studio-input-device")
                 Spacer(minLength: 0)
-                Button("Add channel") { adding = true }.buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-add-channel")
+                if offersAdd { Button("Add channel") { adding = true }.buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-add-channel") }
             }
             switch host.state {
             case .ok: EmptyView()

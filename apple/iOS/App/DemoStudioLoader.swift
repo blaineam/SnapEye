@@ -4,9 +4,10 @@ import CoreGraphics
 import AVFoundation
 import SnapEyeKit
 
-/// Loads the sample production into the engine (design/demo-studio, bundled as "demo-studio"), keeps its pictures and sound
-/// moving, and clears it on request. Adds only `demo-` things; a saved set-up is never changed. It loads once per install
-/// (until the person clears the samples) and only where the person has no set-up of their own yet.
+/// Loads the sample production into the engine (design/demo-studio, bundled as "demo-studio") when the person asks for it (the
+/// welcome's "Load the sample project", or a capture or test that names it), keeps its pictures moving, and clears it on
+/// request. Adds only `demo-` things; a saved set-up is never changed. Nothing here loads by itself: the engine keeps the
+/// samples in a reopened session only when they were chosen (`project_samples`), and takes them out of one where they were not.
 @MainActor
 final class DemoStudioLoader {
     static let loadedKey = "studio.demo.loaded", clearedKey = "studio.demo.cleared"
@@ -37,12 +38,7 @@ final class DemoStudioLoader {
     }
 
     var available: Bool { manifest != nil }
-    /// The engine starts fresh each launch, so the samples load every launch until the person clears them (which is remembered).
-    var shouldLoad: Bool { available && !defaults.bool(forKey: Self.clearedKey) && !upgradedFromAnOwnSetup }
-
     static let addedKey = "studio.demo.added", removedKey = "studio.demo.removed"
-    /// On iOS the engine starts fresh every launch and nothing of a person's own is saved by it, so there is no set-up to protect here.
-    var upgradedFromAnOwnSetup: Bool { false }
     var removedByHand: Set<String> {
         // picture sources can never have been deleted by hand (they are not listed); an earlier build remembered them as deleted
         Set(defaults.stringArray(forKey: Self.removedKey) ?? []).subtracting(manifest?.pictureSources().map(\.id) ?? [])
@@ -72,6 +68,9 @@ final class DemoStudioLoader {
         func ids(_ k: String) -> [String] { items.filter { $0["kind"] as? String == k }.compactMap { $0["id"] as? String } }
         if resumeIfRestored() { return true }
         if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
+        // The person asked for the samples: the engine writes that down, so the session keeps them at the next launch (a
+        // session that holds samples nobody chose is opened without them).
+        _ = host.dispatch(["op": "press", "id": "project_samples", "arg": ["on": true]])
         let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
         for step in steps { run(step) }
         dropStarterPlaceholders()
@@ -102,9 +101,11 @@ final class DemoStudioLoader {
         return true
     }
 
-    /// A new set-up starts with flat colour placeholder scenes, an unused rundown and two empty microphones; with the sample
-    /// studio on screen they only get in the way. (This runs after the samples are in, so the program is already a sample.)
+    /// A blank studio starts with one empty scene, and the engine's test rig with flat colour placeholder scenes, an unused
+    /// rundown and two empty microphones; with the sample studio on screen they only get in the way. (This runs after the
+    /// samples are in, so the program is already a sample. Clearing the samples puts the one empty scene back.)
     private func dropStarterPlaceholders() {
+        _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "scene-1"]])
         for cue in ["welcome", "message", "close"] { _ = host.dispatch(["op": "press", "id": "cue_remove", "arg": ["id": cue]]) }
         for source in ["cam1", "cam2", "standby"] { _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": source]]) }   // takes wide, close-up and stand by with them
         for mic in ["mic1", "mic2"] { _ = host.dispatch(["op": "press", "id": "channel_remove", "arg": ["id": mic]]) }
@@ -203,29 +204,13 @@ final class DemoStudioLoader {
 
     func stop() { task?.cancel(); task = nil }
 
-    /// Remove everything this loader added, and remember that the person cleared it (so it is not loaded again).
+    /// Remove the samples: the engine takes out every sample item and nothing else (`project_samples {on: false}`; with no
+    /// scene of the person's own left it leaves one empty scene), and remembers that they are not wanted.
     func clear() {
         stop()
-        let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
-        func ids(_ kind: String) -> [String] { items.filter { $0["kind"] as? String == kind }.compactMap { $0["id"] as? String } }
-        // Samples cannot be removed while on air: cut to one of the person's own scenes first; with none left, one empty scene
-        // is made (never the colour placeholders again).
-        let builtins: Set<String> = ["pause-card", "audio-only"]
-        var own = ids("scene").first { !DemoStudioManifest.isSample($0) && !builtins.contains($0) }
-        if own == nil {
-            _ = press("source_add", ["id": "scene-1", "name": tr("Scene 1"), "scene": true, "kind": ["type": "phone", "peer": "scene-1"]])
-            own = "scene-1"
-        }
-        if let own { _ = press("preview:" + own, [:]); _ = press("cut", [:]); _ = press("preview:" + own, [:]) }
-        for sc in ids("scene") where DemoStudioManifest.isSample(sc) { _ = press("layout_clear", ["scene": sc]) }
-        let steps = DemoStudioPlan.clearSteps(sceneIDs: ids("scene"), overlayIDs: ids("overlay"), cueIDs: ids("cue"), channelIDs: ids("channel"), mediaIDs: ids("media_item"), sourceIDs: pictures.keys.map { $0 })
         lastRefusals = []
-        for case .press(let id, let args) in steps { _ = press(id, args.mapValues(\.any)) }
-        for real in importedClips.values { _ = press("media_remove", ["id": real]) }
+        _ = press("project_samples", ["on": false])
         importedClips = [:]
-        for lay in items where lay["kind"] as? String == "layout" && (lay["name"] as? String)?.hasPrefix("Sample demo-") == true {
-            if let id = lay["id"] as? String { _ = press("layout_delete", ["id": id]) }
-        }
         defaults.set(true, forKey: Self.clearedKey)
     }
 }

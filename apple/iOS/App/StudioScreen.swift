@@ -151,6 +151,10 @@ final class StudioController: ObservableObject {
         var keys = support?.appendingPathComponent("studio-keys.json")
         if Self.uiTest { keys = fm.temporaryDirectory.appendingPathComponent("snapeye-test-" + UUID().uuidString, isDirectory: true).appendingPathComponent("studio-keys.json") }
         if let dir = keys?.deletingLastPathComponent() { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        // A person's Studio starts blank: one empty scene, no channels, nothing made up. Only a UI test that drives the engine's
+        // own test scenes and microphones by their ids asks for that rig (not one of the first run, or of the samples).
+        let args = ProcessInfo.processInfo.arguments
+        snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
         plan.start { [host] grant in host.setEntitlement(grant) }
@@ -288,7 +292,7 @@ final class StudioController: ObservableObject {
         let firstRunDone: () -> Void = { [host] in _ = host.dispatch(["op": "press", "id": "project_first_run", "arg": ["done": true]]) }
         if demoLoaded { demo.startFeeding() }
         else if a.contains("-SNAPEYE_DEMO_STUDIO") { firstRunDone(); loadSamples() }       // in step with the first request, as a capture or test expects
-        // UI tests start from the plain engine, without the welcome, unless they ask for it
+        // UI tests start from the engine's test rig, without the welcome, unless they ask for it
         else if Self.uiTest && !a.contains("-SNAPEYE_FIRST_RUN") { firstRunDone() }
         else {
             // a session the engine reopened that holds the samples gets its pictures back

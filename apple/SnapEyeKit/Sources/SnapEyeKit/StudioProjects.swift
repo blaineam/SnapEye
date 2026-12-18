@@ -41,7 +41,8 @@ extension StudioView {
     func chooseFirstRun(samples: Bool) {
         Task {
             if samples { loadSamples?() }
-            await model.press("project_first_run", arg: ["done": true])
+            // The blank choice says so: the engine leaves no sample in the set-up, whatever an earlier build put there.
+            await model.press("project_first_run", arg: samples ? ["done": true] : ["done": true, "samples": false])
         }
     }
 

@@ -64,7 +64,8 @@ public enum JSONFree: Equatable, Sendable {
 public enum DemoStudioPlan {
     /// The presses that build the sample production. `folder` is where the pack's files are (for absolute paths).
     /// Scenes a fresh engine starts with. Any other scene or source that is not a sample is the person's own.
-    public static let starterScenes: Set<String> = ["wide", "closeup", "standby", "pause-card", "audio-only", "cam1", "cam2", "guest", "slides"]
+    /// (`scene-1` is the one empty scene a blank studio starts with.)
+    public static let starterScenes: Set<String> = ["scene-1", "wide", "closeup", "standby", "pause-card", "audio-only", "cam1", "cam2", "guest", "slides"]
 
     /// A person with their own set-up gets no samples: any scene or source that is neither a sample nor part of the fresh start.
     public static func hasOwnSetup(sceneIDs: [String], sourceIDs: [String]) -> Bool {

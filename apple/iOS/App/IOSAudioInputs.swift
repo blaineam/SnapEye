@@ -79,8 +79,15 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     private var reads = 0
     private static let lane = OffMain("ios.audio-inputs")
 
+    /// A UI test must not depend on what is plugged into the machine it runs on, and must never raise the microphone question:
+    /// under `-SNAPEYE_UITEST` the inputs are these two pretend ones and nothing is captured.
+    nonisolated static let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
+    nonisolated static let testDevices = [AudioInputDevice(id: "test-mic", name: "Test Microphone", channels: 1),
+                                          AudioInputDevice(id: "test-interface", name: "Test Interface", channels: 2)]
+
     /// What the audio session offers right now. Never called on the main thread.
     nonisolated static func readSession() -> [AudioInputDevice] {
+        if uiTest { return testDevices }
         let session = AVAudioSession.sharedInstance()
         let present = session.availableInputs ?? []
         // A USB interface's channel count is what the session reports once that port is the preferred input; for the others the
@@ -107,6 +114,7 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
 
     private func restartIfWanted() {
         stopCapture()
+        if Self.uiTest { return }
         guard !routing.isEmpty, let id = selectedDeviceID else { return }
         switch AVAudioApplication.shared.recordPermission {
         case .denied: state = .denied; onChange?(); return

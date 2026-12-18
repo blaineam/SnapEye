@@ -13,7 +13,6 @@ final class DemoStudioLoaderTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "snapeye.demo.test.\(UUID().uuidString)")!
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let loader = DemoStudioLoader(host: host, folder: Self.pack, defaults: defaults)
-        XCTAssertTrue(loader.shouldLoad)
         XCTAssertTrue(loader.load())
         defer { loader.stop() }
         print("DEMO-REFUSALS: \(loader.lastRefusals)")
@@ -36,14 +35,14 @@ final class DemoStudioLoaderTests: XCTestCase {
         print("DEMO-SCENE-LAYOUTS: \(layouts)")
         for l in items(host) where l["kind"] as? String == "layout" { print("DEMO-LAYOUT \(l["id"] ?? "") custom=\(l["custom"] ?? "") tiles=\(((l["tiles"] as? [[String: Any]]) ?? []).map { $0["slot"] ?? "" })") }
         print("DEMO-CLIPS \(items(host).filter { $0["kind"] as? String == "clip" || $0["kind"] as? String == "media_item" }.map { [$0["kind"] ?? "", $0["id"] ?? "", $0["name"] ?? ""] })")
-        XCTAssertTrue(loader.shouldLoad, "loads on every launch until cleared")
         loader.clear()
         print("DEMO-CLEAR-REFUSALS: \(loader.lastRefusals)")
         let after = items(host).filter { $0["kind"] as? String == "scene" }.compactMap { $0["id"] as? String }
         XCTAssertFalse(after.contains { $0.hasPrefix("demo-") || $0 == "clip" }, "samples cleared: \(after)")
         XCTAssertFalse(items(host).filter { $0["kind"] as? String == "channel" }.compactMap { $0["id"] as? String }.contains { $0.hasPrefix("demo-") }, "sample channels cleared")
         XCTAssertEqual(after.filter { !["pause-card", "audio-only"].contains($0) }, ["scene-1"], "clearing leaves one empty scene, not the colours")
-        XCTAssertFalse(loader.shouldLoad, "cleared stays cleared")
+        let projects = items(host).first { $0["kind"] as? String == "projects" }
+        XCTAssertNil(projects?["samples"] as? String, "a host that saves nothing keeps no word about the samples: \(String(describing: projects))")
     }
 
     func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "snapeye.demo.test.\(UUID().uuidString)")! }
@@ -61,7 +60,7 @@ final class DemoStudioLoaderTests: XCTestCase {
         XCTAssertTrue(l1.removedByHand.contains("demo-pip"))
         let h2 = StudioHost(recordingsDirectory: nil, keysFile: nil)      // the next launch: a fresh engine, the same saved choices
         let l2 = DemoStudioLoader(host: h2, folder: Self.pack, defaults: defaults)
-        XCTAssertTrue(l2.shouldLoad); XCTAssertTrue(l2.load()); defer { l2.stop() }
+        XCTAssertTrue(l2.load()); defer { l2.stop() }
         let scenes = sceneIDs(h2)
         XCTAssertFalse(scenes.contains("demo-pip"), "the deleted sample stays deleted: \(scenes)")
         XCTAssertTrue(scenes.contains("demo-two-up") && scenes.contains("demo-single"), "the others are back")
@@ -95,10 +94,6 @@ final class DemoStudioLoaderTests: XCTestCase {
         XCTAssertFalse(loader.load(), "own scene: nothing added")
         XCTAssertFalse(sceneIDs(host).contains { $0.hasPrefix("demo-") })
         XCTAssertTrue(sceneIDs(host).contains("my-cam"))
-        // an upgrade from a version that had Studio but no samples: the window remembers its frame
-        let upgraded = freshDefaults(); upgraded.set("0 0 100 100", forKey: DemoStudioLoader.usedBeforeKey)
-        XCTAssertFalse(DemoStudioLoader(host: StudioHost(recordingsDirectory: nil, keysFile: nil), folder: Self.pack, defaults: upgraded).shouldLoad)
-        XCTAssertTrue(DemoStudioLoader(host: StudioHost(recordingsDirectory: nil, keysFile: nil), folder: Self.pack, defaults: freshDefaults()).shouldLoad, "a new install gets them")
     }
 
     func testSampleChannelMetersMove() throws {

@@ -157,7 +157,14 @@ fn samples_press(s: &StudioState, arg: &Value) -> Result<Value, String> {
         if s.busy() {
             return Err("Stop recording and streaming first, then remove the samples".into());
         }
-        crate::demo::clear(s)?;
+        // A step that finds its item already gone (a clip takes its scene with it) is no failure:
+        // what counts is that no sample is left.
+        let cleared = crate::demo::clear(s);
+        if crate::demo::present(s) {
+            return Err(cleared
+                .err()
+                .unwrap_or_else(|| "Some samples could not be removed".into()));
+        }
     }
     if let Some(dir) = dir(s) {
         let mut st = settings(&dir);

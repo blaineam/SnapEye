@@ -82,7 +82,8 @@ final class SnapEyeUITests: XCTestCase {
         let add = studio.buttons["studio-add-channel"]
         XCTAssertTrue(add.waitForExistence(timeout: 10), "Add channel")
         add.click()
-        XCTAssertTrue(studio.descendants(matching: .any)["studio-addchannel-name"].waitForExistence(timeout: 10), "the add-channel sheet")
+        XCTAssertTrue(studio.buttons["studio-addchannel-cancel"].waitForExistence(timeout: 10), "the add-channel sheet")
+        XCTAssertFalse(studio.descendants(matching: .any)["studio-addchannel-name"].exists, "it asks for no name: choosing an input adds the channel")
         studio.buttons["studio-addchannel-cancel"].click()
         let solo = studio.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-solo-'")).firstMatch
         XCTAssertTrue(solo.waitForExistence(timeout: 20), "Solo on a channel strip from the engine's state")

@@ -365,10 +365,11 @@ public struct StudioView: View {
     var mixer: some View {
         // The panel's header already says what this is: the first card carries no second title.
         VStack(spacing: StudioTheme.s2) {
-            if s.channels.isEmpty && s.buses.isEmpty { StudioCard { Text("No microphones in this show.").studioHelper() } }
+            // Nothing is in the mixer that the person did not add: an empty one says so and offers the one thing to do.
+            if s.channels.isEmpty { MixerEmptyCard(model: model, host: audioInputs) }
             ForEach(s.channels) { ch in channelStrip(ch) }
             ForEach(s.buses) { b in busStrip(b) }
-            if let audioInputs { StudioCard { AudioInputsCard(model: model, host: audioInputs) } }
+            if let audioInputs { StudioCard { AudioInputsCard(model: model, host: audioInputs, offersAdd: !s.channels.isEmpty) } }
         }
     }
 
