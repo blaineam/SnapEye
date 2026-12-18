@@ -136,6 +136,12 @@ impl Thumbnails {
             if let Some(t) = small.get(id.as_str()) {
                 self.newest.insert(id.clone(), t.clone());
                 made.push(id.clone());
+                // Also under its own key: a scene made with `source_add {scene: true}` has the same id as its source, and
+                // its thumbnail (made below) replaces the bare id. `source:<id>` stays the raw, unturned, uncropped
+                // picture, the backdrop the Effects panel draws its crop box on.
+                let key = source_key(id);
+                self.newest.insert(key.clone(), t.clone());
+                made.push(key);
             }
         }
         let canvas = &project.canvas;
@@ -164,6 +170,11 @@ impl Thumbnails {
         }
         made
     }
+}
+
+/// The key a source's own thumbnail is also kept under (`source:<id>`), apart from a scene of the same id.
+pub fn source_key(id: &str) -> String {
+    format!("source:{id}")
 }
 
 /// Draw one tile into the scene thumbnail: its rectangle, its fit, crop and mirror, its opacity

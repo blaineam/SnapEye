@@ -1652,19 +1652,7 @@ impl Surface for Studio {
             }));
         }
         items.extend(self.title_items());
-        for s in &self.project.sources {
-            let o = self
-                .project
-                .orientations
-                .get(&s.id)
-                .copied()
-                .unwrap_or_default();
-            items.push(json!({
-                "kind": "source_orient", "id": s.id, "name": s.name,
-                "turn_deg": o.turn_deg, "mirror": o.mirror,
-                "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
-            }));
-        }
+        items.extend(self.source_orient_items());
         for g in &self.guests {
             let live = self.guest_live(&g.id);
             let scene = self.guest_scene(&g.id);
@@ -4259,6 +4247,63 @@ impl Studio {
 
     /// The host made a new picture for `id`: its version goes up (shells compare the versions in
     /// the state and fetch only the pictures that changed).
+    /// One `source_orient` item per project source: how it is turned, mirrored and cropped, its kind, the scenes that show
+    /// it, whether it is on air or next, and whether the Effects panel offers it (`adjustable`, decided here once so the
+    /// shells cannot disagree: a picture source that is in a scene, or that is not a scene's leftover placeholder).
+    fn source_orient_items(&self) -> Vec<Value> {
+        const PICTURES: [&str; 7] = [
+            "camera", "phone", "ndi", "screen", "window", "image", "media",
+        ];
+        let p = &self.project;
+        // The sources each scene draws (visible layers or layout tiles), in project order.
+        let shown: Vec<(&crate::scene::Scene, Vec<Id>)> = p
+            .scenes
+            .iter()
+            .map(|sc| {
+                let ids = self
+                    .scene_tiles_unmarked(&sc.id, self.last_now)
+                    .into_iter()
+                    .filter(|t| t.layer.visible)
+                    .map(|t| t.layer.source)
+                    .collect();
+                (sc, ids)
+            })
+            .collect();
+        let in_scene = |scene: Option<&Id>, source: &str| {
+            scene.is_some_and(|id| {
+                shown
+                    .iter()
+                    .any(|(sc, ids)| &sc.id == id && ids.iter().any(|i| i == source))
+            })
+        };
+        p.sources
+            .iter()
+            .map(|s| {
+                let o = p.orientations.get(&s.id).copied().unwrap_or_default();
+                let kind = serde_json::to_value(&s.kind)
+                    .ok()
+                    .and_then(|v| v["type"].as_str().map(String::from))
+                    .unwrap_or_default();
+                let scenes: Vec<Value> = shown
+                    .iter()
+                    .filter(|(_, ids)| ids.iter().any(|i| i == &s.id))
+                    .map(|(sc, _)| json!({"id": sc.id, "name": sc.name}))
+                    .collect();
+                let placeholder = scenes.is_empty() && p.scene(&s.id).is_some();
+                let adjustable = PICTURES.contains(&kind.as_str()) && !placeholder;
+                json!({
+                    "kind": "source_orient", "id": s.id, "name": s.name,
+                    "turn_deg": o.turn_deg, "mirror": o.mirror,
+                    "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
+                    "source_kind": kind, "scenes": scenes,
+                    "on_air": in_scene(self.program.as_ref(), &s.id),
+                    "next": in_scene(self.preview.as_ref(), &s.id),
+                    "adjustable": adjustable,
+                })
+            })
+            .collect()
+    }
+
     pub fn note_thumbnail(&mut self, id: &str) {
         *self.thumb_versions.entry(id.into()).or_insert(0) += 1;
     }

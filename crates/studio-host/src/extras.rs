@@ -173,7 +173,17 @@ pub fn before_tick(v: &mut Engine, ex: &mut Extras, thumbs: &ThumbStore, now: Mi
     });
     if req != ex.thumbs {
         if let Some(r) = &req {
-            let keep: Vec<String> = r.sources.iter().chain(&r.scenes).cloned().collect();
+            let keep: Vec<String> = r
+                .sources
+                .iter()
+                .chain(&r.scenes)
+                .cloned()
+                .chain(
+                    r.sources
+                        .iter()
+                        .map(|s| studio_video::thumbs::source_key(s)),
+                )
+                .collect();
             thumbs.retain(&keep);
         } else {
             thumbs.retain(&[]);

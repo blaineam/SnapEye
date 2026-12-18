@@ -108,3 +108,97 @@ fn a_crop_that_leaves_nothing_and_an_unknown_source_are_refused() {
     );
     assert_ne!(r["ok"], true);
 }
+
+fn items(s: &Studio) -> Vec<Value> {
+    s.state()
+        .items
+        .into_iter()
+        .filter(|i| i["kind"] == "source_orient")
+        .collect()
+}
+
+#[test]
+fn the_item_says_what_the_source_is_where_it_is_used_and_whether_it_can_be_framed() {
+    let mut p = common::project();
+    // What `source_add {scene: true}` leaves behind for a multi-tile scene: a source with the scene's id that no scene shows.
+    p.sources.push(studio_core::scene::Source {
+        id: "two-up".into(),
+        name: "Two-up".into(),
+        kind: studio_core::scene::SourceKind::Phone {
+            peer: String::new(),
+        },
+    });
+    p.scenes.push(studio_core::scene::Scene {
+        id: "two-up".into(),
+        name: "Two-up".into(),
+        layers: vec![
+            studio_core::scene::Layer::full("c1"),
+            studio_core::scene::Layer::full("c2"),
+        ],
+    });
+    // A camera made with `scene: true`: its own scene shows it.
+    p.sources.push(studio_core::scene::Source {
+        id: "desk".into(),
+        name: "Desk".into(),
+        kind: studio_core::scene::SourceKind::Camera {
+            device: "desk".into(),
+        },
+    });
+    p.scenes.push(studio_core::scene::Scene {
+        id: "desk".into(),
+        name: "Desk".into(),
+        layers: vec![studio_core::scene::Layer::full("desk")],
+    });
+    p.sources.push(studio_core::scene::Source {
+        id: "words".into(),
+        name: "Words".into(),
+        kind: studio_core::scene::SourceKind::Text { text: "Hi".into() },
+    });
+    p.add_builtin_scenes();
+    let mut s = Studio::new(p);
+    dispatch(&mut s, 0, &json!({"op": "press", "id": "preview:cam1"}));
+
+    let c1 = item(&s, "c1");
+    assert_eq!(c1["source_kind"], "camera");
+    assert_eq!(c1["adjustable"], true);
+    let used: Vec<&str> = c1["scenes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        used,
+        ["cam1", "two-up"],
+        "every scene that shows it, project order"
+    );
+    assert_eq!(c1["next"], true);
+    assert_eq!(item(&s, "c2")["next"], false);
+    assert!(c1["on_air"].is_boolean());
+
+    let placeholder = item(&s, "two-up");
+    assert_eq!(placeholder["source_kind"], "phone");
+    assert_eq!(placeholder["scenes"], json!([]));
+    assert_eq!(
+        placeholder["adjustable"], false,
+        "a scene's leftover placeholder is not offered"
+    );
+    assert_eq!(
+        item(&s, "desk")["adjustable"],
+        true,
+        "a camera in its own scene is"
+    );
+    assert_eq!(
+        item(&s, "words")["adjustable"],
+        false,
+        "text is not a picture to frame"
+    );
+    for id in ["pause_card", "visualizer"] {
+        let i = items(&s)
+            .into_iter()
+            .find(|i| i["id"] == id)
+            .expect("a built-in source");
+        assert_eq!(i["source_kind"], "generated");
+        assert_eq!(i["adjustable"], false, "{id} is drawn by the engine");
+    }
+}

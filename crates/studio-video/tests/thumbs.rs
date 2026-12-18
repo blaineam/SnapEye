@@ -366,3 +366,41 @@ fn fit_trims_to_cover_and_shrinks_to_show_whole() {
     let (crop, size) = fit([0.0; 4], (1920, 1080), [960.0, 1080.0], true);
     assert_eq!((crop, size), ([0.0; 4], [960.0, 540.0]));
 }
+
+#[test]
+fn a_source_keeps_its_own_picture_under_source_key_when_a_scene_has_its_id() {
+    // `source_add {scene: true}` makes a scene with the same id as its source. The scene's picture is the bare id; the
+    // source's raw picture is also kept under `source:<id>`, so the two are different pictures.
+    let mut p = project(64, 36, 1);
+    let mut half = Layer::full("s0");
+    half.transform.rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 0.5,
+        h: 1.0,
+    };
+    p.scenes.push(Scene {
+        id: "s0".into(),
+        name: "s0".into(),
+        layers: vec![half],
+    });
+    let mut t = Thumbnails::default();
+    t.set_request(Some(ThumbRequest {
+        sources: vec!["s0".into()],
+        scenes: vec!["s0".into()],
+        max_w: 32,
+        fps: 5,
+    }));
+    let mut sources = BTreeMap::new();
+    sources.insert("s0".to_string(), solid(64, 36, RED));
+    let made = t.update(0, &sources, &p, &plain(&p), false);
+    assert!(made.contains(&"source:s0".to_string()), "made: {made:?}");
+    let raw = t.get("source:s0").expect("the raw source picture");
+    let scene = t.get("s0").expect("the scene picture");
+    assert_eq!(px(raw, raw.width - 2, raw.height / 2), [255, 0, 0]);
+    assert_eq!(
+        px(scene, scene.width - 2, scene.height / 2),
+        [0, 0, 0],
+        "the scene shows the source on its left half only"
+    );
+}
