@@ -194,6 +194,12 @@ final class StudioHelpUITests: XCTestCase {
         enterText("microphone", in: search)
         XCTAssertTrue(app.buttons["studio-guide-hit-0"].waitForExistence(timeout: 10))
         shot("en-02-search")
+        // A hit on a task opens its topic at that task.
+        app.buttons["studio-guide-hit-0"].tap()
+        XCTAssertTrue(page("topic-audio").waitForExistence(timeout: 15), "the first hit for microphone is in the Audio topic")
+        shot("en-02-search-hit-opens-the-task")
+        if !search.exists { back() }
+        XCTAssertTrue(search.waitForExistence(timeout: 15), "back at the search")
         app.buttons["studio-guide-search-clear"].tap()
 
         app.buttons["studio-guide-row-start"].tap()

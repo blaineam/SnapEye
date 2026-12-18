@@ -36,7 +36,8 @@ enum StudioGuideType {
         var out = AttributedString()
         for piece in StudioGuideText.pieces(text) {
             if piece.name {
-                var name = AttributedString("\u{2009}" + piece.text + "\u{2009}")
+                // Narrow spaces that do not break: the chip's own margin, which stays with the name when a line wraps.
+                var name = AttributedString("\u{202F}" + piece.text + "\u{202F}")
                 name.font = font.weight(.semibold)
                 name.foregroundColor = StudioTheme.text
                 name.backgroundColor = Color.white.opacity(0.1)
@@ -201,8 +202,13 @@ public struct StudioGuideView: View, Equatable {
             .padding(.horizontal, StudioTheme.s2).frame(height: 56)
             Divider().overlay(StudioTheme.line)
             HStack(spacing: 0) {
-                ScrollView {
-                    contents(loaded, selected: current.page, titled: false) { trail = [$0] }
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        contents(loaded, selected: current.page, titled: false) { trail = [$0] }
+                    }
+                    // The entry of the page on screen is in view: when the guide opens at a panel's topic, and after a link.
+                    .onAppear { DispatchQueue.main.async { proxy.scrollTo(current.page, anchor: .center) } }
+                    .onChange(of: current.page) { _, now in proxy.scrollTo(now, anchor: .center) }
                 }
                 .frame(width: min(340, max(260, width * 0.34)))
                 .background(StudioTheme.surface)
@@ -236,24 +242,29 @@ public struct StudioGuideView: View, Equatable {
                 VStack(alignment: .leading, spacing: StudioTheme.s0) {
                     StudioGuideRow(icon: StudioGuideIcons.topic("start"), title: guide.start.title, summary: guide.start.summary, paid: nil,
                                    selected: selected == StudioGuidePlace.start, chevron: selected == nil, id: "studio-guide-row-start") { go(.start) }
+                        .id(StudioGuidePlace.start)
                         .background(StudioTheme.surface2.opacity(selected == nil ? 1 : 0), in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
                     group(guide.label("topics"))
                     ForEach(guide.topics) { t in
                         let place = StudioGuidePlace(.topic, t.id)
                         StudioGuideRow(icon: StudioGuideIcons.topic(t.id), title: t.title, summary: t.summary, paid: t.paid == true ? guide.label("paid") : nil,
                                        selected: selected == place, chevron: selected == nil, id: "studio-guide-row-topic-" + t.id) { go(place) }
+                            .id(place)
                     }
                     group(guide.label("examples"))
                     ForEach(guide.examples) { e in
                         let place = StudioGuidePlace(.example, e.id)
                         StudioGuideRow(icon: StudioGuideIcons.example(e.id), title: e.title, summary: nil, paid: e.paid == true ? guide.label("paid") : nil,
                                        selected: selected == place, chevron: selected == nil, id: "studio-guide-row-example-" + e.id) { go(place) }
+                            .id(place)
                     }
                     Divider().overlay(StudioTheme.line).padding(.vertical, StudioTheme.s1)
                     StudioGuideRow(icon: StudioGuideIcons.glossary, title: guide.label("glossary"), summary: nil, paid: nil,
                                    selected: selected?.kind == .glossary, chevron: selected == nil, id: "studio-guide-row-glossary") { go(StudioGuidePlace(.glossary)) }
+                        .id(StudioGuidePlace(.glossary))
                     StudioGuideRow(icon: StudioGuideIcons.troubleshooting, title: guide.label("troubleshooting"), summary: nil, paid: nil,
                                    selected: selected?.kind == .troubleshooting, chevron: selected == nil, id: "studio-guide-row-troubleshooting") { go(StudioGuidePlace(.troubleshooting)) }
+                        .id(StudioGuidePlace(.troubleshooting))
                 }
             } else {
                 let hits = loaded.index.search(asked)
@@ -409,10 +420,9 @@ struct StudioGuidePage: View {
             .onAppear {
                 guard let anchor = place.anchor else { return }
                 if place.kind == .troubleshooting { opened.insert(anchor) }
-                // After the page has been laid out once, so the part has a place to scroll to.
-                DispatchQueue.main.async {
-                    if reduceMotion { proxy.scrollTo(anchor, anchor: .top) } else { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(anchor, anchor: .top) } }
-                }
+                // After the page has been laid out once, so the part has a place to scroll to. The page opens there: no
+                // movement to watch.
+                DispatchQueue.main.async { proxy.scrollTo(anchor, anchor: .top) }
             }
         }
         .background(StudioTheme.bg)

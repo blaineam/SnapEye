@@ -292,8 +292,8 @@ final class StudioHelpTests: XCTestCase {
 #if os(macOS)
 import AppKit
 
-/// The guide drawn at the size of the Mac's sheet (and at an iPad's and an iPhone's width), in three languages: the pictures
-/// a person looks at before a release. Set SNAPEYE_HELP_GALLERY to a folder to keep them; without it every page is still
+/// The guide drawn at the size of the Mac's sheet, in three languages: the pictures a person looks at before a release.
+/// (The narrow layout is an iPhone's and is photographed there, by the iOS app's UI tests.) Set SNAPEYE_HELP_GALLERY to a folder to keep them; without it every page is still
 /// drawn and checked for not being empty.
 @MainActor
 final class StudioHelpGalleryTests: XCTestCase {
@@ -350,15 +350,6 @@ final class StudioHelpGalleryTests: XCTestCase {
             }
         }
         XCTAssertEqual(made, pages.count + 2 * 5)
-        // The narrow layout (an iPhone's width) and the iPad's two columns, from the same views with the Mac's controls.
-        let german = try XCTUnwrap(StudioGuideLibrary.load(language: "de", device: .iphone))
-        for (name, size, columns) in [("narrow-de-contents", CGSize(width: 390, height: 844), false), ("ipad-width-de-contents", CGSize(width: 704, height: 900), true)] {
-            let view = StudioGuideView(preloaded: german, opening: .place(.home), columns: columns) {}
-            let image = try snapshot(view, size: size)
-            if let out, let rep = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)), let png = rep.representation(using: .png, properties: [:]) {
-                try png.write(to: out.appendingPathComponent("mac-\(name).png"))
-            }
-        }
     }
 }
 #endif
