@@ -2941,10 +2941,20 @@ if (want("help")) await block(async () => {
   check(await tid(page, "guide-support").count() === 0 && await page.locator(".guide-article .gpaid").count() === 0, "a free topic carries no plan label and no note", "label or note on a free topic");
   // the keyboard topic lists the keys as they are right now
   await go(page, "topic:keys");
-  const chords = (await state(page)).keys.bindings.map((b) => b.chord);
-  const listed = await page.locator('[data-testid="guide-keys"] kbd').allInnerTexts();
-  check(chords.length > 3 && chords.every((c) => listed.includes(c)) && ["Alt+1–9", "Shift+1–9", "?", "/", "Esc"].every((c) => listed.includes(c)), "the keyboard topic lists the engine's own keys and the page's", `engine ${chords} listed ${listed}`);
-  await page.screenshot({ path: join(shots, "help-keys.png") });
+  const own = await page.locator('[data-testid="guide-keys"] kbd').allInnerTexts();
+  check(["Enter", "C", "Space", "Alt+1–9", "Shift+1–9", "?", "/", "Esc"].every((c) => own.includes(c)), "without a key map from the engine the keyboard topic lists the page's own keys", `listed ${own}`);
+  {
+    const kp = await open("&keys=1");
+    await kp.locator('[data-rebind="0"]').count() || await tab(kp, "Setup");
+    await kp.locator('[data-rebind="0"]').click(); await kp.keyboard.press("T");
+    await kp.waitForFunction(() => window.studioTest.engine.state().keys.bindings[0].chord === "T");
+    await tid(kp, "panel-help").click(); await tid(kp, "guide-keys").waitFor();
+    const chords = (await state(kp)).keys.bindings.map((b) => b.chord);
+    const listed = await kp.locator('[data-testid="guide-keys"] kbd').allInnerTexts();
+    check(await route(kp) === "topic:keys" && chords.includes("T") && chords.every((c) => listed.includes(c)) && ["Alt+1–9", "Shift+1–9", "?", "/", "Esc"].every((c) => listed.includes(c)), "with the engine's key map the topic lists those keys as they are right now, a changed key included", `engine ${chords} listed ${listed}`);
+    await kp.screenshot({ path: join(shots, "help-keys.png") });
+    await kp.context().close();
+  }
   // worked examples, troubleshooting
   await go(page, "example:interview");
   const ex = en.examples[0];
