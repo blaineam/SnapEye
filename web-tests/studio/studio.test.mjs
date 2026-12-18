@@ -300,6 +300,7 @@ if (want("rundown-running")) await block(async () => {
   await tid(page, "rd-go").click();
   s = await state(page);
   check(s.cueIndex === 1 && s.program === "closeup" && (await tid(page, "rd-back").getAttribute("aria-label")) === "Previous: Welcome" && (await tid(page, "rd-back").innerText()).includes("Previous: Welcome") && await noDead(page) === 0, "once there is a step before Now, Previous appears and says which step it puts on air", "Previous");
+  check((await tid(page, "origin").textContent()).includes("Rundown") && !/cue/i.test(await tid(page, "origin").textContent()), "the line about the last change says it came from the rundown (never the word cue)", await tid(page, "origin").textContent());
   check(await page.locator(".step.now:not(.stale)").count() === 1 && await page.evaluate(() => { const c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; }; return getComputedStyle(document.querySelector(".step.now")).borderTopColor === c("--rec") && getComputedStyle(document.querySelector(".step.next")).borderTopColor === c("--ok"); }), "Now is the stage's red and Next its green", "colours");
   await page.screenshot({ path: join(shots, "web-rundown-running.png") });
   // tap a row: it becomes Next, nothing goes on air
@@ -418,6 +419,7 @@ if (want("rundown-editing")) await block(async () => {
   check(["Side shot", "Layout: Side by side", "Shows Lower third", "Plays intro", "Goes on after 10 s", "Fade up on the wide shot"].every((w) => what0.includes(w)), "the row says everything the step does: scene, layout, title, clip, the time, and its note", what0);
   check(s.cues[0].actions.some((a) => a.type === "note") && s.cues[0].actions.findIndex((a) => a.type === "scene") < s.cues[0].actions.findIndex((a) => a.type === "layout") && s.cues[0].timerUs === 10e6, "the note the editor cannot show is still in the step, the scene comes before the layout, and the time is 10 s", JSON.stringify(s.cues[0].actions.map((a) => a.type)));
   check((await tid(page, "step-also").innerText()).includes("Fade up on the wide shot") && (await page.locator('[data-testid="step-editor"]').innerText()).includes("Changes this scene's layout until it is changed again."), "the editor lists what the step also does, and says a layout change stays", "editor notes");
+  await page.locator('#main [data-cue="0"]').evaluate((e) => e.scrollIntoView({ block: "start" }));
   await page.screenshot({ path: join(shots, "web-rundown-editor.png") });
   await tid(page, "step-duplicate").click();
   await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 6);

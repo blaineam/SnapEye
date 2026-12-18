@@ -98,7 +98,7 @@ await allNames("#main .step .step-name", "step names in the rundown");
 await allNames("#main .step-what .what:first-child", "the scene each step shows");
 await page.locator("[data-testid=rd-edit]").click();   // what each step does is set in the rundown's edit mode
 await page.locator('[data-cueopen="0"]').click(); await render();
-const cueScenes = (await opts("[data-cuescene] [role=radio] [data-no-i18n]")).filter((x) => x !== "Please stand by"); check(cueScenes.length > 0 && cueScenes.every((x) => KEYS.has(x)), `the step editor's scene tiles read in English: ${[...new Set(cueScenes)].join(", ")}`, `step scenes: ${cueScenes}`);
+const cueScenes = (await opts("[data-cuescene] [role=radio] > [data-no-i18n]")).filter((x) => x !== "Please stand by"); check(cueScenes.length > 0 && cueScenes.every((x) => KEYS.has(x)), `the step editor's scene tiles read in English: ${[...new Set(cueScenes)].join(", ")}`, `step scenes: ${cueScenes}`);
 check((await opts('[data-cuescene] [data-scene=""]'))[0] === "Keine Änderung", "while its No change tile is German", `no-change tile: ${await opts('[data-cuescene] [data-scene=""]')}`);
 const cueNames = await page.locator("[data-cuename]").evaluateAll((l) => l.map((e) => e.value)); check(cueNames.length === 1 && cueNames.every((x) => KEYS.has(x)), "a step's name keeps its words in the editor", `steps: ${cueNames}`);
 

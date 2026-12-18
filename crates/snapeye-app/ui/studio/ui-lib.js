@@ -39,7 +39,7 @@ export function lowerThird(s, o) {
 }
 export const originLine = (s) => {
   const e = s.log.at(-1); if (!e || e.origin === "engine") return "";
-  const how = { auto: `<span class="auto">Auto-director</span>${s.director.lastReason && s.director.lastReason !== "Off" ? ": " + esc(s.director.lastReason) : ""}`, manual: "<b>You</b> (manual)", cue: "<b>Cue</b>", standby: "<b>Standby</b> phrase" }[e.origin] || esc(e.origin);
+  const how = { auto: `<span class="auto">Auto-director</span>${s.director.lastReason && s.director.lastReason !== "Off" ? ": " + esc(s.director.lastReason) : ""}`, manual: "<b>You</b> (manual)", cue: "<b>Rundown</b>", standby: "<b>Standby</b> phrase" }[e.origin] || esc(e.origin);
   return `<span class="origin" data-testid="origin">Last change: ${how} → ${user(sceneName(s, e.scene))}</span>`;
 };
 
