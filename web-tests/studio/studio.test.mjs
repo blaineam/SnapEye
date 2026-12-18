@@ -1443,6 +1443,7 @@ if (want("phone-remote-view")) await block(async () => {
   check((await state(page)).program === "closeup", "Take works from the remote", "remote take failed");
   await tab(page, "Rundown");
   check(await page.locator("[data-cuemove]").count() === 0 && await tid(page, "rd-edit").count() === 0 && await tid(page, "rd-go").isVisible(), "editing controls are not on the remote, running controls stay", "editing shown on remote");
+  await page.waitForTimeout(400);   // the panel has slid in
   await page.screenshot({ path: join(shots, "remote-phone.png") });
   await page.context().close();
 });
