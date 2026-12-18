@@ -234,7 +234,8 @@ struct CameraScreen: View {
         return CameraPanel {
             if !fieldFocused && model.refused == nil {
                 if roomy {
-                    Text(onMac ? LocalizedStringKey("Use this Mac as a camera") : LocalizedStringKey("Use this phone as a camera"))
+                    Text(onMac ? LocalizedStringKey("Use this Mac as a camera")
+                         : UIDevice.current.userInterfaceIdiom == .pad ? LocalizedStringKey("Use this iPad as a camera") : LocalizedStringKey("Use this phone as a camera"))
                         .font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }

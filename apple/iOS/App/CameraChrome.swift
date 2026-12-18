@@ -292,7 +292,7 @@ struct CameraDimLayer: View {
     @ObservedObject var camera: CameraModel
     var body: some View {
         if camera.dim {
-            Color.black.ignoresSafeArea()
+            Color.black
                 .overlay(Text("Streaming. Tap to wake.").font(StudioTheme.body).foregroundStyle(.white.opacity(0.4)))
                 .contentShape(Rectangle())
                 .onTapGesture { camera.dim = false }
@@ -301,6 +301,7 @@ struct CameraDimLayer: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { camera.dim = false }
                 .accessibilityIdentifier("dim-overlay")
+                .ignoresSafeArea()   // last, so the tap and its accessibility frame cover the whole window, not only the safe area
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
         }
