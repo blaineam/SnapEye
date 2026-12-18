@@ -91,13 +91,15 @@ check(camDone && micDone && await guest.evaluate(() => document.getElementById("
 // Two choices with no wait between them: the page makes one switch at a time and ends on the newest
 // choice of both pickers, with the self-view playing and only that stream's tracks still running.
 const before = await shown(), askedBefore = await guest.evaluate(() => window.__asked.length);
-await guest.locator("#cam-pick").selectOption("cam-2");
-await guest.locator("#mic-pick").selectOption("mic-1");
+// Both choices land in one turn of the page, before any switch can finish. (The fake camera here
+// ignores the device asked for, so after a finished switch the picker shows the real one again;
+// choosing through two separate browser calls would let the first switch finish in between.)
+await guest.evaluate(() => { for (const [id, v] of [["cam-pick", "cam-2"], ["mic-pick", "mic-1"]]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); } });
 await guest.waitForFunction(() => { const a = window.__asked[window.__asked.length - 1] ?? ""; return a.includes("cam-2") && a.includes("mic-1"); }, null, { timeout: 15000 }).catch(() => {});
 const quickDone = await switched(before);
 await guest.waitForTimeout(500);
 const quick = await guest.evaluate((n) => { const v = document.getElementById("self"), last = window.__asked[window.__asked.length - 1] ?? ""; return { last, asked: window.__asked.length - n, width: v.videoWidth, live: (v.srcObject?.getTracks() ?? []).map((t) => `${t.kind}:${t.readyState}`) }; }, askedBefore);
-check(quickDone && quick.last.includes("cam-2") && quick.last.includes("mic-1") && quick.width > 0 && quick.live.length === 2 && quick.live.every((t) => t.endsWith(":live")), "two quick choices end on the newest camera and microphone, still playing", `after two quick choices: ${JSON.stringify(quick)}, switch shown ${quickDone}`);
+check(quickDone && quick.asked === 1 && quick.last.includes("cam-2") && quick.last.includes("mic-1") && quick.width > 0 && quick.live.length === 2 && quick.live.every((t) => t.endsWith(":live")), "two quick choices end on the newest camera and microphone, still playing", `after two quick choices: ${JSON.stringify(quick)}, switch shown ${quickDone}`);
 
 await guest.fill("#name", "Alex");
 check(!(await guest.locator("#join").isDisabled()), "a name enables Join", "Join stayed disabled");
