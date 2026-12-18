@@ -131,7 +131,7 @@ pub fn fit(crop: [f32; 4], src: (u32, u32), dst: [f32; 2], whole: bool) -> ([f32
 
 /// The crop of a picture already trimmed by `inner`, trimmed again by `outer` (both left, top,
 /// right, bottom as fractions of what each sees), as one crop of the original.
-fn merge_crop(inner: studio_core::scene::Crop, outer: [f32; 4]) -> [f32; 4] {
+pub(crate) fn merge_crop(inner: studio_core::scene::Crop, outer: [f32; 4]) -> [f32; 4] {
     let (w, h) = (
         1.0 - inner.left - inner.right,
         1.0 - inner.top - inner.bottom,

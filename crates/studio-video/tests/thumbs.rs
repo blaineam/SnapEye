@@ -99,7 +99,8 @@ fn shrink_keeps_the_picture_and_scenes_place_their_layers() {
         fps: 10,
     }));
     let made = t.update(0, &frames, &p, &plain(&p), false);
-    assert_eq!(made.len(), 4);
+    // Two scenes, two sources, and each source again under `source:<id>`.
+    assert_eq!(made.len(), 6);
     let s0 = t.get("s0").unwrap();
     assert_eq!((s0.width, s0.height), (160, 90));
     assert_eq!(px(s0, 80, 45), [255, 0, 0]);
@@ -227,7 +228,11 @@ fn the_engine_makes_them_on_its_tick_during_a_recording_and_skips_them_when_behi
         fps: 25,
     }));
     let out = e.tick(0).unwrap();
-    assert_eq!(out.thumbnails.len(), 4);
+    assert_eq!(
+        out.thumbnails.len(),
+        6,
+        "two scenes, two sources, and each source as source:<id>"
+    );
     assert_eq!(px(&out.thumbnails["s1"], 32, 18), [0, 0, 255]);
     assert_eq!(px(e.thumbnail("sc0").unwrap(), 32, 18), [255, 0, 0]);
     // During a recording they keep coming.
@@ -403,4 +408,70 @@ fn a_source_keeps_its_own_picture_under_source_key_when_a_scene_has_its_id() {
         [0, 0, 0],
         "the scene shows the source on its left half only"
     );
+}
+
+#[test]
+fn a_scene_thumbnail_shows_a_source_turned_mirrored_and_cropped_as_it_is_set() {
+    // A source whose left half is red and right half blue, in a full-canvas scene.
+    let mut p = project(64, 36, 1);
+    let mut src = solid(64, 36, BLUE);
+    for y in 0..36 {
+        for x in 0..32 {
+            let i = ((y * 64 + x) * 4) as usize;
+            src.rgba[i..i + 4].copy_from_slice(&RED);
+        }
+    }
+    let mut sources = BTreeMap::new();
+    sources.insert("s0".to_string(), src);
+    let req = ThumbRequest {
+        sources: vec![],
+        scenes: vec!["sc0".into()],
+        max_w: 64,
+        fps: 5,
+    };
+    let shot = |p: &Project| {
+        let mut t = Thumbnails::default();
+        t.set_request(Some(req.clone()));
+        t.update(0, &sources, p, &plain(p), false);
+        t.get("sc0").unwrap().clone()
+    };
+    let f = shot(&p);
+    assert_eq!(px(&f, 4, 18), [255, 0, 0], "as it comes: red on the left");
+
+    // Turned right: the picture's left (red) is now on top.
+    p.orientations.insert(
+        "s0".into(),
+        studio_core::scene::Orientation {
+            turn_deg: 90.0,
+            ..Default::default()
+        },
+    );
+    let f = shot(&p);
+    assert_eq!(px(&f, 32, 2), [255, 0, 0], "turned 90: red on top");
+    assert_eq!(px(&f, 32, 33), [0, 0, 255], "turned 90: blue below");
+
+    // Mirrored, not turned: red on the right.
+    p.orientations.insert(
+        "s0".into(),
+        studio_core::scene::Orientation {
+            mirror: true,
+            ..Default::default()
+        },
+    );
+    let f = shot(&p);
+    assert_eq!(px(&f, 60, 18), [255, 0, 0], "mirrored: red on the right");
+
+    // The right half cropped away: only red is left, filling the tile.
+    p.orientations.insert(
+        "s0".into(),
+        studio_core::scene::Orientation {
+            crop: studio_core::scene::Crop {
+                right: 0.5,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+    let f = shot(&p);
+    assert_eq!(px(&f, 32, 18), [255, 0, 0], "cropped: red fills the middle");
 }
