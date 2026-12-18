@@ -154,7 +154,7 @@ Numbers (points; content = safe area less 8 on each side; checked by the unit te
 | | iPhone SE class 667 x 375 | iPhone 17 874 x 402 | Pro Max 956 x 440 |
 |---|---|---|---|
 | Content | 651 x 359 | 734 x 365 | 816 x 403 |
-| Program picture, no panel (today) | 347 x 195 (about 126 x 71) | 357 x 201 | 425 x 239 |
+| Program picture, no panel (today: about 126 x 71 on this phone) | 347 x 195 | 357 x 201 | 425 x 239 |
 | Panel width, picture with a panel | 248; picture 283 x 159 | 257; picture unchanged | 271; picture unchanged |
 | Panel height (long panels) | 359 | 365 | 403 |
 | Rail | 104 x 292, whole | same | same |
@@ -299,9 +299,9 @@ picture) and the test block gains an 844 x 390 case; it is the shell's style she
    scrolls, Preview first at the strip's start, pills on the picture, the panel beside the picture. On the
    667 x 375 class the picture shrinks while a panel is open: the only way to keep both the panel and the whole
    program in view there.
-9. In landscape the Studio hides the tab bar itself and offers one way back, the Studio menu at the top of the
-   rail; the Studio/Slides row goes away only when the camera team makes the one change in section 4.
 7. On a phone the title edit canvas moves onto the program picture, as on the iPad. On the smallest phone that
    canvas is 187 x 105 pt; expanding is not the answer there (it would cover the canvas), so this is the one
    point worth the owner's eye in the pictures.
 8. Dragging the header down from rest closes the panel, as people expect from a bottom panel.
+9. In landscape the Studio hides the tab bar itself and offers one way back, the Studio menu at the top of the
+   rail; the Studio/Slides row goes away only when the camera team makes the one change in section 4.
