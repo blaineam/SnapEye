@@ -546,10 +546,10 @@ extension StudioView {
         Button(role: .destructive) { askDelete(scene: sc) } label: { Label("Delete scene…", systemImage: "trash") }
     }
 
-    /// The same items for a menu that is kept while the strip is redrawn: the scene is looked up when an item is pressed.
-    @ViewBuilder func sceneMenu(id: String) -> some View {
-        Button { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { editScene(sc) } } label: { Label("Edit scene", systemImage: "slider.horizontal.3") }
-        Button(role: .destructive) { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { askDelete(scene: sc) } } label: { Label("Delete scene…", systemImage: "trash") }
+    /// The same items for the "…" on a tile, which is kept while the strip is redrawn: the scene is looked up when an item is pressed.
+    func sceneItems(id: String) -> [StudioMenuItem] {
+        [StudioMenuItem("Edit scene", systemImage: "slider.horizontal.3") { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { editScene(sc) } },
+         StudioMenuItem("Delete scene…", systemImage: "trash", destructive: true) { if let sc = model.state.stripScenes.first(where: { $0.itemID == id }) { askDelete(scene: sc) } }]
     }
 
     /// Open the Scenes panel on this scene. With Preview first on it also becomes the next scene, so it is the one being looked at.
@@ -595,7 +595,7 @@ extension StudioView {
             if StudioTheme.touch && (sc.program || sc.preview) {
                 // The tile is redrawn with every new thumbnail; the menu is not (see StudioStableMenu), so it holds still while open.
                 // Its items find the scene again when pressed, so they act on it as it is then.
-                StudioStableMenu(label: trf("More for %@", sc.name), id: "studio-scene-more-" + sc.itemID, items: sceneMenu(id: sc.itemID)) {
+                StudioStableMenu(label: trf("More for %@", sc.name), id: "studio-scene-more-" + sc.itemID, items: sceneItems(id: sc.itemID)) {
                     Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold)).foregroundStyle(StudioTheme.text)
                         .frame(width: 28, height: 22).studioGlassCapsule().padding(StudioTheme.s0)
                 }
@@ -782,9 +782,9 @@ extension StudioView {
                 }
                 Spacer(minLength: StudioTheme.s1)
                 StudioStatePill(tr(d.stateLabel), live: d.state == "live", tone: tone).accessibilityIdentifier("studio-dest-state-" + d.id)
-                StudioMoreMenu(label: trf("More for %@", d.name), id: "studio-dest-more-" + d.id, stamp: d.canRemove ? "r" : "") {
-                    Button("Remove…", role: .destructive) { removingDestination = d }.disabled(!d.canRemove)
-                }
+                StudioMoreMenu(label: trf("More for %@", d.name), id: "studio-dest-more-" + d.id, items: [
+                    StudioMenuItem("Remove…", destructive: true, enabled: d.canRemove) { removingDestination = d },
+                ])
             }
             Toggle("Include in Go Live", isOn: Binding(get: { d.selected }, set: { on in
                 let p = StudioDestinationRow.selectPress(d.id, on: on, among: rows)

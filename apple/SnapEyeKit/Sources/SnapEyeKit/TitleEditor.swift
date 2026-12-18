@@ -400,9 +400,9 @@ struct TitlesPanel: View {
         .buttonStyle(.plain).accessibilityLabel(own ? (e["name"]?.string ?? id) : tr(e["name"]?.string ?? id)).accessibilityIdentifier(idPrefix + id)
         .overlay(alignment: .topTrailing) {
             if e["delete"] != nil {
-                StudioMoreMenu(label: trf("More for %@", e["name"]?.string ?? id), id: "studio-title-preset-more-" + id) {
-                    Button("Delete this preset", role: .destructive) { deletingPreset = e }
-                }
+                StudioMoreMenu(label: trf("More for %@", e["name"]?.string ?? id), id: "studio-title-preset-more-" + id, items: [
+                    StudioMenuItem("Delete this preset", destructive: true) { deletingPreset = e },
+                ])
             }
         }
     }
@@ -433,10 +433,9 @@ struct TitlesPanel: View {
             .buttonStyle(StudioButtonStyle(.secondary, onAir: row.on)).fixedSize()
             .accessibilityValue(row.on ? tr("on air") : tr("off"))
             .accessibilityIdentifier("studio-title-show-" + row.id)
-        StudioMoreMenu(label: trf("More for %@", tr(row.name)), id: "studio-title-more-" + row.id, stamp: row.canDuplicate ? "d" : "") {
-            if row.canDuplicate { Button("Duplicate") { Task { await Self.duplicate(row, model: model, open: open) } } }
-            Button("Delete…", role: .destructive) { deleting = row }
-        }
+        StudioMoreMenu(label: trf("More for %@", tr(row.name)), id: "studio-title-more-" + row.id, items:
+            (row.canDuplicate ? [StudioMenuItem("Duplicate") { Task { await Self.duplicate(row, model: model, open: open) } }] : [])
+            + [StudioMenuItem("Delete…", destructive: true) { deleting = row }])
     }
 
     /// A copy of a designed title: its look is saved as a preset of the person's own and a new title is made from it.

@@ -634,10 +634,12 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 15), "the selected scene has a menu")
         let victimID = more.identifier.replacingOccurrences(of: "studio-scene-more-", with: "")
         more.tap()
+        var opened = Date()
         XCTAssertTrue(app.buttons["Edit scene"].waitForExistence(timeout: 10), "the menu offers Edit scene")
-        app.buttons["Delete scene…"].tap()
+        chooseFromOpenMenu("Delete scene…")
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete scene'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "it asks first")
+        assertTheMenuCameToRest(since: opened, "the scene's menu")
         confirm.tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-strip-" + victimID])
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "the scene is gone from the strip")
@@ -649,14 +651,36 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 15), "each title in the show has a menu")
         let n = menus.count
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).count, n, "every row has Edit")
-        menus.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Delete…"].waitForExistence(timeout: 10))
-        app.buttons["Delete…"].tap()
+        // The first row's menu, by its own id (the count above is of every row's).
+        let rowMenu = app.descendants(matching: .any)[menus.firstMatch.identifier]
+        rowMenu.tap()
+        opened = Date()
+        chooseFromOpenMenu("Delete…")
         let sure = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).firstMatch
         XCTAssertTrue(sure.waitForExistence(timeout: 10), "it asks first")
+        assertTheMenuCameToRest(since: opened, "a title's menu, in the panel")
         sure.tap()
         let fewer = expectation(for: NSPredicate(format: "count == %d", n - 1), evaluatedWith: menus)
         XCTAssertEqual(XCTWaiter().wait(for: [fewer], timeout: 30), .completed, "the title is gone from the list")
+    }
+
+    /// Press an item of the menu that was just opened. It has to be there and in reach first: an item of a menu that is still
+    /// opening, or of one that is on screen but has no place to be pressed, fails here and says so, instead of a tap that is
+    /// tried again for minutes.
+    private func chooseFromOpenMenu(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let item = app.buttons[title]
+        let ready = expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: item)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "\"\(title)\" is in the open menu and can be pressed", file: file, line: line)
+        item.tap()
+    }
+
+    /// From an open menu to the question its item asks is a few seconds, even on a slow runner (15 s at the worst seen). An app
+    /// that does not come to rest while the menu is open makes the press wait out a full minute first, and then the item often
+    /// has no place to be pressed: that was the fault of a SwiftUI menu in a view that is redrawn under it (worst inside a
+    /// phone's panel sheet), and this test passed with it twice, in three and four minutes. It must not pass unnoticed again.
+    private func assertTheMenuCameToRest(since opened: Date, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let took = Date().timeIntervalSince(opened)
+        XCTAssertLessThan(took, 45, "\(what): from the open menu to the question took \(Int(took)) s; the app did not come to rest with the menu open", file: file, line: line)
     }
 
     /// The Picture card turns, mirrors, crops and resets a source, and says what it now shows.

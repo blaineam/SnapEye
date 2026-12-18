@@ -371,19 +371,30 @@ public struct StudioSwitch: View {
     }
 }
 
+/// One thing a "…" menu offers. `title` is the English key; it is shown in the person's language.
+public struct StudioMenuItem {
+    public var title: String
+    public var systemImage: String?
+    public var destructive: Bool
+    public var enabled: Bool
+    public var action: @MainActor () -> Void
+    public init(_ title: String, systemImage: String? = nil, destructive: Bool = false, enabled: Bool = true, action: @escaping @MainActor () -> Void) {
+        self.title = title; self.systemImage = systemImage; self.destructive = destructive; self.enabled = enabled; self.action = action
+    }
+    /// Everything that decides how a menu of these looks (not what its items do): the menu is built again only when this changes.
+    public static func look(_ items: [StudioMenuItem]) -> String {
+        items.map { "\($0.title)\u{1f}\($0.systemImage ?? "")\u{1f}\($0.destructive ? "d" : "")\($0.enabled ? "" : "x")" }.joined(separator: "\u{1e}")
+    }
+}
+
 /// The quiet "…" beside a row: what else can be done with it (Duplicate, Delete…, Remove…).
-///
-/// The menu is built once for a row and again only when its name, its id or `stamp` changes. The lists it sits in are redrawn
-/// several times a second while a show runs (meters, clocks, thumbnails); without this an open menu was rebuilt under the
-/// finger each time and its items could not be pressed. Put in `stamp` whatever else decides which items there are.
-public struct StudioMoreMenu<Items: View>: View {
+public struct StudioMoreMenu: View {
     var label: String
     var id: String
-    var stamp: String
-    var items: Items
-    public init(label: String, id: String, stamp: String = "", @ViewBuilder items: () -> Items) { self.label = label; self.id = id; self.stamp = stamp; self.items = items() }
+    var items: [StudioMenuItem]
+    public init(label: String, id: String, items: [StudioMenuItem]) { self.label = label; self.id = id; self.items = items }
     public var body: some View {
-        StudioStableMenu(label: label, id: id, key: stamp, items: items) {
+        StudioStableMenu(label: label, id: id, items: items) {
             Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium)).foregroundStyle(StudioTheme.muted)
                 .frame(width: StudioTheme.iconButton, height: StudioTheme.iconButton).contentShape(Rectangle())
         }
@@ -391,33 +402,105 @@ public struct StudioMoreMenu<Items: View>: View {
     }
 }
 
-/// A menu that SwiftUI leaves alone while its name, its id and `key` are the same, so it stays steady while it is open in a view
-/// that redraws often. Its items must not read anything that changes without those changing: they look up what they need when
-/// they are pressed. The name and the id are set inside, so nothing is applied to the menu again when the row around it redraws.
-public struct StudioStableMenu<Items: View, Mark: View>: View, Equatable {
+/// A menu that holds still while it is open in a view that redraws often: the lists it sits in are redrawn several times a
+/// second while a show runs (meters, clocks, thumbnails, the live picture).
+///
+/// On iPhone and iPad the menu belongs to a UIKit button laid over the mark, and is given to it again only when its items look
+/// different (`StudioMenuItem.look`). A SwiftUI `Menu` was not enough there: open inside a phone's panel sheet it never came
+/// to rest while the sheet under it was redrawn, so the app never went idle and its items had no place to be pressed for
+/// assistive tools and UI tests, although the menu's own body was not run again. What an item does is always the newest
+/// `action`. On the Mac the menu is the system's own and is rebuilt only when the name, the id or the look changes; there an
+/// item should look up what it needs when it is pressed.
+public struct StudioStableMenu<Mark: View>: View, Equatable {
     var label: String
     var id: String
-    var key: String
-    var items: Items
+    var items: [StudioMenuItem]
     var mark: Mark
-    public init(label: String, id: String, key: String = "", items: Items, @ViewBuilder mark: () -> Mark) {
-        self.label = label; self.id = id; self.key = key; self.items = items; self.mark = mark()
+    public init(label: String, id: String, items: [StudioMenuItem], @ViewBuilder mark: () -> Mark) {
+        self.label = label; self.id = id; self.items = items; self.mark = mark()
     }
-    public static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.id == b.id && a.key == b.key }
+    #if os(iOS)
+    // Never equal: the button takes the newest actions on every redraw (it keeps its menu unless the look changed).
+    public static func == (a: Self, b: Self) -> Bool { false }
     public var body: some View {
-        Menu { items } label: { mark }
-        #if os(macOS)
+        mark.accessibilityHidden(true)
+            .overlay { StudioMenuButtonHost(label: label, id: id, items: items) }
+            .fixedSize()
+    }
+    #else
+    public static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.id == b.id && StudioMenuItem.look(a.items) == StudioMenuItem.look(b.items) }
+    public var body: some View {
+        Menu {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                Button(role: item.destructive ? .destructive : nil) { item.action() } label: {
+                    if let image = item.systemImage { Label(tr(item.title), systemImage: image) } else { Text(tr(item.title)) }
+                }
+                .disabled(!item.enabled)
+            }
+        } label: { mark }
         .menuStyle(.borderlessButton)
-        #else
-        // The system's own plain menu button, whatever button style the panel around it sets. A panel gives its buttons the
-        // secondary tier; a menu drawn with it was a wide filled capsule instead of the quiet "…" (design/STUDIO-POLISH.md), and
-        // in a phone's sheet its opened menu never came to rest: the items could not be pressed reliably.
-        .buttonStyle(.borderless)
-        #endif
         .menuIndicator(.hidden).fixedSize()
         .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
+    #endif
 }
+
+#if os(iOS)
+import UIKit
+
+/// The button that owns a "…" menu on iPhone and iPad. It draws nothing itself (the mark is under it): it takes the touch,
+/// opens the system menu and carries the name and the id for assistive tools.
+public final class StudioMenuButton: UIButton {
+    private var items: [StudioMenuItem] = []
+    private var look: String?
+    /// How many times the menu has been built (a redraw of the list around it must not build it again).
+    public private(set) var builds = 0
+
+    public override init(frame: CGRect) {
+        super.init(frame: frame)
+        showsMenuAsPrimaryAction = true
+        isPointerInteractionEnabled = true
+        accessibilityTraits = .button
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    /// The newest items. Their actions are always taken; the menu itself is built again only when it would look different.
+    public func set(label: String, id: String, items: [StudioMenuItem]) {
+        self.items = items
+        if accessibilityLabel != label { accessibilityLabel = label }
+        if accessibilityIdentifier != id { accessibilityIdentifier = id }
+        let now = StudioMenuItem.look(items)
+        guard now != look else { return }
+        look = now
+        builds += 1
+        menu = UIMenu(children: items.enumerated().map { index, item in
+            var attributes: UIMenuElement.Attributes = []
+            if item.destructive { attributes.insert(.destructive) }
+            if !item.enabled { attributes.insert(.disabled) }
+            return UIAction(title: tr(item.title), image: item.systemImage.flatMap { UIImage(systemName: $0) }, attributes: attributes) { [weak self] _ in
+                guard let self, self.items.indices.contains(index) else { return }
+                self.items[index].action()
+            }
+        })
+    }
+}
+
+struct StudioMenuButtonHost: UIViewRepresentable {
+    var label: String
+    var id: String
+    var items: [StudioMenuItem]
+    func makeUIView(context: Context) -> StudioMenuButton {
+        let button = StudioMenuButton(frame: .zero)
+        button.set(label: label, id: id, items: items)
+        return button
+    }
+    func updateUIView(_ button: StudioMenuButton, context: Context) { button.set(label: label, id: id, items: items) }
+    /// As large as the mark it lies over.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: StudioMenuButton, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: StudioTheme.iconButton, height: StudioTheme.iconButton))
+    }
+}
+#endif
 
 /// Equal columns, as many as fit at `minimum` wide, with every item laid out at once. It replaces a grid that built its items as
 /// they scrolled into view: inside a panel's own scrolling list that one left items out and, on a phone, could stop the app

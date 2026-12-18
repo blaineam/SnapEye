@@ -519,21 +519,41 @@ final class StudioNeutralWordingTests: XCTestCase {
         XCTAssertEqual(StudioAdaptiveGrid.frames(width: 326, minimum: 140, spacing: 8, count: 0) { _, _ in 0 }.height, 0)
     }
 
-    /// A row's "…" is the quiet icon button with the system's own menu, not a button of the panel's secondary tier: the one menu
-    /// view sets the system style itself, and every "…" menu goes through it.
-    func testARowsMenuKeepsTheSystemsOwnButton() throws {
+    /// Every "…" menu goes through the one menu view. On iPhone and iPad its menu belongs to a UIKit button that keeps it while
+    /// the list around it redraws (a SwiftUI menu open in a phone's panel sheet never came to rest); on the Mac it is the
+    /// system's own borderless menu.
+    func testEveryMoreMenuGoesThroughTheOneMenuView() throws {
         let kit = StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit")
         let design = try String(contentsOf: kit.appendingPathComponent("Design.swift"), encoding: .utf8)
         let menu = try XCTUnwrap(design.range(of: "public struct StudioStableMenu"))
-        let body = String(design[menu.lowerBound...].prefix(2400))
-        XCTAssertTrue(body.contains(".buttonStyle(.borderless)"), "the menu resets the panel's button style on touch devices")
-        XCTAssertTrue(body.contains(".menuStyle(.borderlessButton)"), "and is borderless on the Mac")
+        let end = try XCTUnwrap(design.range(of: "struct StudioMenuButtonHost"))
+        let body = String(design[menu.lowerBound..<end.lowerBound])
+        XCTAssertTrue(body.contains("StudioMenuButtonHost(label: label, id: id, items: items)"), "on touch devices the menu is the UIKit button's")
+        XCTAssertTrue(body.contains("showsMenuAsPrimaryAction = true"), "a tap opens it")
+        XCTAssertTrue(body.contains(".menuStyle(.borderlessButton)"), "and it is borderless on the Mac")
+        XCTAssertEqual(body.components(separatedBy: "Menu {").count - 1, 1, "one SwiftUI menu, for the Mac only")
         for file in ["TitleEditor.swift", "StudioShell.swift"] {
             let text = try String(contentsOf: kit.appendingPathComponent(file), encoding: .utf8)
             for line in text.split(separator: "\n") where line.contains("-more-") && line.contains("accessibilityIdentifier") {
                 XCTFail("a \"…\" menu outside StudioMoreMenu / StudioStableMenu in \(file): \(line.trimmingCharacters(in: .whitespaces).prefix(120))")
             }
+            XCTAssertNil(text.range(of: #"(?<![A-Za-z.])Menu\s*[({]"#, options: .regularExpression), "\(file) builds a menu of its own")
         }
+    }
+
+    /// A menu is built again only when it would look different: not when only what its items do has changed.
+    @MainActor func testAMenusLookIsItsTitlesPicturesAndStates() {
+        var pressed = ""
+        let a = [StudioMenuItem("Duplicate") { pressed = "a" }, StudioMenuItem("Delete…", destructive: true) { pressed = "a" }]
+        let sameLook = [StudioMenuItem("Duplicate") { pressed = "b" }, StudioMenuItem("Delete…", destructive: true) { pressed = "b" }]
+        XCTAssertEqual(StudioMenuItem.look(a), StudioMenuItem.look(sameLook))
+        XCTAssertNotEqual(StudioMenuItem.look(a), StudioMenuItem.look(Array(a.dropFirst())), "an item fewer")
+        XCTAssertNotEqual(StudioMenuItem.look(a), StudioMenuItem.look([a[0], StudioMenuItem("Delete…") {}]), "no longer destructive")
+        XCTAssertNotEqual(StudioMenuItem.look(a), StudioMenuItem.look([a[0], StudioMenuItem("Delete…", destructive: true, enabled: false) {}]), "switched off")
+        XCTAssertNotEqual(StudioMenuItem.look(a), StudioMenuItem.look([a[0], StudioMenuItem("Delete…", systemImage: "trash", destructive: true) {}]), "a picture added")
+        XCTAssertNotEqual(StudioMenuItem.look([StudioMenuItem("ab") {}, StudioMenuItem("c") {}]), StudioMenuItem.look([StudioMenuItem("a") {}, StudioMenuItem("bc") {}]), "titles do not run together")
+        sameLook[1].action()
+        XCTAssertEqual(pressed, "b")
     }
 
     func testTheVirtualMicrophoneMessageNamesNoProduct() throws {
