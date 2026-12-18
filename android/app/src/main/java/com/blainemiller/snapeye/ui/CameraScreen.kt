@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -394,9 +395,9 @@ private fun Idle(edge: CameraLayout.Edge, onTab: (Tab) -> Unit, start: () -> Uni
         Box(Modifier.fillMaxSize()) {
             Panel(Modifier.align(Alignment.TopCenter)) {
                 // A short window drops the title first, then the helper; the try line and its button always stay.
-                if (height >= 300.dp) Text(stringResource(R.string.camera_intro_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Cam.Text)
-                if (height >= 230.dp) Text(stringResource(R.string.camera_intro), fontSize = 13.sp, color = Cam.Muted, modifier = Modifier.testTag("camera-intro"))
-                Text(stringResource(R.string.camera_try_text), fontSize = 13.sp, color = Cam.Text)
+                if (height >= 280.dp) Text(stringResource(R.string.camera_intro_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Cam.Text)
+                if (height >= 200.dp) Text(stringResource(R.string.camera_intro), fontSize = 13.sp, lineHeight = 18.sp, color = Cam.Muted, modifier = Modifier.testTag("camera-intro"))
+                Text(stringResource(R.string.camera_try_text), fontSize = 13.sp, lineHeight = 18.sp, color = Cam.Text)
                 OutlinedButton(tryHere, Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("try-camera")) {
                     Icon(Icons.Outlined.PlayCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.camera_try), color = Cam.Text)
@@ -575,7 +576,7 @@ private fun Pill(text: String, tag: String, dot: Color?, background: Color = Cam
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (dot != null) Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(text, color = Cam.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, color = Cam.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -597,8 +598,9 @@ private fun RoundControl(live: Boolean, onClick: () -> Unit) {
             }
         }
         Text(
-            caption, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 120.dp).padding(top = 2.dp).clearAndSetSemantics {},
+            caption, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            // Wider than its slot if it must be: the neighbouring slots are empty or short.
+            textAlign = TextAlign.Center, modifier = Modifier.wrapContentWidth(unbounded = true).widthIn(max = 180.dp).padding(top = 2.dp).clearAndSetSemantics {},
         )
     }
 }
@@ -624,7 +626,7 @@ private fun SideShape(icon: ImageVector, caption: String, on: Boolean, modifier:
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = if (on) Cam.Accent else Cam.Text, modifier = Modifier.size(20.dp)) }
         Text(
-            caption, color = Cam.Text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            caption, color = Cam.Text, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 3.dp).clearAndSetSemantics {},
         )
     }
