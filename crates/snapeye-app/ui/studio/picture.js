@@ -169,7 +169,7 @@ export const pictureView = {
 
     // The tiles are a radio group: a click or the arrow keys choose.
     const tiles = [...main.querySelectorAll("[data-picsrc]")];
-    const pick = (t) => { const k = t.dataset.picsrc; if (k === sel.picture) return; original = null; draft = null; queued = null; sel.picture = k; ctx.rerender(); main.querySelector(`[data-picsrc="${CSS.escape(k)}"]`)?.focus(); };
+    const pick = (t) => { const k = t.dataset.picsrc; if (k === sel.picture) return; original = null; draft = null; sel.picture = k; ctx.rerender(); main.querySelector(`[data-picsrc="${CSS.escape(k)}"]`)?.focus(); };
     tiles.forEach((t, i) => {
       t.onclick = () => pick(t);
       t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); pick(tiles[(i + d + tiles.length) % tiles.length]); };
@@ -179,7 +179,7 @@ export const pictureView = {
       if (t && row.scrollWidth > row.clientWidth) { const a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2; } }
 
     // Single presses go at once, and end Original.
-    const press = (a) => { original = null; draft = null; queued = null; return send(a); };
+    const press = (a) => { original = null; draft = null; if (queued?.arg.source === id) queued = null; return send(a); };
     main.querySelectorAll("[data-pturn]").forEach((b) => (b.onclick = () => press({ turn_by: +b.dataset.pturn })));
     main.querySelector("[data-pmirror]").onclick = () => press({ mirror: "toggle" });
     main.querySelector("[data-preset]").onclick = () => press({ reset: true });

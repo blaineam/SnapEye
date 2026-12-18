@@ -1864,6 +1864,9 @@ if (want("mixer-inputs-listen")) await block(async () => {
   await page.context().close();
 });
 
+// An element's box once it is drawn (a redraw may replace it just as it is asked for).
+const boxOf = async (page, sel) => { for (let i = 0; i < 40; i++) { const b = await page.locator(sel).first().boundingBox().catch(() => null); if (b) return b; await page.waitForTimeout(50); } throw new Error(`${sel} never drawn`); };
+
 // ---- Effects › Picture (design/STUDIO-EFFECTS.md): the shared maths against the vectors the Swift kit also reads
 if (want("picture-maths")) await block(async () => {
   const M = await import(new URL("../../crates/snapeye-app/ui/studio/picture-maths.js", import.meta.url));
@@ -1925,8 +1928,9 @@ if (want("picture-section")) await block(async () => {
   await settle();
   // drags on the picture: an edge, a corner, the whole box
   const fr = await tid(page, "crop-stage").boundingBox();
-  const centre = async (sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const dragBy = async (sel, dx, dy) => { const [x, y] = await centre(sel); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); };
+  const centre = async (sel) => { const b = await boxOf(page, sel); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // a drag, then the last of its presses (they go at most ten a second) before anything is read
+  const dragBy = async (sel, dx, dy) => { const [x, y] = await centre(sel); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(450); };
   await dragBy('[data-chandle="left"]', fr.width * 0.25, 0);
   await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.2);
   const dl = (await P()).crop.left;
@@ -1937,7 +1941,7 @@ if (want("picture-section")) await block(async () => {
   const c2 = (await P()).crop;
   check(c2.right > 0.07 && c2.right < 0.13 && c2.bottom > 0.16 && c2.bottom < 0.24 && Math.abs(c2.left - dl) < 0.005, "a corner moves its two sides at once", JSON.stringify(c2));
   const [kx, ky] = await centre('[data-testid="crop-keep"]');
-  await page.mouse.move(kx, ky); await page.mouse.down(); await page.mouse.move(kx - fr.width * 0.1, ky, { steps: 6 }); await page.mouse.up();
+  await page.mouse.move(kx, ky); await page.mouse.down(); await page.mouse.move(kx - fr.width * 0.1, ky, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(450);
   await page.waitForFunction((l) => window.studioTest.engine.state().pictures[0].crop.left < l - 0.05, dl);
   const c3 = (await P()).crop;
   check(Math.abs((c3.left + c3.right) - (c2.left + c2.right)) < 0.005 && c3.left < c2.left, "dragging inside the box moves it and keeps its size", JSON.stringify(c3));
@@ -1985,7 +1989,7 @@ if (want("picture-sources")) await block(async () => {
   check((await tid(page, "picture-badge").textContent()).includes("Next") && (await tid(page, "picture-used").textContent()).includes("Close-up"), "the stage says the source is next and the footer where it is used", await tid(page, "picture-used").textContent());
   // on air: a drag lands once, on release; off air it follows the drag
   const count = () => page.evaluate(() => window.studioTest.engine.pressed.filter(([id]) => id === "source_orient").length);
-  const drag = async () => { const b = await page.locator('[data-chandle="right"]').boundingBox(), f = await tid(page, "crop-stage").boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 6; i++) { await page.mouse.move(x - (f.width * 0.2 * i) / 6, y); await page.waitForTimeout(60); } await page.mouse.up(); await page.waitForTimeout(400); };
+  const drag = async () => { const b = await boxOf(page, '[data-chandle="right"]'), f = await boxOf(page, '[data-testid="crop-stage"]'); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 6; i++) { await page.mouse.move(x - (f.width * 0.2 * i) / 6, y); await page.waitForTimeout(60); } await page.mouse.up(); await page.waitForTimeout(400); };
   let n0 = await count(); await drag(); const off = (await count()) - n0;
   check(off > 1, `off air, the crop follows the drag (${off} presses)`, `off air: ${off} presses`);
   await tid(page, "picture-source-cam2").click();
@@ -2040,7 +2044,7 @@ if (want("picture-phone")) await block(async () => {
     else check(st.y + st.height <= tl.y + 1 && st.height >= 160, `${what}: upright, the stage (${Math.round(st.width)}x${Math.round(st.height)}) is above the tools`, `${what}: stage ${JSON.stringify(st)} tools ${JSON.stringify(tl)}`);
     if (w <= 760 || h <= 480) {
       // a drag works here too, and the readout floats over the stage
-      const b = await page.locator('[data-chandle="left"]').boundingBox(), f = await tid(page, "crop-stage").boundingBox();
+      const b = await boxOf(page, '[data-chandle="left"]'), f = await boxOf(page, '[data-testid="crop-stage"]');
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + f.width * 0.2, b.y + b.height / 2, { steps: 5 }); await page.mouse.up();
       await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.1);
       await page.waitForTimeout(1100);
