@@ -46,7 +46,15 @@ public enum StudioPictureRequests {
     public static func watchThumbnails(_ t: StudioTransport, scenes: [String]) {
         _ = t.send(json(["op": "press", "id": "thumbnails_watch", "arg": ["client": "ios-remote", "scenes": scenes, "max_w": 320, "fps": 1], "slim": true]))
     }
-    public static func thumbnail(_ t: StudioTransport, id: String) -> CGImage? {
-        image(t.send(json(["op": "thumbnail", "id": id, "format": "jpeg", "w": 320])), key: "thumbnail")
+    /// Ask for thumbnails under a client name of its own: each client has one request, so the Effects panel's watch
+    /// (`effects`) never replaces the strip's.
+    public static func watchThumbnails(_ t: StudioTransport, client: String, sources: [String] = [], scenes: [String] = [], maxW: Int = 320, fps: Int = 1) {
+        _ = t.send(json(["op": "press", "id": "thumbnails_watch", "arg": ["client": client, "sources": sources, "scenes": scenes, "max_w": maxW, "fps": fps], "slim": true]))
+    }
+    public static func unwatchThumbnails(_ t: StudioTransport, client: String) {
+        _ = t.send(json(["op": "press", "id": "thumbnails_unwatch", "arg": ["client": client], "slim": true]))
+    }
+    public static func thumbnail(_ t: StudioTransport, id: String, width: Int = 320) -> CGImage? {
+        image(t.send(json(["op": "thumbnail", "id": id, "format": "jpeg", "w": width])), key: "thumbnail")
     }
 }

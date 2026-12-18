@@ -9,6 +9,7 @@ on:
       - 'apple/**'
       - 'web-tests/fixtures/**'
       - 'web-tests/golden.test.mjs'
+      - 'web-tests/studio/picture-vectors.json'
       - 'docs/app/phone.js'
       - '.github/workflows/apple.yml'
   workflow_dispatch: {}
@@ -35,7 +36,16 @@ jobs:
         working-directory: apple/SnapEyeKit
         env:
           SNAPEYE_SWIFT_CODES_OUT: ${{ runner.temp }}/swift-codes.json
+          SNAPEYE_EFFECTS_GALLERY: ${{ runner.temp }}/effects-gallery-kit
         run: swift test
+      - name: Upload the Effects panel gallery (kit renders)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effects-gallery-kit
+          path: ${{ runner.temp }}/effects-gallery-kit
+          if-no-files-found: ignore
+          retention-days: 14
       - name: The browser client decodes codes made by Swift
         env:
           SNAPEYE_SWIFT_CODES: ${{ runner.temp }}/swift-codes.json
@@ -108,6 +118,17 @@ jobs:
         with:
           name: ios-ui-${{ matrix.device }}
           path: ${{ runner.temp }}/ui-logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Collect the Effects panel gallery from the UI test results
+        if: always()
+        run: scripts/ci/effects-gallery.sh "$RUNNER_TEMP/ui-logs" "$RUNNER_TEMP/effects-gallery"
+      - name: Upload the Effects panel gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effects-gallery-${{ matrix.device }}
+          path: ${{ runner.temp }}/effects-gallery
           if-no-files-found: ignore
           retention-days: 14
       - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
