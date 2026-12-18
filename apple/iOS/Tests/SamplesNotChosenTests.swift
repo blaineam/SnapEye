@@ -35,7 +35,7 @@ final class SamplesNotChosenTests: XCTestCase {
             XCTAssertTrue(ids(h, "channel").contains("demo-mic-host") && ids(h, "scene").contains("demo-two-up"))
             XCTAssertFalse(ids(h, "scene").contains("scene-1"), "the empty scene made way for the samples")
             // beside it, the person's own: a camera and a channel they called "Host mic" themselves
-            XCTAssertTrue(press(h, "source_add", ["id": "my-cam", "name": "Back camera", "kind": ["type": "phone", "peer": "my-cam"]]))
+            XCTAssertTrue(press(h, "source_add", ["id": "my-cam", "name": "Back camera", "scene": true, "kind": ["type": "phone", "peer": "my-cam"]]))
             XCTAssertTrue(press(h, "channel_add", ["id": "host-mic", "name": "Host mic", "channels": 1]))
             // ...and no word anywhere that the samples were chosen (those builds wrote none)
             let settings = dir.appendingPathComponent("Studio projects/settings.json")

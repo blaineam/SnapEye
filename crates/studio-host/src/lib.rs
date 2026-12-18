@@ -2187,7 +2187,7 @@ fn start(
     let log = config.log.clone();
     // Only the test rig comes with microphones of its own; every other set-up starts with the
     // channels the person added (a saved project's are put back by `projects::restart_with`).
-    let rig = project.is_none();
+    let starter = project.is_none();
     let mut project = project.unwrap_or_else(starter_project);
     apply_env_overrides(&mut project);
     let sources = project.sources.clone();
@@ -2268,7 +2268,7 @@ fn start(
     if player.is_some() || config.on_monitor.is_some() {
         buses.push(Bus::new(inputs::MONITOR_BUS, "Monitor"));
     }
-    let first_channels = if rig {
+    let first_channels = if starter {
         vec![
             Channel::new("mic1", "Host mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
@@ -2281,7 +2281,7 @@ fn start(
     // Channels and inputs (add, remove, bind to a device, plug-ins, monitor) over the mixer, with
     // the self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
     let mut inputs_surface = inputs::InputsSurface::new(audio.clone(), plugin_host());
-    if rig {
+    if starter {
         inputs_surface.adopt("mic1");
         inputs_surface.adopt("mic2");
     }

@@ -366,11 +366,46 @@ function cleanupCard(s, ctx) {
       <div class="bar" role="meter" aria-label="${esc(names[f]?.[0] ?? f)} working" aria-valuemin="0" aria-valuemax="1"><i data-work="${id}:${f}" style="width:${Math.round(v.working * 100)}%"></i></div></div>`).join("")}
     ${c.loudness ? `<label class="f">Loudness target ${sel("Loudness target", LOUD, c.loudness.preset, "data-culoud")}</label><div class="muted small" data-testid="cleanup-loud">${c.loudness.lufs} LUFS, true peak ${c.loudness.truePeak} dB</div>` : ""}</div></div>`;
 }
+/* Adding a channel is choosing its input: the channel takes the input's name as the system gives it (with the
+   input's number in plain words when the device has several, and a number after it for a second channel from
+   the same input). Nothing is typed; the name is changed under "Edit channel". */
+export function inputChoices(devices) {
+  return (devices ?? []).filter((d) => d.present !== false && d.channels > 0).flatMap((d) => {
+    const n = Math.min(d.channels, 16); if (n < 2) return [{ device: d.id, channels: [1], base: d.name, label: null }];
+    const one = Array.from({ length: n }, (_, i) => ({ device: d.id, channels: [i + 1], base: d.name, label: ["{1}, input {2}", i + 1] }));
+    const two = Array.from({ length: Math.floor(n / 2) }, (_, i) => ({ device: d.id, channels: [2 * i + 1, 2 * i + 2], base: d.name, label: ["{1}, inputs {2} and {3}", 2 * i + 1, 2 * i + 2] }));
+    return [...one, ...two];
+  });
+}
+/** The channel's name for a choice, in the person's language, at most 40 characters, told apart from the ones there are. */
+export function channelNameFor(choice, existing, translate = (x) => x) {
+  const fill = (dev) => choice.label ? (translate(choice.label[0]) ?? choice.label[0]).replace("{1}", dev).replace("{2}", choice.label[1]).replace("{3}", choice.label[2] ?? "") : dev;
+  const room = 40 - fill("").length, dev = String(choice.base ?? "").trim() || translate("Input");
+  const name = fill(dev.length > room ? dev.slice(0, Math.max(1, room)).trim() : dev);
+  if (!existing.includes(name)) return name;
+  for (let n = 2; ; n++) { const tail = " " + n, cand = name.slice(0, 40 - tail.length).trim() + tail; if (!existing.includes(cand)) return cand; }
+}
+function addChannel(s, ctx, choice) {
+  const names = s.mixer.channels.map((c) => c.name), ids = new Set([...s.mixer.channels.map((c) => c.id), "master"]);
+  let name; if (choice) name = channelNameFor(choice, names, window.__i18n?.translate);
+  else { let n = s.mixer.channels.length + 1; while (names.includes("Mic " + n)) n++; name = "Mic " + n; }   // no input to name it after
+  const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "channel";
+  let id = base; for (let n = 2; ids.has(id); n++) id = base + "-" + n;
+  ctx.ui.selection.chpick = false;
+  if (!choice) ctx.ui.selection.chedit.add(id);   // with no input chosen, the channel opens on its settings
+  return ctx.send("channel_add", { id, name, ...(choice ? { input: { device: choice.device, channels: choice.channels } } : {}) });
+}
+const choiceLabel = (c) => `<span data-no-i18n>${esc(channelNameFor(c, [], window.__i18n?.translate))}</span>`;   // as the channel will be named
+const inputPicker = (s) => { const list = inputChoices(s.mixer.devices);
+  return `<div class="stack" data-testid="ch-inputs" style="margin-bottom:12px"><p class="muted small" style="margin:0">${list.length ? "Choose one and its channel is added under the input's name. To call it something else, open Edit channel." : "No microphone or sound input is connected."}</p>
+    <div class="row wrap">${list.map((c, i) => `<button class="btn small" data-chin="${i}" data-testid="ch-input-pick-${i}">${choiceLabel(c)}</button>`).join("")}<button class="btn small quiet" data-chin="none" data-testid="ch-input-none">A channel with no input</button><button class="btn small quiet" data-chcancel data-testid="ch-input-cancel">Cancel</button></div></div>`; };
 views.mixer = {
-  render(s, ctx) { const open = (ctx.ui.selection.chedit ??= new Set()); const edit = s.mixer.editable ? { devices: s.mixer.devices, plugins: s.mixer.plugins, open } : null; return `<div class="grid"><div class="card">${edit ? `<div class="row" style="margin-bottom:12px"><button class="btn small" data-chadd data-testid="ch-add">Add channel</button>${s.mixer.monitorOutput ? `<label class="f">Headphone output ${sel("Headphone output", s.mixer.monitorOutput.choices.map(([v, l]) => [v, v === "" ? "Default output" : l, v !== ""]), s.mixer.monitorOutput.value, "data-monout")}</label>` : ""}${s.mixer.listenProgram === null ? "" : switchRow("Hear the program in headphones", !!s.mixer.listenProgram, 'data-listenprog data-testid="listen-program"').replace('class="switch"', 'class="switch inline"')}</div>` : ""}<div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c, false, edit)).join("")}${strip(s.mixer.master, true, edit)}</div>${!edit || edit.plugins.length ? `<p class="muted small" style="margin:8px 0 0">A plugin that crashes is switched off; the stream carries on.</p>` : ""}</div>${cleanupCard(s, ctx)}</div>`; },
+  render(s, ctx) { const open = (ctx.ui.selection.chedit ??= new Set()); const edit = s.mixer.editable ? { devices: s.mixer.devices, plugins: s.mixer.plugins, open } : null; const none = edit && !s.mixer.channels.length, picking = edit && ctx.ui.selection.chpick; return `<div class="grid"><div class="card">${none ? `<div class="empty" data-testid="mixer-empty"><p style="margin:0 0 12px">No sound inputs yet.</p>${picking ? "" : `<button class="btn primary" data-chadd data-testid="ch-add">Add a microphone or input</button>`}</div>` : ""}${picking ? inputPicker(s) : ""}${edit ? `<div class="row" style="margin-bottom:12px">${none ? "" : `<button class="btn small" data-chadd data-testid="ch-add">Add channel</button>`}${s.mixer.monitorOutput ? `<label class="f">Headphone output ${sel("Headphone output", s.mixer.monitorOutput.choices.map(([v, l]) => [v, v === "" ? "Default output" : l, v !== ""]), s.mixer.monitorOutput.value, "data-monout")}</label>` : ""}${s.mixer.listenProgram === null ? "" : switchRow("Hear the program in headphones", !!s.mixer.listenProgram, 'data-listenprog data-testid="listen-program"').replace('class="switch"', 'class="switch inline"')}</div>` : ""}<div class="strips" data-testid="strips">${s.mixer.channels.map((c) => strip(c, false, edit)).join("")}${strip(s.mixer.master, true, edit)}</div>${!edit || edit.plugins.length ? `<p class="muted small" style="margin:8px 0 0">A plugin that crashes is switched off; the stream carries on.</p>` : ""}</div>${cleanupCard(s, ctx)}</div>`; },
   mount(main, s, ctx) {
     main.querySelectorAll("[data-chedit]").forEach((d) => d.addEventListener("toggle", () => d.open ? ctx.ui.selection.chedit.add(d.dataset.chedit) : ctx.ui.selection.chedit.delete(d.dataset.chedit)));
-    main.querySelector("[data-chadd]")?.addEventListener("click", () => { let n = s.mixer.channels.length + 1; while (s.mixer.channels.some((c) => c.id === "ch" + n)) n++; ctx.ui.selection.chedit.add("ch" + n); ctx.send("channel_add", { id: "ch" + n, name: "Mic " + n }); });
+    main.querySelector("[data-chadd]")?.addEventListener("click", () => { ctx.ui.selection.chpick = !ctx.ui.selection.chpick; ctx.rerender(); });
+    main.querySelector("[data-chcancel]")?.addEventListener("click", () => { ctx.ui.selection.chpick = false; ctx.rerender(); });
+    main.querySelectorAll("[data-chin]").forEach((e) => e.addEventListener("click", () => addChannel(s, ctx, e.dataset.chin === "none" ? null : inputChoices(s.mixer.devices)[+e.dataset.chin])));
     main.querySelectorAll("[data-chname]").forEach((e) => e.addEventListener("change", () => e.value.trim() && ctx.send("channel_rename", { id: e.dataset.chname, name: e.value.trim() })));
     main.querySelectorAll("[data-chdev]").forEach((e) => e.addEventListener("change", () => ctx.send("channel_input", { id: e.dataset.chdev, device: e.value || null, ...(e.value ? { channels: [1] } : {}) })));
     main.querySelectorAll("[data-chnum]").forEach((e) => e.addEventListener("change", () => ctx.send("channel_input", { id: e.dataset.chnum, device: s.mixer.channels.find((c) => c.id === e.dataset.chnum).input.device, channels: [+e.value] })));

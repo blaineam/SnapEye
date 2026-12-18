@@ -1,0 +1,72 @@
+{
+ "Add a microphone or input": {
+  "de": "Mikrofon oder Eingang hinzufügen",
+  "es": "Añadir un micrófono o una entrada",
+  "fr": "Ajouter un micro ou une entrée",
+  "it": "Aggiungi un microfono o un ingresso",
+  "ja": "マイクまたは入力を追加",
+  "ko": "마이크 또는 입력 추가",
+  "pt-BR": "Adicionar um microfone ou uma entrada",
+  "zh-Hans": "添加麦克风或输入"
+ },
+ "No sound inputs yet.": {
+  "de": "Noch keine Toneingänge.",
+  "es": "Todavía no hay entradas de sonido.",
+  "fr": "Aucune entrée son pour l'instant.",
+  "it": "Ancora nessun ingresso audio.",
+  "ja": "音声入力はまだありません。",
+  "ko": "아직 사운드 입력이 없습니다.",
+  "pt-BR": "Ainda não há entradas de som.",
+  "zh-Hans": "还没有声音输入。"
+ },
+ "No microphone or sound input is connected.": {
+  "de": "Es ist kein Mikrofon oder Toneingang angeschlossen.",
+  "es": "No hay ningún micrófono ni entrada de sonido conectados.",
+  "fr": "Aucun micro ni entrée son n'est connecté.",
+  "it": "Nessun microfono o ingresso audio collegato.",
+  "ja": "マイクや音声入力が接続されていません。",
+  "ko": "연결된 마이크나 사운드 입력이 없습니다.",
+  "pt-BR": "Nenhum microfone ou entrada de som está conectado.",
+  "zh-Hans": "没有连接麦克风或声音输入。"
+ },
+ "Choose one and its channel is added under the input's name. To call it something else, open Edit channel.": {
+  "de": "Wähle einen aus, und sein Kanal wird unter dem Namen des Eingangs hinzugefügt. Zum Umbenennen öffne „Kanal bearbeiten“.",
+  "es": "Elige una y su canal se añade con el nombre de la entrada. Para llamarlo de otra forma, abre Editar canal.",
+  "fr": "Choisissez-en une et son canal est ajouté sous le nom de l'entrée. Pour lui donner un autre nom, ouvrez Modifier le canal.",
+  "it": "Scegline uno e il suo canale viene aggiunto con il nome dell'ingresso. Per chiamarlo in un altro modo, apri Modifica canale.",
+  "ja": "入力を選ぶと、その名前でチャンネルが追加されます。別の名前にするには「チャンネルを編集」を開きます。",
+  "ko": "하나를 고르면 입력의 이름으로 채널이 추가됩니다. 다른 이름을 붙이려면 채널 편집을 여세요.",
+  "pt-BR": "Escolha uma e o canal dela é adicionado com o nome da entrada. Para dar outro nome, abra Editar canal.",
+  "zh-Hans": "选择一个，就会以该输入的名称添加它的通道。想换个名字，请打开“编辑通道”。"
+ },
+ "A channel with no input": {
+  "de": "Ein Kanal ohne Eingang",
+  "es": "Un canal sin entrada",
+  "fr": "Un canal sans entrée",
+  "it": "Un canale senza ingresso",
+  "ja": "入力なしのチャンネル",
+  "ko": "입력이 없는 채널",
+  "pt-BR": "Um canal sem entrada",
+  "zh-Hans": "没有输入的通道"
+ },
+ "{1}, input {2}": {
+  "de": "{1}, Eingang {2}",
+  "es": "{1}, entrada {2}",
+  "fr": "{1}, entrée {2}",
+  "it": "{1}, ingresso {2}",
+  "ja": "{1}、入力 {2}",
+  "ko": "{1}, 입력 {2}",
+  "pt-BR": "{1}, entrada {2}",
+  "zh-Hans": "{1}，输入 {2}"
+ },
+ "{1}, inputs {2} and {3}": {
+  "de": "{1}, Eingänge {2} und {3}",
+  "es": "{1}, entradas {2} y {3}",
+  "fr": "{1}, entrées {2} et {3}",
+  "it": "{1}, ingressi {2} e {3}",
+  "ja": "{1}、入力 {2} と {3}",
+  "ko": "{1}, 입력 {2} 및 {3}",
+  "pt-BR": "{1}, entradas {2} e {3}",
+  "zh-Hans": "{1}，输入 {2} 和 {3}"
+ }
+}
