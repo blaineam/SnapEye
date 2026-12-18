@@ -1,8 +1,8 @@
 # The Studio guide (in-app help)
 
 Status 2026-12-18: the content is written, fact-checked against the code, and translated into all nine languages.
-The checker and the generator are in `scripts/`. What is left is the two renderers: the Apple one (SnapEyeKit) and
-the web one (the Studio page). Both builders start at "How the apps load it" below.
+The checker and the generator are in `scripts/`. The Apple reader is built (see "The Apple reader" below); the web
+one is the Studio page's own. Both follow "How the apps load it".
 
 The guide replaces the four-paragraph "How Studio works" sheet. The owner's report: "This help is no where near
 comprehensive enough to be the final form. It needs to cover everything included best use case examples like really
@@ -79,11 +79,49 @@ The generator first runs the checker and builds nothing from a guide that fails 
    report it as missing).
 5. `[[name]]`, `keys` and the paid label as on Apple. `supportNote` is `optionalSupport` from `plan.js`.
 
+### The Apple reader (iPhone, iPad, Mac)
+
+`apple/SnapEyeKit/Sources/SnapEyeKit/StudioHelp.swift` is the guide as data: the bundle's shape, what one device
+shows (`shown(on:)`), where a panel's help lands (`topicID(forPanel:)`), the search (`StudioGuideIndex`) and the
+loading (`StudioGuideLibrary`, off the main thread, cached, English when a language has no file).
+`StudioHelpView.swift` draws it and holds the three things existing code calls: `guideSheet` (what the help sheet
+shows), `openGuide(_:)` and `panelHelpButton(_:)`.
+
+- **Layout.** Under 640 points wide (iPhone, a slim iPad window) it is a stack: the contents, then a page, with the
+  bar's Back. From 640 points (the iPad's page-sized sheet, the Mac's 940 x 680 sheet) the contents stay on the left
+  and the page is on the right; a link followed from a page adds a Back above it.
+- **Where it opens.** A help button sets `StudioGuideDesk.request` and then shows the sheet: `.resume` for Help in the
+  top bar (the page that was open last time, kept in the defaults key `studio.guide.place`; the contents the first
+  time), `.place(.home)` for the Settings card, `.place(.start)` for the welcome's "?", `.panel(id)` for the "?" in
+  a panel's header. A remembered page this device does not have (the keyboard topic on an iPhone) opens the contents.
+- **Search.** Every title and every line, control names read plainly, case, accents and character width ignored.
+  Each topic, each task of a topic, each example, each word and each troubleshooting entry is one thing to find;
+  a hit on a task, a word or an entry opens its page at that place. Title matches first, then lines that hold the
+  words together as typed, then the rest.
+- **Paid.** `paid: true` draws `labels.paid` with a lock; a task with `paid: false` inside a paid topic draws "Free".
+  The app's optional-support sentence (`StudioSupportNote`) is drawn where the guide asks and at the foot of any
+  page that shows a paid thing.
+- **Keys.** `guideSheet` reads the engine's `keys` state item when the sheet is drawn and the page puts that list
+  where the guide says `{ "insert": "keys" }`. No key is written in Swift or in the guide.
+- **Text.** System text styles on iPhone and iPad (they follow the person's text size); headings carry the header
+  trait; opening a part of a page and opening a troubleshooting answer move only when Reduce Motion is off.
+- **Identifiers for tests.** `studio-how-open`, `studio-how-done`, `studio-panel-help`, `studio-guide-search`,
+  `studio-guide-search-clear`, `studio-guide-no-results`, `studio-guide-hit-<n>`, `studio-guide-row-start`,
+  `studio-guide-row-topic-<id>`, `studio-guide-row-example-<id>`, `studio-guide-row-glossary`,
+  `studio-guide-row-troubleshooting`, `studio-guide-page-<kind>-<id>` (on the page's title),
+  `studio-guide-link-<topic id>`, `studio-guide-trouble-<id>`, `studio-guide-back`, `studio-guide-paid`,
+  `studio-guide-support-note`, `studio-how-keys`.
+- **Tests.** `StudioHelpTests` in the kit (files, device filter, panels, search, paid, language); `StudioHelpGalleryTests`
+  draws the Mac's sheet (kept when `SNAPEYE_HELP_GALLERY` names a folder); `StudioHelpUITests` on the iPhone and iPad
+  simulators, which also take the gallery pictures into `/tmp/snapeye-help-gallery`. `apple.yml` uploads them as
+  `help-gallery-mac`, `help-gallery-iPhone` and `help-gallery-iPad`.
+
 ### In CI and before a commit
 
 ```
 python3 scripts/help_check.py            # the nine sources
 python3 scripts/help_build.py --check    # the 18 bundles are what the sources give (once they are committed)
+python3 scripts/help_build.py --check --side apple    # one side only (apple or web): what each app's own job runs
 ```
 
 Both are standard library only and take about a second. Add them to the job that runs `apple/scripts/l10n.py check`
