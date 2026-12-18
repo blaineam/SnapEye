@@ -243,6 +243,7 @@ export async function openGuide({ dialog, panel = null, tab = null, route = null
     if (e.key === "/" && !e.target.closest("input, textarea") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); input.focus(); input.select(); }
     else if (e.altKey && e.key === "ArrowLeft" && d.dataset.back !== "none") { e.preventDefault(); back(); }
   };
-  d.onclose = () => { d.classList.remove("guide"); d.innerHTML = ""; delete d.dataset.route; delete d.dataset.view; delete d.dataset.back; d.removeAttribute("lang"); };
+  // "close" arrives a moment after the dialog closes: if the guide was opened again by then, leave it alone.
+  d.onclose = () => { if (d.open) return; d.classList.remove("guide"); d.innerHTML = ""; delete d.dataset.route; delete d.dataset.view; delete d.dataset.back; d.removeAttribute("lang"); };
   draw(true);
 }

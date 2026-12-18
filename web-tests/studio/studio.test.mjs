@@ -2976,7 +2976,8 @@ if (want("help")) await block(async () => {
   const names = await page.evaluate(() => [...document.querySelectorAll("#help button, #help input, #help summary")].filter((e) => !(e.getAttribute("aria-label") || e.textContent.trim())).length);
   check(names === 0, "every control of the guide has a name", `${names} without`);
   await page.keyboard.press("Escape");
-  check(await page.locator("#help[open]").count() === 0 && (await page.locator("#help").innerHTML()) === "", "Escape closes the guide", "still open");
+  const closed = await page.waitForFunction(() => !document.querySelector("#help").open && document.querySelector("#help").innerHTML === "", null, { timeout: 3000 }).then(() => true, () => false);
+  check(closed, "Escape closes the guide and leaves nothing of it behind", "still open");
   await page.keyboard.press("?");
   check(await page.locator("#help[open]").count() === 1 && await route(page) === "home", "the ? key opens it", "not open");
   await tid(page, "guide-close").click();
@@ -3021,7 +3022,7 @@ if (want("help")) await block(async () => {
   await phone.locator("#guide-search").focus(); await phone.keyboard.press("Escape");
   check(await phone.locator("#help[open]").count() === 1 && (await phone.locator("#guide-search").inputValue()) === "" && await tid(phone, "guide-results").count() === 0, "Escape in a search that holds words clears the search first", "the guide closed or the search stayed");
   await phone.keyboard.press("Escape");
-  check(await phone.locator("#help[open]").count() === 0, "and the next Escape closes the guide", "still open");
+  check(await phone.waitForFunction(() => !document.querySelector("#help").open && document.querySelector("#help").innerHTML === "", null, { timeout: 3000 }).then(() => true, () => false), "and the next Escape closes the guide", "still open");
   // the Audio panel's "?" on a phone opens straight on the topic; Back then shows the list
   await tab(phone, "Mixer"); await tid(phone, "panel-help").click(); await tid(phone, "guide-heading").waitFor();
   check(await phone.locator("#help").getAttribute("data-route") === "topic:audio" && await tid(phone, "guide-back").isVisible(), "a panel's ? on a phone opens that topic with Back to the list", "phone context help");
