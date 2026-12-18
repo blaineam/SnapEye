@@ -235,7 +235,10 @@ class RecordingViewerTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("tab-capture").performClick()
             await("recording-0")
-            runCatching { compose.waitUntil(20_000) { compose.onAllNodes(hasTestTag("thumbnail"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
+            // The newest recording's own row gets its picture (the first moment that is not dark).
+            compose.waitUntil(60_000) {
+                compose.onAllNodes(hasTestTag("thumbnail") and hasAnyAncestor(hasTestTag("recording-0")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
             // The recordings are below the controls on a small phone: bring the newest into view.
             compose.onNodeWithTag("recording-0").performScrollTo()
             compose.waitForIdle()

@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -390,7 +391,9 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     val view = LocalView.current
     val window = (view.parent as? DialogWindowProvider)?.window
     DisposableEffect(window, shown) {
-        if (window != null) {
+        // Where the window is the whole screen its bars go away with the controls. Where it is the app's area
+        // between the bars they stay: hiding them would make that area larger and the picture would move.
+        if (window != null && viewerOwnsTheEdges) {
             val bars = WindowCompat.getInsetsController(window, view)
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (shown) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
@@ -415,7 +418,8 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                         playback.view = this
                     }
                 },
-                modifier = Modifier.fillMaxSize(),
+                // Clipped, so what the video view wipes to let its picture through is its own frame and no more.
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 onRelease = { playback.release() },
             )
         }

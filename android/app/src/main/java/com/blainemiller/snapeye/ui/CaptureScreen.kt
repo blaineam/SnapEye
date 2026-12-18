@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -245,7 +246,8 @@ private fun RecordingRow(context: Context, r: Recording, tag: String, onDelete: 
         Modifier.fillMaxWidth().testTag(tag).clickable(onClick = open),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        // Until its picture is ready the row keeps the picture's place, so nothing jumps when it arrives.
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp).testTag("thumbnail"), contentScale = ContentScale.Crop) }
         }
         Column(Modifier.weight(1f)) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.IntentSender
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.ViewGroup
@@ -470,30 +471,41 @@ internal fun DeleteDialog(deleter: Deleter, marks: Boolean, tag: String) {
 }
 
 /**
- * The viewer's own full-screen window over the app, so the app's tab bar is covered and the picture can use
- * every edge. Bars are hidden through this window, never the activity's.
+ * Whether the viewer's window is the whole screen, the picture running under the system's bars. On older
+ * systems a dialog's content can be no larger than the app's area between the bars, so there the window is
+ * that area, the bars stay, and everything behind the window (the strips under the bars too) is black.
+ */
+internal val viewerOwnsTheEdges: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+/**
+ * The viewer's own window over the app, so the app's tab bar is covered and the picture has all the room
+ * there is. Bars are hidden through this window, never the activity's.
  */
 @Composable
 internal fun ViewerDialog(onClose: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+    val edges = viewerOwnsTheEdges
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !edges, dismissOnClickOutside = false)) {
         val view = LocalView.current
         val window = (view.parent as? DialogWindowProvider)?.window
         SideEffect {
             window?.let { w ->
-                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                w.setDimAmount(0f)
                 w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
-                w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-                val p = w.attributes
-                // A dialog's window is by default kept clear of the system's bars and centred in what is left.
-                // This one is the whole screen: the picture goes under the bars and the controls keep clear of them.
-                if (p.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS ||
-                    p.fitInsetsTypes != 0 || p.gravity != Gravity.FILL
-                ) {
-                    p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    p.fitInsetsTypes = 0
-                    p.gravity = Gravity.FILL
-                    w.attributes = p
+                if (edges) {
+                    w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    w.setDimAmount(0f)
+                    w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                    val p = w.attributes
+                    if (p.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS ||
+                        p.fitInsetsTypes != 0 || p.gravity != Gravity.FILL
+                    ) {
+                        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                        p.fitInsetsTypes = 0
+                        p.gravity = Gravity.FILL
+                        w.attributes = p
+                    }
+                } else {
+                    w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    w.setDimAmount(1f)
                 }
                 WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
             }
