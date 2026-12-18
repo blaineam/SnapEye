@@ -529,3 +529,20 @@ body.preview-mode .picbox:has(.pgmwrap.editing) .pvwwrap { display: none; }
 .dest { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); min-width: 0; }
 .dest .switch { margin-top: var(--s1); }
 .helpline { display: flex; gap: var(--s1); align-items: center; margin: 0; color: var(--muted); font-size: .85rem; } .helpline svg { flex: none; width: 16px; height: 16px; }
+
+/* ---- Studio panels on a phone (design/STUDIO-PHONE-PANELS.md 8) ---- */
+/* Upright: the panel rests on the rail and is as tall as what it holds, its top never above 8 px under
+   the on-air picture (6 px of stage padding, the picture at the stage's width, its 3 px frame); a long
+   panel's body scrolls. It covers the Take row and the strip first, never the picture. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .panel { top: auto; bottom: 62px; max-height: calc(100% - 62px - 6px - (100vw - 12px) * 9 / 16 - 6px - 8px); }
+}
+/* On its side (wider than 760): the picture at the start of the stage, and the panel in the room beside
+   it, 248 to 340 px, so it lies over the stage's empty side and not over the picture. */
+@media (min-width: 761px) and (max-height: 500px) and (orientation: landscape) {
+  .studio { container-type: size; --panelw: clamp(248px, calc(100cqw - var(--railw) - 3 * var(--s1) - (100cqh - 2 * var(--s1) - 130px) * 16 / 9), 340px); }
+  #stage:has(> .livestage) { justify-items: start; }
+  .livestage, .livestage.docked { margin: 0; }
+  /* the strip and the docked row start where the picture does (they were centred on a centred picture) */
+  body .livestage .sourcestrip, body .livestage .dock, body.panel-open .livestage .sourcestrip, body.panel-open .livestage .dock { margin-left: 0; }
+}

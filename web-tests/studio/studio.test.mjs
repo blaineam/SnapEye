@@ -1025,7 +1025,7 @@ if (want("clock-offset")) await block(async () => {
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) await block(async () => {
   const outDir = process.env.STUDIO_SHOTS || shots;
-  for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844]].map((r) => [c, ...r]))) {
+  for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844], ["phone-landscape", 844, 390]].map((r) => [c, ...r]))) {
     const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1", { live: true, viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: scheme === "dark" ? "reduce" : "no-preference" });
     await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
     await page.screenshot({ path: join(outDir, `${scheme}-${label}-picture.png`) });
@@ -1040,6 +1040,14 @@ if (want("panels-three-widths")) await block(async () => {
       check(over <= 0 && pw && pw.width <= w, `${scheme} ${label}: the ${id} panel fits (${Math.round(pw?.width ?? 0)}px)`, `${label} ${id}: overflow ${over}, panel ${JSON.stringify(pw)}`);
       // the panel floats: the picture's room is the same with it open, and the panel lies over its right side
       if (w > 760) check(Math.abs(sw.width - alone.width) <= 1 && Math.abs(sw.x - alone.x) <= 1 && pw.x < sw.x + sw.width - 1 && pw.x + pw.width <= sw.x + sw.width + 1, `${scheme} ${label}: the ${id} panel floats over the picture and takes no room from it`, `picture ${Math.round(sw.x)}+${Math.round(sw.width)}px (alone ${Math.round(alone.width)}px), panel at ${Math.round(pw.x)}+${Math.round(pw.width)}px`);
+      // a phone (design/STUDIO-PHONE-PANELS.md 8): the panel never lies over the on-air picture, and it is no taller than what it holds
+      if (label.startsWith("phone")) {
+        const pg = await page.locator("#stage .pgmwrap").boundingBox();
+        const overlaps = pg && pw.x < pg.x + pg.width - 1 && pg.x < pw.x + pw.width - 1 && pw.y < pg.y + pg.height - 1 && pg.y < pw.y + pw.height - 1;
+        check(pg && !overlaps, `${scheme} ${label}: the ${id} panel is not over the on-air picture`, `picture ${JSON.stringify(pg)}, panel ${JSON.stringify(pw)}`);
+        const room = await page.evaluate(() => { const p = document.querySelector("#panel"), b = p.querySelector(".panel-body"); return [...p.children].filter((c) => c !== b).reduce((n, c) => n + c.getBoundingClientRect().height, 0) + b.scrollHeight + 2; });
+        if (w <= 760) check(pw.height <= room + 2, `${scheme} ${label}: the ${id} panel is no taller than its content`, `panel ${Math.round(pw.height)}px, content ${Math.round(room)}px`);
+      }
       await page.screenshot({ path: join(outDir, `${scheme}-${label}-${id}.png`) });
       await page.keyboard.press("Escape");
     }
