@@ -87,8 +87,13 @@ fn start_host(
     keys_file: *const c_char,
     on_monitor: Option<studio_host::AudioHook>,
 ) -> *mut StudioHost {
+    let keys_file = opt_path(keys_file);
     let mut config = studio_host::HostConfig {
-        keys_file: opt_path(keys_file),
+        // A host that saves nothing is a test or a tool and starts on the colour test rig; a
+        // person's Studio (it has a key file, so its set-up is saved) starts blank, unless a UI
+        // test asked for the rig (`snapeye_studio_set_test_rig`).
+        starter_rig: keys_file.is_none() || TEST_RIG.load(std::sync::atomic::Ordering::SeqCst),
+        keys_file,
         on_monitor,
         ..studio_host::HostConfig::default()
     };
@@ -219,6 +224,16 @@ pub unsafe extern "C" fn snapeye_studio_frame(
         }
         _ => 0,
     }
+}
+
+static TEST_RIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// For UI tests only: hosts made after this start on the engine's colour test rig (two flat colour
+/// "cameras", three scenes, three cues, two microphones bound to nothing) even with a key file.
+/// Non-zero turns it on. A person's Studio never calls this: it starts blank.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_test_rig(on: i32) {
+    TEST_RIG.store(on != 0, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Ask for program and preview pictures up to this size (a native view on a Retina display needs the canvas's own pixels;

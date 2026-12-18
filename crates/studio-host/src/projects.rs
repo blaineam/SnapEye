@@ -6,6 +6,12 @@
 //! sources, then adds its other sources, media and channels the way the person did (the same presses,
 //! so each feed gets its picture engine), and finally applies the rest in one step (`project_apply`).
 //!
+//! The sample production is in a set-up only when the person asked for it: `project_samples
+//! {on: true}` (sent by a shell as it loads the samples) writes that down, and a file saved from then
+//! on says `"samples": "chosen"`. A saved set-up that holds samples without saying so (builds before
+//! the choice existed loaded them by themselves) is cleaned as it is opened, together with what is
+//! left of the colour rig those builds started on; see `studio_core::samples`.
+//!
 //! What a project does not hold: what is on air right now, the live camera or microphone a source
 //! is bound to on another computer (a channel keeps its device by name and says so when it is
 //! missing), recordings and stream keys.
@@ -102,8 +108,63 @@ fn snapshot(s: &StudioState) -> Result<(Value, Vec<Value>), String> {
     ))
 }
 
-fn file(name: &str, project: Value, mixer: Vec<Value>) -> Value {
-    json!({"format": FORMAT, "version": 1, "name": name, "saved_at": now_secs(), "project": project, "mixer": mixer})
+fn file(dir: &std::path::Path, name: &str, project: Value, mixer: Vec<Value>) -> Value {
+    let mut f = json!({"format": FORMAT, "version": 1, "name": name, "saved_at": now_secs(), "project": project, "mixer": mixer});
+    if settings(dir)["samples"] == "chosen" {
+        studio_core::samples::mark_chosen(&mut f);
+    }
+    f
+}
+
+/// A saved set-up made ready to open: without samples nobody chose and without the untouched
+/// colour rig of older builds. The last session is rewritten that way (what it was is kept once,
+/// beside it); a named project's own file is left as the person saved it.
+fn tidy(s: &StudioState, dir: &std::path::Path, id: &str, v: &mut Value) {
+    let before = (id == LAST).then(|| v.to_string());
+    let done = studio_core::samples::clean_saved(v, s.config.starter_rig);
+    if v["samples"] == "chosen" {
+        let mut st = settings(dir);
+        if st["samples"] != "chosen" {
+            st["samples"] = json!("chosen");
+            write_settings(dir, &st);
+        }
+    }
+    if !done.changed() {
+        return;
+    }
+    (s.config.log)(&format!(
+        "studio: opening '{id}' without {} sample or placeholder items nobody chose ({} kept because they were changed or are in use)",
+        done.removed.len(),
+        done.kept.len()
+    ));
+    if let Some(before) = before {
+        let backup = dir.join(format!("{LAST}.before-samples-cleanup.json"));
+        if !backup.exists() {
+            let _ = std::fs::write(backup, before);
+        }
+        let _ = std::fs::write(dir.join(format!("{LAST}.json")), v.to_string());
+    }
+}
+
+/// `project_samples {on}`: the person asked for the sample production (`true`, sent by the shell
+/// as it loads the samples, so they are kept from then on) or wants it gone (`false`: every sample
+/// is taken out of the running set-up, and nothing else).
+fn samples_press(s: &StudioState, arg: &Value) -> Result<Value, String> {
+    let on = arg["on"]
+        .as_bool()
+        .ok_or("Say whether the samples are wanted")?;
+    if !on && crate::demo::present(s) {
+        if s.busy() {
+            return Err("Stop recording and streaming first, then remove the samples".into());
+        }
+        crate::demo::clear(s)?;
+    }
+    if let Some(dir) = dir(s) {
+        let mut st = settings(&dir);
+        st["samples"] = json!(if on { "chosen" } else { "cleared" });
+        write_settings(&dir, &st);
+    }
+    Ok(Value::Null)
 }
 
 fn now_secs() -> u64 {
@@ -123,14 +184,14 @@ pub(crate) fn autosave(s: &StudioState) {
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(
         dir.join(format!("{LAST}.json")),
-        file(&name, project, mixer).to_string(),
+        file(&dir, &name, project, mixer).to_string(),
     );
 }
 
 /// The `projects` item of the state: the saved projects, the open one, what opens at launch.
 pub(crate) fn item(s: &StudioState) -> Value {
     let Some(dir) = dir(s) else {
-        return json!({"kind": "projects", "available": false});
+        return json!({"kind": "projects", "available": false, "samples": Value::Null});
     };
     let mut list: Vec<Value> = std::fs::read_dir(&dir)
         .into_iter()
@@ -152,13 +213,17 @@ pub(crate) fn item(s: &StudioState) -> Value {
     json!({"kind": "projects", "available": true, "list": list,
         "current": s.current_project(), "launch": st["launch"].as_str().unwrap_or("last"),
         "has_last": dir.join(format!("{LAST}.json")).exists(),
-        "first_run": st["first_run_done"] != true})
+        "first_run": st["first_run_done"] != true,
+        "samples": st["samples"]})
 }
 
 /// A press about projects. `None` when it is not one.
 pub(crate) fn press(s: &StudioState, id: &str, arg: &Value) -> Option<Result<Value, String>> {
     if !id.starts_with("project_") || id == "project_apply" {
         return None;
+    }
+    if id == "project_samples" {
+        return Some(samples_press(s, arg));
     }
     Some(run(s, id, arg))
 }
@@ -185,7 +250,7 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
             project["name"] = json!(name);
             std::fs::write(
                 dir.join(format!("{pid}.json")),
-                file(&name, project, mixer).to_string(),
+                file(&dir, &name, project, mixer).to_string(),
             )
             .map_err(|e| format!("Couldn't save: {e}"))?;
             s.set_current(Some((pid, name)));
@@ -238,11 +303,15 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
             write_settings(&dir, &st);
             Ok(Value::Null)
         }
-        // project_first_run {done}: the first-run choice was made (or later reset).
+        // project_first_run {done, samples?}: the first-run choice was made (or later reset).
+        // `samples: false` is the blank studio: any sample that is in the set-up goes.
         "project_first_run" => {
             let mut st = settings(&dir);
             st["first_run_done"] = json!(arg["done"].as_bool().unwrap_or(true));
             write_settings(&dir, &st);
+            if arg["samples"] == false {
+                samples_press(s, &json!({"on": false}))?;
+            }
             Ok(Value::Null)
         }
         "project_open" | "project_new" => {
@@ -251,7 +320,9 @@ fn run(s: &StudioState, id: &str, arg: &Value) -> Result<Value, String> {
             }
             let saved = if id == "project_open" {
                 let pid = arg["id"].as_str().ok_or("Say which project to open")?;
-                Some((pid.to_string(), read(&dir, pid)?))
+                let mut v = read(&dir, pid)?;
+                tidy(s, &dir, pid, &mut v);
+                Some((pid.to_string(), v))
             } else {
                 None
             };
@@ -279,11 +350,13 @@ pub(crate) fn launch_choice(s: &StudioState) -> Option<(String, Value)> {
     let dir = dir(s)?;
     let st = settings(&dir);
     let pick = st["launch"].as_str().unwrap_or("last");
-    match pick {
+    let (id, mut v) = match pick {
         "blank" => None,
         "last" => read(&dir, LAST).ok().map(|v| (LAST.to_string(), v)),
         id => read(&dir, id).ok().map(|v| (id.to_string(), v)),
-    }
+    }?;
+    tidy(s, &dir, &id, &mut v);
+    Some((id, v))
 }
 
 /// Start the engine over (empty, or with a saved project) and restore the saved project into it.
@@ -440,6 +513,203 @@ mod tests {
             .as_array()
             .map(|a| a.iter().filter(|i| i["kind"] == kind).cloned().collect())
             .unwrap_or_default()
+    }
+
+    /// A person's Studio: it saves beside `dir` and does not start on the colour test rig.
+    fn persons_studio(dir: &std::path::Path) -> StudioState {
+        StudioState::new(HostConfig {
+            keys_file: Some(dir.join("studio-keys.json")),
+            starter_rig: false,
+            ..HostConfig::default()
+        })
+    }
+    fn fresh_dir(what: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "snapeye-{what}-{}",
+            now_secs() ^ std::process::id() as u64
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    fn all_ids(v: &Value, kind: &str) -> Vec<String> {
+        items(v, kind)
+            .iter()
+            .filter_map(|i| i["id"].as_str().map(String::from))
+            .collect()
+    }
+    /// Every sample id the state lists, of any kind.
+    fn samples_in(v: &Value) -> Vec<String> {
+        ["scene", "source", "channel", "overlay", "cue", "media_item"]
+            .iter()
+            .flat_map(|k| all_ids(v, k))
+            .filter(|i| crate::demo::is_sample(i))
+            .collect()
+    }
+    fn pack() -> crate::demo::Pack {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design/demo-studio");
+        crate::demo::Pack::load(&dir).expect("the pack in the repository loads")
+    }
+
+    #[test]
+    fn a_studio_nobody_set_up_is_blank() {
+        let dir = fresh_dir("blank");
+        let s = persons_studio(&dir);
+        let first = handle(&s, &json!({"op": "state"}));
+        if first["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        assert_eq!(
+            all_ids(&first, "channel"),
+            Vec::<String>::new(),
+            "no channel that the person did not add"
+        );
+        let scenes: Vec<String> = all_ids(&first, "scene")
+            .into_iter()
+            .filter(|i| i != "pause-card" && i != "audio-only")
+            .collect();
+        assert_eq!(scenes, ["scene-1"], "one empty scene to start in");
+        assert_eq!(first["state"]["preview"]["program"], "scene-1");
+        for kind in ["cue", "overlay", "media_item"] {
+            assert_eq!(all_ids(&first, kind), Vec::<String>::new(), "{kind}");
+        }
+        assert_eq!(samples_in(&first), Vec::<String>::new());
+        assert!(items(&first, "projects")[0]["samples"].is_null());
+        // and it is blank again after leaving Studio and coming back with nothing made
+        s.stop();
+        let again = handle(&s, &json!({"op": "state"}));
+        assert_eq!(all_ids(&again, "channel"), Vec::<String>::new());
+        assert_eq!(samples_in(&again), Vec::<String>::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn samples_are_only_in_a_studio_whose_owner_chose_them() {
+        let dir = fresh_dir("samples");
+        let s = persons_studio(&dir);
+        let first = handle(&s, &json!({"op": "state"}));
+        if first["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        // The person's own: a camera with its scene, and a channel they called "Host mic".
+        for (id, arg) in [
+            (
+                "source_add",
+                json!({"id": "my-cam", "name": "Back camera", "kind": {"type": "phone", "peer": "my-cam"}}),
+            ),
+            (
+                "channel_add",
+                json!({"id": "host-mic", "name": "Host mic", "channels": 1}),
+            ),
+        ] {
+            let r = press(&s, id, arg);
+            assert_eq!(r["ok"], true, "{r}");
+        }
+        handle(
+            &s,
+            &json!({"op": "set_option", "id": "gain:host-mic", "value": -9}),
+        );
+        // What a build that loaded the samples by itself left behind: the whole pack in the
+        // set-up, saved as the last session by this build's own code, with no word that anybody
+        // chose it.
+        crate::demo::load(&s, &pack(), &Default::default()).unwrap();
+        let with = handle(&s, &json!({"op": "state"}));
+        assert!(samples_in(&with).len() > 15, "{:?}", samples_in(&with));
+        s.save_last();
+        drop(s);
+        let last = dir.join("Studio projects").join("last-session.json");
+        let saved = std::fs::read_to_string(&last).unwrap();
+        assert!(saved.contains("demo-mic-host") && saved.contains("demo-two-up"));
+        assert!(
+            !saved.contains("\"samples\":\"chosen\""),
+            "nobody chose them"
+        );
+
+        // The next launch opens the session without them, and with everything of the person's.
+        let s = persons_studio(&dir);
+        let st = handle(&s, &json!({"op": "state"}));
+        assert_eq!(samples_in(&st), Vec::<String>::new());
+        assert!(all_ids(&st, "scene").contains(&"my-cam".to_string()));
+        assert_eq!(all_ids(&st, "channel"), ["host-mic"]);
+        let mine = items(&st, "channel").remove(0);
+        assert_eq!(mine["name"], "Host mic");
+        let gain = |v: &Value| {
+            v["state"]["options"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|o| o["id"] == "gain:host-mic")
+                .and_then(|o| o["value"].as_f64())
+        };
+        assert_eq!(gain(&st), Some(-9.0));
+        assert!(
+            !items(&st, "layout")
+                .iter()
+                .any(|l| l["name"].as_str().is_some_and(|n| n.starts_with("Sample "))),
+            "the loader's layouts went with their scenes"
+        );
+        let cleaned: Value =
+            serde_json::from_str(&std::fs::read_to_string(&last).unwrap()).unwrap();
+        let project = Project::from_json(&cleaned["project"].to_string()).unwrap();
+        assert!(
+            !studio_core::samples::holds_samples(&project, cleaned["mixer"].as_array().unwrap()),
+            "the saved session is clean too"
+        );
+        let backup = dir
+            .join("Studio projects")
+            .join("last-session.before-samples-cleanup.json");
+        assert!(
+            std::fs::read_to_string(&backup)
+                .unwrap()
+                .contains("demo-mic-host"),
+            "what it was is kept beside it"
+        );
+
+        // Choosing the samples puts them in, and now they come back at the next launch.
+        let chose = press(&s, "project_samples", json!({"on": true}));
+        assert_eq!(chose["ok"], true, "{chose}");
+        assert_eq!(items(&chose, "projects")[0]["samples"], "chosen");
+        crate::demo::load(&s, &pack(), &Default::default()).unwrap();
+        s.save_last();
+        drop(s);
+        let s = persons_studio(&dir);
+        let st = handle(&s, &json!({"op": "state"}));
+        let back = samples_in(&st);
+        for want in [
+            "demo-two-up",
+            "demo-single",
+            "demo-mic-host",
+            "demo-music",
+            "demo-cue-1",
+        ] {
+            assert!(back.iter().any(|i| i == want), "{want} in {back:?}");
+        }
+        assert!(all_ids(&st, "channel").contains(&"host-mic".to_string()));
+
+        // "Remove the samples" takes out exactly the samples.
+        let gone = press(&s, "project_samples", json!({"on": false}));
+        assert_eq!(gone["ok"], true, "{gone}");
+        assert_eq!(samples_in(&gone), Vec::<String>::new());
+        assert_eq!(items(&gone, "projects")[0]["samples"], "cleared");
+        assert!(all_ids(&gone, "scene").contains(&"my-cam".to_string()));
+        assert_eq!(all_ids(&gone, "channel"), ["host-mic"]);
+        assert_eq!(gain(&gone), Some(-9.0));
+
+        // The first-run choice "Start a blank studio" leaves a blank studio whatever was there.
+        crate::demo::load(&s, &pack(), &Default::default()).unwrap();
+        assert!(!samples_in(&handle(&s, &json!({"op": "state"}))).is_empty());
+        let blank = press(
+            &s,
+            "project_first_run",
+            json!({"done": true, "samples": false}),
+        );
+        assert_eq!(blank["ok"], true, "{blank}");
+        assert_eq!(samples_in(&blank), Vec::<String>::new());
+        assert_eq!(items(&blank, "projects")[0]["first_run"], false);
+        assert_eq!(all_ids(&blank, "channel"), ["host-mic"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

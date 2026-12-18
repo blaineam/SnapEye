@@ -1,8 +1,9 @@
 //! The sample production ("Open Desk") for a computer shell: loads design/demo-studio (format
-//! version 1) into the engine with ordinary presses, so a new install opens Studio with scenes,
-//! overlays, a rundown and a mixer instead of an empty program. Everything it adds has an id that
-//! starts `demo-`, so one call clears it, and nothing that already exists is touched. The Apple
-//! shells do the same in Swift (`DemoStudio.swift`); the steps here follow theirs.
+//! version 1) into the engine with ordinary presses, when the person asks for it (the first-run
+//! choice, or a capture that names it). Everything it adds has an id that starts `demo-`, so one
+//! call clears it, and nothing that already exists is touched. The Apple shells load it in Swift
+//! (`DemoStudio.swift`; the steps here follow theirs) and clear it here, through the engine's
+//! `project_samples {on: false}`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,12 +12,12 @@ use serde_json::{json, Value};
 
 use crate::{handle, Frame, StudioState};
 
-/// The prefix every sample id starts with.
-pub const PREFIX: &str = "demo-";
+pub use studio_core::samples::{is_sample, PREFIX};
 
 /// Scenes and sources a fresh engine starts with; anything else that is not a sample is the
 /// person's own.
-const STARTER: [&str; 9] = [
+const STARTER: [&str; 10] = [
+    "scene-1",
     "wide",
     "closeup",
     "standby",
@@ -30,11 +31,6 @@ const STARTER: [&str; 9] = [
 
 /// The engine's own holding scenes (the strip keeps them out of sight until used).
 const BUILTIN: [&str; 2] = ["pause-card", "audio-only"];
-
-pub fn is_sample(id: &str) -> bool {
-    // the engine names a clip's own scene "c-" and the clip's id
-    id.starts_with(PREFIX) || id.strip_prefix("c-").is_some_and(|r| r.starts_with(PREFIX))
-}
 
 /// One thing the loader asks the engine to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -316,6 +312,18 @@ pub fn loaded(s: &StudioState) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether anything of the sample production is in the set-up (a scene, a channel, a title, a cue
+/// or a clip), so there is something for [`clear`] to take out.
+pub fn present(s: &StudioState) -> bool {
+    state(s)
+        .map(|st| {
+            ["scene", "channel", "overlay", "cue", "media_item"]
+                .iter()
+                .any(|k| ids(&st, k).iter().any(|i| is_sample(i)))
+        })
+        .unwrap_or(false)
+}
+
 fn picture(file: &Path) -> Option<Frame> {
     let img = image::open(file).ok()?.to_rgba8();
     let (w, h) = (img.width(), img.height());
@@ -351,6 +359,13 @@ pub fn refresh_pictures(s: &StudioState, pack: &Pack) {
 /// leaves the rest in place). `skip` holds ids the person deleted by hand earlier.
 pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec<String>, String> {
     let mut problems = vec![];
+    // A blank studio's one empty scene makes way for the samples (it comes back when they are
+    // cleared); a scene beside others is the person's and stays.
+    let own: Vec<String> = ids(&state(s)?, "scene")
+        .into_iter()
+        .filter(|i| !is_sample(i) && !BUILTIN.contains(&i.as_str()))
+        .collect();
+    let blank = own == ["scene-1"];
     // a clip this computer cannot read (no video decoder) takes its scene and its cue's switch
     // with it, instead of failing three times
     let mut unread: BTreeSet<String> = BTreeSet::new();
@@ -455,13 +470,25 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
     for cue in ["welcome", "message", "close"] {
         let _ = press(s, "cue_remove", json!({"id": cue}));
     }
-    for source in ["cam1", "cam2", "standby"] {
+    // (a person's Studio starts blank and has none of these; the test rig does)
+    let have = ids(&state(s)?, "scene");
+    for (source, scene) in [
+        ("cam1", "closeup"),
+        ("cam2", "wide"),
+        ("standby", "standby"),
+    ] {
+        if !have.iter().any(|i| i == scene) {
+            continue;
+        }
         if let Err(e) = press(s, "source_remove", json!({"id": source})) {
             problems.push(format!("source_remove {source}: {e}"));
         }
     }
     for mic in ["mic1", "mic2"] {
         let _ = press(s, "channel_remove", json!({"id": mic}));
+    }
+    if blank {
+        let _ = press(s, "source_remove", json!({"id": "scene-1"}));
     }
     // the overlays the pack wants up on the starting program
     if let Some(on) = pack.manifest["start"]["program"]
@@ -518,7 +545,13 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
         steps.push(("media_remove", json!({"id": id})));
     }
     for l in items(&st, "layout") {
-        if l["custom"] == true && l["name"].as_str().is_some_and(|n| n.starts_with("Sample ")) {
+        // The loader names the layout it saves for a sample scene "Sample " and that scene's id. A
+        // layout of the person's own, whatever it is called, is not one of those.
+        let ours = l["name"]
+            .as_str()
+            .and_then(|n| n.strip_prefix("Sample "))
+            .is_some_and(is_sample);
+        if l["custom"] == true && ours {
             // a layout in use by a scene is released with the scene below
             if let Some(id) = l["id"].as_str() {
                 steps.push(("layout_delete", json!({"id": id})));
@@ -534,7 +567,10 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
     steps.sort_by_key(|(id, _)| (*id == "layout_delete") as u8);
     for (id, arg) in steps {
         if let Err(e) = press(s, id, arg) {
-            failed.push(format!("{id}: {e}"));
+            // a layout one of the person's own scenes uses stays, and that is not a failure
+            if id != "layout_delete" {
+                failed.push(format!("{id}: {e}"));
+            }
         }
     }
     // the picture-only sources the scenes were built from
