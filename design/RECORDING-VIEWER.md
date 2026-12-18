@@ -296,6 +296,8 @@ A viewer-only delete is slow for clearing many, so each row offers it too, behin
 
 ### 6.5 A recording that is still being written
 
+**Cut (see 17).** No "Recording in progress" row is built: an unfinished file is never listed (`RecordingLibrary.isListed`, unit-tested), so there is nothing to explain or to delete by mistake. The text below is kept for the record only.
+
 It cannot be opened or deleted, because its file is not finished: removing it mid-write would leave the
 recorder writing into nothing. While one is being written the list shows, above the finished recordings,
 one row that is not a button: a red dot, **Recording in progress**, and under it **It is still being
@@ -748,3 +750,33 @@ from the gated store-shots lane when it is next run.
 6. `CHANGELOG.md`: one line at the top of [Unreleased].
 7. `scripts/ci/try.sh apple.yml recviewer` and `scripts/ci/try.sh android.yml recviewer`; read the
    conclusion with `gh run view`; look at the gallery.
+
+## 17. As built on iPhone and iPad: amendments
+
+These replace the text above where they differ. They come from the design review and from building it.
+
+**The black preview (section 8) is an inference, not a measurement.** No real screen recording was opened while this was built. What is proven in CI: the writer leaves no empty lead-in when sound arrives before the first picture (`testSoundBeforeTheFirstPictureLeavesNoEmptyLeadIn`); a recording that begins dark opens on its first moment that is not dark, large, and its own first frame is still dark when stepped to (`testTheViewerOpensOnAPictureNotABlackFrame`). What waits for a device: a real recording's first frame. Every open writes one diary line (`open: first frame luma …, poster …, video track starts …`), which settles it from the first real file.
+
+**Playback.** `allowsExternalPlayback` is off (a second screen keeps showing the app). The first Play after opening, if nothing was touched, starts at 0:00, not at the poster moment. Frame steps use the player item's own stepping. Mark never pauses; the button reads "Remove mark" only while paused on a mark.
+
+**Sound.** If the audio session is already play-and-record (the Studio holds it), the viewer leaves it alone; otherwise it sets playback and restores what was there when it closes. An interruption or a route change pauses.
+
+**Layout** is one pure function, `RecordingViewer.layout(window:safeArea:labelWidths:timeWidth:)`, tested at 320x568, 568x320, 375x667, 667x375, 1024x1366 and a 320-wide slide-over. Compact means a window under 500 pt high: one row holds transport, time and the filmstrip, and the title is one line. The time row is 44 pt high. Toolbar words are all shown or none, decided from their measured widths. The toolbar words are "Share", "Mark", "Save frame", "Trim", "Save video", "Delete"; Save frame and Save video have different glyphs. Delete stands apart behind a hairline and a gap.
+
+**Filmstrip.** Time runs between two 16 pt insets at every size. Ticks take no touches of their own: a tap within 14 pt of a mark lands exactly on it (`snap`), and each tick is an accessibility element `player-mark-N`. In Trim mode the playhead rides on the handle being moved, the frame-step buttons nudge the handle touched last, and the visible text is "Keeps 0:04 of 0:06". Tiles come from one generator off the main thread, at low priority, with a size cap; they are cancelled on close and on delete, made again 0.3 s after the width settles (the old ones stay meanwhile), and at most two tile sets are kept per recording. List posters are made one at a time, newest first.
+
+**Delete.** Bound to the file, not to a row index, with its size and date taken when the question opens and checked again before anything is removed. The plan is `RecordingViewer.deletionPlan(forFile:caches:temporary:)`, keyed on the full file name with its extension: the file, its thumbnail folders (`Caches/RecordingThumbs/<file name>-<size>-<modified ms>/`), and its shared stills (`tmp/RecordingStills/<file name>/`). Trimmed copies and anything saved to Photos are kept. The delete is coordinated and off the main thread; the viewer closes after the alert is gone and before the list is read again, so it never draws a missing file. Delete is off while a save or trim runs. The one sentence of the question: "<what> will be removed from this device. Stills and copies you saved to Photos, and trimmed copies, are kept. This cannot be undone.", where <what> is "Screen recording, <date>, <length>" (no quotation marks; a file with its own name is quoted).
+
+**Section 6.5 is cut.** No "Recording in progress" row, no `recording-writing`, no strings for it.
+
+**Trimmed copies** are numbered ("(trimmed)", "(trimmed 2)"), show their own length and poster in the list, and the note reads "Saved a trimmed copy, 0:04 long. The original is kept."
+
+**Share** is always a menu of two items ("Share recording", "Share marked frames"; the second waits until there is a mark), and the sheet is anchored to the button on a wide screen.
+
+**Keyboard.** Space plays, Left and Right step a frame, Escape closes (or cancels Trim), Delete opens the question. Cancel is the question's default.
+
+**Tests only.** `-SNAPEYE_RESET_LIBRARY`, `-SNAPEYE_SEED_TALL`, `-SNAPEYE_SEED_BROKEN` and `-SNAPEYE_PHOTOS allow|deny|slow` work only together with `-SNAPEYE_UITEST`. Under UI test the time text, the trim text and the play button carry exact numbers as their accessibility values. The gallery is the CI artifact `recording-gallery-<device>` (variable `SNAPEYE_VIEWER_SHOTS`).
+
+**Capture tab, what changed in `CaptureScreen.swift`:** `ScreenRecording` (keeps its date), `CaptureModel.refresh`, `seedOnce`, `delete`, and the cache and temporary folder names; the `Photos` stand-in; in `CaptureScreen`, the list rows (`RecordingRow`), `askDelete`, `delete` and the alert. Nothing else on that screen moved.
+
+**Sideways recordings (8.4)** are their own commit: the writer tags the track from the first buffer's orientation. Proven with generated buffers only.
