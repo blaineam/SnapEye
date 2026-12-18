@@ -93,7 +93,6 @@
     <string name="player_delete">削除</string>
     <string name="player_delete_title">この録画を削除しますか?</string>
     <string name="player_delete_text">%1$s はギャラリーから削除されます。保存した静止画と短くしたコピーは残ります。元に戻せません。</string>
-    <string name="player_failed">うまくいきませんでした。録画は変更されていません。</string>
     <string name="stills_mark">この瞬間をマーク</string>
     <string name="stills_share">マークしたフレームを共有</string>
     <string name="trim_title">トリミング</string>

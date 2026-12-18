@@ -93,7 +93,6 @@
     <string name="player_delete">删除</string>
     <string name="player_delete_title">要删除这段录屏吗?</string>
     <string name="player_delete_text">%1$s 将从相册中移除。已保存的静帧和修剪后的副本会保留。此操作无法撤销。</string>
-    <string name="player_failed">操作未成功,录屏保持原样。</string>
     <string name="stills_mark">标记此刻</string>
     <string name="stills_share">分享已标记的画面</string>
     <string name="trim_title">修剪</string>

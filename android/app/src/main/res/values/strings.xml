@@ -94,7 +94,6 @@
     <string name="player_delete">Delete</string>
     <string name="player_delete_title">Delete this recording?</string>
     <string name="player_delete_text">%1$s will be removed from your gallery. Stills you saved and trimmed copies are kept. This cannot be undone.</string>
-    <string name="player_failed">That did not work. The recording is unchanged.</string>
     <string name="stills_mark">Mark this moment</string>
     <string name="stills_share">Share marked frames</string>
     <string name="trim_title">Trim</string>

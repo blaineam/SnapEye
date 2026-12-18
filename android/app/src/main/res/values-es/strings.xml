@@ -93,7 +93,6 @@
     <string name="player_delete">Eliminar</string>
     <string name="player_delete_title">¿Eliminar esta grabación?</string>
     <string name="player_delete_text">%1$s se quitará de tu galería. Las capturas que guardaste y las copias recortadas se conservan. No se puede deshacer.</string>
-    <string name="player_failed">No ha funcionado. La grabación no ha cambiado.</string>
     <string name="stills_mark">Marcar este momento</string>
     <string name="stills_share">Compartir fotogramas marcados</string>
     <string name="trim_title">Recortar</string>

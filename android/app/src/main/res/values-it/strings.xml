@@ -93,7 +93,6 @@
     <string name="player_delete">Elimina</string>
     <string name="player_delete_title">Eliminare questa registrazione?</string>
     <string name="player_delete_text">%1$s verrà rimossa dalla galleria. I fermo immagine salvati e le copie accorciate restano. L’operazione non si può annullare.</string>
-    <string name="player_failed">Non ha funzionato. La registrazione è invariata.</string>
     <string name="stills_mark">Segna questo momento</string>
     <string name="stills_share">Condividi fotogrammi segnati</string>
     <string name="trim_title">Taglia</string>

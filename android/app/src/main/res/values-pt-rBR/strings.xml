@@ -93,7 +93,6 @@
     <string name="player_delete">Excluir</string>
     <string name="player_delete_title">Excluir esta gravação?</string>
     <string name="player_delete_text">%1$s será removida da galeria. As imagens que você salvou e as cópias cortadas são mantidas. Não dá para desfazer.</string>
-    <string name="player_failed">Não deu certo. A gravação não mudou.</string>
     <string name="stills_mark">Marcar este momento</string>
     <string name="stills_share">Compartilhar quadros marcados</string>
     <string name="trim_title">Cortar</string>

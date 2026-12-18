@@ -93,7 +93,6 @@
     <string name="player_delete">Supprimer</string>
     <string name="player_delete_title">Supprimer cet enregistrement ?</string>
     <string name="player_delete_text">%1$s sera retiré de votre galerie. Les images que vous avez enregistrées et les copies raccourcies sont conservées. Cette action est irréversible.</string>
-    <string name="player_failed">Cela n’a pas fonctionné. L’enregistrement est inchangé.</string>
     <string name="stills_mark">Marquer cet instant</string>
     <string name="stills_share">Partager les images marquées</string>
     <string name="trim_title">Raccourcir</string>

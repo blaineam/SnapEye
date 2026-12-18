@@ -93,7 +93,6 @@
     <string name="player_delete">Löschen</string>
     <string name="player_delete_title">Diese Aufnahme löschen?</string>
     <string name="player_delete_text">%1$s wird aus deiner Galerie entfernt. Gespeicherte Standbilder und gekürzte Kopien bleiben erhalten. Das lässt sich nicht rückgängig machen.</string>
-    <string name="player_failed">Das hat nicht geklappt. Die Aufnahme ist unverändert.</string>
     <string name="stills_mark">Diesen Moment markieren</string>
     <string name="stills_share">Markierte Bilder teilen</string>
     <string name="trim_title">Kürzen</string>
