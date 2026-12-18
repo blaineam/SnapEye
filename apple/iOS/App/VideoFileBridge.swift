@@ -97,8 +97,37 @@ func threadCensus() -> String {
     return "\(n) threads: " + out.joined(separator: "; ")
 }
 
-/// UI-test mode: pings the main thread every 250 ms from a background thread and notes every gap over a second, so a blocked
+/// A step of the Studio's start in the diary (UI-test mode only): when it was entered, when it was left, how long it took and
+/// on which thread. A step that was entered and not left is named by the watchdog when the main thread goes silent, so a stall
+/// at start says which call it is in. Outside UI tests this only runs the work.
+enum StartStep {
+    private static let on = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var entered: [String: (Date, Bool)] = [:]
+    static func run<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        guard on else { return try work() }
+        let main = Thread.isMainThread, began = Date()
+        let place = main ? "ON THE MAIN THREAD" : "off the main thread"
+        lock.lock(); entered[name] = (began, main); lock.unlock()
+        ReaderTrace.note("start step \(name): entered \(place)")
+        defer {
+            lock.lock(); entered[name] = nil; lock.unlock()
+            ReaderTrace.note("start step \(name): left after \(Int(Date().timeIntervalSince(began) * 1000)) ms \(place)")
+        }
+        return try work()
+    }
+    /// The steps that were entered and have not been left, for the watchdog.
+    static func open() -> String {
+        lock.lock(); defer { lock.unlock() }
+        if entered.isEmpty { return "no start step open" }
+        return "open start steps: " + entered.map { "\($0.key) (\($0.value.1 ? "main thread" : "background"), \(Int(Date().timeIntervalSince($0.value.0) * 1000)) ms)" }.sorted().joined(separator: ", ")
+    }
+}
+
+/// UI-test mode: pings the main thread every half second from a background thread and notes every gap over a second, so a blocked
 /// or starved main thread (which delays presses and state updates) shows up in the trace as itself and not as an engine stall.
+/// The report names the start step the app is in (`StartStep`), every busy thread and any engine call in flight; while the
+/// silence lasts it is repeated every 5 s, and the end of it says how long it was.
 enum MainThreadWatchdog {
     nonisolated(unsafe) private static var lastPong = Date()
     nonisolated(unsafe) private static var started = false
@@ -107,8 +136,9 @@ enum MainThreadWatchdog {
         gate.lock(); defer { gate.unlock() }
         guard !started else { return }
         started = true
+        lastPong = Date()
         let t = Thread {
-            var reported = false
+            var reported = false, lastReport = Date(), longest = 0.0
             while true {
                 Thread.sleep(forTimeInterval: 0.25)
                 let ping = Date()
@@ -116,11 +146,17 @@ enum MainThreadWatchdog {
                 Thread.sleep(forTimeInterval: 0.25)
                 gate.lock(); let silent = Date().timeIntervalSince(lastPong); gate.unlock()
                 if silent > 1 {
-                    if !reported { ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(threadCensus()); \(FFIFlight.snapshot())") }
-                    else if Int(silent * 4) % 20 == 0 { ReaderTrace.note("WATCHDOG still silent \(Int(silent)) s: \(threadCensus())") }
+                    longest = max(longest, silent)
+                    if !reported {
+                        ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(StartStep.open()); \(threadCensus()); \(FFIFlight.snapshot())")
+                        lastReport = Date()
+                    } else if Date().timeIntervalSince(lastReport) >= 5 {
+                        ReaderTrace.note("WATCHDOG still silent \(Int(silent)) s, \(StartStep.open()): \(threadCensus())")
+                        lastReport = Date()
+                    }
                     reported = true
                 } else if reported {
-                    ReaderTrace.note("WATCHDOG main thread answering again"); reported = false
+                    ReaderTrace.note("WATCHDOG main thread answering again after \(String(format: "%.1f", longest)) s"); reported = false; longest = 0
                 }
             }
         }

@@ -434,6 +434,35 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
+    /// The Studio is usable soon after a cold launch, every time. The app is launched from nothing several times
+    /// (`SNAPEYE_COLD_OPENS` in the test runner's environment, 3 without it); each time the Studio tab is opened and the clock
+    /// runs from that tap until the program picture is there and a rail button can be pressed. No open may take longer than
+    /// `coldOpenBound`. This is the guard for a start that waits for a system service on the main thread: the speech
+    /// recogniser's availability check did, and on a simulator that was slow to start the service the Studio stood still for
+    /// three to four minutes. Every open is printed (COLDOPEN lines), so a CI log shows the spread and not only the verdict.
+    static let coldOpenBound: TimeInterval = 20
+    func testTheStudioIsUsableSoonAfterEveryColdLaunch() {
+        let opens = max(1, Int(ProcessInfo.processInfo.environment["SNAPEYE_COLD_OPENS"] ?? "") ?? 3)
+        executionTimeAllowance = TimeInterval(max(900, opens * 150))   // a long repeat run needs more than the 15 minutes of setUp
+        var times: [TimeInterval] = []
+        for n in 1...opens {
+            if n > 1 { app.terminate(); app.launch() }      // setUp made the first launch
+            let studio = app.buttons.matching(NSPredicate(format: "label == %@", "Studio")).firstMatch
+            _ = studio.waitForExistence(timeout: 30)          // the app is up; the clock starts at the tap
+            let began = Date()
+            openTab("Studio")
+            let scenes = rail("scenes")
+            let usable = app.descendants(matching: .any)["studio-program-picture"].waitForExistence(timeout: 120)
+                && scenes.waitForExistence(timeout: 120) && scenes.isHittable
+            let took = Date().timeIntervalSince(began)
+            times.append(usable ? took : .infinity)
+            print("COLDOPEN \(n)/\(opens): \(usable ? String(format: "%.1f s", took) : "NEVER USABLE (gave up after \(Int(took)) s)")")
+        }
+        let slowest = times.max() ?? 0, sorted = times.sorted()
+        print("COLDOPEN-SUMMARY opens=\(opens) slowest=\(String(format: "%.1f", slowest)) s median=\(String(format: "%.1f", sorted[sorted.count / 2])) s bound=\(Int(Self.coldOpenBound)) s over=\(times.filter { $0 > Self.coldOpenBound }.count)")
+        XCTAssertLessThanOrEqual(slowest, Self.coldOpenBound, "the Studio took \(String(format: "%.1f", slowest)) s to become usable after a cold launch (every open: \(times.map { String(format: "%.1f", $0) }.joined(separator: ", ")))")
+    }
+
     func testAClipPlaysWithTransportControls() {
         app.terminate()
         app = XCUIApplication()

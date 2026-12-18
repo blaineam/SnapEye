@@ -94,7 +94,7 @@ final class StudioController: ObservableObject {
     let monitorPlayer = MonitorPlayer()
     /// Tell the engine which output the monitor can use (it offers it as the monitor's output): the current headphone-type route, or none.
     func reportOutputs() {
-        _ = host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": MonitorOutputs.list().map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+        _ = host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": StartStep.run("sound outputs") { MonitorOutputs.list() }.map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
     }
     lazy var audioInputs: IOSAudioInputs = {
         let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
@@ -216,7 +216,7 @@ final class StudioController: ObservableObject {
     }
 
     func loadCameras(testPattern: Bool) {
-        var list = CameraCatalog.available()
+        var list = StartStep.run("camera discovery") { CameraCatalog.available() }
         if testPattern || list.isEmpty {
             list.append(CameraChoice(id: "cam-test", name: tr("Test pattern camera"), position: .unspecified, deviceType: nil))
             makeSource = { c -> PictureSource in c.id == "cam-test" ? TestPatternSource() : CaptureCameraSource(c) }
@@ -278,7 +278,7 @@ final class StudioController: ObservableObject {
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
         // autopilot and the recogniser actually starts listening.
         Task { @MainActor in
-            if speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
+            if StartStep.run("speech availability", { speech.availability == .ready }) { externalSpeech = await model.useExternalSpeech(true) }
         }
         if Self.uiTest {   // the clip's state once a second in the app diary (what the engine says while a clip sits in Preparing)
             Task { @MainActor [weak self] in

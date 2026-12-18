@@ -65,7 +65,8 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         if routing != before { restartIfWanted() }
     }
 
-    func refreshDevices() {
+    func refreshDevices() { StartStep.run("sound inputs") { readDevices() } }
+    private func readDevices() {
         let session = AVAudioSession.sharedInstance()
         let present = session.availableInputs ?? []
         // A USB interface's channel count is what the session reports once that port is the preferred input; for the others the

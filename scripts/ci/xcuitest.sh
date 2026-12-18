@@ -6,10 +6,15 @@
 # The full output and the .xcresult of every attempt stay in <logdir>. If the step fails and not one test started (no
 # "Test Case" line) and it was not a build failure, it is retried ONCE (after shutting down and erasing the simulator).
 # A run in which any test started is never retried. A retry is written to the job summary.
+# The app's own diary (/tmp/snapeye-diag.log: start steps, main-thread watchdog, engine call timings) is copied into
+# <logdir> whenever the step does not pass at once, so it is in the uploaded artifact whole, not only as the filtered lines
+# the workflow prints.
 set -uo pipefail
 label=$1 logdir=$2 udid=$3; shift 3; [ "${1:-}" = "--" ] && shift
 mkdir -p "$logdir"
-filter='CLIPDIAG|RECDIAG|UITREE-ON-FAILURE|ids found|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)|^[[:space:]]+SnapEye'
+filter='CLIPDIAG|RECDIAG|COLDOPEN|UITREE-ON-FAILURE|ids found|error:|Test Case.*(passed|failed)|Failing tests|TEST (SUCCEEDED|FAILED)|^[[:space:]]+SnapEye'
+keep_diary() { if [ -f /tmp/snapeye-diag.log ]; then cp /tmp/snapeye-diag.log "$logdir/$label-app-diary.log" 2>/dev/null || true; fi; }
+trap keep_diary EXIT
 summary() { if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$1" >> "$GITHUB_STEP_SUMMARY"; fi; echo "$1"; }
 
 attempt() {
@@ -21,7 +26,7 @@ attempt() {
   return $rc
 }
 
-attempt 1 "$@" && exit 0
+attempt 1 "$@" && { trap - EXIT; exit 0; }
 rc=$?
 log="$logdir/$label-1.log"
 if grep -q "Test Case '" "$log"; then
