@@ -1,0 +1,62 @@
+{
+ "Search the guide": {
+  "de": "Im Handbuch suchen",
+  "es": "Buscar en la guía",
+  "fr": "Rechercher dans le guide",
+  "it": "Cerca nella guida",
+  "ja": "ガイドを検索",
+  "ko": "가이드 검색",
+  "pt-BR": "Buscar no guia",
+  "zh-Hans": "搜索指南"
+ },
+ "Free": {
+  "de": "Kostenlos",
+  "es": "Gratis",
+  "fr": "Gratuit",
+  "it": "Gratis",
+  "ja": "無料",
+  "ko": "무료",
+  "pt-BR": "Grátis",
+  "zh-Hans": "免费"
+ },
+ "Nothing found. Try another word.": {
+  "de": "Nichts gefunden. Versuch es mit einem anderen Wort.",
+  "es": "No se encontró nada. Prueba con otra palabra.",
+  "fr": "Aucun résultat. Essayez un autre mot.",
+  "it": "Nessun risultato. Prova con un'altra parola.",
+  "ja": "見つかりませんでした。別の言葉でお試しください。",
+  "ko": "찾지 못했습니다. 다른 단어로 검색해 보세요.",
+  "pt-BR": "Nada encontrado. Tente outra palavra.",
+  "zh-Hans": "没有找到。请换一个词试试。"
+ },
+ "Help for this panel": {
+  "de": "Hilfe zu diesem Bereich",
+  "es": "Ayuda para este panel",
+  "fr": "Aide pour ce panneau",
+  "it": "Aiuto per questo pannello",
+  "ja": "このパネルのヘルプ",
+  "ko": "이 패널 도움말",
+  "pt-BR": "Ajuda para este painel",
+  "zh-Hans": "此面板的帮助"
+ },
+ "Open this guide": {
+  "de": "Dieses Handbuch öffnen",
+  "es": "Abrir esta guía",
+  "fr": "Ouvrir ce guide",
+  "it": "Apri questa guida",
+  "ja": "このガイドを開く",
+  "ko": "이 가이드 열기",
+  "pt-BR": "Abrir este guia",
+  "zh-Hans": "打开本指南"
+ },
+ "The guide could not be loaded.": {
+  "de": "Das Handbuch konnte nicht geladen werden.",
+  "es": "No se pudo cargar la guía.",
+  "fr": "Impossible de charger le guide.",
+  "it": "Impossibile caricare la guida.",
+  "ja": "ガイドを読み込めませんでした。",
+  "ko": "가이드를 불러오지 못했습니다.",
+  "pt-BR": "Não foi possível carregar o guia.",
+  "zh-Hans": "无法加载指南。"
+ }
+}

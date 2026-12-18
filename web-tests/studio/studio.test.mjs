@@ -1217,7 +1217,8 @@ if (want("keyboard-cue-input")) await block(async () => {
   await page.waitForFunction(() => window.studioTest.engine.state().keys.bindings[0].chord === "Space");
   check((await state(page)).keys.bindings.every((b) => b.chord !== "X"), "Back to the usual keys resets everything", "not reset");
   await page.keyboard.press("?");
-  check((await page.locator("#help").innerText()).includes("Space"), "the help lists the real keys", "help");
+  await tid(page, "guide-link-topic:keys").click();
+  check((await tid(page, "guide-keys").innerText()).includes("Space"), "the guide's keyboard topic lists the real keys", "help");
   await page.context().close();
 });
 
@@ -1790,8 +1791,10 @@ if (want("overlays-panel")) await block(async () => {
 if (want("how-it-works")) await block(async () => {
   const page = await open();
   await page.locator("#helpbtn").click();
-  const help = await tid(page, "howto").textContent();
-  check(["red outline", "green outline", "Preview first", "Take", "Cut", "cue is one step", "Record", "Go Live", "Nothing leaves this device"].every((w) => help.includes(w)), "the help says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
+  await tid(page, "guide-heading").waitFor();
+  let help = await tid(page, "guide-article").textContent();
+  for (const r of ["topic:stage", "topic:rundown", "topic:live", "topic:privacy"]) { await tid(page, `guide-link-${r}`).click(); help += await tid(page, "guide-article").textContent(); }
+  check(["On air", "in red", "in green", "Preview first", "Take", "Cut", "cue", "Record", "Go Live", "only through an output you turn on yourself"].every((w) => help.includes(w)), "the guide says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
   await page.keyboard.press("Escape");
   const colours = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement), c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; };
@@ -2865,9 +2868,195 @@ if (want("neutral-names")) await block(async () => {
   check((await page.evaluate(() => JSON.stringify(window.studioTest.engine.state().presentation.outputs))).includes("Chromecast: "), "(the fake engine still sends a cast output named as the engine names it: the page is what words it neutrally)", "the fake engine no longer sends the engine's own name, so this test proves nothing about the page");
   await page.context().close();
 });
+// ---- the Studio guide (help.js): the list, search, topics, related links, a panel's own help, plan labels,
+// the live key list, three window sizes, the keyboard, nine languages, and the words in every page
+if (want("help")) await block(async () => {
+  const { execFileSync } = await import("node:child_process");
+  const repo = join(here, "..", "..");
+  const guideOf = async (lang) => JSON.parse(await readFile(join(root, "studio", "help", `${lang}.json`), "utf8"));
+  const en = await guideOf("en");
+  const route = (page) => page.locator("#help").getAttribute("data-route");
+  const heading = (page) => tid(page, "guide-heading").innerText();
+  const go = async (page, r) => { await tid(page, `guide-link-${r}`).first().click(); };
+  const requests = [];
+  const page = await open();
+  page.on("request", (r) => requests.push(r.url()));
+  // opens: the list of everything beside the first page
+  await page.locator("#helpbtn").click();
+  await tid(page, "guide-heading").waitFor();
+  check(await page.locator("#help[open]").count() === 1 && await route(page) === "home" && (await heading(page)) === en.start.title, "the Help button opens the guide on its first page", `route ${await route(page)}`);
+  const navCount = await page.locator(".guide-nav [data-go]").count();
+  check(navCount === 1 + en.topics.length + en.examples.length + 2 && en.topics.length >= 19 && en.examples.length >= 8, `the list holds the start, every topic (${en.topics.length}), every worked example (${en.examples.length}), the glossary and troubleshooting`, `${navCount} entries`);
+  check(await tid(page, "guide-nav").isVisible() && await tid(page, "guide-article").isVisible(), "in a wide window the list stands beside the page", "one of them is hidden");
+  check((await page.evaluate(() => document.activeElement?.closest("#help") && document.activeElement.className)) === "gh1", "the page's heading has the keyboard when the guide opens", "focus is elsewhere");
+  await page.screenshot({ path: join(shots, "help-home-wide.png") });
+  // search: "/" goes to the field, a word of the glossary is found, and the result opens at that word
+  await page.keyboard.press("/");
+  check(await page.evaluate(() => document.activeElement?.id === "guide-search"), "the / key puts the keyboard in the search field", "search not focused");
+  const term = en.glossary.findIndex((g) => g.term.includes("Lower third"));
+  await page.keyboard.type("lower third");
+  await tid(page, "guide-results").waitFor();
+  check(term >= 0 && await tid(page, `guide-link-glossary#g${term}`).count() === 1, "search finds a word of the glossary", "the glossary entry is not among the results");
+  check((await page.locator(".gresult mark").count()) > 0, "and marks where it was found", "nothing marked");
+  await page.screenshot({ path: join(shots, "help-search.png") });
+  await page.keyboard.press("ArrowDown");
+  check(await page.evaluate(() => document.activeElement?.classList.contains("gresult")), "Arrow down moves from the field to the first result", "not on a result");
+  await tid(page, `guide-link-glossary#g${term}`).click();
+  check(await route(page) === "glossary" && await page.evaluate((i) => document.activeElement?.id === `g-g${i}`, term) && (await page.locator("#guide-search").inputValue()) === "", "the result opens the glossary at that word and clears the search", `route ${await route(page)}`);
+  await page.screenshot({ path: join(shots, "help-glossary.png") });
+  await page.locator("#guide-search").fill("stream key");
+  check((await page.locator(".gresult").count()) >= 2 && (await tid(page, "guide-results").innerText()).includes("Stream key"), "search finds steps and problems too, by all the words asked for", "too few results");
+  await page.locator("#guide-search").fill("qqzzxx");
+  check(await tid(page, "guide-noresults").count() === 1, "a word that is nowhere says so", "no message");
+  await page.locator("#guide-search").fill("");
+  check(await route(page) === "glossary" && await tid(page, "guide-results").count() === 0, "clearing the search brings the page back", "still searching");
+  // a topic: sections, numbered steps, control names, related links, back
+  await go(page, "topic:titles");
+  const titles = en.topics.find((t) => t.id === "titles");
+  const shape = await page.evaluate(() => ({ why: !!document.querySelector("#g-why p"), tasks: document.querySelectorAll(".gtask").length, steps: document.querySelectorAll(".gtask .gsteps > li").length, chips: document.querySelectorAll(".guide-article .gctl").length, tips: document.querySelectorAll("#g-goodToKnow li").length, exercise: document.querySelectorAll("#g-tryThis li").length, raw: document.querySelector(".guide-article").textContent.includes("[[") }));
+  check(await route(page) === "topic:titles" && (await heading(page)) === titles.title && shape.why && shape.tasks === titles.how.length && shape.steps >= shape.tasks && shape.tips > 0 && shape.exercise > 0, "a topic opens with why it is useful, its tasks as numbered steps, good to know and an exercise", JSON.stringify(shape));
+  check(shape.chips > 5 && !shape.raw, "control names are drawn as chips, never as raw markers", JSON.stringify(shape));
+  check(await page.locator('.guide-nav [aria-current="page"]').getAttribute("data-go") === "topic:titles", "the list marks the page that is open", "not marked");
+  await page.screenshot({ path: join(shots, "help-topic-wide.png") });
+  await page.locator('[data-jump="g-how"]').click();
+  check(await page.evaluate(() => document.activeElement?.id === "g-how"), "the jump buttons go to that part of the topic", "focus did not move");
+  const related = await page.locator(".grelated .gchip").first().getAttribute("data-go");
+  await page.locator(".grelated .gchip").first().click();
+  check(related === `topic:${titles.related[0]}` && await route(page) === related, "a related link opens that topic", `${related} -> ${await route(page)}`);
+  check(await tid(page, "guide-back").isVisible(), "Back is offered after following a link", "no Back");
+  await tid(page, "guide-back").click();
+  check(await route(page) === "topic:titles", "Back returns to the topic the link was on", `route ${await route(page)}`);
+  // paid parts carry the plan label right where they are described, with the app's own support note; no prices
+  await go(page, "topic:live");
+  const live = en.topics.find((t) => t.id === "live");
+  const paid = await page.evaluate(() => ({ head: !!document.querySelector(".ghead > .gpaid"), tasks: [...document.querySelectorAll(".gtask")].map((t) => (t.querySelector("h4 .gpaid") ? "paid" : t.querySelector("h4 .gfree") ? "free" : "none")), note: [...document.querySelectorAll('[data-testid="guide-support"]')].map((n) => n.textContent), text: document.querySelector(".guide-article").textContent }));
+  check(paid.head && paid.tasks.join() === live.how.map((t) => (t.paid === false ? "free" : "paid")).join() && paid.tasks.includes("free") && paid.tasks.includes("paid"), "Going live is labelled as needing the plan, task by task, and setting up a destination is labelled free", JSON.stringify(paid.tasks));
+  check(paid.note.length === 1 && paid.note[0].startsWith("Paid features are completely optional."), "the app's own optional-support note stands under a paid topic, once", JSON.stringify(paid.note).slice(0, 120));
+  await page.screenshot({ path: join(shots, "help-topic-paid.png") });
+  await go(page, "topic:plans");
+  const plans = await page.evaluate(() => ({ notes: document.querySelectorAll('[data-testid="guide-support"]').length, text: document.querySelector(".guide-article").textContent, lines: document.querySelectorAll("#g-goodToKnow .gpaid").length }));
+  check(plans.notes === 1 && plans.lines >= 1 && !/[$€£¥]\s?\d|\d\s?(?:USD|EUR)/.test(plans.text), "the Plans topic carries the note once, marks the paid lines and names no price", JSON.stringify({ notes: plans.notes, lines: plans.lines }));
+  await page.screenshot({ path: join(shots, "help-plans.png") });
+  await go(page, "topic:scenes");
+  check(await tid(page, "guide-support").count() === 0 && await page.locator(".guide-article .gpaid").count() === 0, "a free topic carries no plan label and no note", "label or note on a free topic");
+  // the keyboard topic lists the keys as they are right now
+  await go(page, "topic:keys");
+  const chords = (await state(page)).keys.bindings.map((b) => b.chord);
+  const listed = await page.locator('[data-testid="guide-keys"] kbd').allInnerTexts();
+  check(chords.length > 3 && chords.every((c) => listed.includes(c)) && ["Alt+1–9", "Shift+1–9", "?", "/", "Esc"].every((c) => listed.includes(c)), "the keyboard topic lists the engine's own keys and the page's", `engine ${chords} listed ${listed}`);
+  await page.screenshot({ path: join(shots, "help-keys.png") });
+  // worked examples, troubleshooting
+  await go(page, "example:interview");
+  const ex = en.examples[0];
+  check((await heading(page)) === ex.title && await page.locator(".greason").count() === ex.why.length && await page.locator(".guide-article .gsteps").count() === 2, "a worked example has its situation, the set-up, the show, and why each part earns its place", "example shape");
+  await page.screenshot({ path: join(shots, "help-example.png") });
+  await page.locator(".greason .gchip").first().click();
+  check(await route(page) === `topic:${ex.why[0].topic}`, "each reason links to its topic", `route ${await route(page)}`);
+  await go(page, "trouble");
+  check(await page.locator(".gtrouble").count() === en.troubleshooting.length && await page.locator(".gtrouble[open]").count() === 0, "troubleshooting lists every problem as a question, closed", "trouble list");
+  await page.locator(".gtrouble summary").first().focus(); await page.keyboard.press("Enter");
+  check(await page.locator(".gtrouble[open] .gsteps li").count() >= 2, "a question opens from the keyboard to its cause and what to do", "did not open");
+  await page.screenshot({ path: join(shots, "help-trouble.png") });
+  await page.locator("#guide-search").fill("no sound"); await tid(page, "guide-link-trouble#no-sound").click();
+  check(await page.locator("#g-no-sound[open]").count() === 1, "a problem found by search opens at that problem", "not open");
+  // keyboard: everything can be reached, Escape closes
+  const names = await page.evaluate(() => [...document.querySelectorAll("#help button, #help input, #help summary")].filter((e) => !(e.getAttribute("aria-label") || e.textContent.trim())).length);
+  check(names === 0, "every control of the guide has a name", `${names} without`);
+  await page.keyboard.press("Escape");
+  check(await page.locator("#help[open]").count() === 0 && (await page.locator("#help").innerHTML()) === "", "Escape closes the guide", "still open");
+  await page.keyboard.press("?");
+  check(await page.locator("#help[open]").count() === 1 && await route(page) === "home", "the ? key opens it", "not open");
+  await tid(page, "guide-close").click();
+  // a panel's own "?": lands on that panel's topic, and on a view's closer topic where there is one
+  for (const [name, want_] of [["Mixer", "topic:audio"], ["Titles", "topic:titles"], ["Captions", "topic:captions"], ["Cameras", "topic:sources"], ["Rundown", "topic:rundown"], ["Record & stream", "topic:outputs"], ["Plan", "topic:plans"], ["Setup", "topic:keys"], ["Scenes", "topic:scenes"]]) {
+    await tab(page, name);
+    await tid(page, "panel-help").click();
+    await tid(page, "guide-heading").waitFor();
+    const got = await route(page);
+    check(got === want_ && (await heading(page)) === en.topics.find((t) => "topic:" + t.id === want_).title, `the ? in the ${name} panel opens ${want_}`, `${name}: ${got}`);
+    if (name === "Mixer") await page.screenshot({ path: join(shots, "help-from-panel.png") });
+    await page.keyboard.press("Escape");
+  }
+  const away = requests.filter((u) => /^https?:/.test(u) && new URL(u).host !== new URL(base).host);
+  check(requests.some((u) => u.endsWith("/studio/help/en.json")) && away.length === 0, "the guide is read from a file beside the page and asks nothing of the network", `away: ${away.join(" ")}; asked: ${requests.filter((u) => u.includes("help")).join(" ")}`);
+  await page.context().close();
+
+  // medium: a narrower list beside the page
+  const mid = await open("", { viewport: { width: 860, height: 900 } });
+  await mid.locator("#helpbtn").click(); await tid(mid, "guide-heading").waitFor(); await go(mid, "topic:audio");
+  check(await tid(mid, "guide-nav").isVisible() && await tid(mid, "guide-article").isVisible() && await mid.evaluate(() => document.querySelector("#help").scrollWidth <= innerWidth && document.querySelector(".guide-article").scrollWidth <= document.querySelector(".guide-article").clientWidth), "at a medium width the list still stands beside the page and nothing scrolls sideways", "medium layout");
+  await mid.screenshot({ path: join(shots, "help-medium.png") });
+  await mid.context().close();
+  // phone: the list first, then one page at a time with Back
+  const phone = await open("", { viewport: { width: 390, height: 800 } });
+  await phone.locator("#helpbtn").click(); await tid(phone, "guide-nav").waitFor();
+  const box = await phone.locator("#help").boundingBox();
+  check(await tid(phone, "guide-nav").isVisible() && !(await tid(phone, "guide-article").isVisible()) && Math.round(box.width) === 390 && Math.round(box.height) === 800, "on a phone the guide fills the window and starts with the list", JSON.stringify(box));
+  check(await phone.locator(".gnavbtn .s").first().isVisible() && !(await tid(phone, "guide-back").isVisible()), "the list says what each topic is about", "no summaries");
+  await phone.screenshot({ path: join(shots, "help-phone-home.png") });
+  await go(phone, "topic:stage");
+  check(!(await tid(phone, "guide-nav").isVisible()) && await tid(phone, "guide-article").isVisible() && await tid(phone, "guide-back").isVisible(), "a topic takes the whole window, with Back", "phone topic");
+  check(await phone.evaluate(() => document.querySelector(".guide-article").scrollWidth <= document.querySelector(".guide-article").clientWidth && document.documentElement.scrollWidth <= innerWidth), "nothing scrolls sideways on a phone", "sideways scroll");
+  const small = await phone.evaluate(() => [...document.querySelectorAll("#help button")].filter((b) => b.offsetParent && (b.getBoundingClientRect().height < 40)).map((b) => b.className));
+  check(small.length === 0, "every button of the guide is big enough for a finger", `small: ${small}`);
+  await phone.screenshot({ path: join(shots, "help-phone-topic.png") });
+  await tid(phone, "guide-back").click();
+  check(await tid(phone, "guide-nav").isVisible() && await phone.locator("#help").getAttribute("data-route") === "home", "Back returns to the list", "not the list");
+  await phone.locator("#guide-search").fill("clean-up");
+  check(await tid(phone, "guide-results").isVisible(), "search shows its results on a phone", "no results shown");
+  await phone.screenshot({ path: join(shots, "help-phone-search.png") });
+  await phone.keyboard.press("Escape");
+  // the Audio panel's "?" on a phone opens straight on the topic; Back then shows the list
+  await tab(phone, "Mixer"); await tid(phone, "panel-help").click(); await tid(phone, "guide-heading").waitFor();
+  check(await phone.locator("#help").getAttribute("data-route") === "topic:audio" && await tid(phone, "guide-back").isVisible(), "a panel's ? on a phone opens that topic with Back to the list", "phone context help");
+  await phone.context().close();
+
+  // every language loads, every page of it draws, and no page holds a word that must not be there
+  const rules = JSON.parse(execFileSync("python3", ["-c", "import sys,json; sys.path.insert(0,'scripts'); import help_check as h; print(json.dumps({'words':h.WORDS,'spaced':sorted(h.SPACED),'never':h.NEVER,'web':h.NOT_ON_WEB,'banned':h.forbidden_words()}))"], { cwd: repo, encoding: "utf8" }));
+  const rxEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const lang of ["en", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]) {
+    const g = await guideOf(lang);
+    const p = await open(`&lang=${lang}`);
+    await p.locator("#helpbtn").click(); await tid(p, "guide-heading").waitFor();
+    check(await p.locator("#help").getAttribute("lang") === lang && (await p.locator("#guide-title").innerText()) === g.title && (await heading(p)) === g.start.title, `${lang}: the guide loads in that language`, `${lang}: ${await p.locator("#guide-title").innerText()}`);
+    const routes = ["start", ...g.topics.map((t) => "topic:" + t.id), ...g.examples.map((e) => "example:" + e.id), "glossary", "trouble"];
+    const bad = []; let pages = 0;
+    for (const r of routes) {
+      // the page as a person gets it (the reader's own words translated by the page), and the same without control names
+      const got = await p.evaluate(async (to) => {
+        document.querySelector(`.guide-nav [data-go="${to}"]`)?.click();
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+        const a = document.querySelector(".guide-article"), bare = a.cloneNode(true); bare.querySelectorAll(".gctl").forEach((c) => c.replaceWith(" "));
+        return { route: document.querySelector("#help").dataset.route, heading: a.querySelector(".gh1")?.textContent ?? "", text: a.textContent, bare: bare.textContent };
+      }, r);
+      if (got.route !== r || !got.heading.trim()) { bad.push(`${r}: did not open`); continue; }
+      pages++;
+      const low = got.text.toLowerCase();
+      for (const w of rules.banned) if (low.includes(w)) bad.push(`${r}: "${w}"`);
+      for (const w of [...(rules.words[lang] ?? []), ...(lang === "en" ? [] : rules.words.en)]) if (rules.spaced.includes(lang) ? new RegExp(`(?<![\\p{L}\\p{N}_])${rxEsc(w)}(?![\\p{L}\\p{N}_])`, "u").test(low) : low.includes(w)) bad.push(`${r}: "${w}"`);
+      for (const pat of [...rules.never, ...rules.web]) if (new RegExp(pat).test(got.bare)) bad.push(`${r}: ${pat}`);
+      if (/\[\[|\]\]|undefined|\[object/.test(got.text)) bad.push(`${r}: a raw marker or a missing text`);
+      if (lang !== "en" && /Paid features are completely optional|Needs a Studio plan|Related topics/.test(got.text)) bad.push(`${r}: the reader's own words are still English`);
+    }
+    check(pages === routes.length, `${lang}: every topic, example, the glossary and troubleshooting open (${pages} pages)`, `${lang}: ${pages} of ${routes.length}`);
+    check(bad.length === 0, `${lang}: no page holds a forbidden word, another product's name, a platform that is not this one, a price or a raw marker`, `${lang}: ${bad.slice(0, 8).join(" | ")}`);
+    await go(p, "topic:stage");
+    await p.screenshot({ path: join(shots, `help-lang-${lang}.png`) });
+    await p.context().close();
+  }
+  // English when a language's file cannot be read (the page's own words stay in the person's language)
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const lost = await ctx.newPage();
+  await lost.route("**/studio/help/de.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await lost.goto(`${base}?engine=fake&clock=manual&wizard=done&lang=de`);
+  await lost.waitForSelector("#rail .railbtn");
+  await lost.locator("#helpbtn").click(); await tid(lost, "guide-heading").waitFor();
+  check(await lost.locator("#help").getAttribute("lang") === "en" && (await lost.locator("#guide-title").innerText()) === en.title, "a language whose file is missing gets the English guide", "no fallback");
+  await ctx.close();
+});
 // no yellow, gold or amber: scan the stylesheet for hues in that band
 {
-  const css = await readFile(join(root, "studio", "studio.css"), "utf8");
+  const css = await readFile(join(root, "studio", "studio.css"), "utf8") + await readFile(join(root, "studio", "help.css"), "utf8");
   const bad = [...css.matchAll(/#([0-9a-f]{6})\b/gi)].filter(([, h]) => { const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40) return false; const d = mx - mn; const hue = mx === r ? (((g - b) / d + 6) % 6) * 60 : mx === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60; return hue >= 28 && hue <= 70; });
   check(bad.length === 0, "the stylesheet has no yellow, gold or amber", `warm colours: ${bad.map((b) => b[0])}`);
 }

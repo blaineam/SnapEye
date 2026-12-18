@@ -66,7 +66,10 @@ async function walkStudio(page) {
   await page.waitForSelector("#rail .railbtn");
   const seen = new Set();
   const snap = async () => { for (const s of await drain(page)) seen.add(s); };
-  await page.locator("#helpbtn").click().catch(() => {}); await snap(); await page.keyboard.press("Escape");
+  // the guide: its own words (not its content, which is already translated) on the first page, a paid topic, the key list and an empty search
+  await page.locator("#helpbtn").click().catch(() => {}); await page.locator('[data-testid="guide-heading"]').waitFor({ timeout: 5000 }).catch(() => {}); await snap();
+  for (const r of ["topic:live", "topic:keys"]) { await page.locator(`[data-testid="guide-link-${r}"]`).first().click({ timeout: 5000 }).catch(() => {}); await snap(); }
+  await page.locator("#guide-search").fill("qqzzxx", { timeout: 5000 }).catch(() => {}); await snap(); await page.keyboard.press("Escape");
   await page.locator("#previewmode").click().catch(() => {}); await snap(); await page.locator("#previewmode").click().catch(() => {});
   const rail = await page.locator("#rail .railbtn").count();
   for (let i = 0; i < rail; i++) {

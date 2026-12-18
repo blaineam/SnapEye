@@ -1,0 +1,2144 @@
+{
+ "schema": 1,
+ "language": "en",
+ "side": "web",
+ "generated": "by scripts/help_build.py from design/help/studio-guide.en.json: edit that file, not this one",
+ "title": "The SnapEye Studio guide",
+ "labels": {
+  "paid": "Needs a Studio plan",
+  "why": "Why it is useful",
+  "how": "How to use it",
+  "goodToKnow": "Good to know",
+  "tryThis": "Try this",
+  "related": "Related topics",
+  "setup": "Set it up",
+  "show": "Run the show",
+  "whyEach": "Why each part earns its place",
+  "cause": "Why it happens",
+  "fix": "What to do",
+  "start": "Start here",
+  "topics": "Topics",
+  "examples": "Worked examples",
+  "glossary": "Words Studio uses",
+  "troubleshooting": "When something is wrong",
+  "search": "Search the guide"
+ },
+ "start": {
+  "id": "start",
+  "title": "Start here",
+  "summary": "What Studio is for, the one idea behind it, and a first show in a few steps.",
+  "panels": [
+   "welcome",
+   "stage"
+  ],
+  "sections": [
+   {
+    "title": "What Studio is for",
+    "body": [
+     "SnapEye Studio turns the cameras, microphones, videos, titles and slides you have into one finished show.",
+     "You decide what the audience sees and hears from moment to moment, and Studio records it, sends it live, or both.",
+     {
+      "text": "Everything can be set up and rehearsed for free. Recording and going live are the paid parts of Studio and need a Studio plan. Going live includes the outputs that send the show to other apps and screens; the Plans topic lists them.",
+      "paid": true
+     }
+    ]
+   },
+   {
+    "title": "Two pictures, one idea",
+    "body": [
+     "Studio is built around two pictures. The big one, marked [[On air]] in red, is what your audience gets right now. The other, marked [[Next]] in green, is what they would get if you switched.",
+     "The one idea is: pick what comes next, look at it, then press [[Take]]. Because you see the next picture before anyone else does, a camera pointing at the floor or a title with a spelling mistake never reaches the audience. Red always means on air. Green always means next. Everything else in Studio is a way of preparing what goes into those two pictures."
+    ]
+   },
+   {
+    "title": "Your first show in a few steps",
+    "steps": [
+     "Get something to switch between. The first time Studio opens, choose [[Load the sample project]]: it gives you scenes, titles and sounds that move and play with no camera connected.",
+     "Turn on [[Preview first]] in the top bar. Now a tap on a tile only picks it as next.",
+     "Tap a tile. It gets a green outline and shows in the [[Next]] picture. Press [[Take]]. It is now on air, in red, and the scene that was on air has become next.",
+     "Open the [[Titles]] panel and tap a name strap under [[Add a title or overlay]]. Its editor opens. In the tab [[Text]], type the person's name, then press [[Show]]. Press [[Hide]] to take it off.",
+     {
+      "text": "Press [[Record]], switch between scenes for a minute, then press [[Stop recording]]. You have made a show.",
+      "paid": true
+     }
+    ]
+   },
+   {
+    "title": "Where to go from here",
+    "body": [
+     "Nobody reads a manual from top to bottom. Open the topic for the panel you are in, or pick the worked example closest to the show you want to make and follow it. Each topic ends with a small exercise that takes a minute or two."
+    ]
+   }
+  ],
+  "related": [
+   "stage",
+   "sources",
+   "titles",
+   "plans"
+  ]
+ },
+ "topics": [
+  {
+   "id": "stage",
+   "title": "The stage: on air, next, Take and Cut",
+   "summary": "The two pictures, the scene tiles under them, and the buttons that change what the audience sees.",
+   "panels": [
+    "stage",
+    "scenes"
+   ],
+   "why": [
+    "A live show cannot be taken back. The moment a picture is on air, people have seen it. The stage exists so that you always know two things without thinking: what the audience has now, and what they will have after your next press. That is the difference between a show that feels calm and one where every switch is a small gamble.",
+    "The stage also keeps your hands simple. However many cameras, clips and titles a show grows to, switching is still the same gesture: tap a tile, check it, press [[Take]]. A person who has never run a show can do it after one minute, and a person who has run a hundred still does it the same way."
+   ],
+   "how": [
+    {
+     "title": "Read the stage",
+     "steps": [
+      "The largest picture is the program: what goes to the recording, the stream and every other output. With [[Preview first]] on it carries a red outline and the mark [[On air]].",
+      "The [[Next]] picture has a green outline and the mark [[Next]]. It is not on air.",
+      "Turn on [[Preview first]] to see the [[Next]] picture in a corner of the stage.",
+      "Under the pictures is the strip: one tile per scene, each with a small live picture and its name. A red outline on a tile means that scene is on air, green means it is next.",
+      "The top bar shows [[Live]] while you are streaming and [[Rec]] with a running time while you are recording."
+     ]
+    },
+    {
+     "title": "Switch with a check first",
+     "steps": [
+      "Turn on [[Preview first]] in the top bar. Its help says it all: tiles pick the next scene, and [[Take]] puts it on air.",
+      "Tap a tile. It turns green and appears in the [[Next]] picture.",
+      "Look at it. Is the camera framed? Is the right person in the shot?",
+      "Press [[Take]] to bring it on air with the transition you chose, or [[Cut]] to bring it on air at once.",
+      "The scene that just left air becomes next, so pressing [[Take]] again goes straight back. That makes a two-camera conversation a single button."
+     ]
+    },
+    {
+     "title": "Switch in one tap",
+     "steps": [
+      "Leave [[Preview first]] off.",
+      "Click a tile. It goes on air at once.",
+      "Use this when speed matters more than checking, such as fast back-and-forth between people you can already see."
+     ]
+    },
+    {
+     "title": "Choose how Take changes the picture",
+     "steps": [
+      "Turn on [[Preview first]]. Beside [[Take]] and [[Cut]] is [[Take with]].",
+      "Choose [[Fade]], [[Dip to black]], [[Slide]] or [[Wipe]], and type a length in seconds. A fifth button, [[Stinger]], plays a short video across the change; leave it alone unless your project has one set up.",
+      "[[Cut]] always ignores the transition and switches at once."
+     ]
+    },
+    {
+     "title": "Edit or delete a scene from its tile",
+     "steps": [
+      "Right-click a tile, or use the three-dot button that appears when you point at it.",
+      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting."
+     ]
+    },
+    {
+     "title": "Hold the show on a card",
+     "steps": [
+      "Standby needs a holding scene to cut to. A blank studio has one. The sample project does not, so with the samples loaded Standby answers with an error. To try it, open the [[Settings]] panel and start a new blank project.",
+      "Open the [[Scenes]] panel, choose the tab [[Auto-director]], and in the card [[Right now]] press [[Go to standby]]. Press [[Resume]] to return to the scene you left.",
+      "While you are recording or live, a [[Pause]] button appears beside [[Record]]. It puts a holding card on air without ending the show; [[Resume]] brings the show back. You can write the card's message under [[Pause card]] in the [[Scenes]] panel."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "[[Take]] and [[Cut]] only show while [[Preview first]] is on, and [[Take]] needs a next scene to be picked.",
+    "Studio remembers whether [[Preview first]] was on.",
+    "The very first scene put on an empty program always appears at once, whatever the transition.",
+    "Each tile carries a number. The number keys 1 to 9 pick that scene as next.",
+    "Red on a picture or tile outline means on air. Red is also used for a problem, such as a clip that could not play, and the message beside it says which.",
+    "Standby only works in a project that has a holding scene. A blank studio has one; the sample project does not.",
+    "A tile shows a spinner while a clip is being prepared and a warning mark if it could not play, so a broken clip is never a silent black picture.",
+    "Some scenes are kept out of the strip until they are used, such as the pause card. They are listed in the card [[More scenes]] in the [[Scenes]] panel."
+   ],
+   "tryThis": [
+    "Load the sample project, turn on [[Preview first]], and tap three different tiles without pressing [[Take]]. Watch the [[Next]] picture change while the [[On air]] picture stays put.",
+    "Now press [[Take]] twice in a row and watch the two scenes swap places."
+   ],
+   "related": [
+    "scenes",
+    "sources",
+    "rundown",
+    "keys"
+   ]
+  },
+  {
+   "id": "sources",
+   "title": "Cameras and other sources",
+   "summary": "How a camera gets into the show and becomes a tile you can switch to.",
+   "panels": [
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "One camera shows what happened. Two let you direct it: a wide shot to show where we are, a close shot when someone says something that matters. Studio treats every camera the same way so that adding one is a single switch, and each camera you switch on becomes its own scene, ready in the strip with nothing more to build.",
+    {
+     "text": "When you record (recording needs a Studio plan), each camera is also kept as its own file, so a second angle is cheap insurance. Even if you never switch to it live, it is there afterwards.",
+     "paid": true
+    }
+   ],
+   "how": [
+    {
+     "title": "Add a camera",
+     "steps": [
+      "Open the [[Effects]] panel and choose the tab [[Cameras]].",
+      "Under [[Add a camera]], pick the [[Kind of camera]].",
+      "For a camera plugged into this computer, choose [[USB camera]]. Leave [[Camera (leave empty for the first one)]] empty to use the first one found, or type its name. Then press [[Add camera]].",
+      "For a camera on your network, choose [[Network camera (test first)]]. Press [[Look on the network]] and [[Use]] one that was found, or type its [[Address]], and its [[User]] and [[Password]] if it needs them. Press [[Test the connection]], then [[Add camera]].",
+      "A camera that can move may need [[PTZ camera (VISCA over IP)]] or [[ONVIF camera]] instead. If one kind is not recognised, try the other."
+     ]
+    },
+    {
+     "title": "Control a camera that can move",
+     "steps": [
+      "In [[Effects]], tab [[Cameras]], pick the camera.",
+      "Under [[Move the camera]], hold a direction on the pad to move it and let go to stop.",
+      "Frame a shot you will want again, type a name in [[Name this view]] and press [[Save view]]. One tap on a saved view brings the camera back to it.",
+      "Under [[Picture]], adjust the settings the camera offers, such as zoom, focus and exposure."
+     ]
+    },
+    {
+     "title": "Make several cameras look alike",
+     "steps": [
+      "In [[Effects]], tab [[Cameras]], find [[Match the cameras]].",
+      "Choose the best-looking camera under [[Look like]].",
+      "Press the button that matches the others to it, then [[Lock the match]] so a later change to one camera is corrected again."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Adding and using cameras is free.",
+    "Studio only shows the controls a camera reports. An unreachable camera keeps its last picture while Studio keeps trying.",
+    "A camera's login is kept in the computer's secure store and is never shown again.",
+    "A network camera with a self-signed certificate asks you to trust it once: press [[Trust this camera's certificate]] only for a camera you set up yourself. [[Open the camera's own page]] shows the camera's built-in settings, and [[Remove…]] takes the camera out of Studio.",
+    "A still picture or a live screen cannot be added as a source of its own. Use a slide for a full-screen still, a picture overlay for a logo, and a recorded clip for screen content."
+   ],
+   "tryThis": [
+    "Add one camera, save two views with different framing, and tap between them while watching the camera's tile."
+   ],
+   "related": [
+    "phone-camera",
+    "scenes",
+    "effects",
+    "recording"
+   ]
+  },
+  {
+   "id": "phone-camera",
+   "title": "A phone as a camera",
+   "summary": "Turn a phone or tablet into a wireless camera and microphone for SnapEye on a computer.",
+   "panels": [
+    "camera",
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "The best second camera is the one already in your pocket. A phone has a better lens than most webcams, it needs no cable, and it can go where a computer cannot: on a shelf behind the guest, in a hand at the side of a field, on a small stand over a workbench. Pairing it takes a minute and costs nothing.",
+    "The link runs directly between the phone and the computer on your own network. There is no account and no server in between, which is also why both must be on the same network."
+   ],
+   "how": [
+    {
+     "title": "Pair a phone with Studio",
+     "steps": [
+      "Open the [[Effects]] panel, choose the tab [[Cameras]], and in the card [[Phone camera]] press [[Pair a phone]].",
+      "A code appears. Scan it with the phone, using the SnapEye app or the phone camera web page, or copy the text to the phone.",
+      "The phone answers with a code of its own. Paste it into the box for the phone's code and press [[Connect]].",
+      "When the card says pictures are arriving, pick the tile [[Phone camera]] in the strip.",
+      "Press [[Disconnect]] to remove it. If the link drops, [[Make a new code]] pairs it again under the same scene."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Using a phone as a camera is free.",
+    "The phone and the computer must be on the same network. A code works once; after a drop, pair again with a new code.",
+    "Studio takes one paired phone at a time. Pairing another replaces it.",
+    "The phone's sound gets its own channel in the [[Audio]] panel, with a level, a mute and a meter.",
+    "If the scene stays after the phone stops sending, that is on purpose: your show keeps its shape until you disconnect."
+   ],
+   "tryThis": [
+    "Pair a phone, stand it to one side of you, and switch between it and another scene."
+   ],
+   "related": [
+    "sources",
+    "audio",
+    "remote",
+    "privacy"
+   ]
+  },
+  {
+   "id": "scenes",
+   "title": "Scenes and layouts",
+   "summary": "A scene is one complete picture. A layout decides how the sources sit inside it.",
+   "panels": [
+    "scenes"
+   ],
+   "why": [
+    "Audiences understand more when they can see two things at once: the person and the thing being talked about, both sides of a conversation, the speaker and the slide. A layout does that arranging for you, and it moves the pictures into place smoothly so the change looks intended.",
+    "A scene remembers its layout. Set up a side-by-side scene for the conversation and a full-screen scene for the close-up once, and for the rest of the show each is one tap away. You build the look before the show and only choose during it."
+   ],
+   "how": [
+    {
+     "title": "Pick a layout",
+     "steps": [
+      "Open the [[Scenes]] panel and choose the tab [[Layouts]].",
+      "Click a layout to switch the scene on air to it.",
+      "Under [[Motion]], set how long the move takes and how it eases."
+     ]
+    },
+    {
+     "title": "Decide which source goes where",
+     "steps": [
+      "In the tab [[Layouts]], find [[Who goes where]].",
+      "Choose a scene and a layout, then pick the source for each tile."
+     ]
+    },
+    {
+     "title": "Make a layout of your own",
+     "steps": [
+      "In the tab [[Layouts]], pick a starting layout under [[Layout editor]].",
+      "Drag and resize the tiles. [[Snap to]] and [[Safe area]] help you line things up.",
+      "Give a tile a border, rounded corners, a shadow or a name label if you want one.",
+      "Name it and press [[Save as a new layout]]. It joins the picker with the mark [[custom]]."
+     ]
+    },
+    {
+     "title": "Let the layout follow the show",
+     "steps": [
+      "In the tab [[Layouts]], turn on [[Auto layout]].",
+      "Studio switches to picture in picture when a video or deck plays and back when it ends, and makes a gallery when several cameras are live.",
+      "Picking a layout by hand holds it off; [[Resume auto layout]] hands control back."
+     ]
+    },
+    {
+     "title": "Get help with switching",
+     "steps": [
+      "In the [[Scenes]] panel, choose the tab [[Auto-director]], turn on [[Auto-director]] and set [[Pace]] between calm and lively.",
+      "It is built to cut to whoever is speaking, holds each shot for at least a few seconds, and steps aside for a while when you switch by hand. Today it only follows the microphones and scenes of a studio set up the standard way, so rehearse it with your own cameras first. If it does not follow, leave it off and switch by hand."
+     ]
+    },
+    {
+     "title": "Build a scene by hand",
+     "steps": [
+      "Open the [[Scenes]] panel and choose the tab [[Scenes]]. Press [[New scene]].",
+      "Under [[Add a source to this scene]], pick a camera, a clip or another source. Each one you add becomes a layer.",
+      "Drag a layer to move it and drag its corner to resize it. Under [[Layers]] you can change the order, hide a layer or remove it.",
+      "[[Opacity]] makes a layer partly see-through. [[Luma key]] makes the black parts of a layer see-through, for graphics made on black."
+     ]
+    },
+    {
+     "title": "Remove a green or blue screen",
+     "steps": [
+      "In the tab [[Scenes]], select the layer of the camera that faces the coloured screen.",
+      "Open [[Remove a screen colour]] and press [[Green]] or [[Blue]], or press [[Pick from the picture]] and click the screen colour.",
+      "Raise [[Tolerance]] until the screen is gone and [[Softness]] until the edge of the person looks natural.",
+      "[[Draw garbage matte]] cuts away the parts of the picture outside the screen, such as a light stand at the edge.",
+      "Put a layer with your background under the camera. Light the screen evenly: a keyer cannot repair a screen with shadows on it."
+     ]
+    },
+    {
+     "title": "Go to standby by voice",
+     "steps": [
+      "In the [[Scenes]] panel, choose the tab [[Auto-director]] and find [[Standby by voice]].",
+      "Type an [[Attention word]] and a [[Phrase to go to standby]]. Saying the word and then the phrase sends the show to the standby card and mutes the microphones.",
+      "Studio waits a moment before it acts and shows a notice with a way to cancel. After it has acted, the notice offers an undo for a short while.",
+      "Use [[Rehearse (no microphone needed)]] to see what happens before you rely on it. Like Standby itself, it needs a project with the holding scene."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "A layout always acts on the scene that is on air, and the audience sees the move. To prepare a layout privately, do it before you record or go live.",
+    "Each camera you switch on and each clip you add to the show gets a scene of its own, so there is nothing to build before you can switch.",
+    "If the show has no camera or other source yet, choosing a layout is refused, and Studio asks you to add a camera or a source first.",
+    "The built-in layouts cannot be overwritten. Editing one saves a copy.",
+    "[[No layout (scene as built)]] in the picker puts a scene back the way it was built.",
+    "In the layout editor each tile also has [[Zoom]], a crop and [[Mirror]], and [[Highlight whoever is speaking]] marks the tile of the person talking."
+   ],
+   "tryThis": [
+    "With the sample project loaded, put a scene on air and choose the picture-in-picture layout, then the side-by-side one. Watch how the pictures travel instead of jumping."
+   ],
+   "related": [
+    "stage",
+    "sources",
+    "media",
+    "slides"
+   ]
+  },
+  {
+   "id": "titles",
+   "title": "Titles and overlays",
+   "summary": "Names, banners, countdowns, tickers, pictures and your logo, drawn over the picture.",
+   "panels": [
+    "titles"
+   ],
+   "why": [
+    "A title answers the question every viewer who has just arrived is asking: who is this, and what am I watching? A name and a job under a guest, the topic in a corner, a countdown before the start. They are the cheapest way to make a show look made on purpose.",
+    "In Studio a title is edited over the live picture but out of the audience's sight. You can correct a guest's name while they are talking, see exactly how it will sit, play its entrance, and only then show it. A title can also hide itself after a few seconds, so that during a busy show it costs you one tap instead of two.",
+    "Every kind lives in one list, [[In this show]], and they all work the same way: [[Edit]], [[Show]], [[Hide]]."
+   ],
+   "how": [
+    {
+     "title": "Add a title and show it",
+     "steps": [
+      "Open the [[Titles]] panel.",
+      "Under [[Add a title or overlay]], tap a design. Each one shows a small live picture of itself.",
+      "It joins [[In this show]] and its editor opens. Nothing is on air yet.",
+      "Type the words in the tab [[Text]].",
+      "Press [[Show]]. The dot on its row lights and the button becomes [[Hide]].",
+      "[[Hide all]] takes every overlay off at once."
+     ]
+    },
+    {
+     "title": "Edit without the audience seeing",
+     "steps": [
+      "Press [[Edit]] on a row.",
+      "The title is drawn over the program picture with the mark [[Preview: not on air]]. Only you see it.",
+      "Change the words, the look, the position or the timing. The preview follows as you go.",
+      "Press the play button to watch it come in, stay and go out.",
+      "Press [[Show]] when it is right."
+     ]
+    },
+    {
+     "title": "Change the look",
+     "steps": [
+      "In the editor choose [[Look]].",
+      "For a banner, ticker, countdown or simple strap: set the text colour, the background colour and the text size.",
+      "For a designed title: pick one of its layers, such as the name or the background, and style that layer. You can also drag the layer on the preview and pull its grip to resize it.",
+      "In [[Layers]] you can add text, a box, a line or a picture, for example your logo beside a name."
+     ]
+    },
+    {
+     "title": "Place it and choose where it shows",
+     "steps": [
+      "In the editor choose [[Position]].",
+      "Tap a place on the pad, or drag a designed title on the preview to put it anywhere.",
+      "Set [[Size]], [[Distance from the edge]] and [[Opacity]].",
+      "Under [[Shows on]], switch off any output that should not carry this overlay."
+     ]
+    },
+    {
+     "title": "Make it come and go by itself",
+     "steps": [
+      "In the editor choose [[Timing]].",
+      "Choose a movement and a length for [[Coming in]] and [[Going out]].",
+      "Type the seconds in [[Time on air]]. 0 means [[Until hidden]]: it stays until you press [[Hide]]."
+     ]
+    },
+    {
+     "title": "Run a countdown",
+     "steps": [
+      "Add [[Countdown]].",
+      "In [[Text]], set the time in minutes and seconds, a label, and the words to show at zero.",
+      "In [[Timing]], choose [[Hide when it reaches zero]] or [[Start counting only when I press Start]].",
+      "Press [[Show]]. It starts counting, unless you told it to wait."
+     ]
+    },
+    {
+     "title": "Keep your own style",
+     "steps": [
+      "Edit a designed title until it looks like your show.",
+      "Press [[Save as my preset]] and give it a name.",
+      "It now appears first under [[Add a title or overlay]], ready for the next guest or the next episode."
+     ]
+    },
+    {
+     "title": "Put your logo in a corner",
+     "steps": [
+      "In the [[Titles]] panel choose the tab [[Brand mark]]. Press [[Choose…]] and pick your logo, then press [[Add the mark]].",
+      "Pick a corner and set the size.",
+      "Under the outputs it shows on, switch off any that should stay clean.",
+      "Turn on [[Only while the stream is live]] to keep it out of rehearsals.",
+      "Press [[Show]]. It fades in and stays through every scene change."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Titles, overlays and the brand mark are free.",
+    "[[Show]] puts an overlay on air at once. There is no next step for overlays, which is why the editor has its own private preview.",
+    "If you edit a title that is already on air, viewers see each change as you make it. Studio warns you with a red note and a [[Hide]] button.",
+    "Several overlays can be on air together.",
+    "The kinds are: designed titles such as lower thirds, name straps, title cards, end cards and quotes; and simple overlays: lower third, banner, news ticker, countdown, social handle, viewer comment, and a picture.",
+    "A viewer comment is typed by hand. Studio does not fetch comments from anywhere.",
+    "The logo should be a PNG, SVG or WebP file with a transparent background.",
+    "Duplicating and saving presets are for designed titles. A deleted preset cannot be brought back.",
+    "[[Shrink to fit]] on a text layer makes a long name smaller instead of letting it spill out of its box.",
+    "Arabic, Indic and Thai writing is not drawn correctly in titles yet."
+   ],
+   "tryThis": [
+    "Add a name strap, set [[Time on air]] to six seconds, press play in the editor to watch the whole thing, then press [[Show]] and keep your hands off. It leaves by itself."
+   ],
+   "related": [
+    "stage",
+    "rundown",
+    "outputs",
+    "slides"
+   ]
+  },
+  {
+   "id": "slides",
+   "title": "Slides and the presenter",
+   "summary": "Open a deck, move through it from Studio, and put it on a second screen for the room.",
+   "panels": [
+    "slides",
+    "rundown"
+   ],
+   "why": [
+    "A talk with slides usually needs two people: one speaking and one pressing the button. Studio folds the clicker into the same screen as the cameras, with the slide that is showing and the one that comes next side by side, so one person can run both and never be surprised by the next slide.",
+    "The presenter gets a proper view as well: the current slide, the next one, their notes and a clock, while the audience's screen shows only the slide.",
+    "Follow speech goes one step further. You give it the words of each slide and it listens for them, keeping its place as the speaker talks and holding still when it is not sure. It is for the person presenting alone and for performers with nobody at the controls."
+   ],
+   "how": [
+    {
+     "title": "Open a deck",
+     "steps": [
+      "First turn slides on: in [[Settings]], tab [[Setup]], tick [[Also run slides, songs and screens]].",
+      "Open the [[Media]] panel, choose the tab [[Presentation]], and under Run press [[Import a deck]]. An import report lists anything that could not be kept exactly; your original file is never changed.",
+      "Coming from another slide program, export the deck as a PDF or a standard slide deck file first."
+     ]
+    },
+    {
+     "title": "Move through the slides from Studio",
+     "steps": [
+      "Open the [[Slides]] panel.",
+      "You see the position, such as 3 / 12, and two small pictures: [[On screen]] and [[Next]].",
+      "Press [[Next]] to show the first slide, and again to move on. [[Back]] goes the other way.",
+      "[[Black]] blanks the audience's screen without losing your place.",
+      "[[Clear text]] takes the words off and leaves the background, and [[Clear all]] empties the screen."
+     ]
+    },
+    {
+     "title": "Put the slides on a second screen",
+     "steps": [
+      {
+       "text": "In the [[Media]] panel, tab [[Presentation]], open Outputs. On the screen you want, tick [[Show on this output]] and choose what it shows: [[Slides]] for the audience or [[Presenter screen]] for the speaker.",
+       "paid": true
+      },
+      "[[Identify]] puts a number on each screen for a moment so you know which is which."
+     ]
+    },
+    {
+     "title": "Put slide text into the program picture",
+     "steps": [
+      "In the [[Media]] panel, tab [[Presentation]], turn on [[Show slides on the stream]].",
+      "Choose the [[Stream mode]]: [[Lower third]] to lay the words over the cameras, or [[Full screen]].",
+      "[[Luma key]] sends white words on black, for a separate keyer to lay over its own picture."
+     ]
+    },
+    {
+     "title": "Let the slides follow the speaker",
+     "steps": [
+      "Open the [[Rundown]] panel and choose the tab [[Follow speech]]. If it says no speech engine is installed, press [[Install the speech engine]] once.",
+      "Choose [[Spoken words]] or [[Sung words]].",
+      "Paste your text, one block per slide, with an empty line between slides. Press [[Load these slides]].",
+      "Turn on [[Advance slides as the words are spoken]]. The first time, allow the microphone if asked.",
+      "Speak. The card shows the slide it thinks you are on, the current line and how sure it is. Switch to [[Teleprompter]] to see the line very large.",
+      "Press [[Back one]] or [[Next slide]] at any time to take over. It pauses, then carries on from where you put it. [[Sensitivity]] sets how readily it moves."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Opening a deck, the [[Slides]] panel and Follow speech are free.",
+    {
+     "text": "Sending slides to another screen needs a Studio plan.",
+     "paid": true
+    },
+    "Listening for Follow speech happens on this device, and only while its switch is on.",
+    "The [[Teleprompter]] view shows the current line very large with the lines around it, for whoever is reading aloud.",
+    "The tab [[Presentation]] has three more sections: [[Songs and reference text]] keeps words you show often, [[Looks]] decides how slides are styled, and [[Presenter screen]] lets you arrange what the speaker's own screen shows.",
+    "Clear speech is followed far better than singing over loud instruments. When it is unsure, it stays where it is.",
+    "The usual clicker keys work in the presenter view, so a handheld clicker does too."
+   ],
+   "tryThis": [
+    "Paste three short paragraphs into Follow speech, load them, turn the switch on, and read them aloud at your normal speed. Then read the second paragraph again and see whether it stays put."
+   ],
+   "related": [
+    "rundown",
+    "outputs",
+    "titles",
+    "privacy"
+   ]
+  },
+  {
+   "id": "audio",
+   "title": "Audio: the mixer and clean-up",
+   "summary": "A level, a meter and a mute for every sound in the show, and one switch that makes a microphone sound better.",
+   "panels": [
+    "audio"
+   ],
+   "why": [
+    "People forgive a soft picture long before they forgive bad sound. If one voice is twice as loud as the other, or a fan hums under everything, viewers leave. The mixer gives each person and each sound its own level so that you can balance them once and stop worrying.",
+    "Most people running a show are not sound engineers, so the clean-up is a single switch. It listens to the microphone and tunes itself: less hiss and hum, a steadier level, a clearer voice. A short learning pass gives it about ten seconds to study your room, so it settles quickly.",
+    "Solo and the headphone sends let you check a microphone before the audience hears it, which is the audio version of the [[Next]] picture."
+   ],
+   "how": [
+    {
+     "title": "Balance the show",
+     "steps": [
+      "Open the [[Audio]] panel. Every sound source has its own channel, and they all add up into [[Master]], the sound of the program.",
+      "Ask each person to talk as they will in the show and watch their meter. It should move well without sitting in the red at the top.",
+      "Drag a channel's level to make it louder or quieter. Zero means unchanged.",
+      "Press [[Mute]] to take a channel out without losing its level. Press it again to bring it back.",
+      "The level on [[Master]] turns the whole show up or down."
+     ]
+    },
+    {
+     "title": "Add a microphone",
+     "steps": [
+      "In the [[Audio]] panel press [[Add channel]].",
+      "The new channel opens for editing. Choose its [[Input]], and for a device with several sockets the [[Input channel]].",
+      "Allow the microphone the first time the system asks.",
+      "Type the person's name in the channel's name field."
+     ]
+    },
+    {
+     "title": "Clean up a microphone",
+     "steps": [
+      "In the card [[Self-tuning clean-up]], choose the channel under [[Feed]] and tick the treatments you want. Each has a [[Strength]] and a bar showing how hard it is working.",
+      "With the room as it will be in the show, press [[Learn]]. When you are happy, press [[Freeze settings]] so nothing drifts during the show.",
+      "[[Bypass to compare]] lets you hear the untouched sound."
+     ]
+    },
+    {
+     "title": "Set the loudness of the whole show",
+     "steps": [
+      "In [[Self-tuning clean-up]], choose [[Master]] under [[Feed]].",
+      "Tick [[Loudness target]] and [[True-peak limiter]].",
+      "Choose a target from the menu, for example the one for web and streaming."
+     ]
+    },
+    {
+     "title": "Listen before the audience does",
+     "steps": [
+      "Plug in headphones.",
+      "Press [[Solo]] on a channel to hear only that channel. The program does not change, and you hear the channel even while it is muted.",
+      "Turn on [[Send to headphones]] on a channel to keep hearing it through the show, for example the guest or the music.",
+      "Turn on [[Hear the program in headphones]] to hear what the audience hears, and choose where it plays under [[Headphone output]]."
+     ]
+    },
+    {
+     "title": "Place voices left and right",
+     "steps": [
+      "Open [[Edit channel]] and drag [[Pan]].",
+      "A little left for one voice and a little right for the other makes a conversation easier to follow."
+     ]
+    },
+    {
+     "title": "Add your own audio plug-in",
+     "steps": [
+      "On the channel choose [[+ Plugin]] and pick one of the plug-ins installed on this computer.",
+      "It joins the channel's list with a switch to turn it off and on for comparison, and a button to remove it."
+     ]
+    },
+    {
+     "title": "Remove a channel",
+     "steps": [
+      "Open [[Edit channel]] and press [[Remove channel]].",
+      "Its sound leaves the program at once, so remove a channel only when it is not needed on air. To silence it for a moment, use [[Mute]] instead."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Nothing in the mixer needs a plan.",
+    "Headphone listening is a fraction of a second behind. It is right for checking levels and following a guest, not for a singer hearing their own voice.",
+    "The clean-up is built for steady noise such as hiss, fans and hum. It does little about people talking nearby, clicks, or music in the background.",
+    "A channel whose device has been unplugged says so, and picks the device up again when it comes back.",
+    "A paired phone and a clip with sound get channels of their own automatically. They have a level, mute, pan and solo, but no clean-up, and they leave when their source leaves.",
+    "The sample project brings sample voices and sample music so the meters move with nothing plugged in.",
+    "Studio does not lower music automatically when someone speaks. Set the music's level by hand."
+   ],
+   "tryThis": [
+    "Load the sample project, open [[Audio]], and mute each channel in turn to learn which meter belongs to which sound. Then put on headphones and press [[Solo]] on a muted channel: you hear it, the audience would not."
+   ],
+   "related": [
+    "media",
+    "phone-camera",
+    "outputs",
+    "recording"
+   ]
+  },
+  {
+   "id": "effects",
+   "title": "Effects: turn, mirror and crop",
+   "summary": "Fix a source once, and it is fixed everywhere it is used.",
+   "panels": [
+    "effects"
+   ],
+   "why": [
+    "Cameras end up mounted wherever they fit: sideways on a clamp, upside down under a shelf, a little crooked on a stand. And every room has something at the edge of the shot that should not be in it. Effects corrects the source itself, before it is placed in any scene, so the fix follows that camera into every scene, every layout, the recording and the stream.",
+    "Cropping is also a second lens. A tight crop of a wide camera gives you a closer shot without moving anything."
+   ],
+   "how": [
+    {
+     "title": "Straighten a source",
+     "steps": [
+      "Open the [[Effects]] panel and choose the tab [[Picture]].",
+      "Choose the camera or clip to adjust.",
+      "Press [[Rotate left]] or [[Rotate right]] for a camera mounted sideways or upside down. Each press is a quarter turn.",
+      "Use the fine angle control to level a camera that is slightly tilted.",
+      "Turn on [[Mirror]] to flip left and right."
+     ]
+    },
+    {
+     "title": "Crop a source",
+     "steps": [
+      "In [[Effects]], choose the source.",
+      "Trim the edges you do not want. The panel shows how much of the picture is kept.",
+      "Check the result in the program or Next picture.",
+      "Use the reset control to put the source back as the camera sends it."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Effects is free.",
+    "A change lands the moment you let go of a control, on air included. Adjust a source while it is not on air if you can.",
+    "The change belongs to the source, not to one scene, and is saved with the project.",
+    "A crop always leaves at least a small part of the picture.",
+    "If there is nothing to adjust yet, Effects says so. Add a camera or a clip first.",
+    "Removing a green or blue background is done on a layer in the [[Scenes]] panel, not here. See Scenes and layouts."
+   ],
+   "tryThis": [
+    "Choose a camera, press [[Rotate right]] once and watch its tile in the strip turn. Press [[Rotate left]] to put it back."
+   ],
+   "related": [
+    "sources",
+    "scenes",
+    "media"
+   ]
+  },
+  {
+   "id": "captions",
+   "title": "Live captions",
+   "panels": [
+    "effects"
+   ],
+   "summary": "Turn what is said into words on the picture, made on this computer.",
+   "why": [
+    "Many people watch with the sound off, and some cannot hear it at all. Captions let both follow the show. They also help when a speaker has a strong accent or a room has an echo: the words are there to check against.",
+    "Studio makes the captions itself, on this computer, as the words are spoken. Nothing is sent anywhere to be recognised, so there is no account to set up and nothing to pay for."
+   ],
+   "how": [
+    {
+     "title": "Turn captions on",
+     "steps": [
+      "Open the [[Effects]] panel and choose the tab [[Captions]].",
+      "The first time, download the speech model when Studio asks. It is about 50 MB and is fetched once.",
+      "Turn on [[Live captions]] and speak. The lines appear under [[Captions so far]].",
+      "Turn on [[Show captions on the program (burned in)]] to draw them on the picture for everyone.",
+      "Set [[Caption position]] and [[Caption size]] so the words do not cover a title."
+     ]
+    },
+    {
+     "title": "Keep the captions with the recording or the stream",
+     "steps": [
+      "Tick [[Save a caption file (.vtt and .srt) beside each recording]] to get the captions as files you can upload with the video or correct later.",
+      "Tick [[Send caption data with the stream (CEA-608)]] if your streaming service shows captions that viewers can switch on and off themselves."
+     ]
+    },
+    {
+     "title": "Hide or correct captions",
+     "steps": [
+      "Press [[Hide captions now]] to take them off the picture for a moment, and [[Show captions again]] to bring them back.",
+      "Under [[Captions so far]], correct a line that was heard wrongly. The correction goes into the caption file."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Captions are free.",
+    "Captions run a little behind the voice, because a sentence has to be heard before it can be written.",
+    "Clear speech close to a microphone is captioned far better than several people talking at once or speech over music.",
+    "Burned-in captions are part of the picture: they are in the recording and the stream and cannot be switched off by a viewer. A caption file or caption data leaves that choice to the viewer."
+   ],
+   "tryThis": [
+    "Turn on [[Live captions]] and [[Show captions on the program (burned in)]], read a paragraph aloud, and watch how far behind your voice the words arrive."
+   ],
+   "related": [
+    "audio",
+    "recording",
+    "live",
+    "privacy"
+   ]
+  },
+  {
+   "id": "media",
+   "title": "Media clips",
+   "summary": "Video files that play inside the show, with their own sound, on your cue.",
+   "panels": [
+    "media"
+   ],
+   "why": [
+    "A ten-second opening video, a product film in the middle of a demo, a replay of a goal, a loop behind the countdown before you start: clips give a show a beginning, a middle and an end. Played from inside Studio they go out at full quality and with their sound in the mix, instead of being filmed off a screen.",
+    "A clip is a scene like any camera. You switch to it the same way, and it can start by itself the instant it goes on air, so the timing is right every time."
+   ],
+   "how": [
+    {
+     "title": "Add a clip to the show",
+     "steps": [
+      "Open the [[Media]] panel. Drop a file on the drop area, or press [[Choose…]], pick the file and press [[Add]].",
+      "Select the clip and press [[Make it a scene]]. It gets a tile in the strip."
+     ]
+    },
+    {
+     "title": "Play it",
+     "steps": [
+      "Each clip in the show has its own card with a mark for its state: ready, playing, paused or ended.",
+      "Press Play. Drag the scrubber to jump to a moment. Use the back-to-start and stop buttons to rewind or end it.",
+      "Tick [[Start it when its scene is taken]] so the clip starts by itself whenever its scene goes on air.",
+      "Tick [[Play it again and again]] for something that should run round and round.",
+      "Set [[Volume]] for a clip with sound."
+     ]
+    },
+    {
+     "title": "Decide what happens when it ends",
+     "steps": [
+      "Select the clip and open [[When it ends]].",
+      "Choose to stay on the last picture, go to black, go back to the scene before, go to the next cue, or go to a scene you name."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Adding and playing clips is free.",
+    "While a clip is being prepared its row reads [[Preparing…]] and its card says it is getting ready and will start as soon as it is.",
+    "Sound files can be added too. They play but have no picture, so they have no scene.",
+    "[[Remove…]] takes a clip out, and its scene with it.",
+    "A cue in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",
+    "A live screen cannot be a source. Recording the screen first and adding the recording as a clip is the way to bring screen content into a show."
+   ],
+   "tryThis": [
+    "Add a short video, make sure it starts when taken, then with [[Preview first]] on pick its tile and press [[Take]]. It starts on the first frame, exactly as it goes on air."
+   ],
+   "related": [
+    "rundown",
+    "scenes",
+    "audio",
+    "stage"
+   ]
+  },
+  {
+   "id": "rundown",
+   "title": "The rundown and cues",
+   "summary": "The steps of your show in order, so that the whole thing runs from one button.",
+   "panels": [
+    "rundown"
+   ],
+   "why": [
+    "Halfway through a show is the wrong time to be deciding what comes next. A rundown is the plan written down where your finger is: opening video, welcome, first guest, demonstration, goodbye. Each step is a cue, and [[Next cue]] runs the next one. You stop hunting for the right tile and start watching the show.",
+    "It matters most when you are alone. If you are presenting and operating at once, you can give the show almost none of your attention. One large button that always does the right next thing is the difference between running a show and being run by it.",
+    "A cue can do more than change the picture. It can start a clip in the same press, so the cut and the video are always in step."
+   ],
+   "how": [
+    {
+     "title": "Use the rundown a project brings",
+     "steps": [
+      "Open the [[Rundown]] panel. A project, or a rundown you load from the tab [[Saved]], brings its cues with it.",
+      "You can change the scene of a cue on its row at any time.",
+      "Adding, renaming, moving and removing cues is not available in this version."
+     ]
+    },
+    {
+     "title": "Make a cue start a clip",
+     "steps": [
+      "Put the clip in the show first, in the [[Media]] panel. Until a clip is in the show, a cue has nothing to start.",
+      "In the [[Rundown]] panel press [[Edit]].",
+      "On the cue's row set [[Media]] to [[Play]], then pick the clip in the list that appears beside it. [[Pause]], [[Stop]] and [[Restart]] are there too.",
+      "A cue can also switch the layout and show or hide the brand mark."
+     ]
+    },
+    {
+     "title": "Run the show",
+     "steps": [
+      "Open the [[Rundown]] panel. The cue you are on is marked red, the next one green.",
+      "Press [[Next cue]] for each step.",
+      "Press [[Run]] on any cue to jump straight to it. [[Previous cue]] runs the one before again.",
+      "The button under the picture that names the next cue does the same without opening the panel."
+     ]
+    },
+    {
+     "title": "Keep a rundown for next time",
+     "steps": [
+      "In the [[Rundown]] panel choose the tab [[Saved]].",
+      "Type a name under [[Save the rundown as]] and press [[Save]].",
+      "Next time press [[Load]] beside it."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "The rundown is free.",
+    "Running a cue puts its scene on air directly. It does not wait for [[Take]].",
+    "At the last cue the rundown stops. It does not start again from the top.",
+    "You can change a cue's scene on its row at any time.",
+    "The rundown is saved as part of the project.",
+    "The Follow speech card moves slides, not cues."
+   ],
+   "tryThis": [
+    "Open a project that has cues and run the whole thing with nothing but [[Next cue]]."
+   ],
+   "related": [
+    "stage",
+    "media",
+    "slides",
+    "projects",
+    "keys"
+   ]
+  },
+  {
+   "id": "recording",
+   "title": "Recording",
+   "summary": "Save the finished show, and every camera as its own file, on this device.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "[[Record]] keeps two things. The first is the program: exactly what was on air, with its sound, titles and all, ready to share as it is. The second is every camera in the show as a separate file of its own, together with a log of each switch you made.",
+    "That second part is what lets you stop being afraid of mistakes. If you cut to the wrong person, or two seconds late, the other angle was still being kept the whole time. Afterwards the show can be re-cut properly instead of being lived with.",
+    "A recording does not depend on a connection. Even when the main purpose is a live stream, pressing [[Record]] as well means the show exists whatever happens to the network."
+   ],
+   "how": [
+    {
+     "title": "Record a show",
+     "steps": [
+      "Press [[Record]] under the picture.",
+      "The button becomes [[Stop recording]] and the top bar shows [[Rec]] with a running time.",
+      "Run your show.",
+      "Press [[Stop recording]]."
+     ]
+    },
+    {
+     "title": "Find the files",
+     "steps": [
+      "Each recording is a new folder named SnapEye with the date and time, in SnapEye's save folder.",
+      "Inside is the program as one video, one video for each camera, and the list of switches.",
+      "Look in SnapEye's save folder, the one set in its settings.",
+      "The files are WebM instead of MP4 when this computer has no H.264 encoder. Studio says so when the recording ends."
+     ]
+    },
+    {
+     "title": "Fix the cuts afterwards",
+     "steps": [
+      "Open the [[Outputs]] panel and choose the tab [[Edit]].",
+      "You see one lane for each camera file and the cuts you made live.",
+      "Drag a cut to move it, or change which scene a stretch uses.",
+      "Render the result again, or export it for an editing program."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Starting a recording needs a Studio plan. Without one the button shows a lock and opens the plan. Stopping is never refused.",
+    "Recording and going live are separate. Do either, or both at once.",
+    "One recording runs at a time.",
+    "A camera that brings its own sound, such as a paired phone, keeps that sound in its own file. The program file always has the full mix.",
+    "Editing and exporting a recording you have already made is free.",
+    "The Outputs panel shows whether a recording is running."
+   ],
+   "tryThis": [
+    "Record thirty seconds while switching between two scenes, stop, and open the folder. Play the program file, then one of the camera files, and notice that the camera file never cuts away."
+   ],
+   "related": [
+    "live",
+    "plans",
+    "sources",
+    "projects"
+   ]
+  },
+  {
+   "id": "live",
+   "title": "Going live",
+   "summary": "Send the show to one streaming service or several, with one button.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "Going live should be the least interesting moment of the show: one press, and it works. Studio gets there by having you set up each place you stream to once, in advance. A destination remembers its address and its key, so on the day there is nothing to type.",
+    "Because each destination has its own switch, the same press can reach several places together, and a private test destination can sit in the list for rehearsals without ever going out by accident.",
+    "While you are live, each destination reports how it is doing in plain words and numbers, so a struggling connection shows itself before your viewers tell you."
+   ],
+   "how": [
+    {
+     "title": "Add a destination",
+     "paid": false,
+     "steps": [
+      "Open the [[Outputs]] panel and press [[Add a destination]].",
+      "Under [[Where do you want to stream?]], pick your streaming service, or one of the custom entries for any other server.",
+      "Studio fills in what it can. A short line tells you where that service shows its address and key.",
+      "Paste the key the service gives you into [[Stream key]], check the name, and press [[Save]]."
+     ]
+    },
+    {
+     "title": "Go live",
+     "steps": [
+      "Check that [[Include in Go Live]] is on for each destination you want.",
+      "Press [[Go Live]]. The top bar reads [[Starting…]] and then [[Live]], and the button becomes [[End stream]]. How long each destination has been on air is on its row in the [[Outputs]] panel.",
+      "Run your show.",
+      "Press [[End stream]]."
+     ]
+    },
+    {
+     "title": "Watch the connection",
+     "steps": [
+      "Open the [[Outputs]] panel while live.",
+      "Each destination reads [[On air]], [[Reconnecting…]] or [[Problem]], with a message when something is wrong.",
+      "The numbers beside it are how fast the stream is being sent and how many pictures have been dropped. A dropped count that keeps climbing means the connection cannot carry the stream.",
+      "[[Stop this one]] ends a single destination and leaves the others running."
+     ]
+    },
+    {
+     "title": "Keep a safety copy",
+     "paid": false,
+     "steps": [
+      "In the [[Outputs]] panel, find [[Backup and network]].",
+      "Leave [[Keep a copy on this device while streaming]] on."
+     ]
+    },
+    {
+     "title": "Change a destination",
+     "paid": false,
+     "steps": [
+      "Use the three-dot button on its row and choose [[Change]]. Under [[Size and quality]] you can set the picture size and how much data it uses."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Setting up destinations is free. Starting a stream needs a Studio plan. Ending a stream is never refused.",
+    "A stream key is the password to your channel. Studio keeps it in the system's secure store and never shows it again. On a device with no secure store Studio can use, the key is kept only until SnapEye closes; the form tells you which applies. Removing a destination deletes its key.",
+    "With no destination set up, [[Go Live]] cannot start. Add one in the [[Outputs]] panel first.",
+    "If a connection drops, Studio reconnects by itself and the destination reads [[Reconnecting…]].",
+    "Changing [[Include in Go Live]] while live changes nothing until the next time you go live.",
+    "Ending the stream does not stop a recording.",
+    "Every extra destination is more work for the device and more data for your connection. Rehearse with the number you plan to use.",
+    "The safety copy is at the stream's quality: one file for each different size and quality you stream at. The folder is shown under the switch. For the full-quality program and the separate camera files, press [[Record]] as well.",
+    "Besides a streaming server, the list of places to stream has [[Custom SRT]] and [[Custom WHIP]]. Choose one of them only when the place you are sending to gives you that kind of address."
+   ],
+   "tryThis": [
+    "Add a destination for your streaming service using its private or unlisted setting, go live for one minute, and watch the numbers in the [[Outputs]] panel. You will know what healthy looks like before the day it matters."
+   ],
+   "related": [
+    "recording",
+    "outputs",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "outputs",
+   "title": "Sending the picture elsewhere",
+   "summary": "Other apps, other screens and other computers can take the finished show too.",
+   "panels": [
+    "outputs"
+   ],
+   "why": [
+    "Not every show ends at a recording or a stream. Sometimes the audience is in a video call, and you want them to see your finished picture with its titles rather than a bare camera. Sometimes there is a screen in the room that should show what is going out. Sometimes another computer on the network is doing the final mixing or projecting.",
+    "Each of these is a switch in the [[Outputs]] panel. They can run alongside [[Record]] and [[Go Live]], so one show can feed several places at once."
+   ],
+   "how": [
+    {
+     "title": "Appear as a camera in your video-call app",
+     "paid": true,
+     "steps": [
+      "Open the [[Outputs]] panel and find [[Virtual camera]].",
+      "Turn on [[Offer SnapEye as a camera]].",
+      "Choose what it sends: the program, the preview, a saved layout or slides only.",
+      "In the other app, choose the SnapEye camera."
+     ]
+    },
+    {
+     "title": "Send the program sound as a microphone",
+     "paid": true,
+     "steps": [
+      "In the [[Outputs]] panel, find [[Virtual microphone]].",
+      "Turn on [[Offer the program sound as a microphone]], or follow the line about a virtual audio cable if one is needed on this computer.",
+      "In the other app, pick it as the microphone."
+     ]
+    },
+    {
+     "title": "Offer the picture to other apps on your network",
+     "paid": true,
+     "steps": [
+      "In the [[Outputs]] panel, find [[Backup and network]].",
+      "Turn on [[Send the picture to other apps on this network]].",
+      "In the other app, pick SnapEye Studio from its list of network video sources."
+     ]
+    },
+    {
+     "title": "Choose what each output carries",
+     "steps": [
+      "Edit a title and open its [[Shows on]] switches, or edit the brand mark and use [[Show it on]].",
+      "Switch off the outputs that should stay clean. A countdown can go to the stream and stay out of the recording, for example."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    {
+     "text": "The virtual camera, the virtual microphone, network video and slides sent to another screen are part of going live and need a Studio plan. Turning any of them off is never refused.",
+     "paid": true
+    },
+    "Network video needs a separate free runtime that you install yourself. Studio says so if it is missing.",
+    "Second screens for slides are covered in the Slides topic."
+   ],
+   "tryThis": [
+    "Edit any title, open [[Position]], and look at its [[Shows on]] switches. Decide which outputs it belongs on."
+   ],
+   "related": [
+    "live",
+    "slides",
+    "titles",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "remote",
+   "title": "Remote control",
+   "summary": "Run SnapEye on a computer from the phone or tablet in your hand.",
+   "panels": [
+    "remote"
+   ],
+   "why": [
+    "The computer running the show is rarely where you want to stand. With a paired phone you can start everything at the desk, walk to the front of the room or the side of the field, and keep switching from there. For a person working alone it is the nearest thing to a second pair of hands.",
+    "Pairing is strict on purpose, because a remote is a way into your show. The computer shows a code that works once, the phone shows a number that must match, and somebody at the computer has to press [[Allow]]. Each device gets its own key and can be removed on its own."
+   ],
+   "how": [
+    {
+     "title": "Let a phone control this computer",
+     "steps": [
+      "Open SnapEye's settings window, and under [[Phone remote]] turn on [[Control SnapEye from a phone]].",
+      "Press [[Pair a phone]] and scan the code with the SnapEye app on the phone.",
+      "When asked [[Allow this phone?]], check that the number matches the one on the phone and choose [[Allow]].",
+      "Keep Studio open here, then open the computer's Studio from the phone."
+     ]
+    },
+    {
+     "title": "Remove a device",
+     "steps": [
+      "In the same settings, press [[Remove]] beside a device, or [[Remove all]]. [[Reset pairing]] makes every device pair again."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "The remote is off until you turn it on at the computer, and it works on your own network only.",
+    "The link is encrypted, and the phone only talks to the computer whose code it scanned.",
+    "A remote runs the show but cannot set up the computer. Anything that names a file or folder, adds a camera or device, touches destinations and stream keys, or opens and saves projects answers that it is set up on the computer.",
+    "The remote works from the SnapEye app only, not from a web browser.",
+    "If nobody answers within a minute, the answer is no.",
+    "[[Deny]] refuses a phone you do not recognise. If SnapEye warns that someone tried a code that had already been used, look at the list of phones and remove any you do not know.",
+    "[[Copy link]] copies the pairing link, for when scanning is not practical.",
+    "Recording and going live from the remote use the computer's plan."
+   ],
+   "tryThis": [
+    "Pair a phone, open Studio here, and switch scenes from across the room."
+   ],
+   "related": [
+    "phone-camera",
+    "privacy",
+    "rundown"
+   ]
+  },
+  {
+   "id": "projects",
+   "title": "Projects and the samples",
+   "summary": "Save a whole studio under a name, and bring it back in one tap.",
+   "panels": [
+    "settings",
+    "welcome",
+    "scenes"
+   ],
+   "why": [
+    "A show that happens every week should not be rebuilt every week. A project holds the whole set-up: scenes, sources, titles and overlays, cues, the brand mark, media, audio channels and outputs. Open it, and the studio is as you left it.",
+    "Projects also let one device do several jobs. The Monday interview and the Friday demonstration can look completely different and never get in each other's way.",
+    "The sample project is a safe place to learn. Its scenes move and its sounds play without anything connected, so you can press every button before a real show depends on it."
+   ],
+   "how": [
+    {
+     "title": "Start with the samples, or blank",
+     "steps": [
+      "The first time Studio opens it asks how to begin.",
+      "[[Load the sample project]] fills the studio with scenes, titles and sounds to practise on.",
+      "[[Start a blank studio]] gives you an empty studio of your own."
+     ]
+    },
+    {
+     "title": "Clear the samples",
+     "steps": [
+      "In the banner about the sample set-up, press [[Clear samples]].",
+      "Every sample goes in one action. Nothing of yours is changed."
+     ]
+    },
+    {
+     "title": "Save a project",
+     "steps": [
+      "Open the [[Settings]] panel and choose the tab [[Projects]].",
+      "Type a name and press [[Save project]].",
+      "With no name typed, [[Save project]] saves over the project that is open."
+     ]
+    },
+    {
+     "title": "Open, rename or delete a project",
+     "steps": [
+      "Under [[Saved projects]], press [[Open]] beside a name. The whole studio switches to it.",
+      "Edit a name in place to rename it, or press [[Delete…]].",
+      "[[New blank project]] replaces the studio on screen with an empty one. Your saved projects are not touched."
+     ]
+    },
+    {
+     "title": "Choose what opens at the start",
+     "steps": [
+      "Find [[When Studio starts]].",
+      "Choose [[The one I had open last]], [[A blank studio]], or a saved project by name."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Projects are free, and they are files on this device. There is no account.",
+    "A project does not hold your recordings or your stream keys, and it does not remember what was on air.",
+    "A project cannot be opened or replaced while you are recording or streaming. Stop first.",
+    "Samples you clear stay cleared; they do not come back at the next start.",
+    "If a sample scene is on air when you clear the samples, Studio first switches to one of your own scenes.",
+    "Deleting a saved project does not change what is on screen.",
+    "For a device that does one regular show, set [[When Studio starts]] to that project and it always opens ready."
+   ],
+   "tryThis": [
+    "Save what you have now under a name. Press [[New blank project]], look at the empty studio, then open your saved project again and watch everything return."
+   ],
+   "related": [
+    "start",
+    "rundown",
+    "plans"
+   ]
+  },
+  {
+   "id": "keys",
+   "title": "Keyboard shortcuts",
+   "summary": "The keys that run the show, as they are set on this device.",
+   "panels": [
+    "stage",
+    "settings"
+   ],
+   "why": [
+    "A key is faster than a pointer and can be found without looking. During a show your eyes belong on the pictures, and a hand resting on the keyboard can take the next scene, run the next cue or hide the titles while you keep watching.",
+    "The list below is read from Studio itself, so it always shows the keys as they really are on this device."
+   ],
+   "how": [
+    {
+     "title": "The keys right now",
+     "steps": [
+      "Click the Studio window so that it has the keyboard.",
+      "Press a key from the list below. Keys do nothing while you are typing in a text field."
+     ],
+     "insert": "keys"
+    },
+    {
+     "title": "Change a key",
+     "steps": [
+      "Open the [[Settings]] panel, choose the tab [[Setup]], and find the card [[Keyboard]].",
+      "Click a key and press the one you want instead.",
+      "[[Add a key]] gives a key to something that has none. [[Back to the usual keys]] undoes your changes."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "The number keys pick a scene as next. With [[Preview first]] off they still only pick; use the key for [[Take]] to put the scene on air.",
+    "With a number, Alt opens a panel and Shift switches to a layout. The question mark opens this guide.",
+    "A key whose control no longer exists is marked as not available."
+   ],
+   "tryThis": [
+    "Find the key for [[Take]] in the list, pick a scene as next with its number key, and take it without touching the pointer."
+   ],
+   "related": [
+    "stage",
+    "rundown"
+   ]
+  },
+  {
+   "id": "plans",
+   "title": "Plans and what is free",
+   "summary": "Studio is free to set up and play with. Recording and going live need a Studio plan.",
+   "panels": [
+    "plan",
+    "settings"
+   ],
+   "why": [
+    "You should know a tool suits you before you pay for it. So everything it takes to build and rehearse a show is free, with nothing hidden and nothing greyed out: cameras, scenes and layouts, titles, slides, the rundown, the mixer, projects, even setting up your streaming destinations.",
+    "The plan covers the moment the show leaves the studio: starting a recording and going live. Controls that need it carry a small lock, and the top bar reads [[Free preview]] until you have one."
+   ],
+   "how": [
+    {
+     "title": "See what a plan would unlock",
+     "steps": [
+      "Look for the lock. It marks the controls that need a plan.",
+      "Click [[Free preview]] in the top bar, or open the [[Settings]] panel and choose the tab [[Plan]]. [[What the plan covers]] lists it in full."
+     ]
+    },
+    {
+     "title": "Get a plan",
+     "steps": [
+      "Choose the monthly, the yearly or the lifetime plan. The price shown is the current one.",
+      "The yearly plan starts with a free trial if you have not had one.",
+      "Press [[Subscribe]]. After a plan has ended the button reads [[Renew]].",
+      "The purchase finishes in your browser, and Studio unlocks when it is done.",
+      "[[Keep trying everything else]] closes the plan without buying."
+     ]
+    },
+    {
+     "title": "Bring back a plan you already have",
+     "steps": [
+      "Open the plan and press [[Restore purchases]].",
+      "If you have a licence key or a sign-in code, enter it in [[Licence key or sign-in code]]."
+     ]
+    },
+    {
+     "title": "Change or cancel a plan",
+     "steps": [
+      "Open the [[Settings]] panel, choose the tab [[Plan]] and press [[Manage]].",
+      "Cancelling stops the next renewal. What you have paid for keeps working until its end date."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Free: every camera and source, scenes and layouts, titles and overlays, the brand mark, slides inside the app, the rundown, Follow speech, the mixer and clean-up, effects, media clips, projects, and setting up destinations.",
+    {
+     "text": "Needs a plan: starting a recording and starting a stream.",
+     "paid": true
+    },
+    {
+     "text": "Also part of going live: network video, the virtual camera and microphone, and slides sent to another screen.",
+     "paid": true
+    },
+    "Studio is also part of the wider subscription bundle. If you already have that, Studio is unlocked with it.",
+    "Stopping is never refused. You can always stop a recording, end a stream or turn an output off.",
+    "Nothing you made is ever taken away. Recordings and projects stay yours whatever happens to the plan.",
+    "If a subscription runs out, everything keeps working for seven more days before recording and going live lock again. A recording or stream that is already running is never cut.",
+    "Opening Studio never needs the network or an account.",
+    "The tab [[Plan]] shows where your plan comes from under [[Source]], and when it ends.",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "tryThis": [
+    "Build and rehearse a whole show before deciding. If you never press [[Record]] or [[Go Live]], you never need a plan."
+   ],
+   "related": [
+    "recording",
+    "live",
+    "outputs"
+   ]
+  },
+  {
+   "id": "privacy",
+   "title": "Privacy",
+   "summary": "Where your picture and sound go, and where they do not.",
+   "panels": [
+    "settings",
+    "camera",
+    "remote"
+   ],
+   "why": [
+    "A studio handles the most personal material there is: your face, your voice, your room. You should be able to say exactly where it goes. The short answer is that none of your picture or sound is ever sent to us, and it leaves this device only through an output you turn on yourself."
+   ],
+   "how": [
+    {
+     "title": "Know what leaves this device",
+     "steps": [
+      "[[Record]] writes files on this device. They go nowhere unless you share them.",
+      "[[Go Live]] sends the program to the destinations you added, and nowhere else.",
+      "Any other output, such as a second screen or a picture offered to another app, sends only while its switch is on.",
+      "A paired phone or computer receives only what that pairing is for."
+     ]
+    },
+    {
+     "title": "Check what is on",
+     "steps": [
+      "The top bar shows [[Live]] and [[Rec]] while they are happening.",
+      "The Outputs panel shows the state of every destination and every other output."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Projects are files on this device. There is no account to create.",
+    "Stream keys are kept in the system's secure store where there is one, otherwise only until SnapEye closes. They are never shown again.",
+    "Speech recognition for Follow speech runs on this device, and the microphone for it is open only while its switch is on.",
+    "The phone remote is off until you turn it on. It is encrypted, each device must be allowed at the computer, and each can be removed on its own.",
+    "A paired remote cannot read files, stream keys or folder names on the computer.",
+    "The feedback links in [[Settings]], tab [[Support]], open a web page in your browser. Nothing is sent unless you write it there.",
+    "If you have a plan, SnapEye checks the licence with the licensing service. That check carries the licence, never your show.",
+    "Spoken words become live captions on this computer. Nothing is sent anywhere to be recognised."
+   ],
+   "tryThis": [
+    "Open the [[Outputs]] panel and read down it. Every way your picture can leave this device is on that one page, and each has a switch."
+   ],
+   "related": [
+    "outputs",
+    "remote",
+    "phone-camera",
+    "live"
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "interview",
+   "title": "A two-person interview with a second angle",
+   "situation": "You host a conversation with one guest at a table. You want it to look like a programme: both people together, each person alone when they speak, their names on screen, and the chance to fix the cutting afterwards.",
+   "uses": [
+    "sources",
+    "phone-camera",
+    "scenes",
+    "titles",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Add your main camera in the [[Effects]] panel, tab [[Cameras]]. Pair a phone in the card [[Phone camera]] and stand it close to the guest: that is your second angle.",
+    "In the [[Audio]] panel, add a channel for each microphone and name it after the person. Turn on the clean-up for both and let it learn the room while you chat.",
+    "Pan the host a little left and the guest a little right.",
+    "In the [[Titles]] panel, add a name strap for each of you. Type the name and the role, and set [[Time on air]] to about six seconds so that each strap leaves by itself.",
+    "Turn on [[Preview first]]."
+   ],
+   "show": [
+    "Press [[Record]].",
+    "Start on the wide shot. When the guest begins a longer answer, tap the close shot and press [[Take]].",
+    "Show the guest's name strap the first time they speak, and again after any long stretch. It hides itself.",
+    "Press [[Take]] again to return to the wide shot: the two scenes swap each time.",
+    "Press [[Stop recording]] at the end."
+   ],
+   "why": [
+    {
+     "feature": "[[Preview first]]",
+     "topic": "stage",
+     "text": "You see the close shot before the audience does, so a guest leaning out of frame never goes out."
+    },
+    {
+     "feature": "Titles that hide themselves",
+     "topic": "titles",
+     "text": "A name costs one tap, which leaves your attention on the conversation."
+    },
+    {
+     "feature": "Clean-up and pan",
+     "topic": "audio",
+     "text": "Two voices at an even level, each with its own place, are far easier to listen to for half an hour."
+    },
+    {
+     "feature": "A file for every camera",
+     "topic": "recording",
+     "text": "A late cut can be moved afterwards, because the other angle was kept the whole time."
+    }
+   ]
+  },
+  {
+   "id": "product-demo",
+   "title": "A product demo with screen footage and your face in the corner",
+   "situation": "You are showing how a product works. Viewers need to see the screen clearly, but they trust a demo more when they can also see the person giving it.",
+   "uses": [
+    "media",
+    "scenes",
+    "sources",
+    "titles",
+    "rundown",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Record the steps you want to show as a screen recording first. A demo that has been recorded cannot go wrong live.",
+    "Add the recording in the [[Media]] panel and put it in the show, so it has a tile of its own.",
+    "Add your camera so that it has a tile too.",
+    "Put the clip's scene on air and choose the picture-in-picture layout in the [[Scenes]] panel: the footage fills the frame and a small picture sits in the corner.",
+    "Under [[Who goes where]], put the clip in the large tile and your camera in the small one.",
+    "Make sure the clip starts when its scene is taken.",
+    "In the [[Titles]] panel, add a chapter marker or a banner for each part of the demo.",
+    "Turn on [[Preview first]], so that each part of the demo is a tile and [[Take]]."
+   ],
+   "show": [
+    "Put your camera on air and press [[Record]]. Say what people are about to see.",
+    "Pick the demo scene and press [[Take]]. The footage starts from its first frame with you in the corner. Talk over it.",
+    "Show a chapter title as each part begins.",
+    "Use Pause on the clip's card in the [[Media]] panel when you want to stay on one moment and explain it.",
+    "Pick your camera and press [[Take]] for the close, then press [[Stop recording]]."
+   ],
+   "why": [
+    {
+     "feature": "A clip instead of a live screen",
+     "topic": "media",
+     "text": "The footage is sharp, it has its own sound, and it always shows the product working."
+    },
+    {
+     "feature": "[[Picture in picture]]",
+     "topic": "scenes",
+     "text": "Viewers see the product and the person at once, which is what makes a demo feel honest."
+    },
+    {
+     "feature": "Starting when taken",
+     "topic": "media",
+     "text": "The clip begins exactly as it appears, with no dead second at the start."
+    },
+    {
+     "feature": "One press for each part",
+     "topic": "rundown",
+     "text": "Each part of the demo is a single press, so you never hunt for a tile in the middle of a sentence."
+    }
+   ]
+  },
+  {
+   "id": "lecture",
+   "title": "A class or lecture with slides and a recording",
+   "situation": "You are teaching alone. The room watches the slides on a big screen, and you would rather look at the people in front of you than at a clicker.",
+   "uses": [
+    "slides",
+    "sources",
+    "audio",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Open your deck and put it on the room's screen as described in the Slides topic.",
+    "Turn on [[Show slides on the stream]] with the lower-third mode if you want the slide words over your camera in the recording.",
+    "Add a camera on yourself, and a channel for your microphone with the clean-up on.",
+    "Open Follow speech. Choose [[Spoken words]] and paste the key sentence or two of each slide, one block per slide, then load them.",
+    "Add a countdown in the [[Titles]] panel that reads something like starting in five minutes.",
+    "Rehearse the first three slides aloud with Follow speech on and adjust [[Sensitivity]] until it moves when you expect."
+   ],
+   "show": [
+    "Show the countdown while people settle. Hide it when you begin.",
+    "Press [[Record]].",
+    "Turn on [[Advance slides as the words are spoken]] and start teaching.",
+    "If you skip ahead or go back to answer a question, press [[Next slide]] or [[Back one]]. It pauses, then follows on from there.",
+    "For a longer discussion, switch Follow speech off and use [[Next]] in the [[Slides]] panel yourself.",
+    "Use [[Black]] in the [[Slides]] panel when you want every eye on you."
+   ],
+   "why": [
+    {
+     "feature": "[[Follow speech]]",
+     "topic": "slides",
+     "text": "Your hands and eyes are free. When it is unsure it stays where it is, which is the safe mistake."
+    },
+    {
+     "feature": "On screen and Next",
+     "topic": "slides",
+     "text": "A glance tells you what the room sees and what is coming."
+    },
+    {
+     "feature": "A countdown",
+     "topic": "titles",
+     "text": "People arriving know the session has not started and when it will."
+    },
+    {
+     "feature": "[[Recording]]",
+     "topic": "recording",
+     "text": "Anyone who missed the session gets the whole lesson."
+    }
+   ]
+  },
+  {
+   "id": "podcast",
+   "title": "A podcast with video and clean microphones",
+   "situation": "Two or three people talk around a table. Sound is the product; the video is there so the conversation can also be watched. The room is an ordinary room with a computer fan and a little echo.",
+   "uses": [
+    "audio",
+    "sources",
+    "scenes",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Add one channel per microphone in the [[Audio]] panel and name each after its speaker.",
+    "Turn on the clean-up on every microphone. With everyone quiet for a moment and then talking normally, let each one learn the room.",
+    "In [[Self-tuning clean-up]], tick hum removal if you hear mains hum and room reduction if a voice sounds far away. Press [[Freeze settings]] when it sounds right.",
+    "Choose [[Master]] under [[Feed]], tick [[Loudness target]] and pick the podcast target, with [[True-peak limiter]] on.",
+    "Balance the levels so that every meter moves about the same when each person talks.",
+    "Add a camera for the table, and one per person if you have them.",
+    "Add a title card with the name of the episode and a lower third for each person."
+   ],
+   "show": [
+    "Put on headphones and press [[Solo]] on each microphone in turn for a last check. The program is not affected.",
+    "Show the title card, press [[Record]], and hide the card as the host begins.",
+    "Switch to whoever is talking when it is easy, and stay wide when the talk is fast.",
+    "If someone coughs or needs a moment, press [[Mute]] on their channel and again to bring them back.",
+    "Press [[Stop recording]]."
+   ],
+   "why": [
+    {
+     "feature": "One channel per person",
+     "topic": "audio",
+     "text": "A quiet speaker can be lifted without making the loud one louder."
+    },
+    {
+     "feature": "Clean-up",
+     "topic": "audio",
+     "text": "It takes the fan and the hum out and steadies each voice, with nobody at the controls."
+    },
+    {
+     "feature": "[[Solo]]",
+     "topic": "audio",
+     "text": "You find the dead microphone before the recording does."
+    },
+    {
+     "feature": "Separate camera files",
+     "topic": "recording",
+     "text": "The video edit can be tightened later without having been perfect live."
+    }
+   ]
+  },
+  {
+   "id": "conference-talk",
+   "title": "A conference talk recorded for editing later",
+   "situation": "A speaker gives a forty-minute talk. Nothing is streamed. The goal is a polished video next week, and you get one chance to capture it.",
+   "uses": [
+    "sources",
+    "effects",
+    "audio",
+    "recording",
+    "titles"
+   ],
+   "paid": true,
+   "setup": [
+    "Use two cameras: one wide on the stage and screen, one close on the speaker.",
+    "If a camera had to be mounted sideways or tilted, straighten it in the [[Effects]] panel before the talk. Crop out the exit sign at the edge.",
+    "Add a channel for the speaker's microphone. If the venue gives you a feed from its sound desk, plug it into your sound input and use that.",
+    "Turn the clean-up on and let it learn the room while the hall fills.",
+    "Prepare a name strap for the speaker and a title card with the name of the talk.",
+    "Record ten seconds as a test, find the folder, and play the files. Check there is one for each camera."
+   ],
+   "show": [
+    "Press [[Record]] before the speaker is introduced. It is easier to trim the start than to recover it.",
+    "Open on the title card over the wide shot, then hide it.",
+    "Switch to the close shot when the speaker settles, and show the name strap.",
+    "Go wide whenever the speaker points at the screen.",
+    "Do not worry about a missed cut. Leave it and keep going.",
+    "Press [[Stop recording]] after the applause."
+   ],
+   "why": [
+    {
+     "feature": "Every camera as its own file",
+     "topic": "recording",
+     "text": "The live cut is a first draft. Every angle is kept in full for the edit."
+    },
+    {
+     "feature": "[[Effects]]",
+     "topic": "effects",
+     "text": "A camera clamped wherever there was room still gives a level, tidy picture, in every file."
+    },
+    {
+     "feature": "A test recording",
+     "topic": "recording",
+     "text": "Ten seconds beforehand proves the files are being made and where they are."
+    },
+    {
+     "feature": "[[Titles]]",
+     "topic": "titles",
+     "text": "The program file is ready to share the same day, for anyone who cannot wait for the edit."
+    }
+   ]
+  },
+  {
+   "id": "sideline",
+   "title": "A sports sideline with a roaming camera",
+   "situation": "A local match. One fixed camera sees the whole field. A second, hand-held, follows the play near the goal. Viewers want the score and the time.",
+   "uses": [
+    "phone-camera",
+    "sources",
+    "titles",
+    "media",
+    "live",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Add the fixed camera in the [[Effects]] panel, tab [[Cameras]]. If it can move, save a view of each goal.",
+    "Pair a phone in the card [[Phone camera]] and give it to a helper on the sideline. It is the scene [[Phone camera]].",
+    "Add a countdown set to the length of a half. Choose [[Start counting only when I press Start]] so it waits for kick-off.",
+    "Add a banner for the score and a news ticker for other results or thanks to sponsors.",
+    "Add a short opening video in the [[Media]] panel.",
+    "Add your streaming service as a destination, and keep [[Keep a copy on this device while streaming]] on."
+   ],
+   "show": [
+    "Press [[Go Live]] and [[Record]]. Take the opening video; it starts as it appears.",
+    "Switch to the wide camera. Show the countdown and start it at kick-off.",
+    "When play comes close to the hand-held camera, pick it and press [[Take]].",
+    "After a goal, hide the score banner, open it with [[Edit]], change the number, check it in the preview, and show it again.",
+    "Run the ticker during quiet moments.",
+    "At half-time use [[Reset]] on the countdown, ready for the second half."
+   ],
+   "why": [
+    {
+     "feature": "A second camera in someone's hand",
+     "topic": "phone-camera",
+     "text": "It goes where the action is, with no cable across the grass."
+    },
+    {
+     "feature": "A countdown that waits for Start",
+     "topic": "titles",
+     "text": "The clock on screen starts with the whistle, not with your set-up."
+    },
+    {
+     "feature": "Editing a title while it is hidden",
+     "topic": "titles",
+     "text": "The new score is checked before anyone sees it. Edit a title while it is on air and viewers watch you type."
+    },
+    {
+     "feature": "Recording as well as streaming",
+     "topic": "recording",
+     "text": "Outdoor connections fail. The match is kept either way, and every angle is there for the highlights."
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "title": "A music performance with titles and music before the start",
+   "situation": "A band plays a short set for people in the room and people watching live. There is nobody to spare for the controls once the music starts.",
+   "uses": [
+    "audio",
+    "media",
+    "titles",
+    "slides",
+    "rundown",
+    "live"
+   ],
+   "paid": true,
+   "setup": [
+    "Take the band's sound from the mixing desk into your sound input, and add a channel for it in the [[Audio]] panel. Leave the clean-up off for music: it is made for voices.",
+    "Add a second channel for a room microphone and mix in a little of it, so the applause is heard.",
+    "Set [[Master]] to a loudness target with [[True-peak limiter]] on, so a loud chorus cannot distort.",
+    "For the time before the set, add a video with music in the [[Media]] panel, set it to loop, and set its [[Volume]] low. That is your music bed.",
+    "Add a lower third for each piece, with its title and who wrote it, and set each to leave by itself.",
+    "Turn on [[Preview first]] and keep the next shot picked, so that changing it is one press of [[Take]]."
+   ],
+   "show": [
+    "Start on the looping video with a countdown over it. Press [[Go Live]].",
+    "As the band walks on, pick the wide shot and press [[Take]].",
+    "Show the lower third for the first piece as it begins.",
+    "Press [[Take]] through the set to swap between the wide shot and the closer one.",
+    "Between pieces, show the next lower third while the band talks.",
+    "Press [[End stream]] after the last note has faded."
+   ],
+   "why": [
+    {
+     "feature": "A looping clip with its own volume",
+     "topic": "media",
+     "text": "The stream has picture and sound from the first second, so early viewers know it is working."
+    },
+    {
+     "feature": "A room microphone",
+     "topic": "audio",
+     "text": "A feed from the desk alone sounds as if nobody was there."
+    },
+    {
+     "feature": "Lower thirds that hide themselves",
+     "topic": "titles",
+     "text": "Each piece is named with one tap."
+    },
+    {
+     "feature": "Shots decided in advance",
+     "topic": "rundown",
+     "text": "Changing the shot is one button that can be pressed without looking."
+    }
+   ]
+  },
+  {
+   "id": "town-hall",
+   "title": "A town-hall meeting for the room and the stream at once",
+   "situation": "A public meeting in a hall. People in the room follow the slides on a big screen. People at home watch the speakers live and send in questions.",
+   "uses": [
+    "slides",
+    "outputs",
+    "titles",
+    "live",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Open the deck and send it to the hall's screen as the audience view.",
+    "Add a camera on the speakers' table and one on the audience microphone.",
+    "Add a channel for each microphone, or one for the hall's sound desk.",
+    "Add a banner that says questions come at the end, a name strap for each speaker, and a viewer comment overlay for questions from home.",
+    "Add your streaming service as a destination."
+   ],
+   "show": [
+    "Press [[Go Live]] and [[Record]].",
+    "Advance the slides from the [[Slides]] panel while you switch cameras on the same screen.",
+    "Show each speaker's name strap the first time they talk.",
+    "Show the banner about questions during the presentation.",
+    "At question time, switch to the audience microphone when someone in the hall speaks.",
+    "For a question from home, type it into the comment overlay and show it while it is read out.",
+    "Press [[End stream]], then [[Stop recording]]."
+   ],
+   "why": [
+    {
+     "feature": "Slides and cameras on one screen",
+     "topic": "slides",
+     "text": "One person does what usually takes two, and the slides and the picture stay in step."
+    },
+    {
+     "feature": "A second screen",
+     "topic": "slides",
+     "text": "The room gets a clean slide with no controls on it."
+    },
+    {
+     "feature": "A comment overlay",
+     "topic": "titles",
+     "text": "People at home are visibly part of the meeting."
+    },
+    {
+     "feature": "Stream and recording together",
+     "topic": "recording",
+     "text": "The public record exists even if the hall's connection does not hold."
+    }
+   ]
+  }
+ ],
+ "glossary": [
+  {
+   "term": "[[Program]]",
+   "text": "The finished picture and sound that the audience gets. It is what is recorded and what goes live.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[On air]]",
+   "text": "Showing in the program right now. Marked in red.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Next]]",
+   "text": "The scene that would go on air if you switched now. Marked in green. Also called the preview.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Preview first]]",
+   "text": "The switch that makes a tile pick the next scene instead of going straight on air.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Take]]",
+   "text": "Put the next scene on air using the chosen transition.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Cut]]",
+   "text": "Put the next scene on air at once, with no transition. Also the name for any instant change of picture.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Transition]]",
+   "text": "How one picture gives way to another: at once, with a fade, through black, with a slide or a wipe.",
+   "topic": "stage"
+  },
+  {
+   "term": "Scene",
+   "text": "One complete picture you can switch to: a camera, a clip, or several sources arranged together. Each scene has a tile.",
+   "topic": "scenes"
+  },
+  {
+   "term": "Strip",
+   "text": "The row of scene tiles under the pictures.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Source]]",
+   "text": "Anything that supplies a picture or a sound: a camera, a paired phone, a clip, a microphone.",
+   "topic": "sources"
+  },
+  {
+   "term": "[[Layout]]",
+   "text": "How the sources sit inside a scene: one filling the frame, one small in a corner of another, two side by side, or four in a grid.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Picture in picture]]",
+   "text": "A layout with one source filling the frame and a second, smaller one over a corner.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Standby]]",
+   "text": "A holding scene the show can cut to at once, and return from to the scene it left.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Auto-director]]",
+   "text": "Help that switches between sources by who is speaking.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Title]]",
+   "text": "Words drawn over the picture, such as a name. A designed title is built from layers you can restyle.",
+   "topic": "titles"
+  },
+  {
+   "term": "Overlay",
+   "text": "Anything drawn over the picture: a title, a banner, a ticker, a countdown, a picture.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Lower third]]",
+   "text": "A title in the lower part of the picture, usually a name and a role.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Brand mark]]",
+   "text": "Your logo in a corner, staying through every scene change.",
+   "topic": "titles"
+  },
+  {
+   "term": "Preset",
+   "text": "A saved look for a title, ready to start the next one from.",
+   "topic": "titles"
+  },
+  {
+   "term": "Deck",
+   "text": "A set of slides.",
+   "topic": "slides"
+  },
+  {
+   "term": "Presenter view",
+   "text": "The speaker's own screen: the current slide, the next one, notes and a clock.",
+   "topic": "slides"
+  },
+  {
+   "term": "[[Follow speech]]",
+   "text": "The autopilot that listens for the words you gave it and keeps its place as they are spoken.",
+   "topic": "slides"
+  },
+  {
+   "term": "Channel",
+   "text": "One sound source in the mixer, with its own level, meter and mute.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Master]]",
+   "text": "All the channels added together: the sound of the program.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Mute]]",
+   "text": "Take a channel out of the program without moving its level.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Solo]]",
+   "text": "Hear one channel alone in your headphones. The program does not change.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Pan]]",
+   "text": "Where a channel sits between left and right.",
+   "topic": "audio"
+  },
+  {
+   "term": "Clean-up",
+   "text": "Self-tuning treatment for a microphone: less noise and hum, a steadier level, a clearer voice.",
+   "topic": "audio"
+  },
+  {
+   "term": "Clip",
+   "text": "A video file that plays inside the show.",
+   "topic": "media"
+  },
+  {
+   "term": "[[Rundown]]",
+   "text": "The steps of a show, in order.",
+   "topic": "rundown"
+  },
+  {
+   "term": "[[Cue]]",
+   "text": "One step of the rundown. Running it puts its scene on air and can start a clip.",
+   "topic": "rundown"
+  },
+  {
+   "term": "Destination",
+   "text": "One place a live show is sent to, such as your channel on a streaming service.",
+   "topic": "live"
+  },
+  {
+   "term": "Stream key",
+   "text": "The password a streaming service gives you for your channel. Keep it private.",
+   "topic": "live"
+  },
+  {
+   "term": "Output",
+   "text": "Any way the show leaves Studio: a recording, a stream, a second screen, a picture offered to another app.",
+   "topic": "outputs"
+  },
+  {
+   "term": "Project",
+   "text": "A whole studio saved under a name.",
+   "topic": "projects"
+  },
+  {
+   "term": "Sample",
+   "text": "A ready-made scene, title or sound to practise with. Samples are marked as samples and can be cleared in one action.",
+   "topic": "projects"
+  },
+  {
+   "term": "[[Free preview]]",
+   "text": "Studio without a plan. You can set up and try everything; starting a recording, going live and the other live outputs are locked.",
+   "topic": "plans"
+  },
+  {
+   "term": "Studio plan",
+   "text": "What unlocks recording and going live. Going live includes the outputs that send the show to other apps and screens.",
+   "topic": "plans"
+  },
+  {
+   "term": "Pairing",
+   "text": "Linking a phone and a computer, by a code, so that one can be the other's camera or remote.",
+   "topic": "remote"
+  }
+ ],
+ "troubleshooting": [
+  {
+   "id": "no-sound",
+   "question": "There is no sound",
+   "cause": "Sound has to get through four places: an input, a channel, the channel's level and mute, and [[Master]]. The meters show how far it gets.",
+   "fix": [
+    "Open the [[Audio]] panel and speak. If the channel's meter does not move, the sound is not arriving: check that the channel has an input, and that the channel does not say its device is missing.",
+    "If the system asked for the microphone and was refused, allow it in the system's settings.",
+    "If the channel's meter moves, check that the channel is not muted and its level is up.",
+    "Check that [[Master]] is not muted and its level is up.",
+    "For a clip, check its [[Volume]] in the [[Media]] panel. A clip marked as having no sound has none to play."
+   ],
+   "topic": "audio"
+  },
+  {
+   "id": "sideways",
+   "question": "The picture is sideways, upside down or back to front",
+   "cause": "The camera is mounted that way, or it is a front camera showing you as a mirror would.",
+   "fix": [
+    "Open the [[Effects]] panel and choose the source.",
+    "Press [[Rotate left]] or [[Rotate right]] until it is upright.",
+    "Turn on [[Mirror]] if left and right are swapped.",
+    "The fix follows that source into every scene and into the recording."
+   ],
+   "topic": "effects"
+  },
+  {
+   "id": "lock",
+   "question": "[[Record]] or [[Go Live]] shows a lock",
+   "cause": "Starting a recording and going live are the paid parts of Studio and need a Studio plan. Everything else works without one.",
+   "fix": [
+    "Press the button. The plan opens and shows the choices.",
+    "If you already have a plan, press [[Restore purchases]].",
+    "To carry on without one, press [[Keep trying everything else]].",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "topic": "plans"
+  },
+  {
+   "id": "pairing",
+   "question": "The phone will not pair",
+   "cause": "Pairing needs a fresh code, the same network at both ends, and, for the remote, somebody to allow it at the computer.",
+   "fix": [
+    "Check that the phone and the computer are on the same network.",
+    "Show a new code on the computer. A code works once, and a remote's code only lasts two minutes.",
+    "Make sure you are using the right kind of code: the remote and the phone camera each have their own.",
+    "For the remote, look at the computer: it is asking whether to allow the phone. Check that the number matches and allow it.",
+    "If the phone says that what you pasted is a phone's answer, paste the code the computer shows instead.",
+    "If the computer asks whether to let SnapEye through on private networks, allow it."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "title-missing",
+   "question": "A title does not show",
+   "cause": "Adding a title does not put it on air, and a title can be switched off for a single output.",
+   "fix": [
+    "Open the [[Titles]] panel and press [[Show]] on its row. The dot lights when it is on air.",
+    "If it appeared and went, look at [[Time on air]] in [[Timing]]. Type 0 and it reads [[Until hidden]]: the title then stays up until you hide it.",
+    "If it is missing from the recording or the stream only, open [[Position]] and check its [[Shows on]] switches.",
+    "A picture overlay shows nothing until a picture is chosen in [[Look]].",
+    "A countdown that is set to hide at zero has gone because it finished."
+   ],
+   "topic": "titles"
+  },
+  {
+   "id": "stream-will-not-start",
+   "question": "The stream will not start",
+   "cause": "Studio needs at least one destination with a working address and key, and the streaming service must be ready to receive.",
+   "fix": [
+    {
+     "text": "If [[Go Live]] shows a lock, going live needs a Studio plan: see the entry about the lock.",
+     "paid": true
+    },
+    "Open the [[Outputs]] panel and read the message under the destination. It says what is wrong in plain words.",
+    "If it asks for a stream key, the destination has none stored. Add the destination again with its key.",
+    "If the service did not accept the key, copy the key again from the service, and check there that streaming is switched on for your channel.",
+    "Check that [[Include in Go Live]] is on for the destination.",
+    "Check that this device is online."
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "stream-stutters",
+   "question": "The stream stutters or keeps reconnecting",
+   "cause": "The connection cannot carry the stream at the rate it is being sent.",
+   "fix": [
+    "Open the [[Outputs]] panel while live. A dropped count that keeps climbing confirms it.",
+    "Use a cable or move closer to the network's access point, and stop other uploads on the same network.",
+    "Send to fewer destinations at once.",
+    "Lower the destination's size or data rate under [[Size and quality]].",
+    {
+     "text": "Press [[Record]] as well, so the show is kept whatever the connection does.",
+     "paid": true
+    }
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "clip-will-not-play",
+   "question": "A clip will not play",
+   "cause": "The file could not be opened, or it is no longer where it was.",
+   "fix": [
+    "Read the message Studio shows when the clip is added or played. If this computer cannot read the video yet, the message names what to install.",
+    "If it says [[Preparing…]], wait a moment. It starts as soon as it is ready."
+   ],
+   "topic": "media"
+  },
+  {
+   "id": "slides-not-following",
+   "question": "Follow speech does not move, or moves at the wrong time",
+   "cause": "It moves only when it is sure, and it can only be as sure as the sound and the words allow.",
+   "fix": [
+    "Check that the words are loaded and the switch is on.",
+    "Raise [[Sensitivity]] if it waits too long; lower it if it jumps early.",
+    "Give each slide words that are different from its neighbours'.",
+    "Speak towards the microphone. Loud music under the voice makes it much harder to follow.",
+    "Press [[Next slide]] or [[Back one]] whenever you need to. It carries on from there."
+   ],
+   "topic": "slides"
+  },
+  {
+   "id": "remote-refused",
+   "question": "The remote says to set something up on the computer",
+   "cause": "A remote runs the show. Setting up the computer, such as choosing files, adding cameras and destinations, and saving projects, stays at the computer for safety.",
+   "fix": [
+    "Do that step at the computer.",
+    "Carry on running the show from the remote."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "recording-where",
+   "question": "I cannot find my recording",
+   "cause": "Each recording is a new folder of its own, and where it is kept depends on the device.",
+   "fix": [
+    "Open SnapEye's save folder, the one set in its settings. Each recording is a folder named SnapEye with the date and time."
+   ],
+   "topic": "recording"
+  },
+  {
+   "id": "code-reused",
+   "topic": "remote",
+   "question": "SnapEye says someone tried a code that had already been used",
+   "cause": "A pairing code works once. A second try with the same code is either you scanning twice or somebody else trying to get in, and SnapEye refuses it either way.",
+   "fix": [
+    "Open the phone remote in SnapEye's settings and read the list of phones.",
+    "Press [[Remove]] beside any phone you do not recognise.",
+    "If you are not sure, press [[Reset pairing]]. Every phone then has to pair again, with you at the computer to allow it."
+   ]
+  }
+ ]
+}
