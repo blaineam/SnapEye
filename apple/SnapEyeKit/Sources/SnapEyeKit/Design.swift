@@ -408,6 +408,11 @@ public struct StudioStableMenu<Items: View, Mark: View>: View, Equatable {
         Menu { items } label: { mark }
         #if os(macOS)
         .menuStyle(.borderlessButton)
+        #else
+        // The system's own plain menu button, whatever button style the panel around it sets. A panel gives its buttons the
+        // secondary tier; a menu drawn with it was a wide filled capsule instead of the quiet "…" (design/STUDIO-POLISH.md), and
+        // in a phone's sheet its opened menu never came to rest: the items could not be pressed reliably.
+        .buttonStyle(.borderless)
         #endif
         .menuIndicator(.hidden).fixedSize()
         .help(label).accessibilityLabel(label).accessibilityIdentifier(id)

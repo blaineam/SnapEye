@@ -519,6 +519,23 @@ final class StudioNeutralWordingTests: XCTestCase {
         XCTAssertEqual(StudioAdaptiveGrid.frames(width: 326, minimum: 140, spacing: 8, count: 0) { _, _ in 0 }.height, 0)
     }
 
+    /// A row's "…" is the quiet icon button with the system's own menu, not a button of the panel's secondary tier: the one menu
+    /// view sets the system style itself, and every "…" menu goes through it.
+    func testARowsMenuKeepsTheSystemsOwnButton() throws {
+        let kit = StudioSourceScanTests.apple.appendingPathComponent("SnapEyeKit/Sources/SnapEyeKit")
+        let design = try String(contentsOf: kit.appendingPathComponent("Design.swift"), encoding: .utf8)
+        let menu = try XCTUnwrap(design.range(of: "public struct StudioStableMenu"))
+        let body = String(design[menu.lowerBound...].prefix(2400))
+        XCTAssertTrue(body.contains(".buttonStyle(.borderless)"), "the menu resets the panel's button style on touch devices")
+        XCTAssertTrue(body.contains(".menuStyle(.borderlessButton)"), "and is borderless on the Mac")
+        for file in ["TitleEditor.swift", "StudioShell.swift"] {
+            let text = try String(contentsOf: kit.appendingPathComponent(file), encoding: .utf8)
+            for line in text.split(separator: "\n") where line.contains("-more-") && line.contains("accessibilityIdentifier") {
+                XCTFail("a \"…\" menu outside StudioMoreMenu / StudioStableMenu in \(file): \(line.trimmingCharacters(in: .whitespaces).prefix(120))")
+            }
+        }
+    }
+
     func testTheVirtualMicrophoneMessageNamesNoProduct() throws {
         let window = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("macOS/App/StudioWindow.swift"), encoding: .utf8)
         XCTAssertTrue(window.contains("tr(\"No audio output device found. Install a virtual audio cable first.\")"))
