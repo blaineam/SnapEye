@@ -517,9 +517,11 @@ private fun AnswerPanel(code: String, height: Dp, modifier: Modifier = Modifier)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.camera_put_code), fontSize = 13.sp, color = Cam.Text)
                     if (above && qr != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, 160.dp, qrLabel) }
-                    OutlinedTextField(
-                        code, {}, Modifier.fillMaxWidth().testTag("answer-code"), readOnly = true, maxLines = 2,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    // The code as plain text (Copy, Share and the QR code carry it whole); a field would scroll.
+                    Text(
+                        code, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Cam.Picture.copy(alpha = 0.6f))
+                            .padding(horizontal = 10.dp, vertical = 8.dp).testTag("answer-code"),
+                        color = Cam.Text, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ copyToClipboard(context, code) }, Modifier.heightIn(min = 44.dp).testTag("copy")) {

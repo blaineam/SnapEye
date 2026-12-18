@@ -109,8 +109,8 @@ class CameraGalleryTest {
         assertEquals("$where: the picture is the whole window", root, preview)
         // Nothing scrolls (a text field's own line scrolling is not a page that scrolls).
         val scrolling = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy)).fetchSemanticsNodes()
-            .filter { it.config.getOrNull(SemanticsActions.SetText) == null }
-        assertTrue("$where: ${scrolling.size} scrolling nodes", scrolling.isEmpty())
+            .filter { it.config.getOrNull(SemanticsActions.SetText) == null && it.config.getOrNull(SemanticsProperties.EditableText) == null }
+        assertTrue("$where: scrolling nodes ${scrolling.map { it.config.getOrNull(SemanticsProperties.TestTag) ?: it.boundsInWindow.toString() }}", scrolling.isEmpty())
         val strip = box("mode-strip")
         val round = box(if (exists("stop-camera")) "stop-camera" else "start-camera")
         assertTrue("$where: the round control is on screen", root.contains(round.topLeft) && root.contains(round.bottomRight))
@@ -162,7 +162,7 @@ class CameraGalleryTest {
                 turn(true)
                 assertTrue("the code survives a turn", exists("answer-code"))
                 assertEquals("the same code", code, PhoneCameraService.link.value?.code?.value)
-                val shown = compose.onNodeWithTag("answer-code").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+                val shown = compose.onNodeWithTag("answer-code").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
                 assertEquals("the code on screen", code, shown)
                 check("pairing", true, scenario); save("pairing", true)
 
