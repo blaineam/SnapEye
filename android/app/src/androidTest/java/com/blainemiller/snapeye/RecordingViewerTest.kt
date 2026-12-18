@@ -121,12 +121,35 @@ class RecordingViewerTest {
     }
 
     // While the activity is being made again (a turn of the device) there is, for a moment, nothing to search.
-    private fun count(tag: String): Int = runCatching { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size }.getOrDefault(0)
+    @Volatile private var lastError: Throwable? = null
+    private fun count(tag: String): Int =
+        runCatching { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size }.onFailure { lastError = it }.getOrDefault(0)
+
+    /** What was on screen and what the app was doing, for a wait that ran out: a picture too, kept with the job's artifact. */
+    private fun whatHappened(waitedFor: String): String {
+        val main = android.os.Looper.getMainLooper().thread.stackTrace.take(30).joinToString("\n    ")
+        runCatching {
+            shell("mkdir -p /sdcard/Download/snapeye-store")
+            shell("screencap -p /sdcard/Download/snapeye-store/viewer-failed-${waitedFor.replace(Regex("[^a-z0-9-]"), "")}.png")
+        }
+        val tags = runCatching {
+            compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a tag") { it.config.getOrNull(SemanticsProperties.TestTag) != null })
+                .fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.toString()
+        }.getOrElse { "could not be read: $it" }
+        return "waited for $waitedFor\n  on screen: $tags\n  last error: ${lastError?.let { it.toString().take(1500) }}\n  main thread:\n    $main"
+    }
     private fun sideways(): Boolean = runCatching { bounds("player-root").let { it.width > it.height } }.getOrDefault(false)
     private fun upright(): Boolean = runCatching { bounds("player-root").let { it.height > it.width } }.getOrDefault(false)
     private fun progress(tag: String): Float =
         compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current ?: -1f
-    private fun await(tag: String, ms: Long = 30_000) = compose.waitUntil(ms) { count(tag) > 0 }
+    private fun await(tag: String, ms: Long = 30_000) {
+        lastError = null
+        try {
+            compose.waitUntil(ms) { count(tag) > 0 }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError(whatHappened(tag), e)
+        }
+    }
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
     private fun text(tag: String): String =
         compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
@@ -174,6 +197,17 @@ class RecordingViewerTest {
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { a ->
             a.setContent { SnapEyeTheme { PlayerScreen(r, onDeleted = onDeleted) {} } }
         }
+
+    /** The viewer's own window, without the rest of the app around it. */
+    @Test fun theViewerOpensInAWindowOfItsOwn() {
+        val wide = recording(2)
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { a ->
+            a.setContent { SnapEyeTheme { com.blainemiller.snapeye.ui.ViewerDialog(onClose = {}) { PlayerScreen(wide) {} } } }
+        }.use {
+            await("scrub")
+            assertEverythingFitsWithoutScrolling()
+        }
+    }
 
     @Test fun theViewerFillsTheWindowOpensOnAPictureAndSurvivesATurn() {
         val tall = recording(5, width = 360, height = 800, darkMs = 2000)

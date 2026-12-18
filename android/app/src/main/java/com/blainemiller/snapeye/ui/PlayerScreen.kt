@@ -205,6 +205,9 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     val marks = Marks(markTimes.toList())
     val range = TrimRange(trimStart, trimEnd, duration)
     val at = position.coerceIn(0, duration)
+    // Read afresh where a step runs after a wait: what was true when it was asked may not be true now.
+    fun here(): Long = position.coerceIn(0, duration)
+    fun kept(): TrimRange = TrimRange(trimStart, trimEnd, duration)
 
     fun say(text: String) { note = text; noteCount++ }
 
@@ -237,8 +240,8 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     fun play() {
         if (clip == null) return
         if (trimming) {
-            if (at >= trimEnd - 50 || at < trimStart) seek(trimStart)
-        } else if (untouched || at >= duration - 50) {
+            if (here() >= trimEnd - 50 || here() < trimStart) seek(trimStart)
+        } else if (untouched || here() >= duration - 50) {
             seek(0)
         }
         untouched = false
@@ -252,7 +255,7 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     }
     fun moveHandle(side: Viewer.Handle, ms: Long) {
         pause()
-        val next = if (side == Viewer.Handle.Start) range.movingStart(ms) else range.movingEnd(ms)
+        val next = if (side == Viewer.Handle.Start) kept().movingStart(ms) else kept().movingEnd(ms)
         trimStart = next.start
         trimEnd = next.end
         startActive = side == Viewer.Handle.Start
@@ -273,7 +276,7 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
         if (!trimming) {
             pause()
             untouched = false
-            seek(Viewer.step(at, frames, frame, duration))
+            seek(Viewer.step(here(), frames, frame, duration))
         } else if (!startActive) {
             moveHandle(Viewer.Handle.End, Viewer.step(trimEnd, frames, frame, duration))
         } else {
@@ -291,7 +294,7 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     fun enterTrim() {
         if (!Viewer.canTrim(duration)) { say(context.getString(R.string.viewer_too_short)); return }
         pause()
-        before = at
+        before = here()
         trimStart = 0
         trimEnd = duration
         startActive = true
@@ -303,7 +306,7 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
         seek(before)
     }
     fun saveTrim() {
-        if (busy || !range.isCut()) return
+        if (busy || !kept().isCut()) return
         pause()
         val from = trimStart
         val to = trimEnd
