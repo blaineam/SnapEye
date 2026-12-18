@@ -64,7 +64,9 @@ export function toSnapshot(sv, ctx = {}) {
     clock: now,
     designer, overlays,
     library: { rundowns: items.filter((i) => i.kind === "rundown"), shows: items.filter((i) => i.kind === "show"), presets: items.filter((i) => i.kind === "preset") },
-    pictures: items.filter((i) => i.kind === "source_orient").map((i) => ({ id: i.id, name: i.name ?? i.id, turn: i.turn_deg ?? 0, mirror: !!i.mirror, crop: { left: i.crop?.left ?? 0, top: i.crop?.top ?? 0, right: i.crop?.right ?? 0, bottom: i.crop?.bottom ?? 0 } })),
+    // `adjustable` is left out by an older engine: picture-maths.js then decides (design/STUDIO-EFFECTS.md 2.1).
+    pictures: items.filter((i) => i.kind === "source_orient").map((i) => ({ id: i.id, name: i.name ?? i.id, turn: i.turn_deg ?? 0, mirror: !!i.mirror, crop: { left: i.crop?.left ?? 0, top: i.crop?.top ?? 0, right: i.crop?.right ?? 0, bottom: i.crop?.bottom ?? 0 },
+      kind: i.source_kind ?? null, scenes: (i.scenes ?? []).map((x) => ({ id: x.id, name: x.name ?? x.id })), onAir: !!i.on_air, next: !!i.next, ...(typeof i.adjustable === "boolean" ? { adjustable: i.adjustable } : {}) })),
     plan: (() => { const e = items.find((i) => i.kind === "entitlement"); return e ? { plan: e.plan, paid: !!e.paid, source: e.source ?? null, expires_at: e.expires_at ?? null, locked: e.locked ?? [], enforced: e.enforced !== false, reason: e.reason ?? "" } : null; })(),
     projects: (() => { const p = items.find((i) => i.kind === "projects"); return p?.available ? { list: p.list ?? [], current: p.current ? { id: p.current[0], name: p.current[1] } : null, launch: p.launch ?? "last", firstRun: !!p.first_run, hasLast: !!p.has_last } : null; })(),
     media: (() => {

@@ -158,6 +158,8 @@ function renderChrome(s) {
   const open = groups.find((g) => g.id === panel);
   $("#panel").hidden = !open;
   document.body.classList.toggle("panel-open", !!open);
+  // Effects › Picture on a phone (or a short landscape window) is a whole-screen sheet: the stage needs the room.
+  document.body.classList.toggle("fx-open", !!open && tab === "picture");
   if (open) {
     $("#panel-title").textContent = open.label;
     $("#panel-icon").innerHTML = ICONS[open.id] ?? "";
