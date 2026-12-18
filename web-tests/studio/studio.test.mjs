@@ -1217,7 +1217,7 @@ if (want("keyboard-cue-input")) await block(async () => {
   await page.waitForFunction(() => window.studioTest.engine.state().keys.bindings[0].chord === "Space");
   check((await state(page)).keys.bindings.every((b) => b.chord !== "X"), "Back to the usual keys resets everything", "not reset");
   await page.keyboard.press("?");
-  await tid(page, "guide-link-topic:keys").click();
+  await tid(page, "guide-link-topic:keys").first().click();
   check((await tid(page, "guide-keys").innerText()).includes("Space"), "the guide's keyboard topic lists the real keys", "help");
   await page.context().close();
 });
@@ -1793,7 +1793,7 @@ if (want("how-it-works")) await block(async () => {
   await page.locator("#helpbtn").click();
   await tid(page, "guide-heading").waitFor();
   let help = await tid(page, "guide-article").textContent();
-  for (const r of ["topic:stage", "topic:rundown", "topic:live", "topic:privacy"]) { await tid(page, `guide-link-${r}`).click(); help += await tid(page, "guide-article").textContent(); }
+  for (const r of ["topic:stage", "topic:rundown", "topic:live", "topic:privacy"]) { await tid(page, `guide-link-${r}`).first().click(); help += await tid(page, "guide-article").textContent(); }
   check(["On air", "in red", "in green", "Preview first", "Take", "Cut", "cue", "Record", "Go Live", "only through an output you turn on yourself"].every((w) => help.includes(w)), "the guide says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
   await page.keyboard.press("Escape");
   const colours = await page.evaluate(() => {
