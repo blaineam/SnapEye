@@ -134,4 +134,67 @@ final class RecordingWriterTests: XCTestCase {
         XCTAssertLessThan(px[2], 90, "\(px)")
         XCTAssertFalse(RecordingViewer.isDark(luma: RecordingTools.meanLuma(of: first)), "it is not a black frame")
     }
+
+    /// A 320 x 240 picture, dark blue with its top-left quarter white, said to be held `orientation`.
+    func cornerBuffer(frame: Int, orientation: CGImagePropertyOrientation?) throws -> CMSampleBuffer {
+        let w = 320, h = 240
+        let sb = try colourBuffer(at: Double(frame) / 30, r: 10, g: 20, b: 120, w: w, h: h)
+        let p = try XCTUnwrap(CMSampleBufferGetImageBuffer(sb))
+        CVPixelBufferLockBaseAddress(p, [])
+        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(p)).assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(p)
+        for y in 0..<(h / 2) { for x in 0..<(w / 2) { let o = y * stride + x * 4; base[o] = 255; base[o + 1] = 255; base[o + 2] = 255 } }
+        CVPixelBufferUnlockBaseAddress(p, [])
+        if let orientation {
+            CMSetAttachment(sb, key: RecordingWriter.orientationKey as CFString, value: NSNumber(value: orientation.rawValue), attachmentMode: kCMAttachmentMode_ShouldPropagate)
+        }
+        return sb
+    }
+
+    /// Which quarter of `image` is the white one: "top-left", "top-right", "bottom-left" or "bottom-right".
+    func whiteQuarter(of image: CGImage) throws -> String {
+        let w = image.width, h = image.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        func red(_ fx: Double, _ fy: Double) -> Int { Int(px[(Int(Double(h) * fy) * w + Int(Double(w) * fx)) * 4]) }
+        let found = [("top-left", red(0.25, 0.25)), ("top-right", red(0.75, 0.25)), ("bottom-left", red(0.25, 0.75)), ("bottom-right", red(0.75, 0.75))].filter { $0.1 > 180 }
+        XCTAssertEqual(found.count, 1, "exactly one quarter is white: \(found)")
+        return found.first?.0 ?? "none"
+    }
+
+    /// A recording made with the phone on its side plays upright (design/RECORDING-VIEWER.md 8.4). The system's orientation
+    /// marks are put on generated buffers here: a real broadcast cannot run in a test, so what the system really attaches on
+    /// a device is not proven by this.
+    func testARecordingMadeWithThePhoneOnItsSidePlaysUpright() async throws {
+        let cases: [(CGImagePropertyOrientation?, size: (Int, Int), angle: Double, white: String)] = [
+            (nil, (320, 240), 0, "top-left"),
+            (.up, (320, 240), 0, "top-left"),
+            (.right, (240, 320), 90, "top-right"),          // a quarter turn clockwise
+            (.left, (240, 320), -90, "bottom-left"),        // a quarter turn counter-clockwise
+            (.down, (320, 240), 180, "bottom-right"),
+        ]
+        for c in cases {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let w = RecordingWriter(url: url)
+            for f in 0..<20 {
+                // Only the first picture decides: a turn of the device later in the recording is not followed.
+                let buffer = try cornerBuffer(frame: f, orientation: f == 0 ? c.0 : .up)
+                XCTAssertTrue(w.append(buffer, as: .video) || w.framesDropped > 0)
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertTrue(w.finish())
+            let tracks = try await AVURLAsset(url: url).loadTracks(withMediaType: .video)
+            let track = try XCTUnwrap(tracks.first)
+            let (natural, turn) = try await track.load(.naturalSize, .preferredTransform)
+            XCTAssertEqual(Int(natural.width), 320); XCTAssertEqual(Int(natural.height), 240, "the pixels are stored as they came")
+            let shown = CGRect(origin: .zero, size: natural).applying(turn)
+            XCTAssertEqual(Int(shown.width.rounded()), c.size.0, "\(String(describing: c.0))"); XCTAssertEqual(Int(shown.height.rounded()), c.size.1)
+            XCTAssertEqual(shown.minX, 0, accuracy: 0.5, "the turned picture sits at the origin"); XCTAssertEqual(shown.minY, 0, accuracy: 0.5)
+            XCTAssertEqual(atan2(Double(turn.b), Double(turn.a)) * 180 / .pi, c.angle, accuracy: 0.5)
+            let still = try await RecordingTools.still(from: url, at: 0)
+            XCTAssertEqual(still.width, c.size.0); XCTAssertEqual(still.height, c.size.1)
+            XCTAssertEqual(try whiteQuarter(of: still), c.white, "held \(String(describing: c.0?.rawValue))")
+        }
+    }
 }
