@@ -90,8 +90,8 @@ final class SnapEyeUITests: XCTestCase {
     var panelCloseButton: XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR (label == 'Done' AND NOT identifier BEGINSWITH 'studio-')")).firstMatch
     }
-    /// Bring a control of a long panel into reach the way a person does: by scrolling the panel. The "Add a title or overlay"
-    /// grid is built as it scrolls, so a design below the fold is not there to find until the list has been moved to it.
+    /// Bring a control of a long panel into reach the way a person does: by scrolling the panel (the countdown and the banner
+    /// are at the end of the "Add a title or overlay" grid, far below the fold).
     /// `marker` is the identifier of something inside the panel's list (the list itself has none).
     @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
         let anchor = app.descendants(matching: .any)[marker]

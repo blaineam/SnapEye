@@ -502,6 +502,23 @@ final class StudioNeutralWordingTests: XCTestCase {
         for id in ["studio-title-layer-width", "studio-title-layer-height"] { XCTAssertTrue(editor.contains(id), id) }
     }
 
+    /// The "Add a title or overlay" grid: as many equal columns as the panel is wide, every chip placed (none left for later),
+    /// rows as tall as their tallest chip.
+    func testTheAddGridPlacesEveryChipInEqualColumns() {
+        XCTAssertEqual(StudioAdaptiveGrid.columns(width: 326, minimum: 140, spacing: 8), 2, "a phone sheet and the wide panel: two columns")
+        XCTAssertEqual(StudioAdaptiveGrid.columns(width: 120, minimum: 140, spacing: 8), 1, "never fewer than one")
+        XCTAssertEqual(StudioAdaptiveGrid.columns(width: 700, minimum: 140, spacing: 8), 4, "a phone on its side")
+        // 20 designs with a picture (92 tall) and 7 overlays without one (32 tall): 27 chips in two columns.
+        let placed = StudioAdaptiveGrid.frames(width: 326, minimum: 140, spacing: 8, count: 27) { i, _ in i < 20 ? 92 : 32 }
+        XCTAssertEqual(placed.frames.count, 27, "every chip has a place")
+        XCTAssertEqual(placed.frames[0].width, 159, accuracy: 0.01)
+        XCTAssertEqual(placed.frames[1].minX, 167, accuracy: 0.01)
+        XCTAssertEqual(placed.frames[20].minY, 10 * 100, accuracy: 0.01, "the overlays start under the ten rows of designs")
+        XCTAssertEqual(placed.frames[26].minY, 1000 + 3 * 40, accuracy: 0.01, "the last chip is alone on its row")
+        XCTAssertEqual(placed.height, 1000 + 3 * 40 + 32, accuracy: 0.01)
+        XCTAssertEqual(StudioAdaptiveGrid.frames(width: 326, minimum: 140, spacing: 8, count: 0) { _, _ in 0 }.height, 0)
+    }
+
     func testTheVirtualMicrophoneMessageNamesNoProduct() throws {
         let window = try String(contentsOf: StudioSourceScanTests.apple.appendingPathComponent("macOS/App/StudioWindow.swift"), encoding: .utf8)
         XCTAssertTrue(window.contains("tr(\"No audio output device found. Install a virtual audio cable first.\")"))

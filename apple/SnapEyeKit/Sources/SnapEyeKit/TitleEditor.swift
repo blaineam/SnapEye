@@ -350,10 +350,10 @@ struct TitlesPanel: View {
             }
             if !designs.isEmpty || !overlays.isEmpty {
                 StudioCard(tr("Add a title or overlay")) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: StudioTheme.s1, alignment: .top)], alignment: .leading, spacing: StudioTheme.s1) {
-                        // One list with one numbering. As two lists numbered from 0 each, the grid (it builds its chips as they
-                        // scroll into view and tells them apart by number) left room for the overlays and never drew them: the
-                        // countdown, the banner and the rest could not be added on iPhone or iPad.
+                    // Every chip is laid out at once, in one list with one numbering. The grid that built its chips as they
+                    // scrolled into view (two lists, each numbered from 0) left room for the overlays and never drew them: the
+                    // countdown, the banner and the rest could not be added on iPhone or iPad.
+                    StudioAdaptiveGrid(minimum: 140) {
                         let offered = designs.map { (prefix: "studio-title-use-", entry: $0) } + overlays.map { (prefix: "studio-title-add-", entry: $0) }
                         ForEach(Array(offered.enumerated()), id: \.offset) { _, o in chip(o.entry, idPrefix: o.prefix) }
                     }

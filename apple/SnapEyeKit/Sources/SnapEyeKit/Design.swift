@@ -413,3 +413,50 @@ public struct StudioStableMenu<Items: View, Mark: View>: View, Equatable {
         .help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 }
+
+/// Equal columns, as many as fit at `minimum` wide, with every item laid out at once. It replaces a grid that built its items as
+/// they scrolled into view: inside a panel's own scrolling list that one left items out and, on a phone, could stop the app
+/// after a scroll. What it holds here is a few dozen small chips, so there is nothing to gain from building them late.
+public struct StudioAdaptiveGrid: Layout {
+    var minimum: CGFloat
+    var spacing: CGFloat
+    public init(minimum: CGFloat, spacing: CGFloat = StudioTheme.s1) { self.minimum = minimum; self.spacing = spacing }
+
+    /// How many columns a width has room for (at least one).
+    public static func columns(width: CGFloat, minimum: CGFloat, spacing: CGFloat) -> Int {
+        guard width.isFinite, minimum + spacing > 0 else { return 1 }
+        return max(1, Int(((width + spacing) / (minimum + spacing)).rounded(.down)))
+    }
+    /// Where `heights(columnWidth)` items go in `width`: rows of equal columns, each row as tall as its tallest item, items at the top of their row.
+    public static func frames(width: CGFloat, minimum: CGFloat, spacing: CGFloat, count: Int, height: (Int, CGFloat) -> CGFloat) -> (frames: [CGRect], height: CGFloat) {
+        let n = columns(width: width, minimum: minimum, spacing: spacing)
+        let column = max(0, (width - CGFloat(n - 1) * spacing) / CGFloat(n))
+        var out: [CGRect] = []
+        var y: CGFloat = 0
+        var first = 0
+        while first < count {
+            let row = first..<min(first + n, count)
+            let heights = row.map { height($0, column) }
+            for (i, h) in heights.enumerated() { out.append(CGRect(x: CGFloat(i) * (column + spacing), y: y, width: column, height: h)) }
+            y += (heights.max() ?? 0) + spacing
+            first += n
+        }
+        return (out, max(0, y - spacing))
+    }
+
+    private func width(_ proposal: ProposedViewSize) -> CGFloat {
+        if let w = proposal.width, w.isFinite, w > 0 { return w }
+        return minimum * 2 + spacing
+    }
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = width(proposal)
+        let f = Self.frames(width: w, minimum: minimum, spacing: spacing, count: subviews.count) { i, column in subviews[i].sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+        return CGSize(width: w, height: f.height)
+    }
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let f = Self.frames(width: bounds.width, minimum: minimum, spacing: spacing, count: subviews.count) { i, column in subviews[i].sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+        for (i, r) in f.frames.enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), anchor: .topLeading, proposal: ProposedViewSize(width: r.width, height: r.height))
+        }
+    }
+}
