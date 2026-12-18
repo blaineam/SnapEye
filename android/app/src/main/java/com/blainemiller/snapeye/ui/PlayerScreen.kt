@@ -66,9 +66,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -198,6 +204,7 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
     var working by remember { mutableStateOf<Work?>(null) }
     var shareMenu by remember { mutableStateOf(false) }
     var tiles by remember { mutableStateOf(emptyList<ImageBitmap?>()) }
+    var pictureAt by remember { mutableStateOf<Rect?>(null) }
 
     val clip = (opened as? Clip.Opened.Ok)?.clip
     val duration = clip?.durationMs ?: recording.durationMs.coerceAtLeast(1)
@@ -395,7 +402,9 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
         val layout = Viewer.layout(maxWidth.value, maxHeight.value)
 
         // The picture: the whole recording at its own shape, as large as the window allows, never cropped.
-        if (clip != null) Box(Modifier.align(Alignment.Center).aspectRatio(clip.aspect).testTag("player-video")) {
+        if (clip != null) Box(
+            Modifier.align(Alignment.Center).aspectRatio(clip.aspect).onGloballyPositioned { pictureAt = it.boundsInParent() }.testTag("player-video"),
+        ) {
             AndroidView(
                 factory = { c ->
                     VideoView(c).apply {
@@ -414,8 +423,28 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
         // One tap on the picture puts the controls away or brings them back. The picture does not move.
         val toggleLabel = stringResource(if (shown) R.string.viewer_hide_controls else R.string.viewer_show_controls)
         val pictureLabel = stringResource(R.string.player_title)
+        // The black around the picture is painted here, after the video view and never under it. On older
+        // systems the video view, to let its picture through, wipes everything painted before it in the whole
+        // window and not only in its own frame: a background under it would be gone, and whatever is behind
+        // the viewer's window would show through.
+        val around = if (clip != null) pictureAt else null
         Box(
-            Modifier.fillMaxSize().testTag("player-surface").semantics { contentDescription = pictureLabel }
+            Modifier.fillMaxSize()
+                .drawBehind {
+                    if (around == null) {
+                        drawRect(Color.Black)
+                    } else {
+                        val top = around.top.coerceIn(0f, size.height)
+                        val bottom = around.bottom.coerceIn(top, size.height)
+                        val left = around.left.coerceIn(0f, size.width)
+                        val right = around.right.coerceIn(left, size.width)
+                        drawRect(Color.Black, Offset.Zero, Size(size.width, top))
+                        drawRect(Color.Black, Offset(0f, bottom), Size(size.width, size.height - bottom))
+                        drawRect(Color.Black, Offset(0f, top), Size(left, bottom - top))
+                        drawRect(Color.Black, Offset(right, top), Size(size.width - right, bottom - top))
+                    }
+                }
+                .testTag("player-surface").semantics { contentDescription = pictureLabel }
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = toggleLabel) {
                     val reader = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
                     if (clip != null && !trimming && !busy) chrome = if (reader) true else !chrome

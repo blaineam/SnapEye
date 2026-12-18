@@ -5,6 +5,7 @@ import android.content.IntentSender
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -484,8 +485,14 @@ internal fun ViewerDialog(onClose: () -> Unit, content: @Composable () -> Unit) 
                 w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
                 w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
                 val p = w.attributes
-                if (p.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
+                // A dialog's window is by default kept clear of the system's bars and centred in what is left.
+                // This one is the whole screen: the picture goes under the bars and the controls keep clear of them.
+                if (p.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS ||
+                    p.fitInsetsTypes != 0 || p.gravity != Gravity.FILL
+                ) {
                     p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    p.fitInsetsTypes = 0
+                    p.gravity = Gravity.FILL
                     w.attributes = p
                 }
                 WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }

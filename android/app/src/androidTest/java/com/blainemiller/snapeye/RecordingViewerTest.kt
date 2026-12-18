@@ -194,6 +194,25 @@ class RecordingViewerTest {
         throw AssertionError("the middle of the viewer stayed dark (luma $luma)")
     }
 
+    /**
+     * Beside the picture the viewer is black. Whatever is behind the viewer's window is light in these tests
+     * (the app's own page, or an empty one), so anything showing through is seen here.
+     */
+    private fun awaitBlackAt(x: Float, y: Float, where: String) {
+        val end = System.currentTimeMillis() + 10_000
+        var luma = 1.0
+        while (System.currentTimeMillis() < end) {
+            val shot = inst.uiAutomation.takeScreenshot()
+            if (shot != null) {
+                luma = Viewer.luma(intArrayOf(shot.getPixel((shot.width * x).toInt(), (shot.height * y).toInt())))
+                shot.recycle()
+                if (luma < 0.03) return
+            }
+            Thread.sleep(300)
+        }
+        throw AssertionError("$where is not black (luma $luma): what is behind the viewer shows through")
+    }
+
     private fun host(r: Recording, onDeleted: () -> Unit = {}): ActivityScenario<ComponentActivity> =
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { a ->
             // In the window the app itself shows it in, so the pictures are what a person sees.
@@ -234,6 +253,7 @@ class RecordingViewerTest {
             // It opens past the dark lead-in, on a picture.
             assertFalse("opened at ${text("position")}", text("position").startsWith("0:00.0"))
             awaitAPictureInTheMiddle()
+            awaitBlackAt(0.012f, 0.5f, "the strip beside the tall picture")
             save("viewer-tall-open")
 
             // One tap puts the controls away; the picture does not move. Another brings them back.
@@ -305,6 +325,7 @@ class RecordingViewerTest {
             assertTrue("the wide picture $video is as wide as the window $root", kotlin.math.abs(video.width - root.width) <= 2f)
             assertTrue(text("position").startsWith("0:00.0"))   // bright from its first frame: it opens at the start
             awaitAPictureInTheMiddle()
+            awaitBlackAt(0.5f, 0.25f, "the band above the wide picture")
             save("viewer-wide-open")
 
             compose.onNodeWithTag("trim").performClick()
