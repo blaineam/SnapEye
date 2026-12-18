@@ -106,13 +106,15 @@ pub enum RundownError {
     NoSuchCue(String),
 }
 
-/// Runs a rundown. `cursor` is the cue that fired last.
+/// Runs a rundown. `cursor` is the cue that fired last. `armed` is a cue chosen by hand to fire
+/// next (by id, so it survives an edit); without one the next cue is the one after the cursor.
 #[derive(Clone, Debug)]
 pub struct Runner {
     rundown: Rundown,
     cursor: Option<usize>,
     fired_at: Micros,
     paused: bool,
+    armed: Option<Id>,
 }
 
 impl Runner {
@@ -122,6 +124,7 @@ impl Runner {
             cursor: None,
             fired_at: 0,
             paused: false,
+            armed: None,
         }
     }
 
@@ -129,11 +132,47 @@ impl Runner {
     pub fn set_rundown(&mut self, rundown: Rundown) {
         self.cursor = self.cursor.filter(|c| *c < rundown.cues.len());
         self.rundown = rundown;
+        self.settle_armed();
     }
 
     /// Put the place in the show on cue `cursor` (the one that fired last), or before the first.
     pub fn set_cursor(&mut self, cursor: Option<usize>) {
         self.cursor = cursor.filter(|c| *c < self.rundown.cues.len());
+        self.settle_armed();
+    }
+
+    /// Choose the cue `go` fires next without firing anything (`None` for the plain order again).
+    /// Choosing the cue that is next anyway leaves nothing chosen, so there is no hidden state.
+    pub fn arm(&mut self, index: Option<usize>) {
+        self.armed = index
+            .and_then(|i| self.rundown.cues.get(i))
+            .map(|c| c.id.clone());
+        self.settle_armed();
+    }
+
+    /// Index of the cue chosen by hand to fire next, if one is.
+    pub fn armed(&self) -> Option<usize> {
+        let id = self.armed.as_ref()?;
+        self.rundown.cues.iter().position(|c| &c.id == id)
+    }
+
+    /// Forget a chosen cue that is gone, or that is the next one anyway.
+    fn settle_armed(&mut self) {
+        match self.armed() {
+            Some(i) if Some(i) != self.following() => {}
+            _ => self.armed = None,
+        }
+    }
+
+    /// The cue after the cursor.
+    fn following(&self) -> Option<usize> {
+        let n = self.cursor.map_or(0, |c| c + 1);
+        (n < self.rundown.cues.len()).then_some(n)
+    }
+
+    /// Start the current cue's timer again from `now` (its time was just set or changed).
+    pub fn restart_timer(&mut self, now: Micros) {
+        self.fired_at = now;
     }
 
     pub fn rundown(&self) -> &Rundown {
@@ -145,13 +184,13 @@ impl Runner {
         self.cursor
     }
 
-    /// Index of the cue `go` would fire.
+    /// Index of the cue `go` would fire: the one chosen by hand, else the one after the cursor.
     pub fn next(&self) -> Option<usize> {
-        let n = self.cursor.map_or(0, |c| c + 1);
-        (n < self.rundown.cues.len()).then_some(n)
+        self.armed().or_else(|| self.following())
     }
 
     fn fire(&mut self, index: usize, at: Micros) -> Fired {
+        self.armed = None;
         self.cursor = Some(index);
         self.fired_at = at;
         let c = &self.rundown.cues[index];
@@ -189,6 +228,7 @@ impl Runner {
     /// Back to before the first cue.
     pub fn reset(&mut self) {
         self.cursor = None;
+        self.armed = None;
     }
 
     pub fn set_paused(&mut self, paused: bool, now: Micros) {
@@ -328,6 +368,89 @@ mod tests {
         r.jump("d", 0).unwrap();
         assert!(r.tick(100).is_empty());
         assert_eq!(r.time_to_next(0), None);
+    }
+
+    #[test]
+    fn an_armed_cue_fires_next_and_is_then_forgotten() {
+        let mut r = runner([None; 4]);
+        r.go(0);
+        r.arm(Some(3));
+        assert_eq!(r.current(), Some(0), "choosing fires nothing");
+        assert_eq!((r.armed(), r.next()), (Some(3), Some(3)));
+        assert_eq!(r.go(1).unwrap().cue, "d");
+        assert_eq!(
+            (r.armed(), r.next()),
+            (None, None),
+            "the end, plain order again"
+        );
+    }
+
+    #[test]
+    fn arming_the_cue_that_is_next_anyway_or_nothing_leaves_plain_order() {
+        let mut r = runner([None; 4]);
+        r.go(0);
+        r.arm(Some(1));
+        assert_eq!((r.armed(), r.next()), (None, Some(1)));
+        r.arm(Some(3));
+        r.arm(None);
+        assert_eq!((r.armed(), r.next()), (None, Some(1)));
+        r.arm(Some(99));
+        assert_eq!(r.armed(), None, "no such cue");
+    }
+
+    #[test]
+    fn an_armed_cue_survives_a_reorder_by_id_and_falls_back_when_removed() {
+        let mut r = runner([None; 4]);
+        r.go(0);
+        r.arm(Some(3));
+        let mut moved = r.rundown().clone();
+        let d = moved.cues.remove(3);
+        moved.cues.insert(2, d);
+        r.set_rundown(moved.clone());
+        assert_eq!(r.next(), Some(2), "still d, at its new place");
+        moved.cues.remove(2);
+        r.set_rundown(moved);
+        assert_eq!(
+            (r.armed(), r.next()),
+            (None, Some(1)),
+            "d is gone: the cue after the cursor"
+        );
+    }
+
+    #[test]
+    fn a_timer_fires_the_armed_cue() {
+        let mut r = runner([Some(1000), None, None, None]);
+        r.go(0);
+        r.arm(Some(2));
+        assert_eq!(r.time_to_next(400), Some(600));
+        let f = r.tick(1000);
+        assert_eq!(f.iter().map(|f| f.cue.as_str()).collect::<Vec<_>>(), ["c"]);
+    }
+
+    #[test]
+    fn arming_at_the_end_makes_go_work_again_and_back_clears_it() {
+        let mut r = runner([None; 4]);
+        r.jump("d", 0).unwrap();
+        assert_eq!(r.next(), None);
+        r.arm(Some(0));
+        assert_eq!(r.next(), Some(0));
+        assert_eq!(
+            r.back(1).unwrap().cue,
+            "c",
+            "the cue before the one that fired last"
+        );
+        assert_eq!((r.armed(), r.next()), (None, Some(3)));
+        r.arm(Some(0));
+        assert_eq!(r.go(2).unwrap().cue, "a");
+    }
+
+    #[test]
+    fn a_timer_set_again_counts_from_then() {
+        let mut r = runner([Some(1000), None, None, None]);
+        r.go(0);
+        r.restart_timer(60_000);
+        assert!(r.tick(60_999).is_empty());
+        assert_eq!(r.tick(61_000).len(), 1);
     }
 
     #[test]

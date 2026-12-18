@@ -224,6 +224,8 @@ builtin_scene_add
 visualizer_set
 preflight_inputs
 cue_add
+cue_add_many
+cue_arm
 cue_remove
 cue_move
 cue_rename
@@ -558,9 +560,19 @@ checks what it is given and, when it refuses, changes nothing (and adds nothing 
 
 - `cue_add {name, actions?, timer_us?, id?, after?}`: `after` is a cue index or id (the end when
   left out); `id` is made up (`cue-1`, ...) when left out and may not repeat.
+- `cue_add_many {cues: [{name, actions?, timer_us?, id?}], after?}`: all of them or none, in order,
+  as one edit, so one `rundown_undo` takes them all away (an example rundown).
 - `cue_remove {index|id}`, `cue_move {index|id, to}`, `cue_rename {index|id, name}`,
   `cue_set_actions {index|id, actions, timer_us?}` (`timer_us` absent keeps the timer, `null`
-  takes it away). The place in the show stays on the cue that fired last, whatever moves.
+  takes it away). The place in the show stays on the cue that fired last, whatever moves. A time
+  set or changed on the cue that fired last counts from that moment, not from when the cue fired.
+- `cue_media`, `cue_layout` and `cue_bug` are rundown edits like the others: each can be undone.
+- `cue_arm {index|id}` chooses the cue `go` fires next and fires nothing (the program does not
+  change); `cue_arm` with `null` or no argument, or naming the cue that is next anyway, goes back to
+  the plain order. Firing any cue (`go`, `back`, `cue:<id>`, a timer) forgets the choice; a timer
+  fires the chosen cue; at the end of the rundown a chosen cue makes `go` work again. It is a place
+  in the show, not an edit: nothing is added to undo, and the choice is kept (by id) through edits,
+  undo and redo, which also keep the place in the show on the cue that fired last.
 - `rundown_new {name?}` (an empty rundown), `rundown_save {name}`, `rundown_load {name}` (refused if
   a cue names a scene, title, layout, clip or mark that is gone), `rundown_delete {name}`: named
   rundowns are kept in the project (`rundowns`, with `rundown_name` the one in use); loading starts
@@ -568,7 +580,11 @@ checks what it is given and, when it refuses, changes nothing (and adds nothing 
   (a refused press adds none; a new edit drops what could be redone).
 - State: each cue item has `index`, `timer_us`, `actions` (the JSON below), `media` and `bug` (the
   cue's clip and bug action, when it has one); a saved rundown is `{"kind":"rundown", name, cues,
-  active}`.
+  active}`. One item `{"kind":"rundown_run", "arm": true, "add_many": true, "armed": cue id | null,
+  "next_in_us": number | null}` says this engine takes `cue_arm` and `cue_add_many` (an older engine
+  sends no such item: a client then offers neither, and never falls back to `cue:<id>`, which would
+  put the cue on air), which cue was chosen by hand, and how long until a timed cue moves the show
+  on by itself. The `go` and `back` controls are labelled "Next step" and "Previous step".
 
 An action is an object with a `type`: `scene {scene, transition?}`, `title {template, values?}`,
 `hide_title`, `layout {scene?, layout, motion?}`, `media {clip, command}`, `bug {mark?, on}`,

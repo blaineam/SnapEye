@@ -45,6 +45,8 @@ const PRESSES: &[&str] = &[
     "stream_select",
     // cues, rundowns, shows and presets (saved inside the project)
     "cue_add",
+    "cue_add_many",
+    "cue_arm",
     "cue_remove",
     "cue_move",
     "cue_rename",
@@ -273,7 +275,7 @@ pub fn refusal(request: &Value) -> Option<&'static str> {
         _ => {}
     }
     // A cue that drives something outside the engine is written on the computer.
-    if matches!(id, "cue_add" | "cue_set_actions") && has_host_action(request) {
+    if matches!(id, "cue_add" | "cue_add_many" | "cue_set_actions") && has_host_action(request) {
         return Some(NO);
     }
     names_a_file(request).then_some(FILES)
@@ -475,6 +477,18 @@ mod tests {
             None
         );
         assert_eq!(refusal(&press("bug_set", json!({"image": ""}))), None);
+    }
+
+    #[test]
+    fn a_phone_chooses_the_next_step_and_adds_plain_steps_together() {
+        assert_eq!(refusal(&press("cue_arm", json!({"index": 2}))), None);
+        assert_eq!(refusal(&press("cue_arm", Value::Null)), None);
+        let plain = json!({"cues": [{"name": "Opening"}, {"name": "Welcome", "actions": [{"type": "scene", "scene": "wide"}]}]});
+        assert_eq!(refusal(&press("cue_add_many", plain)), None);
+        // A step that drives something outside the engine is written on the computer, in a batch too.
+        let host = json!({"cues": [{"name": "Opening"}, {"name": "Camera", "actions": [
+            {"type": "host", "target": "camera", "action": {"type": "preset", "preset": 2}}]}]});
+        assert!(refusal(&press("cue_add_many", host)).is_some());
     }
 
     #[test]
