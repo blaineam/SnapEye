@@ -1,177 +1,869 @@
 import SwiftUI
-import AVKit
+import AVFoundation
+import Combine
 import SnapEyeKit
 
-/// A finished screen recording: play, scrub (one frame at a time for precision), mark as many moments as wanted and save or share
-/// every marked frame at full resolution in one action, trim to a copy (the original is kept), save the recording to Photos.
-struct RecordingPlayer: View {
+/// What the recording viewer knows and does (design/RECORDING-VIEWER.md). The view below only draws it.
+@MainActor
+final class RecordingViewerModel: ObservableObject {
+    enum Problem: Equatable { case cannotPlay, empty, gone }
+    enum Busy: Equatable { case frame, marked, photos, trim, share, delete }
+    struct Note: Equatable {
+        var id = UUID()
+        var text: String
+        /// The note offers Open Settings (Photos access is off) and stays until dismissed.
+        var settings = false
+    }
+    /// The delete question, bound to the file it was asked about (never to a place in a list).
+    struct DeleteQuestion: Identifiable, Equatable {
+        let id = UUID()
+        let stamp: RecordingLibrary.Stamp?
+        let message: String
+    }
+
     let recording: ScreenRecording
-    @ObservedObject var model: CaptureModel
-    let close: () -> Void
+    private let capture: CaptureModel
+    private let close: () -> Void
+    let player = AVPlayer()
+    /// Under UI test: notes stay until replaced, and the time's value is exact, so a test never races a timer or a rounding.
+    let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
-    @State private var player = AVPlayer()
-    @State private var duration = 0.0
-    @State private var position = 0.0
-    @State private var marks: [Double] = []
-    @State private var trimStart = 0.0
-    @State private var trimEnd = 0.0
-    @State private var busy = false
-    @State private var note: String?
-    @State private var shareItems: [URL] = []
-    @State private var observer: Any?
-    /// Width over height of the recording itself (a phone screen is tall, a landscape app or a clip is wide).
-    @State private var shape: CGFloat = 9.0 / 16.0
-    private let frame = 1.0 / 30.0
+    @Published private(set) var loaded = false
+    @Published private(set) var problem: Problem?
+    @Published private(set) var duration = 0.0
+    @Published private(set) var position = 0.0
+    @Published private(set) var playing = false
+    @Published private(set) var marks: [Double] = []
+    /// Not nil in Trim mode.
+    @Published private(set) var trim: RecordingViewer.Trim?
+    /// The handle the frame-step buttons move.
+    @Published private(set) var activeHandle = RecordingViewer.Handle.start
+    @Published private(set) var busy: Busy?
+    @Published var note: Note?
+    @Published private(set) var chromeHidden = false
+    @Published private(set) var tiles: [UIImage?] = []
+    /// Width over height of the recording as it is shown.
+    @Published private(set) var aspect: CGFloat = 9.0 / 16.0
+    @Published var question: DeleteQuestion?
 
-    var body: some View {
-        NavigationStack {
-            GeometryReader { geo in
-                if geo.size.width > geo.size.height && geo.size.width >= 800 {
-                    // A wide screen: the recording large on the left, what to do with it in a column on the right.
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 14) { video(maxHeight: .infinity); timeline }
-                        ScrollView { VStack(spacing: 14) { tools } }.frame(width: 380)
-                    }.padding(16)
-                } else {
-                    ScrollView {
-                        VStack(spacing: 14) { video(maxHeight: 420); timeline; tools }
-                            .padding(16).frame(maxWidth: 640).frame(maxWidth: .infinity)
-                    }
-                }
-            }
-            .background(SE.bg)
-            .navigationTitle(recording.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("player-done") }
-                ToolbarItem(placement: .topBarLeading) {
-                    ShareLink(item: recording.url) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share recording")
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-        .task {
-            player.replaceCurrentItem(with: AVPlayerItem(url: recording.url))
-            duration = await RecordingTools.duration(of: recording.url); trimEnd = duration
-            if let track = try? await AVURLAsset(url: recording.url).loadTracks(withMediaType: .video).first,
-               let (size, turn) = try? await track.load(.naturalSize, .preferredTransform) {
-                let r = size.applying(turn)
-                if abs(r.height) > 0 { shape = abs(r.width) / abs(r.height) }
-            }
-            observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { t in
-                if t.seconds.isFinite, player.rate != 0 { position = t.seconds }
-            }
-        }
-        .onDisappear { player.pause(); if let observer { player.removeTimeObserver(observer) }; observer = nil }
+    private(set) var frame = 1.0 / 30
+    private var asset: AVURLAsset?
+    private var posterTime = 0.0
+    /// True until the playhead is first moved by hand: the first Play then starts at 0:00, not at the poster moment.
+    private var untouched = true
+    private var positionBeforeTrim = 0.0
+    private var timeObserver: Any?
+    private var watching: Set<AnyCancellable> = []
+    private var pendingSeek: Double?
+    private var seekInFlight = false
+    private var stripTask: Task<Void, Never>?
+    private var wantedTiles = 0
+    private var noteTask: Task<Void, Never>?
+    private var savedSound: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
+    private var closed = false
+
+    init(recording: ScreenRecording, capture: CaptureModel, close: @escaping () -> Void) {
+        self.recording = recording; self.capture = capture; self.close = close
+        // A mirrored or external screen would otherwise take the picture and leave this one black.
+        player.allowsExternalPlayback = false
+        player.actionAtItemEnd = .pause
     }
 
-    func video(maxHeight: CGFloat) -> some View {
-        VideoPlayer(player: player).aspectRatio(shape, contentMode: .fit).frame(maxHeight: maxHeight)
-            .clipShape(RoundedRectangle(cornerRadius: SE.rMd, style: .continuous)).accessibilityIdentifier("player-video")
+    var ready: Bool { loaded && problem == nil }
+    var markUnderPlayhead: Int? { playing ? nil : RecordingViewer.markIndex(at: position, marks: marks, within: frame) }
+    var canHideChrome: Bool {
+        trim == nil && busy == nil && problem == nil && question == nil && !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning
     }
 
-    @ViewBuilder var tools: some View {
-        SECard {
-            HStack {
-                Button { step(-1) } label: { Image(systemName: "backward.frame.fill") }.accessibilityLabel("Back one frame").accessibilityIdentifier("player-frame-back")
-                Spacer()
-                Button { toggle() } label: { Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill") }.accessibilityLabel("Play or pause").accessibilityIdentifier("player-play")
-                Spacer()
-                Button { step(1) } label: { Image(systemName: "forward.frame.fill") }.accessibilityLabel("Forward one frame").accessibilityIdentifier("player-frame-forward")
-            }.font(.title2).frame(minHeight: 44)
-            Button { mark() } label: { Label("Mark this moment", systemImage: "mappin.and.ellipse") }
-                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-mark")
-            Button { Task { await saveStills([position]) } } label: { Label("Save this frame", systemImage: "photo") }
-                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-save-frame").disabled(busy)
-        }
-        if !marks.isEmpty { marksCard }
-        trimCard
-        if let note { Text(note).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("player-note") }
-    }
+    // MARK: Opening and closing
 
-    var timeline: some View {
-        VStack(spacing: 4) {
-            ZStack(alignment: .topLeading) {
-                Slider(value: Binding(get: { position }, set: { seek($0) }), in: 0...max(duration, 0.1)).accessibilityIdentifier("player-scrub").accessibilityLabel("Position")
-                GeometryReader { geo in
-                    ForEach(marks, id: \.self) { m in
-                        Rectangle().fill(SE.accent).frame(width: 3, height: 14).offset(x: 14 + (geo.size.width - 28) * (m / max(duration, 0.1)), y: -10)
-                    }
-                }.allowsHitTesting(false).frame(height: 0)
-            }
-            HStack { Text(Self.time(position)); Spacer(); Text(Self.time(duration)) }.font(.caption.monospacedDigit()).foregroundStyle(SE.muted)
-        }
-    }
-
-    var marksCard: some View {
-        SECard {
-            Text("Marked moments").font(.headline)
-            ForEach(Array(marks.enumerated()), id: \.offset) { i, m in
-                HStack {
-                    Button { seek(m) } label: { Text(verbatim: "\(i + 1).  \(Self.time(m))").monospacedDigit() }.accessibilityIdentifier("player-mark-\(i)")
-                    Spacer()
-                    Button { marks.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(SE.muted) }
-                        .accessibilityLabel("Remove mark").accessibilityIdentifier("player-mark-remove-\(i)")
-                }.frame(minHeight: 36)
-            }
-            Button { Task { await saveStills(marks) } } label: { Label("Save all marked frames", systemImage: "photo.on.rectangle") }
-                .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("player-save-marked").disabled(busy)
-            if !shareItems.isEmpty {
-                ShareLink(items: shareItems) { Label("Share the stills", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("player-share-stills")
-            }
-        }
-    }
-
-    var trimCard: some View {
-        SECard {
-            Text("Trim").font(.headline)
-            HStack { Text("From"); Spacer(); Text(Self.time(trimStart)).monospacedDigit() }
-            Slider(value: $trimStart, in: 0...max(duration, 0.1)).accessibilityIdentifier("player-trim-start").accessibilityLabel("Trim start")
-            HStack { Text("To"); Spacer(); Text(Self.time(trimEnd)).monospacedDigit() }
-            Slider(value: $trimEnd, in: 0...max(duration, 0.1)).accessibilityIdentifier("player-trim-end").accessibilityLabel("Trim end")
-            Button { Task { await trim() } } label: { Label("Save trimmed copy", systemImage: "scissors") }
-                .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("player-trim-save").disabled(busy || trimEnd - trimStart < 0.2)
-            Button { Task { await saveToPhotos() } } label: { Label("Save recording to Photos", systemImage: "square.and.arrow.down") }
-                .buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("player-save-photos").disabled(busy)
-        }
-    }
-
-    static func time(_ s: Double) -> String { String(format: "%d:%02d.%d", Int(s) / 60, Int(s) % 60, Int((s * 10).truncatingRemainder(dividingBy: 10))) }
-    func seek(_ t: Double) {
-        position = min(max(0, t), duration)
-        player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-    }
-    func step(_ n: Int) { player.pause(); seek(position + Double(n) * frame) }
-    func toggle() { if player.rate == 0 { player.play() } else { player.pause() } }
-    func mark() { if !marks.contains(where: { abs($0 - position) < 0.01 }) { marks.append(position); marks.sort() } }
-
-    func saveStills(_ times: [Double]) async {
-        busy = true; defer { busy = false }
+    /// Reads the recording and shows its poster moment. Nothing here waits on the main thread: the file is looked at, its
+    /// tracks loaded and its poster made elsewhere, and the player is given the item when they are known.
+    func load() async {
+        let url = recording.url
+        let exists = await Task.detached { FileManager.default.fileExists(atPath: url.path) }.value
+        guard exists else { fail(.gone, "the file is not there"); return }
+        await prepareSound()
+        let asset = AVURLAsset(url: url)
+        var trackStart = 0.0
         do {
-            let images = try await RecordingTools.stills(from: recording.url, at: times)
-            let names = RecordingTools.stillNames(base: recording.name, count: images.count)
-            var saved = 0, files: [URL] = []
-            for (i, img) in images.enumerated() {
-                if let png = RecordingTools.png(img) {
-                    let f = FileManager.default.temporaryDirectory.appendingPathComponent(names[i]); try? png.write(to: f); files.append(f)
-                }
-                if await Photos.savePhoto(UIImage(cgImage: img)) { saved += 1 }
-            }
-            shareItems = files
-            note = saved == images.count ? (saved == 1 ? tr("Saved 1 frame to Photos.") : trf("Saved %lld frames to Photos.", saved)) : tr("Photos access is off, so the frames couldn't be saved.")
-        } catch { note = error.localizedDescription }
+            let length = try await asset.load(.duration).seconds
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else { fail(.cannotPlay, "no picture track"); return }
+            let (size, turn, rate, range) = try await track.load(.naturalSize, .preferredTransform, .nominalFrameRate, .timeRange)
+            guard length.isFinite, length >= 0.1 else { fail(.empty, "length \(length)"); return }
+            let shown = size.applying(turn)
+            if abs(shown.width) > 0, abs(shown.height) > 0 { aspect = abs(shown.width) / abs(shown.height) }
+            frame = RecordingViewer.frameDuration(nominalFrameRate: Double(rate))
+            duration = length
+            trackStart = range.start.seconds
+        } catch { fail(.cannotPlay, error.localizedDescription); return }
+        guard !closed else { return }
+        self.asset = asset
+        let item = AVPlayerItem(asset: asset)
+        watch(item)
+        player.replaceCurrentItem(with: item)
+        async let made = RecordingThumbs.shared.poster(for: url, priority: .userInitiated)
+        let playable = await Self.becomesReady(item)
+        let poster = await made
+        guard !closed, problem == nil else { return }
+        guard playable else { fail(.cannotPlay, item.error?.localizedDescription ?? "the item never became ready"); return }
+        posterTime = min(poster?.time ?? 0, duration)
+        if untouched { position = posterTime }
+        // One exact seek, so a picture is always drawn before Play is pressed.
+        await player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        guard !closed else { return }
+        loaded = true
+        // For the owner's next real recording: was the black preview the recording's own first frame?
+        ViewerDiary.note(String(format: "open: first frame luma %.3f, poster %.3f s, video track starts %.3f s, length %.3f s, %.0f fps, shape %.3f",
+                                poster?.firstLuma ?? -1, posterTime, trackStart, duration, 1 / frame, Double(aspect)))
+        startTiles()
     }
 
-    func trim() async {
-        busy = true; defer { busy = false }
-        let out = recording.url.deletingLastPathComponent().appendingPathComponent(recording.name + " (trimmed).mp4")
+    /// Waits until the player can show `item` (false when it cannot, or has not managed to within twenty seconds).
+    private static func becomesReady(_ item: AVPlayerItem) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { @MainActor in
+                for await status in item.publisher(for: \.status).values {
+                    if status == .readyToPlay { return true }
+                    if status == .failed { return false }
+                }
+                return false
+            }
+            group.addTask { try? await Task.sleep(for: .seconds(20)); return false }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+    }
+
+    private func fail(_ problem: Problem, _ why: String) {
+        ViewerDiary.note("cannot show the recording (\(problem)): \(why)")
+        player.replaceCurrentItem(with: nil)
+        self.problem = problem; loaded = true; chromeHidden = false
+    }
+
+    private func watch(_ item: AVPlayerItem) {
+        watching.removeAll()
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
+            MainActor.assumeIsolated { self?.tick(t.seconds) }
+        }
+        player.publisher(for: \.rate).receive(on: DispatchQueue.main).sink { [weak self] rate in self?.playing = rate != 0 }.store(in: &watching)
+        item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
+            guard let self, status == .failed, self.busy != .delete else { return }
+            self.fail(.cannotPlay, item.error?.localizedDescription ?? "the item failed")
+        }.store(in: &watching)
+        let center = NotificationCenter.default
+        center.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self else { return }
+            self.position = self.trim?.end ?? self.duration
+        }.store(in: &watching)
+        // A call, an alarm, headphones pulled out: playback stops and stays stopped.
+        center.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main).sink { [weak self] n in
+            if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue { self?.player.pause() }
+        }.store(in: &watching)
+        center.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main).sink { [weak self] n in
+            if (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { self?.player.pause() }
+        }.store(in: &watching)
+    }
+
+    private func tick(_ t: Double) {
+        guard player.rate != 0, t.isFinite, !seekInFlight else { return }
+        position = min(max(t, 0), duration)
+        if let trim, t >= trim.end { player.pause(); seek(trim.end) }
+    }
+
+    /// Sound plays even with the ring switch off. When the Studio (or the camera link) has the shared session set for playing
+    /// and recording at once it may be recording or live: the viewer learns that from the session's own category and then
+    /// plays through the session as it is, changing nothing.
+    private func prepareSound() async {
+        let session = AVAudioSession.sharedInstance()
+        guard savedSound == nil, session.category != .playAndRecord else { return }
+        savedSound = (session.category, session.mode, session.categoryOptions)
+        await Task.detached { try? session.setCategory(.playback, mode: .moviePlayback) }.value
+    }
+
+    func pause() { player.pause() }
+
+    /// The viewer is going away: stop everything that reads the file, and give the sound session back as it was found.
+    func shutDown() {
+        guard !closed else { return }
+        closed = true
+        player.pause()
+        stripTask?.cancel(); noteTask?.cancel()
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        watching.removeAll()
+        player.replaceCurrentItem(with: nil)
+        if let saved = savedSound {
+            savedSound = nil
+            let session = AVAudioSession.sharedInstance()
+            Task.detached { if session.category == .playback { try? session.setCategory(saved.0, mode: saved.1, options: saved.2) } }
+        }
+    }
+
+    func done() {
+        let gone = problem == .gone
+        shutDown(); close()
+        if gone { capture.refresh() }
+    }
+
+    // MARK: Playing and seeking
+
+    func togglePlay() {
+        guard ready else { return }
+        if playing { player.pause(); return }
+        var from = position
+        if let trim {
+            if from >= trim.end - frame / 2 || from < trim.start { from = trim.start }
+        } else if untouched {
+            // Opened on the poster moment and not touched since: Play shows the recording from its beginning.
+            from = 0
+        } else if from >= duration - frame / 2 {
+            from = 0
+        }
+        untouched = false
+        pendingSeek = nil
+        position = from
+        player.seek(to: CMTime(seconds: from, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.play()
+    }
+
+    /// Exact seeks that chase the finger: a new one is only sent when the last has landed, and the last place asked for is
+    /// always the one that is shown in the end.
+    private func seek(_ t: Double) {
+        position = min(max(t, 0), duration)
+        pendingSeek = position
+        if !seekInFlight { chase() }
+    }
+
+    private func chase() {
+        guard let t = pendingSeek, !closed else { return }
+        pendingSeek = nil; seekInFlight = true
+        player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.seekInFlight = false
+                self.chase()
+            }
+        }
+    }
+
+    func beginScrub() { player.pause(); untouched = false }
+    func scrub(to t: Double) { guard ready else { return }; seek(t) }
+
+    func jump(toMark i: Int) {
+        guard ready, marks.indices.contains(i) else { return }
+        player.pause(); untouched = false
+        seek(marks[i])
+    }
+
+    /// The scrubber's adjust action for assistive tools: one second, or one frame in a recording under ten seconds.
+    func adjustPosition(_ direction: Int) {
+        guard ready else { return }
+        player.pause(); untouched = false
+        seek((trim?.clamp ?? { $0 })(position + Double(direction) * (duration < 10 ? frame : 1)))
+    }
+
+    /// One frame back or forward. Screen recordings have no steady frame rate (a still screen delivers no frames), so the
+    /// player steps to the neighbouring frame itself and the time is read back. In Trim mode the buttons nudge the handle
+    /// last touched instead: on a long recording a point of the strip is many seconds.
+    func step(_ frames: Int) {
+        guard ready else { return }
+        player.pause(); untouched = false
+        if trim != nil { nudge(activeHandle, frames: frames); return }
+        guard let item = player.currentItem, !seekInFlight, frames > 0 ? item.canStepForward : item.canStepBackward else {
+            seek(RecordingViewer.step(from: position, frames: frames, frameDuration: frame, duration: duration)); return
+        }
+        item.step(byCount: frames)
+        readBack(item)
+        Task { [weak self] in try? await Task.sleep(for: .milliseconds(120)); self?.readBack(item) }
+    }
+
+    private func readBack(_ item: AVPlayerItem) {
+        let t = item.currentTime().seconds
+        if t.isFinite, !seekInFlight, !playing, player.currentItem === item { position = min(max(t, 0), duration) }
+    }
+
+    // MARK: Marks
+
+    /// Adds a mark at the playhead; on a mark (only judged while paused) it removes that mark. Never pauses playback.
+    func toggleMark() {
+        guard ready else { return }
+        if let i = markUnderPlayhead {
+            marks = RecordingViewer.removeMark(at: i, from: marks)
+            say(tr("Mark removed"))
+            return
+        }
+        let live = player.currentTime().seconds
+        let t = playing && live.isFinite ? min(max(live, 0), duration) : position
+        let before = marks.count
+        marks = RecordingViewer.addMark(t, to: marks, frameDuration: frame)
+        if marks.count > before { say(trf("Marked %@", RecordingViewer.clock(t))) }
+    }
+
+    // MARK: Trim
+
+    func enterTrim() {
+        guard ready, busy == nil else { return }
+        guard RecordingViewer.canTrim(duration: duration) else { say(tr("This recording is too short to trim.")); return }
+        player.pause()
+        positionBeforeTrim = position
+        activeHandle = .start
+        chromeHidden = false
+        trim = RecordingViewer.Trim(duration: duration)
+    }
+
+    func cancelTrim() {
+        guard busy == nil else { return }
+        player.pause()
+        trim = nil
+        seek(positionBeforeTrim)
+    }
+
+    /// The playhead rides on the handle being moved and stays where it is let go, so the picture is the first or last one kept.
+    func moveHandle(_ handle: RecordingViewer.Handle, to t: Double) {
+        guard let now = trim, busy == nil else { return }
+        activeHandle = handle
+        let moved = now.moving(handle, to: t)
+        trim = moved
+        seek(moved.time(of: handle))
+    }
+
+    func nudge(_ handle: RecordingViewer.Handle, frames: Int) {
+        guard let now = trim, busy == nil else { return }
+        player.pause()
+        activeHandle = handle
+        let moved = now.nudging(handle, frames: frames, frameDuration: frame)
+        trim = moved
+        seek(moved.time(of: handle))
+    }
+
+    func saveTrim() async {
+        guard let cut = trim, cut.isCut, busy == nil else { return }
+        player.pause()
+        busy = .trim; defer { busy = nil }
         do {
-            try await RecordingTools.trim(recording.url, from: trimStart, to: trimEnd, output: out)
-            model.refresh(); note = tr("Saved a trimmed copy. The original is kept.")
-        } catch { note = error.localizedDescription }
+            let copy = try await RecordingTools.trimmedCopy(of: recording.url, from: cut.start, to: cut.end, library: CaptureModel.library, temporary: CaptureModel.trimWork)
+            let length = await RecordingTools.duration(of: copy)
+            trim = nil
+            capture.refresh()
+            say(trf("Saved a trimmed copy, %@ long. The original is kept.", RecordingViewer.clock(length, tenths: false)))
+        } catch {
+            ViewerDiary.note("trim failed: \(error.localizedDescription)")
+            say(tr("The trimmed copy could not be saved. The original is unchanged."))
+        }
+    }
+
+    // MARK: Saving and sharing
+
+    func saveFrame() async { await saveFrames([position], as: .frame) }
+    func saveMarked() async { await saveFrames(marks, as: .marked) }
+
+    private func saveFrames(_ times: [Double], as kind: Busy) async {
+        guard ready, busy == nil, !times.isEmpty else { return }
+        busy = kind; defer { busy = nil }
+        do {
+            var saved = 0
+            for t in times {
+                let image = try await RecordingTools.still(from: recording.url, at: t)
+                guard await Photos.savePhoto(UIImage(cgImage: image)) else { break }
+                saved += 1
+            }
+            if saved == times.count { say(saved == 1 ? tr("Saved 1 frame to Photos.") : trf("Saved %lld frames to Photos.", saved)) }
+            else { say(tr("Photos access is off, so the frames couldn't be saved."), settings: true) }
+        } catch {
+            ViewerDiary.note("a frame could not be read: \(error.localizedDescription)")
+            say(tr("That frame could not be saved."))
+        }
     }
 
     func saveToPhotos() async {
-        busy = true; defer { busy = false }
-        note = await Photos.saveVideo(recording.url) ? tr("Saved the recording to Photos.") : tr("Photos access is off, so the recording couldn't be saved.")
+        guard ready, busy == nil else { return }
+        busy = .photos; defer { busy = nil }
+        if await Photos.saveVideo(recording.url) { say(tr("Saved the recording to Photos.")) }
+        else { say(tr("Photos access is off, so the recording couldn't be saved."), settings: true) }
+    }
+
+    func shareRecording(from anchor: UIView?) {
+        guard busy == nil, problem != .gone else { return }
+        player.pause()
+        let url = recording.url
+        Task { await ViewerShare.present([url], from: anchor) }
+    }
+
+    /// The marked frames as PNG files, made when asked for (no save to Photos is needed first).
+    func shareMarkedFrames(from anchor: UIView?) async {
+        guard ready, busy == nil, !marks.isEmpty else { return }
+        player.pause()
+        busy = .share
+        let url = recording.url, times = marks, base = recording.name
+        let folder = RecordingViewer.stillsFolder(forFileName: recording.id, temporary: CaptureModel.stills)
+        let files: [URL] = await Task.detached(priority: .userInitiated) {
+            guard let images = try? await RecordingTools.stills(from: url, at: times) else { return [] }
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let names = RecordingTools.stillNames(base: base, count: images.count)
+            var out: [URL] = []
+            for (i, image) in images.enumerated() {
+                let file = folder.appendingPathComponent(names[i])
+                if let png = RecordingTools.png(image), (try? png.write(to: file)) != nil { out.append(file) }
+            }
+            return out
+        }.value
+        busy = nil
+        if files.count == times.count { await ViewerShare.present(files, from: anchor) } else { say(tr("That frame could not be saved.")) }
+    }
+
+    // MARK: Delete
+
+    /// Opens the question. The file's size and date are noted now and checked again before anything is removed.
+    func askDelete() {
+        guard busy == nil, loaded, problem != .gone, question == nil else { return }
+        player.pause()
+        let url = recording.url
+        let message = recording.deleteMessage(length: duration > 0 ? duration : nil, marks: !marks.isEmpty)
+        Task {
+            let stamp = await Task.detached { RecordingLibrary.Stamp.of(url) }.value
+            if busy == nil { chromeHidden = false; question = DeleteQuestion(stamp: stamp, message: message) }
+        }
+    }
+
+    /// The question was answered with Delete. This only starts the work: the player lets go of the file, the file is removed
+    /// off the main thread, and the viewer closes once the question itself has gone from the screen. The list is read again
+    /// after the viewer is closed, so the viewer never draws a recording whose file is gone.
+    func confirmDelete(_ asked: DeleteQuestion) {
+        guard busy == nil else { return }
+        busy = .delete
+        question = nil
+        Task {
+            let began = Date()
+            player.pause()
+            stripTask?.cancel()
+            pendingSeek = nil
+            player.replaceCurrentItem(with: nil)
+            let removed = await capture.delete(recording, expecting: asked.stamp)
+            let rest = 0.5 - Date().timeIntervalSince(began)
+            if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+            if removed {
+                shutDown(); close()
+                capture.refresh()
+            } else {
+                busy = nil
+                capture.refresh()
+                say(tr("The recording could not be deleted."))
+                loaded = false
+                await load()
+            }
+        }
+    }
+
+    // MARK: Chrome and notes
+
+    func toggleChrome() {
+        if chromeHidden { chromeHidden = false } else if canHideChrome { chromeHidden = true }
+    }
+
+    func say(_ text: String, settings: Bool = false) {
+        noteTask?.cancel()
+        note = Note(text: text, settings: settings)
+        AccessibilityNotification.Announcement(text).post()
+        guard !settings, !uiTest else { return }
+        noteTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { self?.note = nil }
+        }
+    }
+
+    func dismissNote() { noteTask?.cancel(); note = nil }
+
+    // MARK: Filmstrip pictures
+
+    /// The strip wants `count` tiles. A change of width only starts new work once the width has stood still for 0.3 s (a
+    /// window being resized, a device being turned); the tiles already there stay, stretched, until the new ones are whole.
+    func wantTiles(_ count: Int) {
+        guard count > 0, count != wantedTiles else { return }
+        wantedTiles = count
+        if ready { startTiles() }
+    }
+
+    private func startTiles() {
+        guard wantedTiles > 0, ready, let asset else { return }
+        stripTask?.cancel()
+        let count = wantedTiles, url = recording.url
+        let times = RecordingViewer.tileTimes(duration: duration, count: count)
+        let first = !tiles.contains { $0 != nil }
+        if first { tiles = Array(repeating: nil, count: count) }
+        stripTask = Task { [weak self] in
+            if !first { try? await Task.sleep(for: .milliseconds(300)) }
+            if Task.isCancelled { return }
+            let fresh = FreshTiles(count: count)
+            await RecordingThumbs.shared.strip(asset: asset, file: url, times: times) { i, image in
+                fresh.images[i] = image
+                if first, let self, self.tiles.count == count { self.tiles[i] = image }
+            }
+            if !Task.isCancelled, !first, let self { self.tiles = fresh.images }
+        }
+    }
+
+    @MainActor private final class FreshTiles {
+        var images: [UIImage?]
+        init(count: Int) { images = Array(repeating: nil, count: count) }
+    }
+}
+
+/// A finished screen recording, shown like the system's video viewer: the video fills the screen, a filmstrip scrubs and
+/// trims, and one compact toolbar holds every action (share, mark, save a frame, trim, save to Photos, delete). Nothing
+/// scrolls. The chrome floats over the video and a tap on the video shows or hides it.
+struct RecordingPlayer: View {
+    @StateObject private var model: RecordingViewerModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var shareAnchor = ShareAnchor.Box()
+
+    init(recording: ScreenRecording, model: CaptureModel, close: @escaping () -> Void) {
+        _model = StateObject(wrappedValue: RecordingViewerModel(recording: recording, capture: model, close: close))
+    }
+
+    private var scale: CGFloat { ViewerType.scale(typeSize) }
+    /// The six short words under the toolbar's icons, in order. "Save frame" and "Save video" say what each one saves.
+    private static let tools: [String] = [tr("Share"), tr("Mark"), tr("Save frame"), tr("Trim"), tr("Save video"), tr("Delete")]
+    private var timeText: String { RecordingViewer.clock(model.position) + " / " + RecordingViewer.clock(model.duration) }
+
+    var body: some View {
+        GeometryReader { geo in
+            let window = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                                height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
+            let layout = RecordingViewer.layout(
+                window: window,
+                safeArea: RecordingViewer.Insets(top: geo.safeAreaInsets.top, leading: geo.safeAreaInsets.leading, bottom: geo.safeAreaInsets.bottom, trailing: geo.safeAreaInsets.trailing),
+                labelWidths: Self.tools.map { ViewerType.width($0, size: 11 * scale, weight: .medium) },
+                timeWidth: timeWidth)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                picture
+                chrome(layout)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .onChange(of: tileCount(layout), initial: true) { _, count in model.wantTiles(count) }
+        }
+        .studioDark()
+        .preferredColorScheme(.dark)
+        .statusBarHidden(model.chromeHidden)
+        .persistentSystemOverlays(model.chromeHidden ? .hidden : .automatic)
+        .task { await model.load() }
+        .onChange(of: phase) { _, now in if now != .active { model.pause() } }
+        .onDisappear { model.shutDown() }
+        .alert(tr("Delete this recording?"), isPresented: Binding(get: { model.question != nil }, set: { if !$0 { model.question = nil } }), presenting: model.question) { asked in
+            Button(tr("Delete recording"), role: .destructive) { model.confirmDelete(asked) }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { asked in Text(asked.message) }
+    }
+
+    /// The room the time takes in a compact window, where it shares the transport row.
+    private var timeWidth: Double {
+        let longest = RecordingViewer.clock(max(model.duration, 0))
+        return ViewerType.width(longest + " / " + longest, size: 13 * scale, weight: .regular, digits: true) + 4
+    }
+
+    private func tileCount(_ layout: RecordingViewer.Layout) -> Int {
+        RecordingViewer.tileCount(width: layout.stripWidth - 2 * RecordingViewer.timelineInset, height: layout.stripHeight, aspect: Double(model.aspect))
+    }
+
+    // MARK: The video, or why there is none
+
+    @ViewBuilder private var picture: some View {
+        if let problem = model.problem {
+            unplayable(problem)
+        } else {
+            // The tap belongs to the black behind the video, which reaches every edge; the video layer takes no touches.
+            ZStack { Color.black; PlayerSurface(player: model.player).allowsHitTesting(false) }
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { model.toggleChrome() } }
+                .accessibilityElement()
+                .accessibilityLabel(tr("Recording"))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityAction(named: Text(model.chromeHidden ? tr("Show controls") : tr("Hide controls"))) { model.toggleChrome() }
+                .accessibilityIdentifier("player-video")
+        }
+    }
+
+    private func unplayable(_ problem: RecordingViewerModel.Problem) -> some View {
+        let words: (icon: String, title: String, helper: String?)
+        switch problem {
+        case .cannotPlay: words = ("exclamationmark.triangle", tr("This recording cannot be played."), tr("The file may be damaged or unfinished. You can share it or delete it."))
+        case .empty: words = ("film", tr("This recording is empty."), tr("It stopped before any picture was saved. You can delete it."))
+        case .gone: words = ("questionmark.folder", tr("This recording is no longer on this device."), nil)
+        }
+        return VStack(spacing: StudioTheme.s1) {
+            Image(systemName: words.icon).font(.system(size: 28)).foregroundStyle(StudioTheme.muted).accessibilityHidden(true)
+            Text(words.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(StudioTheme.text)
+            if let helper = words.helper { Text(helper).font(.system(size: 13)).foregroundStyle(StudioTheme.muted) }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 320).padding(StudioTheme.s2)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("player-unplayable")
+    }
+
+    // MARK: Chrome
+
+    private func chrome(_ layout: RecordingViewer.Layout) -> some View {
+        VStack(spacing: StudioTheme.s1) {
+            if !model.chromeHidden { topBar(layout).transition(.opacity) }
+            if let note = model.note { noteView(note, layout).transition(.opacity) }
+            Spacer(minLength: 0)
+            if !model.chromeHidden, model.problem != .gone {
+                if !model.marks.isEmpty, model.trim == nil, model.ready {
+                    chip(layout).frame(width: layout.panelWidth, alignment: .trailing).transition(.opacity)
+                }
+                panel(layout).transition(.opacity)
+            }
+        }
+        .padding(StudioTheme.s1)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.note?.id)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.trim != nil)
+    }
+
+    private func topBar(_ layout: RecordingViewer.Layout) -> some View {
+        let done = CGFloat(max(44, ViewerType.width(tr("Done"), size: 14, weight: .semibold) + 2 * StudioTheme.s15))
+        return ZStack {
+            title(layout).padding(.horizontal, done + StudioTheme.s1)
+            if model.trim == nil {
+                HStack(spacing: 0) {
+                    Button(tr("Done")) { model.done() }
+                        .buttonStyle(StudioButtonStyle(.quiet, height: 44))
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("player-done")
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, StudioTheme.s0)
+        .frame(maxWidth: CGFloat(layout.panelWidth), minHeight: CGFloat(layout.topBarHeight))
+        .studioGlass(radius: StudioTheme.rLg)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("player-top-bar")
+    }
+
+    @ViewBuilder private func title(_ layout: RecordingViewer.Layout) -> some View {
+        let name = model.trim == nil ? model.recording.title : tr("Trim")
+        let facts = model.recording.dateAndLength(model.duration > 0 ? model.duration : nil)
+        Group {
+            if layout.titleLines == 1 {
+                Text(name + " · " + facts).font(.system(size: 15 * scale, weight: .semibold)).monospacedDigit().foregroundStyle(StudioTheme.text)
+                    .lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.8)
+            } else {
+                VStack(spacing: 1) {
+                    Text(name).font(.system(size: 15 * scale, weight: .semibold)).foregroundStyle(StudioTheme.text).lineLimit(1).truncationMode(.middle)
+                    Text(facts).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .padding(.vertical, StudioTheme.s0)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name + ", " + facts)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("player-title")
+    }
+
+    private func noteView(_ note: RecordingViewerModel.Note, _ layout: RecordingViewer.Layout) -> some View {
+        let size = 13 * (layout.compact ? scale : ViewerType.scale(typeSize, cap: .accessibility3))
+        return HStack(spacing: StudioTheme.s1) {
+            Text(note.text).font(.system(size: size)).foregroundStyle(StudioTheme.text)
+                .lineLimit(layout.compact ? 2 : 6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("player-note")
+            if note.settings {
+                Button(tr("Open Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .buttonStyle(StudioButtonStyle(.secondary, height: 32))
+                .accessibilityIdentifier("player-note-settings")
+            }
+        }
+        .padding(.horizontal, StudioTheme.s2).padding(.vertical, StudioTheme.s1)
+        .frame(minHeight: 36)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous).strokeBorder(StudioTheme.glassLine, lineWidth: 1))
+        .frame(maxWidth: 420)
+        .contentShape(Rectangle())
+        .onTapGesture { model.dismissNote() }
+    }
+
+    /// The one place marks become stills in bulk. It floats above the panel only while there are marks.
+    private func chip(_ layout: RecordingViewer.Layout) -> some View {
+        Button { Task { await model.saveMarked() } } label: {
+            HStack(spacing: StudioTheme.s1) {
+                if model.busy == .marked { ProgressView().controlSize(.small).tint(StudioTheme.text) }
+                else { Image(systemName: "photo.on.rectangle").font(.system(size: 15, weight: .medium)) }
+                if !layout.chipCollapsed { Text(tr("Save all marked frames")).font(.system(size: 14 * scale, weight: .semibold)).lineLimit(1) }
+                Text(verbatim: "\(model.marks.count)").font(.system(size: 12 * scale, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(StudioTheme.accent)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(StudioTheme.accentSoft, in: Capsule())
+            }
+            .foregroundStyle(StudioTheme.text)
+            .padding(.horizontal, StudioTheme.s15)
+            .frame(minHeight: 36)
+            .studioGlassCapsule()
+            .contentShape(Capsule())
+            .opacity(model.busy == nil ? 1 : StudioTheme.disabledOpacity)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.busy != nil)
+        .accessibilityLabel(tr("Save all marked frames"))
+        .accessibilityValue(Text(verbatim: "\(model.marks.count)"))
+        .accessibilityIdentifier("player-save-marked")
+    }
+
+    // MARK: The bottom panel
+
+    private func panel(_ layout: RecordingViewer.Layout) -> some View {
+        VStack(spacing: StudioTheme.s1) {
+            if layout.compact {
+                HStack(spacing: StudioTheme.s1) {
+                    playButton; stepButton(-1)
+                    ViewerFilmstrip(model: model, width: CGFloat(layout.stripWidth), height: CGFloat(layout.stripHeight))
+                    stepButton(1)
+                    readout(compact: true).frame(width: CGFloat(timeWidth), alignment: .trailing)
+                }
+            } else {
+                HStack(spacing: StudioTheme.s1) {
+                    stepButton(-1)
+                    Spacer(minLength: 0)
+                    readout(compact: false)
+                    Spacer(minLength: 0)
+                    stepButton(1)
+                }
+                .frame(height: CGFloat(layout.timeRowHeight))
+                HStack(spacing: StudioTheme.s1) {
+                    playButton
+                    ViewerFilmstrip(model: model, width: CGFloat(layout.stripWidth), height: CGFloat(layout.stripHeight))
+                }
+            }
+            if model.trim != nil { trimRow(layout) } else { toolbar(layout) }
+        }
+        .padding(StudioTheme.s1)
+        .frame(width: CGFloat(layout.panelWidth))
+        .studioGlass(radius: StudioTheme.rLg)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("player-bottom-panel")
+    }
+
+    /// The position and the length; in Trim mode, how much the copy keeps.
+    @ViewBuilder private func readout(compact: Bool) -> some View {
+        if let trim = model.trim {
+            let kept = RecordingViewer.clock(trim.length), whole = RecordingViewer.clock(trim.duration)
+            Text(compact ? trf("%@ of %@", kept, whole) : trf("Keeps %@ of %@", kept, whole))
+                .font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityLabel(trf("Keeps %@ of %@", kept, whole))
+                .accessibilityIdentifier("player-trim-length")
+        } else {
+            Text(timeText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
+                .accessibilityLabel(trf("%@ of %@", RecordingViewer.clock(model.position), RecordingViewer.clock(model.duration)))
+                .accessibilityValue(model.uiTest ? String(format: "%.3f", model.position) : "")
+                .accessibilityIdentifier("player-time")
+        }
+    }
+
+    private var playButton: some View {
+        Button { model.togglePlay() } label: { Image(systemName: model.playing ? "pause.fill" : "play.fill").font(.system(size: 18, weight: .medium)) }
+            .buttonStyle(StudioIconButtonStyle())
+            .foregroundStyle(StudioTheme.text)
+            .keyboardShortcut(.space, modifiers: [])
+            .disabled(!model.ready)
+            .accessibilityLabel(model.playing ? tr("Pause") : tr("Play"))
+            .accessibilityIdentifier("player-play")
+    }
+
+    private func stepButton(_ frames: Int) -> some View {
+        Button { model.step(frames) } label: { Image(systemName: frames < 0 ? "backward.frame.fill" : "forward.frame.fill").font(.system(size: 16, weight: .medium)) }
+            .buttonStyle(StudioIconButtonStyle())
+            .buttonRepeatBehavior(.enabled)
+            .keyboardShortcut(frames < 0 ? .leftArrow : .rightArrow, modifiers: [])
+            .disabled(!model.ready)
+            .accessibilityLabel(frames < 0 ? tr("Back one frame") : tr("Forward one frame"))
+            .accessibilityIdentifier(frames < 0 ? "player-frame-back" : "player-frame-forward")
+    }
+
+    // MARK: The toolbar
+
+    private func toolbar(_ layout: RecordingViewer.Layout) -> some View {
+        let w = layout.buttonWidths.map { CGFloat($0) }, busy = model.busy != nil, playable = model.ready
+        let onMark = model.markUnderPlayhead != nil
+        return HStack(spacing: 0) {
+            shareButton(layout).frame(width: w[0])
+            tool(1, layout, icon: "mappin.and.ellipse", label: onMark ? tr("Remove mark") : tr("Mark this moment"), id: "player-mark", selected: onMark, enabled: playable) { model.toggleMark() }
+            tool(2, layout, icon: "camera.viewfinder", label: tr("Save this frame"), id: "player-save-frame", running: model.busy == .frame, enabled: playable && !busy) { Task { await model.saveFrame() } }
+            tool(3, layout, icon: "scissors", label: tr("Trim"), id: "player-trim", running: model.busy == .trim, enabled: playable && !busy) { model.enterTrim() }
+            tool(4, layout, icon: "tray.and.arrow.down", label: tr("Save recording to Photos"), id: "player-save-photos", running: model.busy == .photos, enabled: playable && !busy) { Task { await model.saveToPhotos() } }
+            // Delete stands apart: a hairline and a gap, so a slip beside it does not open the question.
+            HStack(spacing: StudioTheme.s1) {
+                Rectangle().fill(StudioTheme.line).frame(width: 1, height: CGFloat(layout.toolbarHeight) - 20).accessibilityHidden(true)
+                tool(5, layout, icon: "trash", label: tr("Delete recording"), id: "player-delete", destructive: true, running: model.busy == .delete, enabled: model.loaded && !busy, width: w[5] - CGFloat(RecordingViewer.deleteGap), shortcut: KeyboardShortcut(.delete, modifiers: [])) { model.askDelete() }
+            }
+            .padding(.leading, StudioTheme.s1)
+        }
+        .frame(width: CGFloat(layout.toolbarWidth), height: CGFloat(layout.toolbarHeight))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("player-toolbar")
+    }
+
+    private func toolLabel(_ index: Int, _ layout: RecordingViewer.Layout, icon: String, running: Bool = false) -> ViewerToolLabel {
+        ViewerToolLabel(title: Self.tools[index], icon: icon, showsTitle: layout.labels, sideBySide: layout.compact, busy: running, fontSize: 11 * scale)
+    }
+
+    private func tool(_ index: Int, _ layout: RecordingViewer.Layout, icon: String, label: String, id: String, destructive: Bool = false, selected: Bool = false,
+                      running: Bool = false, enabled: Bool, width: CGFloat? = nil, shortcut: KeyboardShortcut? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) { toolLabel(index, layout, icon: icon, running: running) }
+            .buttonStyle(ViewerToolStyle(destructive: destructive, selected: selected))
+            .keyboardShortcut(shortcut)
+            .disabled(!enabled)
+            .frame(width: width ?? CGFloat(layout.buttonWidths[index]), height: CGFloat(layout.toolbarHeight))
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityShowsLargeContentViewer { Label(Self.tools[index], systemImage: icon) }
+            .accessibilityIdentifier(id)
+    }
+
+    /// Share is always a menu of the same two items; "Share marked frames" waits, dimmed, until there is a mark.
+    private func shareButton(_ layout: RecordingViewer.Layout) -> some View {
+        let enabled = model.loaded && model.busy == nil && model.problem != .empty
+        return StudioStableMenu(label: tr("Share"), id: "player-share", items: [
+            StudioMenuItem("Share recording", systemImage: "film", enabled: enabled) { model.shareRecording(from: shareAnchor.view) },
+            StudioMenuItem("Share marked frames", systemImage: "photo.on.rectangle", enabled: enabled && model.ready && !model.marks.isEmpty) { Task { await model.shareMarkedFrames(from: shareAnchor.view) } },
+        ]) {
+            toolLabel(0, layout, icon: "square.and.arrow.up", running: model.busy == .share)
+                .foregroundStyle(StudioTheme.text)
+                .frame(width: CGFloat(layout.buttonWidths[0]), height: CGFloat(layout.toolbarHeight))
+                .background { ShareAnchor(box: shareAnchor) }
+        }
+        .opacity(enabled ? 1 : StudioTheme.disabledOpacity)
+        .allowsHitTesting(enabled)
+    }
+
+    /// Trim mode's own row: leave, or save the copy (the one filled button the viewer ever shows).
+    private func trimRow(_ layout: RecordingViewer.Layout) -> some View {
+        let saving = model.busy == .trim
+        return HStack(spacing: StudioTheme.s1) {
+            Button(tr("Cancel")) { model.cancelTrim() }
+                .buttonStyle(StudioButtonStyle(.quiet, height: 44))
+                .keyboardShortcut(.cancelAction)
+                .disabled(saving)
+                .accessibilityIdentifier("player-trim-cancel")
+            Spacer(minLength: 0)
+            Button { Task { await model.saveTrim() } } label: {
+                HStack(spacing: StudioTheme.s1) {
+                    if saving { ProgressView().controlSize(.small).tint(StudioTheme.onAccent) }
+                    Text(saving ? tr("Saving…") : tr("Save trimmed copy"))
+                }
+            }
+            .buttonStyle(StudioButtonStyle(.primary, height: 44))
+            .disabled(saving || !(model.trim?.isCut ?? false))
+            .accessibilityIdentifier("player-trim-save")
+        }
+        .frame(width: CGFloat(layout.toolbarWidth), height: CGFloat(layout.toolbarHeight))
     }
 }
