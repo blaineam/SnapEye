@@ -6,7 +6,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.blainemiller.snapeye.audio.AudioInputs
@@ -19,7 +18,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** The microphone is a real choice among what the phone has, remembered, with a meter on the live camera. */
+/** The microphone is a real choice among what the phone has, remembered, with a level on the live camera. */
 class AudioInputTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
@@ -51,14 +50,15 @@ class AudioInputTest {
         listOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.POST_NOTIFICATIONS)
             .forEach { runCatching { inst.uiAutomation.grantRuntimePermission(context.packageName, it) } }
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(20_000) { node("input-picker") }
+            compose.waitUntil(20_000) { node("start-camera") }
             compose.onNodeWithTag("start-camera").performClick()
             compose.waitUntil(30_000) { node("camera-level") }
-            compose.onNodeWithTag("input-picker").performScrollTo().performClick()
+            // The camera screen has no scrolling: the Microphone control is on its fixed edge.
+            compose.onNodeWithTag("input-picker").performClick()
             compose.waitUntil(10_000) { node("input-0") }
             compose.onNodeWithTag("input-0").performClick()
             assertNull("Automatic is remembered as no choice", AudioInputs.saved(context))
-            compose.onNodeWithTag("stop-camera").performScrollTo().performClick()
+            compose.onNodeWithTag("stop-camera").performClick()
         }
     }
 }

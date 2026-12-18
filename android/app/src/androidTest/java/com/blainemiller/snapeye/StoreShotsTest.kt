@@ -124,7 +124,7 @@ class StoreShotsTest {
                 compose.waitUntil(40_000) { compose.onAllNodesWithTagCount("sending") > 0 }
                 awaitPicture()
                 save("camera")
-                compose.onNodeWithTag("stop-camera").performScrollTo().performClick()
+                compose.onNodeWithTag("stop-camera").performClick()
             }
         }
         com.blainemiller.snapeye.camera.PhoneCameraService.capturerOverride = null

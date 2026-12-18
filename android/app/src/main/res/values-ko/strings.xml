@@ -26,15 +26,9 @@
     <string name="privacy">저희에게 전달되는 것은 없습니다. 영상과 소리는 페어링한 컴퓨터로만 전송됩니다. SnapEye에는 계정, 자체 서버, 분석 도구, 광고가 없습니다. 사진과 동영상은 이 휴대전화의 갤러리에 저장되며 직접 공유할 때만 밖으로 나갑니다. SnapEye의 코드는 오픈 소스입니다.</string>
     <string name="permissions_title">각 권한의 용도</string>
     <string name="permissions">카메라: 휴대전화 카메라 사용, 컴퓨터의 코드 읽기.\n마이크: 카메라 소리와 소리가 포함된 화면 녹화.\n알림: 카메라나 화면이 사용 중임을 표시.\n화면 캡처: 시작할 때마다 Android가 확인합니다.</string>
-    <string name="camera_page">휴대전화 카메라</string>
     <string name="camera_intro_title">이 휴대전화를 카메라로 사용</string>
-    <string name="camera_intro">카메라를 시작한 뒤 컴퓨터(또는 브라우저 버전)의 SnapEye에 표시된 링크를 붙여 넣으세요. 짧은 코드를 받아 다시 입력하면 계정이나 서버 없이 영상이 바로 전달됩니다.</string>
-    <string name="camera_back">후면 카메라</string>
-    <string name="camera_back_on">● 후면 카메라</string>
-    <string name="camera_front">전면 카메라</string>
-    <string name="camera_front_on">● 전면 카메라</string>
+    <string name="camera_intro">카메라를 시작한 다음 컴퓨터의 SnapEye에 표시된 링크를 스캔하거나 붙여 넣으세요. 영상과 소리는 그 컴퓨터로만 전송되며, 그 컴퓨터에서 녹화하거나 방송할 수 있습니다.</string>
     <string name="camera_start">카메라 시작</string>
-    <string name="camera_try_title">아직 컴퓨터가 없나요?</string>
     <string name="camera_try_text">이 휴대전화에서 카메라와 조작을 살펴보세요. 아무것도 전송되지 않습니다.</string>
     <string name="camera_try">이 휴대전화에서 사용해 보기</string>
     <string name="camera_sample_note">이 휴대전화에서만 미리 보는 중입니다. 전송되는 것은 없습니다.</string>
@@ -235,4 +229,16 @@
     <string name="paywall_keep">나머지 기능 계속 써 보기</string>
     <string name="lock_needs">SnapEye Studio가 필요합니다</string>
     <string name="paywall_optional">유료 기능은 전적으로 선택 사항입니다. 후원금은 새로운 기능과 새 기기·운영체제 업데이트마다 필요한 수정에 쓰입니다. SnapEye는 24개가 넘는 다른 앱과 함께 한 사람이 여가 시간에 만들고 관리하며, 생계를 꾸릴 만큼의 수익은 나지 않습니다. 유용하게 쓰셨다면 응원해 주시면 감사하겠습니다. 무료 앱은 어떤 경우에도 무료입니다.</string>
+    <string name="camera_flip">전환</string>
+    <string name="camera_fit">맞춤</string>
+    <string name="camera_fit_desc">전체 영상 보기</string>
+    <string name="camera_mic_desc">마이크 선택</string>
+    <string name="camera_dim">어둡게</string>
+    <string name="camera_dim_desc">전송 중 화면 어둡게</string>
+    <string name="camera_wake">전송 중. 탭하여 깨우기.</string>
+    <string name="camera_screens">화면</string>
+    <string name="camera_pill_lost">연결 끊김</string>
+    <string name="camera_answer_qr">응답 QR 코드</string>
+    <string name="camera_picture">카메라 영상</string>
+    <string name="notif_camera_waiting">카메라 켜짐. 컴퓨터를 기다리는 중.</string>
 </resources>

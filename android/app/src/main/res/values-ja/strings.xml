@@ -26,15 +26,9 @@
     <string name="privacy">私たちには何も届きません。映像と音声が送られるのは、ペアリングしたコンピュータだけです。SnapEye にはアカウントも独自のサーバーも、解析も広告もありません。画像と動画はこの端末のギャラリーに保存され、共有したときだけ端末の外に出ます。SnapEye のコードはオープンソースです。</string>
     <string name="permissions_title">各権限の用途</string>
     <string name="permissions">カメラ:カメラとして使う、コンピュータのコードを読み取る。\nマイク:カメラの音声と、音声付きの画面録画。\n通知:カメラや画面が使用中であることを表示。\n画面キャプチャ:開始のたびに Android が確認します。</string>
-    <string name="camera_page">スマホカメラ</string>
     <string name="camera_intro_title">このスマホをカメラにする</string>
-    <string name="camera_intro">カメラを開始し、コンピュータ(またはブラウザ版)の SnapEye に表示されるリンクを貼り付けます。短いコードが表示されるので入力してください。その後は映像が直接送られます。アカウントもサーバーも不要です。</string>
-    <string name="camera_back">背面カメラ</string>
-    <string name="camera_back_on">● 背面カメラ</string>
-    <string name="camera_front">前面カメラ</string>
-    <string name="camera_front_on">● 前面カメラ</string>
+    <string name="camera_intro">カメラを開始し、コンピュータの SnapEye に表示されるリンクをスキャンするか貼り付けてください。映像と音声はそのコンピュータにだけ送られ、録画や配信に使われることがあります。</string>
     <string name="camera_start">カメラを開始</string>
-    <string name="camera_try_title">コンピュータがまだない場合</string>
     <string name="camera_try_text">このスマホでカメラと操作を確認できます。何も送信されません。</string>
     <string name="camera_try">このスマホで試す</string>
     <string name="camera_sample_note">このスマホ上のプレビューのみです。何も送信していません。</string>
@@ -235,4 +229,16 @@
     <string name="paywall_keep">ほかの機能を試し続ける</string>
     <string name="lock_needs">SnapEye Studioが必要です</string>
     <string name="paywall_optional">有料機能はあくまで任意です。ご支援は、新機能の開発と、新しい端末やOSのアップデートのたびに必要となる修正に充てられます。SnapEye は、他の24本以上のアプリと並行して、ひとりが空き時間に作り、保守しており、生活できるほどの収益はありません。お役に立てたなら、ご支援をいただけるとうれしいです。 無料のアプリはこれからも無料です。</string>
+    <string name="camera_flip">切替</string>
+    <string name="camera_fit">全体</string>
+    <string name="camera_fit_desc">映像全体を表示</string>
+    <string name="camera_mic_desc">マイクを選択</string>
+    <string name="camera_dim">暗く</string>
+    <string name="camera_dim_desc">配信中に画面を暗くする</string>
+    <string name="camera_wake">配信中。タップで画面を戻します。</string>
+    <string name="camera_screens">画面</string>
+    <string name="camera_pill_lost">接続が切れました</string>
+    <string name="camera_answer_qr">応答の QR コード</string>
+    <string name="camera_picture">カメラの映像</string>
+    <string name="notif_camera_waiting">カメラ オン。コンピュータを待っています。</string>
 </resources>

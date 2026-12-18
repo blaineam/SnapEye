@@ -27,15 +27,9 @@
     <string name="privacy">Nothing goes to us: picture and sound go only to a computer you pair. SnapEye has no account, no server of its own, no analytics and no ads. Pictures and videos are saved in your gallery on this phone, and leave it only when you share them. SnapEye\'s code is open source.</string>
     <string name="permissions_title">What each permission is for</string>
     <string name="permissions">Camera: the phone camera, and reading the code on your computer.\nMicrophone: the phone camera\'s sound, and screen video with sound.\nNotifications: showing that the camera or the screen is in use.\nScreen capture: asked by Android each time you start.</string>
-    <string name="camera_page">Phone camera</string>
     <string name="camera_intro_title">Use this phone as a camera</string>
-    <string name="camera_intro">Start the camera, then paste the link SnapEye shows on your computer (or in its browser version). You get a short code to put back. After that the picture flows directly, with no account and no server.</string>
-    <string name="camera_back">Back camera</string>
-    <string name="camera_back_on">● Back camera</string>
-    <string name="camera_front">Front camera</string>
-    <string name="camera_front_on">● Front camera</string>
+    <string name="camera_intro">Start the camera, then scan or paste the link SnapEye shows on your computer. The picture and sound go only to that computer, which may record or stream them.</string>
     <string name="camera_start">Start the camera</string>
-    <string name="camera_try_title">No computer yet?</string>
     <string name="camera_try_text">Look at the camera and its controls on this phone. Nothing is sent anywhere.</string>
     <string name="camera_try">Try it on this phone</string>
     <string name="camera_sample_note">Preview on this phone only. Nothing is being sent.</string>
@@ -238,4 +232,16 @@
     <string name="paywall_keep">Keep trying everything else</string>
     <string name="lock_needs">Needs SnapEye Studio</string>
     <string name="paywall_optional">Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way.</string>
+    <string name="camera_flip">Flip</string>
+    <string name="camera_fit">Fit</string>
+    <string name="camera_fit_desc">Show the whole picture</string>
+    <string name="camera_mic_desc">Choose the microphone</string>
+    <string name="camera_dim">Dim</string>
+    <string name="camera_dim_desc">Dim the screen while streaming</string>
+    <string name="camera_wake">Streaming. Tap to wake.</string>
+    <string name="camera_screens">Screens</string>
+    <string name="camera_pill_lost">Connection lost</string>
+    <string name="camera_answer_qr">QR code of your answer</string>
+    <string name="camera_picture">Camera picture</string>
+    <string name="notif_camera_waiting">Camera on. Waiting for a computer.</string>
 </resources>

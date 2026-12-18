@@ -75,3 +75,22 @@ fun LevelMeter(level: Float, modifier: Modifier = Modifier, tag: String = "level
         Box(Modifier.fillMaxWidth(v).fillMaxHeight().background(if (v > 0.93f) Snap.Rec else Snap.Ok))
     }
 }
+
+/**
+ * The same choice of microphone as [InputPicker], as a menu that drops from a control (the camera screen's
+ * Microphone button). Items are tagged `input-0`, `input-1`… as in the picker.
+ */
+@Composable
+fun InputMenu(open: Boolean, onDismiss: () -> Unit, onChange: (AudioDeviceInfo?) -> Unit = {}) {
+    val context = LocalContext.current
+    // Listed afresh each time it opens: a headset may have been plugged in since.
+    val inputs = remember(open) { AudioInputs.list(context) }
+    val saved = remember(open) { AudioInputs.saved(context) }
+    DropdownMenu(open, onDismiss) {
+        for ((i, a) in inputs.withIndex()) DropdownMenuItem(
+            text = { Text((if (a.key == saved) "✓ " else "") + label(a)) },
+            onClick = { AudioInputs.save(context, a.key); onDismiss(); onChange(a.device) },
+            modifier = Modifier.testTag("input-$i"),
+        )
+    }
+}

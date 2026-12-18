@@ -77,11 +77,68 @@ class PhoneLink(
     private var front = false
     private var lostJob: Job? = null
 
+    // What the camera screen shows lives here, with the camera, so turning the phone (which makes the screen
+    // anew) or visiting another tab loses nothing: the code still to be carried to the computer, above all.
+    private val _front = MutableStateFlow(false)
+    /** Whether the camera in use faces the person (the screen mirrors only its own preview of it). */
+    val isFront: StateFlow<Boolean> = _front
+    private val _previewOnly = MutableStateFlow(false)
+    /** "Try it on this phone": the picture stays on the phone. False once a code for a computer is made. */
+    val previewOnly: StateFlow<Boolean> = _previewOnly
+    private val _offer = MutableStateFlow("")
+    /** The link from the computer, as typed, pasted or scanned. */
+    val offer: StateFlow<String> = _offer
+    private val _code = MutableStateFlow<String?>(null)
+    /** The answer code to hand back to the computer, once made. */
+    val code: StateFlow<String?> = _code
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+    private val _making = MutableStateFlow(false)
+    /** A code is being made (gathering the network's addresses takes up to 3 s). */
+    val making: StateFlow<Boolean> = _making
+    private val _connectOpen = MutableStateFlow(true)
+    /** Whether the connect panel is out. In try mode it stays in until asked for. */
+    val connectOpen: StateFlow<Boolean> = _connectOpen
+
+    fun setOffer(text: String) { _offer.value = text }
+    fun openConnect() { _connectOpen.value = true }
+
+    /** Makes the answer code for [text] in the camera's own scope, so a turn of the phone does not cut it off. */
+    fun makeCode(text: String) {
+        if (_making.value || text.isBlank()) return
+        _offer.value = text
+        _error.value = null
+        _making.value = true
+        scope.launch {
+            try {
+                _code.value = answer(text)
+                _previewOnly.value = false
+            } catch (e: SnapCodeException) {
+                _error.value = e.message
+            } catch (e: IllegalStateException) {
+                _error.value = e.message
+            } finally {
+                _making.value = false
+            }
+        }
+    }
+
+    /** The computer is gone for good: its code cannot be used again, so the screen asks for a new link. */
+    private fun failed() {
+        _phase.value = LinkPhase.Failed
+        _code.value = null
+        _connectOpen.value = true
+        _error.value = Say.t(R.string.phase_failed)
+    }
+
     /** Opens the camera and microphone. Needs the CAMERA and RECORD_AUDIO permissions already granted. */
-    fun start(frontFacing: Boolean = false) {
+    fun start(frontFacing: Boolean = false, previewOnly: Boolean = false) {
         if (_phase.value != LinkPhase.Idle) return
         _phase.value = LinkPhase.Starting
         front = frontFacing
+        _front.value = frontFacing
+        _previewOnly.value = previewOnly
+        _connectOpen.value = !previewOnly
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions())
         // The audio module is ours so the meter reads the samples and the person's choice of microphone applies.
         val adm = if (withAudio) JavaAudioDeviceModule.builder(context.applicationContext)
@@ -117,7 +174,7 @@ class PhoneLink(
 
     fun switchCamera() {
         (capturer as? CameraVideoCapturer)?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
-            override fun onCameraSwitchDone(isFrontCamera: Boolean) { front = isFrontCamera; upright?.front = isFrontCamera }
+            override fun onCameraSwitchDone(isFrontCamera: Boolean) { front = isFrontCamera; upright?.front = isFrontCamera; _front.value = isFrontCamera }
             override fun onCameraSwitchError(errorDescription: String?) = Unit
         })
     }
@@ -133,7 +190,7 @@ class PhoneLink(
         _phase.value = LinkPhase.Connecting
         pc?.close()
         val servers = if (offer.sdp.contains("srflx")) listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()) else emptyList()
-        val connection = f.createPeerConnection(PeerConnection.RTCConfiguration(servers), Observer())
+        val connection = f.createPeerConnection(PeerConnection.RTCConfiguration(servers), Observer(++generation))
             ?: throw SnapCodeException(Say.t(R.string.err_phone_no_connection))
         pc = connection
         connection.setRemote(SessionDescription(SessionDescription.Type.OFFER, offer.sdp))
@@ -172,17 +229,21 @@ class PhoneLink(
     }
 
 
-    private inner class Observer : PeerConnection.Observer {
+    /** Counts the connections made, so a replaced one's last words (it fails as it closes) are not taken as news. */
+    @Volatile private var generation = 0
+
+    private inner class Observer(private val made: Int) : PeerConnection.Observer {
         override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
+            if (made != generation) return
             when (newState) {
                 PeerConnection.PeerConnectionState.CONNECTED -> { lostJob?.cancel(); _phase.value = LinkPhase.Streaming }
                 // A dropped Wi-Fi often comes back by itself: give it a moment before calling it lost.
                 PeerConnection.PeerConnectionState.DISCONNECTED -> {
                     _phase.value = LinkPhase.Lost
                     lostJob?.cancel()
-                    lostJob = scope.launch { delay(LOST_GRACE_MS); if (_phase.value == LinkPhase.Lost) _phase.value = LinkPhase.Failed }
+                    lostJob = scope.launch { delay(LOST_GRACE_MS); if (_phase.value == LinkPhase.Lost) failed() }
                 }
-                PeerConnection.PeerConnectionState.FAILED -> _phase.value = LinkPhase.Failed
+                PeerConnection.PeerConnectionState.FAILED -> scope.launch { failed() }
                 else -> Unit
             }
         }
