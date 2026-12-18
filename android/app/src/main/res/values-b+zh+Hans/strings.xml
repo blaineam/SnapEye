@@ -241,4 +241,5 @@
     <string name="camera_answer_qr">你的回复二维码</string>
     <string name="camera_picture">摄像头画面</string>
     <string name="notif_camera_waiting">摄像头已开启。正在等待电脑。</string>
+    <string name="camera_mic">麦克风</string>
 </resources>

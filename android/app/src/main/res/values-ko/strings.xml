@@ -241,4 +241,5 @@
     <string name="camera_answer_qr">응답 QR 코드</string>
     <string name="camera_picture">카메라 영상</string>
     <string name="notif_camera_waiting">카메라 켜짐. 컴퓨터를 기다리는 중.</string>
+    <string name="camera_mic">마이크</string>
 </resources>

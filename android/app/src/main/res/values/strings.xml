@@ -244,4 +244,5 @@
     <string name="camera_answer_qr">QR code of your answer</string>
     <string name="camera_picture">Camera picture</string>
     <string name="notif_camera_waiting">Camera on. Waiting for a computer.</string>
+    <string name="camera_mic">Mic</string>
 </resources>

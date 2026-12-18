@@ -440,7 +440,7 @@ private fun Live(
         mic = if (previewOnly) null else ({
             Box(contentAlignment = Alignment.TopCenter) {
                 LevelRing(level)
-                SideControl(Icons.Outlined.Mic, stringResource(R.string.input_label), stringResource(R.string.camera_mic_desc), "input-picker") { micMenu = true }
+                SideControl(Icons.Outlined.Mic, stringResource(R.string.camera_mic), stringResource(R.string.camera_mic_desc), "input-picker") { micMenu = true }
                 InputMenu(micMenu, { micMenu = false }) { l.useInput(it) }
             }
         }),

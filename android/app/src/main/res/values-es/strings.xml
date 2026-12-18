@@ -245,4 +245,5 @@
     <string name="camera_answer_qr">Código QR de tu respuesta</string>
     <string name="camera_picture">Imagen de la cámara</string>
     <string name="notif_camera_waiting">Cámara encendida. Esperando un ordenador.</string>
+    <string name="camera_mic">Micro</string>
 </resources>
