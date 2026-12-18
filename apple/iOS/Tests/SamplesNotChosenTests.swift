@@ -54,7 +54,7 @@ final class SamplesNotChosenTests: XCTestCase {
         XCTAssertEqual(items(h2, "channel").first?["name"] as? String, "Host mic")
         let loader2 = DemoStudioLoader(host: h2, defaults: defaults)
         XCTAssertFalse(loader2.resumeIfRestored(), "there is nothing to feed pictures to")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Studio projects/last-session.before-samples-cleanup.json").path), "what the session was is kept beside it")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Studio projects/last-session.before-samples-cleanup.backup").path), "what the session was is kept beside it")
         // asked for, the samples come back; removing them takes out exactly them
         XCTAssertTrue(press(h2, "project_samples", ["on": true]))
         XCTAssertEqual(items(h2, "projects").first?["samples"] as? String, "chosen")

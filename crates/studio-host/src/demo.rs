@@ -595,6 +595,16 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
     ] {
         let _ = press(s, "source_remove", json!({"id": id}));
     }
+    // A clip's file is listed in the pool only once no clip plays it: with the sample clip and its
+    // scene gone, the sample file shows there, and it goes too.
+    for id in ids(&state(s)?, "media_item")
+        .into_iter()
+        .filter(|i| is_sample(i))
+    {
+        if let Err(e) = press(s, "media_remove", json!({"id": id})) {
+            failed.push(format!("media_remove: {e}"));
+        }
+    }
     if failed.is_empty() {
         Ok(())
     } else {

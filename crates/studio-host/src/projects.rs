@@ -138,7 +138,7 @@ fn tidy(s: &StudioState, dir: &std::path::Path, id: &str, v: &mut Value) {
         done.kept.len()
     ));
     if let Some(before) = before {
-        let backup = dir.join(format!("{LAST}.before-samples-cleanup.json"));
+        let backup = dir.join(format!("{LAST}.before-samples-cleanup.backup"));
         if !backup.exists() {
             let _ = std::fs::write(backup, before);
         }
@@ -666,12 +666,17 @@ mod tests {
         );
         let backup = dir
             .join("Studio projects")
-            .join("last-session.before-samples-cleanup.json");
+            .join("last-session.before-samples-cleanup.backup");
         assert!(
             std::fs::read_to_string(&backup)
                 .unwrap()
                 .contains("demo-mic-host"),
             "what it was is kept beside it"
+        );
+        assert_eq!(
+            items(&st, "projects")[0]["list"],
+            json!([]),
+            "and is not offered as a project"
         );
 
         // Choosing the samples puts them in, and now they come back at the next launch.
