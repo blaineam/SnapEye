@@ -460,6 +460,8 @@ public final class StudioMenuButton: UIButton {
         super.init(frame: frame)
         showsMenuAsPrimaryAction = true
         isPointerInteractionEnabled = true
+        // It has no title and no picture of its own, and a button without either is not offered to assistive tools unless it says so.
+        isAccessibilityElement = true
         accessibilityTraits = .button
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
