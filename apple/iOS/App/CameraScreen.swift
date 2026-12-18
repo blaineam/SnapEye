@@ -27,11 +27,11 @@ struct CameraScreen: View {
                               height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
             let edge = CameraLayout.controlEdge(size: full, phone: phone, interface: interface)
             ZStack {
+                // One element, "Camera picture", the size of the window. Its id says what it is: `camera-preview` (the
+                // viewfinder at rest, or a real camera), `try-camera-picture` (Try), `demo-picture` (the drawn stand-in).
+                // One id on one element: nested accessibility containers can fold into each other and lose one.
                 picture(landscape: full.width > full.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("camera-preview")
-                    .accessibilitySortPriority(10)
                     .ignoresSafeArea()
                 scrims(edge)
                 controls(edge)
@@ -61,50 +61,40 @@ struct CameraScreen: View {
     @ViewBuilder func picture(landscape: Bool) -> some View {
         switch model.mode {
         case .start:
-            Viewfinder.Rest()
+            Viewfinder.Rest().pictureElement("camera-preview")
         case .scanning:
-            ZStack {
-                if model.pretend { standIn(fitTo: nil).accessibilityIdentifier("demo-picture") }
-                else {
-                    QRScanner(front: model.scanFront, onCode: { model.scanned($0) },
-                              onUnavailable: { model.scannerUnavailable(denied: $0) })
-                        .accessibilityElement().accessibilityLabel("Camera picture").accessibilityIdentifier("camera-scanner")
-                }
+            if model.pretend { standIn(fitTo: nil).pictureElement("demo-picture") }
+            else {
+                QRScanner(front: model.scanFront, onCode: { model.scanned($0) },
+                          onUnavailable: { model.scannerUnavailable(denied: $0) })
+                    .pictureElement("camera-preview")
             }
         case .trying:
             Group {
                 if model.local.available && !model.local.denied {
-                    Viewfinder(session: model.local.session, device: model.local.device, fit: fit)
-                        .accessibilityElement().accessibilityLabel("Camera picture")
+                    Viewfinder(session: model.local.session, device: model.local.device, fit: fit).pictureElement("try-camera-picture")
                 } else {
-                    standIn(fitTo: fit ? landscape : nil)
+                    standIn(fitTo: fit ? landscape : nil).pictureElement("try-camera-picture")
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("try-camera-picture")
             .task { await model.local.start() }
             .onDisappear { model.local.stop() }
         case .session:
             if model.real {
-                if let c = model.capture {
-                    Viewfinder(session: c.session, device: c.device, fit: fit)
-                        .accessibilityElement().accessibilityLabel("Camera picture")
-                } else { Viewfinder.Rest() }
+                if let c = model.capture { Viewfinder(session: c.session, device: c.device, fit: fit).pictureElement("camera-preview") }
+                else { Viewfinder.Rest().pictureElement("camera-preview") }
             } else {
-                standIn(fitTo: fit ? landscape : nil).accessibilityIdentifier("demo-picture")
+                standIn(fitTo: fit ? landscape : nil).pictureElement("demo-picture")
             }
         }
     }
 
     /// The drawn stand-in, full window, or fitted at the shape the computer gets (16:9, or 9:16 held upright).
     @ViewBuilder func standIn(fitTo landscape: Bool?) -> some View {
-        Group {
-            if let landscape {
-                DemoPicture().aspectRatio(landscape ? 16 / 9 : 9 / 16, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(StudioTheme.picture)
-            } else { DemoPicture() }
-        }
-        .accessibilityElement().accessibilityLabel("Camera picture").accessibilityAddTraits(.isImage)
+        if let landscape {
+            DemoPicture().aspectRatio(landscape ? 16 / 9 : 9 / 16, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(StudioTheme.picture)
+        } else { DemoPicture() }
     }
 
     /// Black gradients under the top row and the control edge, so captions read on any picture. Decorative.
@@ -242,7 +232,7 @@ struct CameraScreen: View {
         let roomy = size.height >= 250
         let tight = size.height < 200
         return CameraPanel {
-            if !fieldFocused {
+            if !fieldFocused && model.refused == nil {
                 if roomy {
                     Text(onMac ? LocalizedStringKey("Use this Mac as a camera") : LocalizedStringKey("Use this phone as a camera"))
                         .font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text)
@@ -263,25 +253,24 @@ struct CameraScreen: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
                 .buttonStyle(StudioButtonStyle(.primary, wide: true)).accessibilityIdentifier("camera-open-settings")
-            } else {
-                HStack(spacing: StudioTheme.s1) {
-                    TextField("Paste the link or code", text: $model.input)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.go).onSubmit(startFromField)
-                        .focused($fieldFocused)
-                        .studioField().frame(height: StudioTheme.buttonHeight)
-                        .accessibilityIdentifier("camera-input")
-                    Button("Start camera", action: startFromField)
-                        .buttonStyle(StudioButtonStyle(.secondary))
-                        .fixedSize()
-                        .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("start-camera")
-                }
-                if let e = model.error {
-                    Text(e).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("camera-error")
-                }
+            }
+            HStack(spacing: StudioTheme.s1) {
+                TextField("Paste the link or code", text: $model.input)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.go).onSubmit(startFromField)
+                    .focused($fieldFocused)
+                    .studioField().frame(height: StudioTheme.buttonHeight)
+                    .accessibilityIdentifier("camera-input")
+                Button("Start camera", action: startFromField)
+                    .buttonStyle(StudioButtonStyle(.secondary))
+                    .fixedSize()
+                    .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("start-camera")
+            }
+            if let e = model.error {
+                Text(e).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("camera-error")
             }
             if !fieldFocused {
                 Button { fieldFocused = false; model.startTrying() } label: {
@@ -378,6 +367,18 @@ struct CameraScreen: View {
     }
 }
 
+private extension View {
+    /// The picture as one accessibility element the size of the window.
+    func pictureElement(_ id: String) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Camera picture")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier(id)
+            .accessibilitySortPriority(10)
+    }
+}
+
 extension Viewfinder {
     /// The viewfinder at rest, before the camera is asked for: dark, with a faint thirds grid.
     struct Rest: View {
@@ -393,7 +394,6 @@ extension Viewfinder {
                 .stroke(StudioTheme.glassLine, lineWidth: 1)
             }
             .background(StudioTheme.picture)
-            .accessibilityElement().accessibilityLabel("Camera picture")
         }
     }
 }

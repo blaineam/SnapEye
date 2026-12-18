@@ -59,6 +59,7 @@ final class SnapEyeUITests: XCTestCase {
         let byLabel = NSPredicate(format: "label == %@", name)
         // On the camera screen the screens are its word strip (the tab bar is not drawn there): tap the word.
         let word = app.buttons["mode-" + name.lowercased()]
+        _ = app.buttons.matching(byLabel).firstMatch.waitForExistence(timeout: 5)   // the strip's word or the tab bar's button
         if word.exists, word.isHittable {
             word.tap()
             if name != "Camera" {

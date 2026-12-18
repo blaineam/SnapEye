@@ -42,7 +42,8 @@ extension SnapEyeUITests {
     }
 
     /// The checks of design/CAMERA-SCREEN.md 10.2 for one state.
-    func assertCameraLayout(_ state: String, round: String, sides: [String], panel: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    /// `picture`: the id the picture has in this state (`camera-preview`, `try-camera-picture` or `demo-picture`).
+    func assertCameraLayout(_ state: String, picture pictureID: String, round: String, sides: [String], panel: Bool, file: StaticString = #filePath, line: UInt = #line) {
         let w = app.windows.firstMatch.frame
         let landscape = w.width > w.height
         let what = "\(state), \(landscape ? "landscape" : "portrait")"
@@ -50,7 +51,7 @@ extension SnapEyeUITests {
         XCTAssertEqual(app.scrollViews.count, 0, "\(what): no scroll view", file: file, line: line)
         XCTAssertEqual(app.tables.count + app.collectionViews.count, 0, "\(what): no list", file: file, line: line)
         // 2. The picture is the window.
-        let picture = element("camera-preview")
+        let picture = element(pictureID)
         XCTAssertTrue(picture.exists, "\(what): the picture", file: file, line: line)
         XCTAssertEqual(picture.frame.minX, w.minX, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
         XCTAssertEqual(picture.frame.minY, w.minY, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
@@ -105,23 +106,23 @@ extension SnapEyeUITests {
         relaunch()
         turn(o)
         XCTAssertTrue(app.buttons["scan-camera"].waitForExistence(timeout: 15))
-        assertCameraLayout("first screen", round: "scan-camera", sides: [], panel: true)
+        assertCameraLayout("first screen", picture: "camera-preview", round: "scan-camera", sides: [], panel: true)
 
         app.buttons["scan-camera"].tap()
         XCTAssertTrue(app.buttons["scan-cancel"].waitForExistence(timeout: 5))
-        assertCameraLayout("scanning", round: "scan-cancel", sides: ["flip"], panel: false)
+        assertCameraLayout("scanning", picture: "demo-picture", round: "scan-cancel", sides: ["flip"], panel: false)
         app.buttons["scan-cancel"].tap()
 
         XCTAssertTrue(app.buttons["try-camera"].waitForExistence(timeout: 5))
         app.buttons["try-camera"].tap()
         XCTAssertTrue(app.buttons["try-camera-back"].waitForExistence(timeout: 20))
-        assertCameraLayout("try", round: "try-camera-back", sides: ["try-camera-flip", "camera-fit"], panel: false)
+        assertCameraLayout("try", picture: "try-camera-picture", round: "try-camera-back", sides: ["try-camera-flip", "camera-fit"], panel: false)
         XCTAssertTrue(element("try-camera-badge").isHittable, "try: the sample label is on screen and uncovered")
         app.buttons["try-camera-back"].tap()
 
         try startWithTheOfferLink()
         XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 10))
-        assertCameraLayout("waiting", round: "stop-camera", sides: ["flip", "camera-fit", "camera-mic", "camera-dim"], panel: true)
+        assertCameraLayout("waiting", picture: "demo-picture", round: "stop-camera", sides: ["flip", "camera-fit", "camera-mic", "camera-dim"], panel: true)
         XCTAssertTrue(app.buttons["copy-code"].isHittable, "waiting: Copy can be tapped")
         app.buttons["stop-camera"].tap()
 
@@ -129,7 +130,7 @@ extension SnapEyeUITests {
         turn(o)
         try startWithTheOfferLink()
         XCTAssertTrue(waitStreaming(), "streaming")
-        assertCameraLayout("streaming", round: "stop-camera", sides: ["flip", "camera-fit", "camera-mic", "camera-dim"], panel: false)
+        assertCameraLayout("streaming", picture: "demo-picture", round: "stop-camera", sides: ["flip", "camera-fit", "camera-mic", "camera-dim"], panel: false)
         app.buttons["stop-camera"].tap()
         XCTAssertTrue(app.textFields["camera-input"].waitForExistence(timeout: 5))
     }

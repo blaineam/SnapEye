@@ -100,9 +100,10 @@ final class CameraModel: ObservableObject {
         local.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         s.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         // After the change has landed (the publisher speaks before it), never inside it.
-        s.$state.dropFirst().receive(on: RunLoop.main).sink { [weak self] st in self?.changed(st) }.store(in: &bag)
+        s.$state.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] st in self?.changed(st) }.store(in: &bag)
         link = l; session = s; mode = .session
         await s.start(offerInput: offer)
+        guard session === s else { return }   // stopped while it was starting
         // A bad code, an answer pasted instead of an offer, no camera: stay on the first screen with the reason. The half-made
         // session is never shown.
         if s.answerCode == nil {
