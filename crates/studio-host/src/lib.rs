@@ -3853,9 +3853,21 @@ mod tests {
 
     /// Wait until the recording that was just started is running (its files take a moment to open).
     fn wait_recording(s: &StudioState) -> Duration {
+        wait_recording_between(s).0
+    }
+
+    /// The same, with the two moments the recording's time zero lies between: the start of the
+    /// last question that was answered "not recording yet" and the arrival of the first answer
+    /// that said "recording". Time zero is taken by the tick thread, so nothing outside the
+    /// engine sees the moment itself: a question asked after it waits for the rest of that tick
+    /// and then for its own answer to be put together (0.1 s and more on a slow machine).
+    fn wait_recording_between(s: &StudioState) -> (Duration, Instant, Instant) {
         let t = Instant::now();
+        let mut earliest = t;
         for _ in 0..1500 {
+            let asked = Instant::now();
             let r = handle(s, &json!({"op": "state"}));
+            let answered = Instant::now();
             let phase = r["state"]["items"]
                 .as_array()
                 .unwrap()
@@ -3863,12 +3875,19 @@ mod tests {
                 .find(|i| i["kind"] == "recording")
                 .cloned();
             if phase.as_ref().is_some_and(|i| i["phase"] == "recording") {
+                let elapsed = phase.unwrap()["elapsed_us"].as_u64();
+                assert!(elapsed.is_some(), "the recording says how long it is");
+                // What the page shows as the running time cannot be more than the time since the
+                // recording could have started.
+                let shown = Duration::from_micros(elapsed.unwrap());
                 assert!(
-                    phase.unwrap()["elapsed_us"].is_u64(),
-                    "the recording says how long it is"
+                    shown <= answered - earliest,
+                    "the recording says it has run {shown:?}, but it was not running {:?} ago",
+                    answered - earliest
                 );
-                return t.elapsed();
+                return (t.elapsed(), earliest, answered);
             }
+            earliest = asked;
             std::thread::sleep(Duration::from_millis(10));
         }
         panic!("the recording never started");
@@ -4027,12 +4046,16 @@ mod tests {
             pressed < Duration::from_millis(250),
             "the Record press should return at once, took {pressed:?}"
         );
-        let started = wait_recording(&s);
+        // Time zero is taken by the tick thread when the files are open, somewhere between these
+        // two moments (see `wait_recording_between`).
+        let (started, zero_earliest, zero_latest) = wait_recording_between(&s);
         eprintln!("record: press returned in {pressed:?}, recording running {started:?} later");
-        let t0 = Instant::now(); // time zero was taken a moment before this, by the tick thread
         std::thread::sleep(Duration::from_millis(2000));
-        // The recording's clock starts once the files exist, so it is the time between the presses.
-        let wall = t0.elapsed().as_secs_f32();
+        // The Stop press takes its time as soon as it has the engine (it waits only for a tick
+        // that is finishing), so the recording ends at this moment or a little after it.
+        let stop_pressed = Instant::now();
+        let shortest = (stop_pressed - zero_latest).as_secs_f32();
+        let longest = (stop_pressed - zero_earliest).as_secs_f32();
         let r = handle(&s, &json!({"op": "press", "id": "record"}));
         stop.store(true, Ordering::SeqCst);
         let _ = feeder.join();
@@ -4064,15 +4087,16 @@ mod tests {
             return;
         };
         // The sound and the picture end together, and both are as long as the recording the
-        // manifest says it was (its time zero is taken inside the Record press, so a stopwatch
-        // started after the press returns is a little shorter).
+        // manifest says it was.
         let length: f32 =
             serde_json::from_str::<Value>(&std::fs::read_to_string(dir.join("iso.json")).unwrap())
                 .unwrap()["length_us"]
                 .as_f64()
                 .unwrap() as f32
                 / 1e6;
-        eprintln!("A/V: audio {a} s, video {v} s, manifest {length} s, stopwatch {wall} s");
+        eprintln!(
+            "A/V: audio {a} s, video {v} s, manifest {length} s, between the presses {shortest} s to {longest} s"
+        );
         // File durations come in whole frames, so every tolerance gets one frame period on top.
         let frame = 1.0 / 30.0;
         assert!(
@@ -4083,11 +4107,20 @@ mod tests {
             (v - length).abs() <= 0.05 + frame,
             "the video is as long as the manifest says ({length} s), got {v}"
         );
+        // The recording is as long as the user saw it run. A stopwatch outside the engine cannot
+        // see time zero, only the two moments it lies between, so the length is held to that
+        // span: never shorter than from the first "recording" answer to the Stop press (a time
+        // zero taken late, or a stop dated early, would be), and never longer than from the last
+        // "not yet" question to the Stop press plus what a Stop may wait for a finishing tick (a
+        // time zero taken when Record was pressed, some 0.3 s before the files are open, or a
+        // stop handled late, would be).
         assert!(
-            // The press returns a little after the origin is taken (the reply carries the full
-            // state, about 10 ms); the rest is scheduling.
-            (length - wall).abs() <= 0.1 + frame,
-            "the recording is as long as the user saw it run ({wall} s), manifest {length}"
+            length >= shortest - 0.001,
+            "the recording ran at least {shortest} s between the presses, manifest {length}"
+        );
+        assert!(
+            length <= longest + 0.1,
+            "the recording ran at most {longest} s between the presses, manifest {length}"
         );
         let pcm = std::process::Command::new("ffmpeg")
             .args(["-v", "error", "-i"])
