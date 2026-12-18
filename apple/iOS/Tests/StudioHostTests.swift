@@ -224,7 +224,7 @@ final class StudioHostTests: XCTestCase {
     /// Quarter turns from the system's angle, and the engine standing a sideways camera picture upright: a frame that is red above and
     /// blue below, sent with a half turn, comes out blue above and red below in the program.
     func testACameraPictureSentUpsideDownComesOutUpright() throws {
-        XCTAssertEqual([0, 90, 180, 270, 360, -90, 89.9, 271].map { CaptureCameraSource.quarterTurns($0) }, [0, 90, 180, 270, 0, 270, 90, 270])
+        XCTAssertEqual([0, 90, 180, 270, 360, -90, 89.9, 271].map { StudioCameraRig.quarterTurns($0) }, [0, 90, 180, 270, 0, 270, 90, 270])
         let h = host()
         let c = StudioClient(transport: h)
         try XCTSkipIf(try c.state().preview["video"] == .null, "the video engine did not start on this simulator (no graphics adapter)")

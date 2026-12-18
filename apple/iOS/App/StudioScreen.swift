@@ -80,9 +80,24 @@ final class StudioController: ObservableObject {
     @Published var pictures = StudioPictures()
     @Published var cameras: [StudioCamera] = []
     private var cameraChoices: [String: CameraChoice] = [:]
-    private var running: [String: PictureSource] = [:]
-    /// Makes the picture source for a camera; tests and the simulator (no camera) use a generated picture.
-    var makeSource: (CameraChoice) -> PictureSource = { CaptureCameraSource($0) }
+    /// The cameras the person switched on (each has a source and a scene in the engine), and what each is doing.
+    private var cameraOn = Set<String>()
+    private var cameraStates: [String: CameraState] = [:]
+    /// Why a camera could not be switched on (no permission), shown under its switch until it is tried again.
+    private var cameraNotes: [String: CameraHold] = [:]
+    /// UI tests with `-SNAPEYE_TEST_CAMERA_SETS`: three generated cameras that behave as device cameras, of which only the
+    /// first two may run together.
+    nonisolated static let testCameraSets = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_CAMERA_SETS")
+    /// Every Studio camera goes through one rig (one capture session on iPhone and iPad), and the director decides which
+    /// run together. Made on first use; neither asks the system anything here (that happens on the director's own queue).
+    private lazy var rig = StudioCameraRig(testSets: Self.testCameraSets ? [["cam-test", "cam-test-2"]] : nil) { [host] id, frame in
+        _ = host.pushFrame(source: id, frame: frame)
+    }
+    private lazy var cameraDirector: CameraDirector = {
+        let d = CameraDirector(hardware: rig, log: { ReaderTrace.note($0) })
+        d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras() } }
+        return d
+    }()
     private var pump: Task<Void, Never>?
     private let mic = AutopilotMicrophone()
     /// The system's recogniser. Whether it can work here is asked off the main thread (see `OnDeviceSpeech`).
@@ -239,29 +254,47 @@ final class StudioController: ObservableObject {
         var list = found
         if testPattern || list.isEmpty {
             list.append(CameraChoice(id: "cam-test", name: tr("Test pattern camera"), position: .unspecified, deviceType: nil))
-            makeSource = { c -> PictureSource in c.id == "cam-test" ? TestPatternSource() : CaptureCameraSource(c) }
         }
-        cameraChoices = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
-        cameras = list.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }
+        if Self.testCameraSets {
+            list.append(CameraChoice(id: "cam-test-2", name: "Test pattern camera 2", position: .unspecified, deviceType: nil))
+            list.append(CameraChoice(id: "cam-test-3", name: "Test pattern camera 3", position: .unspecified, deviceType: nil))
+        }
+        cameraChoices = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        cameraOrder = list.map(\.id)
+        rig.setChoices(list)
+        if !cameraOn.isEmpty { cameraDirector.camerasChanged() }
+        publishCameras()
+    }
+    private var cameraOrder: [String] = []
+
+    /// The camera list as the Studio shows it: on or off, and in words why one gives no picture.
+    private func publishCameras() {
+        cameras = cameraOrder.compactMap { cameraChoices[$0] }.map { c in
+            let on = cameraOn.contains(c.id)
+            return StudioCamera(id: c.id, name: c.name, on: on, hold: on ? cameraStates[c.id]?.hold : cameraNotes[c.id])
+        }
     }
 
+    /// On: the engine gets a source (and a scene) for it, and the rig is asked to run it beside the cameras already on. It may
+    /// have to wait (the device cannot run it with them) or be paused; it then says so, and starts by itself when it can.
+    /// Off: only this camera leaves the rig; the others keep running.
     func toggleCamera(_ cam: StudioCamera) {
         guard let choice = cameraChoices[cam.id] else { return }
-        ReaderTrace.note("toggleCamera \(cam.id) tapped, running=\(running[cam.id] != nil)")
+        ReaderTrace.note("toggleCamera \(cam.id) tapped, on=\(cameraOn.contains(cam.id))")
         Task { @MainActor in
-            if let src = running[cam.id] {
+            if cameraOn.contains(cam.id) {
                 await model.press("source_remove", arg: ["id": cam.id])
-                if model.message == nil { src.stop(); running[cam.id] = nil }   // refused while it is on air: keep feeding
+                if model.message == nil { cameraDirector.release(cam.id); cameraOn.remove(cam.id); cameraStates[cam.id] = nil }   // refused while it is on air: keep feeding
             } else {
-                if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { return }
+                cameraNotes[cam.id] = nil
+                if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { cameraNotes[cam.id] = .noAccess; publishCameras(); return }
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
                 ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
-                guard model.message == nil else { return }
-                let src = makeSource(choice), host = host, id = cam.id
-                do { try src.start { host.pushFrame(source: id, frame: $0) }; running[cam.id] = src }
-                catch { await model.press("source_remove", arg: ["id": cam.id]) }
+                guard model.message == nil else { publishCameras(); return }
+                cameraOn.insert(cam.id)
+                cameraDirector.want(cam.id)
             }
-            cameras = cameras.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }
+            publishCameras()
         }
     }
 
@@ -275,7 +308,7 @@ final class StudioController: ObservableObject {
     /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
     func projectChanged() {
         Task { @MainActor in
-            for (id, _) in running {
+            for id in cameraOn {
                 guard let cam = cameras.first(where: { $0.id == id }) else { continue }
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
             }
@@ -286,6 +319,9 @@ final class StudioController: ObservableObject {
     func start() {
         let a = ProcessInfo.processInfo.arguments
         let firstRunDone: () -> Void = { [host] in _ = host.dispatch(["op": "press", "id": "project_first_run", "arg": ["done": true]]) }
+        // Back in the Studio: a camera that failed or stopped giving pictures is started again (one the system paused comes
+        // back by itself, when whoever has it now lets go).
+        if !cameraOn.isEmpty { cameraDirector.nudge() }
         if demoLoaded { demo.startFeeding() }
         else if a.contains("-SNAPEYE_DEMO_STUDIO") { firstRunDone(); loadSamples() }       // in step with the first request, as a capture or test expects
         // UI tests start from the plain engine, without the welcome, unless they ask for it

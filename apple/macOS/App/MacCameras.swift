@@ -47,6 +47,9 @@ final class MacCameras: NSObject, ObservableObject {
     private let catalog: VideoInputCatalog
     private let defaults: UserDefaults
     private var running: [String: MacCameraCapture] = [:]     // device id -> capture
+    /// Why a camera gives no picture, by device id: one that is on but stopped (an error, or another app took it), or one that
+    /// could not be started (its switch stays off). Shown in words with the camera and on its scene, never a silent frozen picture.
+    private var holds: [String: CameraHold] = [:]
     private var observers: [NSObjectProtocol] = []
     private var inputs: [VideoInput] = []
     private static let rememberKey = "studio.cameras.on"
@@ -107,7 +110,7 @@ final class MacCameras: NSObject, ObservableObject {
     }
 
     private func publish() {
-        cameras = inputs.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil) }
+        cameras = inputs.map { StudioCamera(id: $0.id, name: $0.name, on: running[$0.id] != nil, hold: holds[$0.id], sourceID: Self.sourceID(for: $0.id)) }
     }
 
     func toggle(_ cam: StudioCamera) {
@@ -115,13 +118,14 @@ final class MacCameras: NSObject, ObservableObject {
         if running[input.id] != nil {
             // Refused while it is on air: keep feeding, and keep it remembered.
             if host.removeSource(id: Self.sourceID(for: input.id)) {
-                running[input.id]?.stop(); running[input.id] = nil
+                running[input.id]?.stop(); running[input.id] = nil; holds[input.id] = nil
                 remembered.remove(input.id)
             }
             publish()
         } else {
             Task { @MainActor in
-                guard await Self.allowed() else { return }
+                holds[input.id] = nil
+                guard await Self.allowed() else { holds[input.id] = .noAccess; publish(); return }
                 start(input); remembered.insert(input.id); publish()
             }
         }
@@ -139,13 +143,21 @@ final class MacCameras: NSObject, ObservableObject {
         let id = Self.sourceID(for: input.id)
         guard host.addExternalSource(id: id, name: input.name) else { return }
         let capture = MacCameraCapture(deviceID: input.id)
+        let deviceID = input.id
+        capture.onTrouble = { [weak self, weak capture] hold in
+            Task { @MainActor in
+                guard let self, let capture, self.running[deviceID] === capture else { return }
+                self.holds[deviceID] = hold; self.publish()
+            }
+        }
         do {
             try capture.start { [host] width, height, rowBytes, base, rotation in
                 _ = host.pushFrame(source: id, width: width, height: height, bytesPerRow: rowBytes, bgra: base, rotation: rotation)
             }
-            running[input.id] = capture
+            running[input.id] = capture; holds[input.id] = nil
         } catch {
             _ = host.removeSource(id: id)
+            holds[input.id] = .unavailable      // the switch stays off, and says why
         }
     }
 
@@ -169,8 +181,21 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let queue = DispatchQueue(label: "snapeye.mac-camera")
     private var handler: Handler?
     private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var observers: [NSObjectProtocol] = []
+    private let troubleLock = NSLock()
+    private var troubled = false
+    /// The camera stopped giving pictures (`.failed` after an error, then started again; `.inUseElsewhere` while another app
+    /// has it) or gives them again (nil). From any thread.
+    var onTrouble: (@Sendable (CameraHold?) -> Void)?
 
     init(deviceID: String) { self.deviceID = deviceID }
+
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    private func trouble(_ hold: CameraHold?) {
+        troubleLock.lock(); let was = troubled; troubled = hold != nil; troubleLock.unlock()
+        if was || hold != nil { onTrouble?(hold) }
+    }
 
     func start(_ handler: @escaping Handler) throws {
         guard let device = AVCaptureDevice(uniqueID: deviceID) else {
@@ -192,10 +217,27 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         // as a camera reports a turned picture). It goes to the engine with each picture; nothing is turned here.
         coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         session.commitConfiguration()
+        let nc = NotificationCenter.default
+        observers = [
+            nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                self.trouble(.failed)
+                // Started again after a moment; the first picture clears the state.
+                self.queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    guard let self, self.handler != nil, !self.session.isRunning else { return }
+                    self.session.startRunning()
+                }
+            },
+            nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in self?.trouble(.inUseElsewhere) },
+            nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in self?.trouble(nil) },
+        ]
         queue.async { [session] in session.startRunning() }
     }
 
-    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil }
+    func stop() {
+        observers.forEach(NotificationCenter.default.removeObserver); observers = []
+        queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil
+    }
 
     /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
     nonisolated static func quarterTurns(_ degrees: Double) -> Int {
@@ -207,6 +249,8 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let handler else { return }
         CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
+        troubleLock.lock(); let wasTroubled = troubled; troubleLock.unlock()
+        if wasTroubled { trouble(nil) }
         handler(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), CVPixelBufferGetBytesPerRow(pb), UnsafeRawPointer(base),
                 Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0)))
     }

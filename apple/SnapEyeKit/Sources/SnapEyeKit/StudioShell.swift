@@ -302,6 +302,7 @@ extension StudioView {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Program picture")
             .accessibilityIdentifier("studio-program-picture")
+            .overlay { if let cam = heldCamera(scene: onAirScene?.itemID), let hold = cam.hold { CameraHoldBanner(name: cam.name, hold: hold).accessibilityIdentifier("studio-program-camera-held") } }
             .overlay {
                 if isWide, let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }
             }
@@ -315,6 +316,7 @@ extension StudioView {
             .overlay(alignment: .topLeading) { pictureChip(tr("Next"), tone: StudioTheme.ok) }
             .overlay(alignment: .bottom) { clipBanner(for: previewScene).padding(.bottom, StudioTheme.s1) }
             .accessibilityElement(children: .ignore).accessibilityLabel("Preview picture").accessibilityIdentifier("studio-next-picture")
+            .overlay { if let cam = heldCamera(scene: previewScene?.itemID), let hold = cam.hold { CameraHoldBanner(name: cam.name, hold: hold).accessibilityIdentifier("studio-next-camera-held") } }
             .frame(maxWidth: .infinity, maxHeight: isWide ? .infinity : nil)
     }
 
@@ -573,6 +575,7 @@ extension StudioView {
                     .frame(width: 96, height: 54).clipShape(shape)
                     .overlay(shape.strokeBorder(tally, lineWidth: sc.program || sc.preview ? 3 : 1))
                     .overlay { tileClipBadge(sc) }
+                    .overlay { if let hold = heldCamera(scene: sc.itemID)?.hold { CameraHoldTileBadge(hold: hold).clipShape(shape) } }
                     .overlay(alignment: .topLeading) {
                         if sc.itemID.hasPrefix("demo-") && !SampleMarks.hidden() {
                             Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, StudioTheme.s0).padding(.vertical, 1)
@@ -589,7 +592,7 @@ extension StudioView {
             .buttonStyle(.plain)
             .contextMenu { sceneMenu(sc) }
             .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
-            .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue(sc.program ? tr("on air") : sc.preview ? tr("preview") : "")
+            .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue([sc.program ? tr("on air") : sc.preview ? tr("preview") : "", heldCamera(scene: sc.itemID)?.hold?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ". "))
             .accessibilityIdentifier("studio-strip-" + sc.itemID)
             // A finger has no right-click: the scene that is on air or next carries the "…" itself.
             if StudioTheme.touch && (sc.program || sc.preview) {
