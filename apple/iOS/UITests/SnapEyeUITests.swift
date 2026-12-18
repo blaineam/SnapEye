@@ -433,7 +433,6 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the titles panel (brand mark outputs)")
     }
 
-    /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
     /// The Studio is usable soon after a cold launch, every time. The app is launched from nothing several times
     /// (`SNAPEYE_COLD_OPENS` in the test runner's environment, 3 without it) and the Studio tab is opened. Three things are held:
     ///
@@ -500,6 +499,7 @@ final class SnapEyeUITests: XCTestCase {
         return text.components(separatedBy: "---- app launch\n").last?.split(separator: "\n").map(String.init)
     }
 
+    /// A generated clip is imported (the system pickers cannot be driven), made into a scene, taken, played, paused and seeked.
     func testAClipPlaysWithTransportControls() {
         app.terminate()
         app = XCUIApplication()
