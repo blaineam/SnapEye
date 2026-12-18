@@ -438,7 +438,9 @@ final class SnapEyeUITests: XCTestCase {
     /// (`SNAPEYE_COLD_OPENS` in the test runner's environment, 3 without it) and the Studio tab is opened. Three things are held:
     ///
     /// 1. From the tap on the tab until the program picture is there and a rail button can be pressed is at most
-    ///    `coldOpenBound` (20 s, on this test's clock; about 8 s of it is the test runner's own waiting on a CI simulator).
+    ///    `coldOpenBound` (45 s, on this test's clock). On a CI simulator 8 to 9 s of that is the test runner's own waiting,
+    ///    and 18 to 22 s when one of its element queries is slow and it taps the tab a second time, so this bound only
+    ///    catches a Studio that stands still for tens of seconds; the next two are the exact ones.
     /// 2. The app's main thread has taken the Studio's first picture turn at most `answeringBound` (10 s) after the Studio was
     ///    built, by the app's own diary. This is the app's side alone, without the test runner's waiting.
     /// 3. None of the questions the Studio asks the system at start (speech recogniser, cameras, sound inputs and outputs) was
@@ -447,7 +449,7 @@ final class SnapEyeUITests: XCTestCase {
     /// This is the guard for a start that waits for a system service on the main thread. The speech recogniser's availability
     /// check did: about a second every time, and on a simulator that was slow to start the service the Studio stood still for
     /// minutes. Every open is printed (COLDOPEN lines), so a CI log shows the spread and not only the verdict.
-    static let coldOpenBound: TimeInterval = 20
+    static let coldOpenBound: TimeInterval = 45
     static let answeringBound = 10_000   // ms
     func testTheStudioIsUsableSoonAfterEveryColdLaunch() {
         let opens = max(1, Int(ProcessInfo.processInfo.environment["SNAPEYE_COLD_OPENS"] ?? "") ?? 3)

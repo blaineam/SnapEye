@@ -97,6 +97,51 @@ func threadCensus() -> String {
     return "\(n) threads: " + out.joined(separator: "; ")
 }
 
+/// The call stack of another thread of this process (the main thread, for the watchdog), innermost call first, as
+/// "image symbol+offset" entries. `Thread.callStackSymbols` only knows the calling thread, so the thread is paused for a
+/// moment, its registers are read and its frame records are walked, and it is resumed; the names are looked up afterwards.
+/// While the thread is paused nothing here allocates memory or takes a lock (the paused thread may hold one).
+func callStack(of thread: thread_t, limit: Int = 40) -> String {
+#if arch(arm64)
+    var pcs = [UInt](repeating: 0, count: limit)
+    var n = 0
+    var state = arm_thread_state64_t()
+    var count = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
+    guard thread_suspend(thread) == KERN_SUCCESS else { return "(the thread could not be paused)" }
+    let read = withUnsafeMutablePointer(to: &state) { $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) { thread_get_state(thread, ARM_THREAD_STATE64, $0, &count) } }
+    if read == KERN_SUCCESS {
+        pcs.withUnsafeMutableBufferPointer { out in
+            out[0] = UInt(state.__pc); out[1] = UInt(state.__lr); n = 2
+            var fp = UInt(state.__fp)
+            var record: (UInt, UInt) = (0, 0)          // a frame record: the caller's frame pointer, then the return address
+            while n < limit, fp != 0, fp & 7 == 0 {
+                var got: vm_size_t = 0
+                let ok = withUnsafeMutablePointer(to: &record) { vm_read_overwrite(mach_task_self_, vm_address_t(fp), 16, vm_address_t(UInt(bitPattern: $0)), &got) }
+                guard ok == KERN_SUCCESS, got == 16, record.1 != 0 else { break }
+                out[n] = record.1; n += 1
+                guard record.0 > fp else { break }
+                fp = record.0
+            }
+        }
+    }
+    thread_resume(thread)
+    guard read == KERN_SUCCESS else { return "(the thread's registers could not be read)" }
+    var lines: [String] = []
+    for (i, raw) in pcs.prefix(n).enumerated() {
+        let pc = raw & 0x0000_7FFF_FFFF_FFFF            // without pointer-authentication bits
+        if i == 1, pc == pcs[2] & 0x0000_7FFF_FFFF_FFFF { continue }   // the link register repeats the first frame record's caller
+        var info = Dl_info()
+        guard dladdr(UnsafeRawPointer(bitPattern: pc), &info) != 0 else { lines.append(String(format: "0x%lx", pc)); continue }
+        let image = info.dli_fname.map { URL(fileURLWithPath: String(cString: $0)).lastPathComponent } ?? "?"
+        if let s = info.dli_sname { lines.append("\(image) \(String(cString: s))+\(pc - UInt(bitPattern: info.dli_saddr))") }
+        else { lines.append("\(image) +\(pc - UInt(bitPattern: info.dli_fbase))") }
+    }
+    return lines.joined(separator: " < ")
+#else
+    return "(call stacks are read on arm64 only)"
+#endif
+}
+
 /// A step of the Studio's start in the diary (UI-test mode only): when it was entered, when it was left, how long it took and
 /// on which thread. A step that was entered and not left is named by the watchdog when the main thread goes silent, so a stall
 /// at start says which call it is in. Outside UI tests this only runs the work.
@@ -126,17 +171,21 @@ enum StartStep {
 
 /// UI-test mode: pings the main thread every half second from a background thread and notes every gap over a second, so a blocked
 /// or starved main thread (which delays presses and state updates) shows up in the trace as itself and not as an engine stall.
-/// The report names the start step the app is in (`StartStep`), every busy thread and any engine call in flight; while the
-/// silence lasts it is repeated every 5 s, and the end of it says how long it was.
+/// The report names the start step the app is in (`StartStep`), every busy thread and any engine call in flight, and is
+/// followed by the main thread's call stack at that moment (what it is waiting in); while the silence lasts both are repeated
+/// every 5 s, and the end of it says how long it was.
 enum MainThreadWatchdog {
     nonisolated(unsafe) private static var lastPong = Date()
     nonisolated(unsafe) private static var started = false
     private static let gate = NSLock()
+    /// Call this on the main thread: the watchdog remembers which thread that is, to read its call stack when it goes silent.
     static func start() {
         gate.lock(); defer { gate.unlock() }
         guard !started else { return }
         started = true
         lastPong = Date()
+        let main: thread_t? = Thread.isMainThread ? mach_thread_self() : nil
+        let stack: () -> String = { main.map { "WATCHDOG main thread stack: " + callStack(of: $0) } ?? "WATCHDOG main thread stack: (not known)" }
         let t = Thread {
             var reported = false, lastReport = Date(), longest = 0.0
             while true {
@@ -149,9 +198,11 @@ enum MainThreadWatchdog {
                     longest = max(longest, silent)
                     if !reported {
                         ReaderTrace.note("WATCHDOG main thread silent for \(String(format: "%.1f", silent)) s (ping sent \(String(format: "%.1f", Date().timeIntervalSince(ping))) s ago), \(StartStep.open()); \(threadCensus()); \(FFIFlight.snapshot())")
+                        ReaderTrace.note(stack())
                         lastReport = Date()
                     } else if Date().timeIntervalSince(lastReport) >= 5 {
                         ReaderTrace.note("WATCHDOG still silent \(Int(silent)) s, \(StartStep.open()): \(threadCensus())")
+                        ReaderTrace.note(stack())
                         lastReport = Date()
                     }
                     reported = true
