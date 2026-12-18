@@ -65,8 +65,22 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         if routing != before { restartIfWanted() }
     }
 
-    func refreshDevices() { StartStep.run("sound inputs") { readDevices() } }
-    private func readDevices() {
+    /// Reads the inputs again. The audio session is asked off the main thread (it is a system service and can be slow to
+    /// answer); the list, the engine's copy of it and the missing-device state follow when the answer is there, and `onChange`
+    /// says so. Of several reads in a row only the newest one counts.
+    func refreshDevices() {
+        reads += 1
+        let mine = reads
+        Self.lane.read({ StartStep.run("sound inputs") { IOSAudioInputs.readSession() } }) { [weak self] available in
+            guard let self, mine == self.reads else { return }
+            self.show(available: available)
+        }
+    }
+    private var reads = 0
+    private static let lane = OffMain("ios.audio-inputs")
+
+    /// What the audio session offers right now. Never called on the main thread.
+    nonisolated static func readSession() -> [AudioInputDevice] {
         let session = AVAudioSession.sharedInstance()
         let present = session.availableInputs ?? []
         // A USB interface's channel count is what the session reports once that port is the preferred input; for the others the
@@ -77,7 +91,11 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         if let current = session.currentRoute.inputs.first, let i = list.firstIndex(where: { $0.id == current.uid }) {
             list[i].channels = max(list[i].channels, session.inputNumberOfChannels)
         }
-        let available = list
+        return list
+    }
+
+    private func show(available: [AudioInputDevice]) {
+        var list = available
         if let id = selectedDeviceID, !list.contains(where: { $0.id == id }) {
             list.append(AudioInputDevice(id: id, name: tr("Saved input"), channels: 0, available: false))
         }

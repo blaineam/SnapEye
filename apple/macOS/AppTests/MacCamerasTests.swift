@@ -28,6 +28,8 @@ final class MacCamerasTests: XCTestCase {
         let catalog = Changing()
         catalog.list = [VideoInput(id: "usb-1", name: "USB Webcam"), VideoInput(id: "card-1", name: "Cam Link 4K")]
         let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!)
+        XCTAssertTrue(cameras.cameras.isEmpty, "making it does not wait for the system: the list is filled in when the answer is there")
+        await cameras.refresh()
         XCTAssertEqual(cameras.cameras.map(\.name), ["Cam Link 4K", "USB Webcam"], "by name")
         XCTAssertTrue(cameras.cameras.allSatisfy { !$0.on })
         // The engine accepts each as an external source: each arrives with its own scene.
@@ -40,7 +42,7 @@ final class MacCamerasTests: XCTestCase {
         XCTAssertTrue(model.state.scenes.contains { $0.itemID == MacCameras.sourceID(for: "usb-1") || $0.raw["name"]?.string == "USB Webcam" })
         // A camera is unplugged: it leaves the list.
         catalog.list = [VideoInput(id: "card-1", name: "Cam Link 4K")]
-        cameras.refresh()
+        await cameras.refresh()
         XCTAssertEqual(cameras.cameras.map(\.name), ["Cam Link 4K"])
         // Switching on a camera the system does not have changes nothing and does not crash.
         cameras.toggle(StudioCamera(id: "gone", name: "Gone"))
@@ -61,19 +63,20 @@ final class MacCamerasTests: XCTestCase {
     }
 
     /// A camera plugged in while the app runs appears in the list at once (and one unplugged leaves it).
-    func testAHotPluggedCameraAppearsAndLeaves() {
+    func testAHotPluggedCameraAppearsAndLeaves() async {
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let catalog = Changing()
         let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!)
+        await cameras.refresh()
         XCTAssertTrue(cameras.cameras.isEmpty)
         catalog.list = [VideoInput(id: "usb-1", name: "Logitech BRIO")]
-        cameras.refresh()
+        await cameras.refresh()
         XCTAssertEqual(cameras.cameras.map(\.name), ["Logitech BRIO"])
         catalog.list = [VideoInput(id: "usb-1", name: "Logitech BRIO"), VideoInput(id: "cc-1", name: "Blaine’s iPhone Camera")]
-        cameras.refresh()
+        await cameras.refresh()
         XCTAssertEqual(cameras.cameras.map(\.name), ["Blaine’s iPhone Camera", "Logitech BRIO"])
         catalog.list = []
-        cameras.refresh()
+        await cameras.refresh()
         XCTAssertTrue(cameras.cameras.isEmpty)
     }
 

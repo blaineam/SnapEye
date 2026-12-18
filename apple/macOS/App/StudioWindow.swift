@@ -45,10 +45,17 @@ final class StudioController: ObservableObject {
         return inputs
     }()
     let model: StudioModel
-    /// Tell the engine which sound outputs exist (it offers them as the monitor's output) whenever they change.
+    /// Tell the engine which sound outputs exist (it offers them as the monitor's output) whenever they change. The audio system
+    /// is asked off the main thread (it is a service and can be slow to answer), and the engine is told from there.
     func reportOutputs() {
-        host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": MonitorOutputs.list().map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+        systemLane.read({ [host] () -> Bool in
+            let list = MonitorOutputs.list()
+            host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+            return true
+        }) { _ in }
     }
+    /// The questions the Studio asks the system at start (which sound outputs exist): asked on this lane, never on the main thread.
+    private let systemLane = OffMain("mac.devices")
     /// The monitor bus's sound, played on the output the person picks.
     let monitorPlayer = MonitorPlayer()
     /// Pictures from the engine for the presentation windows.
@@ -95,8 +102,18 @@ final class StudioController: ObservableObject {
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
         mic.onBuffer = { [speech] buffer in speech.append(buffer) }
         speech.onWords = { [model] words in Task { await model.hear(words) } }
-        micDevices = StudioHost.micDevices()
-        micDevice = micDevices.first(where: { $0.localizedCaseInsensitiveContains("blackhole") || $0.localizedCaseInsensitiveContains("loopback") }) ?? micDevices.first ?? ""
+        // The output devices for the virtual microphone: asked off the main thread (the audio system can take seconds to answer,
+        // and the window must not wait for it); the list and the first choice are filled in when the answer is there.
+        systemLane.read({ StudioHost.micDevices() }) { [weak self] found in
+            guard let self else { return }
+            self.micDevices = found
+            if self.micDevice.isEmpty || !found.contains(self.micDevice) { self.micDevice = Self.firstMicChoice(found) }
+        }
+    }
+
+    /// The output offered first for the virtual microphone: a virtual cable if one is installed, otherwise the first device.
+    nonisolated static func firstMicChoice(_ devices: [String]) -> String {
+        devices.first(where: { $0.localizedCaseInsensitiveContains("blackhole") || $0.localizedCaseInsensitiveContains("loopback") }) ?? devices.first ?? ""
     }
 
     func start() {
@@ -112,7 +129,7 @@ final class StudioController: ObservableObject {
         speech.clockStart = Date()
         if !ProcessInfo.processInfo.arguments.contains("--store-art") {     // no permission prompts while taking pictures
             Task { @MainActor in
-                if await speech.requestAccess(), speech.availability == .ready { externalSpeech = await model.useExternalSpeech(true) }
+                if await speech.requestAccess(), await speech.availability() == .ready { externalSpeech = await model.useExternalSpeech(true) }
             }
         }
         AppModel.shared.presentation.source = deckSource ?? frames

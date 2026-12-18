@@ -18,7 +18,7 @@ protocol PictureSource: AnyObject {
     func stop()
 }
 
-struct CameraChoice: Identifiable, Equatable {
+struct CameraChoice: Identifiable, Equatable, @unchecked Sendable {   // names and system constants only: found off the main thread, used on it
     var id: String          // the engine's source id, e.g. "cam-front"
     var name: String
     var position: AVCaptureDevice.Position

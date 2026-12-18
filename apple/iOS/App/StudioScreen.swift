@@ -85,7 +85,10 @@ final class StudioController: ObservableObject {
     var makeSource: (CameraChoice) -> PictureSource = { CaptureCameraSource($0) }
     private var pump: Task<Void, Never>?
     private let mic = AutopilotMicrophone()
-    private let speech = OnDeviceSpeech()
+    /// The system's recogniser. Whether it can work here is asked off the main thread (see `OnDeviceSpeech`).
+    private let speech = OnDeviceSpeech(probe: { made in StartStep.run("speech availability") { OnDeviceSpeech.systemProbe(made) } })
+    /// The questions the Studio asks the system at start (which outputs, which cameras): asked on this lane, never on the main thread.
+    private let systemLane = OffMain("ios.devices")
     private var externalSpeech = false { didSet { flag.set(externalSpeech) } }
     private let flag = Flag()
     /// Sound inputs for the mixer (device, which channels feed which mixer channel, the missing-device state).
@@ -93,8 +96,13 @@ final class StudioController: ObservableObject {
     /// The monitor bus's sound, played on the headphones (or other private output) the phone is using.
     let monitorPlayer = MonitorPlayer()
     /// Tell the engine which output the monitor can use (it offers it as the monitor's output): the current headphone-type route, or none.
+    /// The route is read from the audio session off the main thread, and the engine is told from there.
     func reportOutputs() {
-        _ = host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": StartStep.run("sound outputs") { MonitorOutputs.list() }.map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+        systemLane.read({ [host] () -> Bool in
+            let list = StartStep.run("sound outputs") { MonitorOutputs.list() }
+            _ = host.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "default": $0.isDefault] }]])
+            return true
+        }) { _ in }
     }
     lazy var audioInputs: IOSAudioInputs = {
         let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
@@ -215,8 +223,17 @@ final class StudioController: ObservableObject {
         }
     }
 
+    /// The system is asked off the main thread, so the Studio is drawn first and the cameras appear when they are found.
+    /// A test pattern asked for (UI tests) needs no asking and is there at once.
     func loadCameras(testPattern: Bool) {
-        var list = StartStep.run("camera discovery") { CameraCatalog.available() }
+        if testPattern && cameras.isEmpty { setCameras([], testPattern: true) }
+        systemLane.read({ StartStep.run("camera discovery") { CameraCatalog.available() } }) { [weak self] found in
+            self?.setCameras(found, testPattern: testPattern)
+        }
+    }
+
+    private func setCameras(_ found: [CameraChoice], testPattern: Bool) {
+        var list = found
         if testPattern || list.isEmpty {
             list.append(CameraChoice(id: "cam-test", name: tr("Test pattern camera"), position: .unspecified, deviceType: nil))
             makeSource = { c -> PictureSource in c.id == "cam-test" ? TestPatternSource() : CaptureCameraSource(c) }
@@ -278,7 +295,7 @@ final class StudioController: ObservableObject {
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
         // autopilot and the recogniser actually starts listening.
         Task { @MainActor in
-            if StartStep.run("speech availability", { speech.availability == .ready }) { externalSpeech = await model.useExternalSpeech(true) }
+            if await speech.availability() == .ready { externalSpeech = await model.useExternalSpeech(true) }
         }
         if Self.uiTest {   // the clip's state once a second in the app diary (what the engine says while a clip sits in Preparing)
             Task { @MainActor [weak self] in

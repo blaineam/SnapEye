@@ -5,7 +5,7 @@ import SnapEyeKit
 
 /// A video input the Mac offers: the built-in camera, a USB camera, a capture card, a virtual camera or an iPhone
 /// used through Continuity Camera. `id` is the device's own unique ID, which survives a restart.
-struct VideoInput: Equatable, Identifiable {
+struct VideoInput: Equatable, Identifiable, Sendable {
     var id: String
     var name: String
 }
@@ -56,9 +56,9 @@ final class MacCameras: NSObject, ObservableObject {
         super.init()
         let nc = NotificationCenter.default
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
-            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.refresh() } })
+            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.reload() } })
         }
-        refresh()
+        reload()
     }
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
@@ -70,14 +70,37 @@ final class MacCameras: NSObject, ObservableObject {
 
     /// Re-read the inputs (a camera was plugged in or removed): a removed one stops and leaves the list, a returning one that
     /// was on before comes back on, but only when the person has already allowed camera access (nothing asks at launch).
-    func refresh() {
-        inputs = Self.inputs(from: catalog.inputs().map { ($0.id, $0.name) })   // each once, by name
+    ///
+    /// The system is asked off the main thread (camera discovery goes to a system service and can be slow to answer), so the
+    /// window is drawn first and the cameras appear when they are found. `refresh()` returns when the list is up to date.
+    func refresh() async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in reload { c.resume() } }
+    }
+
+    /// Asks for the inputs now (queued before this returns, so reads are answered in the order they were asked) and shows
+    /// them when the answer is there. Of several reads in a row only the newest one is shown.
+    private func reload(_ done: (@MainActor @Sendable () -> Void)? = nil) {
+        reads += 1
+        let mine = reads, asked = Asked(catalog: catalog)
+        // The permission is read there too: it is a question to a system service like the list is.
+        Self.lane.read({ Found(inputs: asked.catalog.inputs(), allowed: AVCaptureDevice.authorizationStatus(for: .video) == .authorized) }) { [weak self] found in
+            if let self, mine == self.reads { self.show(found.inputs, allowed: found.allowed) }
+            done?()
+        }
+    }
+    private var reads = 0
+    private static let lane = OffMain("mac.cameras")
+    private struct Asked: @unchecked Sendable { let catalog: VideoInputCatalog }   // the catalog is only read, one read at a time
+    private struct Found: Sendable { var inputs: [VideoInput]; var allowed: Bool }
+
+    private func show(_ found: [VideoInput], allowed: Bool) {
+        inputs = Self.inputs(from: found.map { ($0.id, $0.name) })   // each once, by name
         let present = Set(inputs.map(\.id))
         for (id, capture) in running where !present.contains(id) {
             capture.stop(); running[id] = nil
             _ = host.removeSource(id: Self.sourceID(for: id))
         }
-        if AVCaptureDevice.authorizationStatus(for: .video) == .authorized {
+        if allowed {
             for input in inputs where remembered.contains(input.id) && running[input.id] == nil { start(input) }
         }
         publish()

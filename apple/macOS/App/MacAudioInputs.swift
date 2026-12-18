@@ -58,14 +58,30 @@ final class MacAudioInputs: NSObject, StudioAudioInputHost {
         return out
     }
 
+    /// Reads the inputs again. The system is asked off the main thread (device discovery goes to a system service and can be
+    /// slow to answer); the list and the engine's copy of it follow when the answer is there, and `onChange` says so. Of
+    /// several reads in a row only the newest one counts.
     func refreshDevices() {
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-        var list = found.map { AudioInputDevice(id: $0.uniqueID, name: $0.localizedName, channels: Self.channelCount($0)) }
-        for id in Set([selectedDeviceID].compactMap { $0 } + bindings.keys) where !list.contains(where: { $0.id == id }) {
-            list.append(AudioInputDevice(id: id, name: tr("Saved input"), channels: 0, available: false))
+        reads += 1
+        let mine = reads
+        Self.lane.read({ MacAudioInputs.readSystem() }) { [weak self] found in
+            guard let self, mine == self.reads else { return }
+            var list = found
+            for id in Set([self.selectedDeviceID].compactMap { $0 } + self.bindings.keys) where !list.contains(where: { $0.id == id }) {
+                list.append(AudioInputDevice(id: id, name: tr("Saved input"), channels: 0, available: false))
+            }
+            self.devices = list
+            self.reportDevices?(found)
+            self.onChange?()
         }
-        devices = list
-        reportDevices?(list.filter(\.available))
+    }
+    private var reads = 0
+    private static let lane = OffMain("mac.audio-inputs")
+
+    /// The sound inputs the system has right now. Never called on the main thread.
+    nonisolated static func readSystem() -> [AudioInputDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
+            .map { AudioInputDevice(id: $0.uniqueID, name: $0.localizedName, channels: channelCount($0)) }
     }
 
     nonisolated static func channelCount(_ d: AVCaptureDevice) -> Int {

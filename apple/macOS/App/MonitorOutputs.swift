@@ -5,7 +5,7 @@ import CoreAudio
 /// the list, the person picks one, and the monitor plays there instead of the system's output. Ids are CoreAudio's own device UIDs,
 /// which survive a restart; "" means the system default.
 enum MonitorOutputs {
-    struct Output: Equatable { var id: String; var name: String; var isDefault: Bool }
+    struct Output: Equatable, Sendable { var id: String; var name: String; var isDefault: Bool }
 
     static func list() -> [Output] {
         let def = defaultDevice()

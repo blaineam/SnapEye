@@ -35,7 +35,7 @@ final class MonitorRing: @unchecked Sendable {
 /// chooses, so the list is that route, and the monitor plays only when it is headphones, a USB or Bluetooth device or an AirPlay
 /// or HDMI output. On the built-in speaker or earpiece it stays silent: the open microphone would hear it.
 enum MonitorOutputs {
-    struct Output: Equatable { var id: String; var name: String; var isDefault: Bool }
+    struct Output: Equatable, Sendable { var id: String; var name: String; var isDefault: Bool }
 
     static func isPrivate(_ type: AVAudioSession.Port) -> Bool {
         switch type {
