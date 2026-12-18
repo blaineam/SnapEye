@@ -8,7 +8,7 @@
     "e2e": "node e2e.mjs",
     "pwa": "node pwa.mjs",
     "a11y": "node a11y.mjs",
-    "mobile": "node mobile.mjs",
+    "mobile": "node mobile.mjs && node camera-layout.mjs",
     "visual": "node visual.mjs",
     "guest": "node guest.mjs",
     "interop": "node interop.mjs && node interop-studio.mjs && node interop-guest.mjs",

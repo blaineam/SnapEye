@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SnapEye phone camera</title>
 <meta name="description" content="Use this phone as a camera and microphone for SnapEye on your computer. Picture and sound go only to the computer you join.">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#0e1018">
+<meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://wemiller.com/tools/snapeye/app/camera/">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="icon" type="image/png" sizes="96x96" href="../../favicon.png">
@@ -20,58 +21,229 @@
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../app.css">
 <style>
-  .cam-main { flex: 1; min-height: 0; overflow: auto; padding: var(--s4); }
-  .cam { max-width: 560px; margin-inline: auto; display: grid; gap: var(--s4); }
-  .cam .stage { min-height: 0; padding: var(--s4); gap: var(--s4); }
-  #scan-view { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-md); background: #0b0d14; }
-  #pair-code { width: 100%; min-height: 84px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px; word-break: break-all; resize: vertical; }
-  #preview { width: 100%; aspect-ratio: 16 / 9; background: #0b0d14; border-radius: var(--r-md); object-fit: cover; }
-  #code { width: 100%; min-height: 110px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px; word-break: break-all; resize: vertical; }
-  .cam h1 { margin: 0; font-size: clamp(24px, 6vw, 32px); letter-spacing: -.02em; text-align: left; max-width: none; }
-  .cam .sub { margin: 4px 0 0; color: var(--muted); }
+/* The phone camera page as a camera (design/CAMERA-SCREEN.md 9.2): always dark with the teal accent,
+   the picture fills the window, one control edge (bottom when the window is tall, right when it is
+   wide), panels float in what is left. The page itself never scrolls; a panel may scroll inside
+   itself on a very small window. Colours are the Studio tokens (design/STUDIO-POLISH.md). */
+.camshell {
+  --bg: #0e1018; --surface: #161925; --surface-2: #1f2332; --line: #2a2f42;
+  --text: #eceef7; --muted: #9aa0b8; --accent: #2dd4bf; --accent-2: #5eead4; --on-accent: #04201d;
+  --accent-soft: rgba(45, 212, 191, .16); --glow: rgba(45, 212, 191, .25);
+  --live: #d6303a; --rec: #ff5a64; --rec-ink: #ff8a8f; --ok: #3ccf98; --info: #6db6ff; --mon: #05060a;
+  --glass: rgba(14, 16, 24, .72); --glass-line: rgba(255, 255, 255, .08);
+  --panel: rgba(22, 25, 37, .92);
+  --edge-pad: 8px;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--mon);
+}
+
+/* ---- the frame: a grid of three areas inside the safe area; nothing in it can make the page taller */
+html:has(body.camshell) { background: var(--mon, #05060a); }
+body.camshell {
+  display: grid; height: 100dvh; width: 100%; overflow: hidden; gap: var(--edge-pad);
+  padding: max(var(--edge-pad), env(safe-area-inset-top)) max(var(--edge-pad), env(safe-area-inset-right))
+           max(var(--edge-pad), env(safe-area-inset-bottom)) max(var(--edge-pad), env(safe-area-inset-left));
+  grid-template-areas: "top" "free" "edge";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (orientation: landscape) {
+  body.camshell {
+    grid-template-areas: "top edge" "free edge";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* ---- the picture and what lies on it (fixed to the window, behind everything) */
+.finder { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--mon); z-index: 0; border: 0; margin: 0; }
+body.fit #preview { object-fit: contain; }
+body[data-facing="user"] #preview { transform: scaleX(-1); }   /* a mirror for the person, on screen only; the computer gets the true picture */
+#scan-view { z-index: 1; }
+.thirds { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255, 255, 255, .07) calc(33.33% - .5px), rgba(255, 255, 255, .07) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.67% - .5px), rgba(255, 255, 255, .07) calc(66.67% - .5px), rgba(255, 255, 255, .07) calc(66.67% + .5px), transparent calc(66.67% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255, 255, 255, .07) calc(33.33% - .5px), rgba(255, 255, 255, .07) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.67% - .5px), rgba(255, 255, 255, .07) calc(66.67% - .5px), rgba(255, 255, 255, .07) calc(66.67% + .5px), transparent calc(66.67% + .5px)); }
+body[data-state="live"] .thirds, body[data-state="connected"] .thirds, body.scanning .thirds { display: none; }
+.reticle { display: none; position: fixed; z-index: 1; left: 50%; top: 50%; width: min(240px, 60vmin); aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid var(--accent); border-radius: 28px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .25); pointer-events: none; }
+body.scanning .reticle { display: block; }
+.scrim { position: fixed; z-index: 1; pointer-events: none; }
+.scrim-top { left: 0; right: 0; top: 0; height: calc(96px + env(safe-area-inset-top)); background: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent); }
+.scrim-edge { left: 0; right: 0; bottom: 0; height: calc(170px + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent); }
+@media (orientation: landscape) {
+  .scrim-edge { top: 0; bottom: 0; left: auto; right: 0; height: auto; width: calc(170px + env(safe-area-inset-right)); background: linear-gradient(to left, rgba(0, 0, 0, .55), transparent); }
+}
+
+/* the one glass recipe for things that sit on the picture */
+.glass { background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* ---- top row: the brand link and the status, nothing else */
+.toprow { grid-area: top; position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s2); min-height: 44px; }
+.camshell .tb-brand { justify-self: start; margin: 0; padding: 0 12px 0 10px; min-height: 40px; border-radius: 999px; gap: 8px; font-size: 15px; color: var(--text); }
+.camshell .tb-brand img { border-radius: 6px; }
+.camshell .pill { justify-self: center; background: var(--glass); border-color: var(--glass-line); color: var(--text); font-size: 13px; }
+.camshell .pill[data-phase="connected"] { background: rgba(60, 207, 152, .18); border-color: transparent; color: var(--ok); }
+.camshell .pill[data-phase="review"] i { background: var(--info); }
+
+/* ---- the free area: what is left; panels float here and can never reach a control */
+.free { grid-area: free; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--s2); overflow: hidden; }
+.free > .note, .free > .panel { position: relative; z-index: 2; }
+.camshell .note { margin: 0; flex: none; max-width: min(520px, 100%); padding: 8px 14px; border-radius: 16px; color: var(--text); font-size: 14px; line-height: 1.35; text-align: center; }
+.camshell .note:empty { padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.panel { flex: 0 1 auto; min-height: 0; width: min(440px, 100%); overflow: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 16px 48px rgba(0, 0, 0, .45); padding: var(--s4); display: grid; gap: var(--s3); align-content: start; }
+.panel h1 { margin: 0; font-size: clamp(20px, 5.4vw, 26px); line-height: 1.15; letter-spacing: -.02em; text-align: left; max-width: none; }
+.panel .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.panel .phone { margin: 0; padding: 0; background: none; border: 0; gap: var(--s2); }
+.panel .phone strong { font-size: 14px; }
+.intro-pair { display: grid; gap: var(--s3); align-content: start; }
+.intro-pair > .btn2 { justify-self: start; }
+.panel .foot { margin: 0; font-size: 13px; }
+#pair-code { width: 100%; min-height: 64px; height: 64px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; word-break: break-all; resize: none; }
+#code { width: 100%; min-height: 64px; height: 64px; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; word-break: break-all; resize: none; }
+#answer-qr { display: block; width: min(220px, 100%, 34dvh); height: auto; background: #fff; padding: 8px; border-radius: 10px; image-rendering: pixelated; }
+#answer-qr[hidden] { display: none; }
+.panel .steps p { margin: 0; font-size: 14px; }
+.answer-body { grid-template-areas: "title" "qr" "code" "actions"; }
+.answer-body > strong { grid-area: title; }
+.answer-body > #code { grid-area: code; }
+.answer-body > #answer-qr { grid-area: qr; }
+.answer-body > .actions { grid-area: actions; }
+
+/* Studio buttons: one quiet secondary, at most one flat teal primary per panel */
+.camshell .btn2 { background: var(--surface-2); border-color: var(--line); color: var(--text); box-shadow: none; }
+.camshell .btn2:hover:not(:disabled) { transform: none; }
+.camshell .btn2.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; box-shadow: none; }
+.camshell .btn2.quiet { background: transparent; }
+.camshell .steps li.now .n { background: var(--accent); color: var(--on-accent); }
+
+/* While scanning, the viewfinder is the scanner: the panel keeps only the way to stop. */
+body.scanning .intro-head, body.scanning #pair > :not(.actions), body.scanning #pair-use, body.scanning .intro-pair > :not(#pair) { display: none; }
+body.scanning #intro { width: auto; padding: var(--s2); border-radius: 999px; }
+body.scanning .free { justify-content: flex-end; }
+
+/* ---- the control edge */
+.edge { grid-area: edge; position: relative; z-index: 2; display: grid; justify-content: center; align-items: center; gap: 0 2px;
+  grid-template-areas: "dim mic round fit flip"; grid-template-columns: repeat(2, minmax(48px, 76px)) 104px repeat(2, minmax(48px, 76px)); grid-template-rows: 112px; }
+.slot { display: grid; place-items: center; min-width: 0; min-height: 0; }
+.s-mic { grid-area: mic; } .s-round { grid-area: round; } .s-fit { grid-area: fit; } .s-flip { grid-area: flip; }
+@media (orientation: landscape) {
+  .edge { align-self: center; grid-template-areas: "flip" "fit" "round" "mic" "dim"; grid-template-columns: 104px; grid-template-rows: 60px 60px 112px 60px 60px; gap: 0; }
+}
+
+.round, .side { appearance: none; background: none; border: 0; padding: 0; margin: 0; color: #fff; font: inherit; cursor: pointer; display: grid; justify-items: center; align-content: center; text-align: center; -webkit-tap-highlight-color: transparent; }
+.round { gap: 4px; width: 104px; min-height: 88px; font-size: 12px; font-weight: 650; line-height: 1.2; }
+.round .ring { width: 72px; height: 72px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.round .core { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; transition: transform .15s var(--ease); }
+.round .core .ic { width: 26px; height: 26px; }
+.round.stop .core { width: 30px; height: 30px; border-radius: 8px; background: var(--live); }
+.round:active:not(:disabled) .core { transform: scale(.92); }
+.round:disabled { cursor: default; }
+.round:disabled .ring { opacity: .45; }
+.round:disabled .core { background: var(--surface-2); color: var(--muted); }
+.round .cap, .side .cap { max-width: 100%; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.side { gap: 3px; width: 100%; max-width: 76px; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.side .disc { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.side .disc .ic { width: 20px; height: 20px; }
+.side[aria-pressed="true"] .disc, .side[aria-checked="true"] .disc { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.side .slash { display: none; }
+.side[aria-checked="false"] .slash { display: inline; }
+@media (orientation: landscape) {
+  .side { width: 104px; max-width: 104px; }
+  .side .cap { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+}
+.camshell button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 14px; }
+
+/* ---- wide windows: panels side by side where there is room */
+@media (orientation: landscape) and (min-width: 600px) {
+  #intro { width: min(760px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s5); }
+  #answer { width: min(640px, 100%); }
+  .answer-body { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "qr title" "qr code" "qr actions"; column-gap: var(--s4); align-items: start; }
+  #answer-qr { width: min(200px, 40dvh); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .panel { padding: var(--s3); gap: var(--s2); }
+  .panel h1 { font-size: 20px; }
+  .panel .sub { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .round .core { transition: none; } }
 </style>
 </head>
-<body class="appshell">
-<header class="titlebar">
-  <a class="tb-brand" href="../../" title="SnapEye website" aria-label="SnapEye website"><img src="../../assets/icon-512.png" alt="" width="26" height="26"><span>SnapEye</span></a>
-  <span id="pill" class="pill" data-phase="idle"><i></i><span id="pill-text">Not started</span></span>
-  <span class="grow"></span>
-  <a class="btn2 small quiet" href="../">Open SnapEye</a>
+<!-- A camera, not a page: the picture fills the window, one edge holds the controls (bottom when the
+     window is tall, the right side when it is wide) and nothing scrolls. Spec: design/CAMERA-SCREEN.md 9.2. -->
+<body class="appshell camshell" data-state="idle" data-facing="user">
+<header class="toprow">
+  <a class="tb-brand glass" href="../../" title="SnapEye website" aria-label="SnapEye website"><img src="../../assets/icon-512.png" alt="" width="24" height="24"><span>SnapEye</span></a>
+  <span id="pill" class="pill glass" data-phase="idle"><i></i><span id="pill-text">Not started</span></span>
 </header>
 
-<main id="main" class="cam-main">
-  <div class="cam">
-    <header>
-      <h1>Use this phone as a camera</h1>
+<main id="main" class="free">
+  <video id="preview" class="finder" autoplay playsinline muted aria-label="What your camera sees"></video>
+  <video id="scan-view" class="finder" playsinline muted hidden aria-label="Point the camera at the code on your computer"></video>
+  <div class="thirds" aria-hidden="true"></div>
+  <div class="reticle" aria-hidden="true"></div>
+  <div class="scrim scrim-top" aria-hidden="true"></div>
+  <div class="scrim scrim-edge" aria-hidden="true"></div>
+
+  <p id="note" class="note glass" role="status" aria-live="polite"></p>
+
+  <section id="intro" class="panel" aria-labelledby="intro-title">
+    <header class="intro-head">
+      <h1 id="intro-title">Use this phone as a camera</h1>
       <p class="sub">The picture and sound go only to the computer you join, which may record or stream them. Nothing is sent to us.</p>
     </header>
-    <p id="note" class="note" role="status" aria-live="polite" style="margin:0;min-height:1.4em"></p>
-    <div class="stage">
-      <video id="preview" autoplay playsinline muted aria-label="What your camera sees"></video>
+    <div class="intro-pair">
       <div id="pair" class="phone" hidden>
         <label for="pair-code"><strong>The code from SnapEye on your computer</strong></label>
         <textarea id="pair-code" aria-label="The code from SnapEye" placeholder="Paste it here, or scan it" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         <div class="actions"><button class="btn2 small primary" id="pair-use" type="button">Use this code</button><button class="btn2 small" id="scan" type="button">Scan it with the camera</button></div>
-        <video id="scan-view" playsinline muted hidden aria-label="Point the camera at the code on your computer"></video>
       </div>
-      <div class="actions">
-        <button class="btn2 primary big" id="start" type="button">Start the camera</button>
-        <button class="btn2" id="flip" type="button" hidden>Switch camera</button>
-        <button class="btn2 danger" id="stop" type="button" hidden>Disconnect</button>
-      </div>
-      <div id="answer" class="phone" hidden>
-        <ol class="steps">
-          <li class="now"><span class="n">1</span><div><strong>Copy this code</strong>
-            <textarea id="code" readonly aria-label="Your code"></textarea>
-            <canvas id="answer-qr" aria-label="The same code as a QR code" hidden style="max-width:100%;background:#fff;padding:8px;border-radius:8px"></canvas>
-            <div class="actions"><button class="btn2 small primary" id="copy" type="button">Copy the code</button><button class="btn2 small" id="share" type="button" hidden>Share it</button></div></div></li>
-          <li><span class="n">2</span><div><strong>Paste it into SnapEye on your computer</strong><p class="muted" style="margin:0;font-size:14px">Under Camera, choose Phone, then paste the code and press Connect.</p></div></li>
-        </ol>
-      </div>
+      <p class="foot muted">Keep this page open and the screen awake while you use the camera.</p>
+      <a class="btn2 small quiet" href="../">Open SnapEye</a>
     </div>
-    <p class="muted" style="font-size:14px;margin:0">Keep this page open and the screen awake while you use the camera.</p>
-  </div>
+  </section>
+
+  <section id="answer" class="panel" hidden aria-labelledby="answer-title">
+    <ol class="steps">
+      <li class="now"><span class="n">1</span><div class="answer-body"><strong id="answer-title">Copy this code</strong>
+        <textarea id="code" readonly aria-label="Your code"></textarea>
+        <canvas id="answer-qr" aria-label="The same code as a QR code" hidden></canvas>
+        <div class="actions"><button class="btn2 small primary" id="copy" type="button">Copy the code</button><button class="btn2 small" id="share" type="button" hidden>Share it</button></div></div></li>
+      <li><span class="n">2</span><div><strong>Paste it into SnapEye on your computer</strong><p class="muted">Under Camera, choose Phone, then paste the code and press Connect.</p></div></li>
+    </ol>
+  </section>
 </main>
+
+<nav class="edge" aria-label="Camera controls">
+  <div class="slot s-mic">
+    <button class="side" id="mic" type="button" role="switch" aria-checked="true" hidden>
+      <span class="disc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg></span>
+      <span class="cap">Microphone</span>
+    </button>
+  </div>
+  <div class="slot s-round">
+    <button class="round go" id="start" type="button">
+      <span class="ring" aria-hidden="true"><span class="core"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7.5h11v9H4z"/><path d="M15 11l5-3v8l-5-3"/></svg></span></span>
+      <span class="cap">Start the camera</span>
+    </button>
+    <button class="round stop" id="stop" type="button" hidden>
+      <span class="ring" aria-hidden="true"><span class="core"></span></span>
+      <span class="cap">Disconnect</span>
+    </button>
+  </div>
+  <div class="slot s-fit">
+    <button class="side" id="fit" type="button" aria-pressed="false" title="Show the whole picture, as your computer receives it" hidden>
+      <span class="disc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
+      <span class="cap">Fit</span>
+    </button>
+  </div>
+  <div class="slot s-flip">
+    <button class="side" id="flip" type="button" hidden>
+      <span class="disc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3v4h-4M6.5 21v-4h4"/></svg></span>
+      <span class="cap">Switch camera</span>
+    </button>
+  </div>
+</nav>
 <script type="module" src="camera.js"></script>
 </body>
 </html>

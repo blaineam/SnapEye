@@ -199,6 +199,16 @@
   "pt-BR": "Câmera e microfone",
   "zh-Hans": "摄像头和麦克风"
  },
+ "Camera controls": {
+  "de": "Kamerasteuerung",
+  "es": "Controles de la cámara",
+  "fr": "Commandes de la caméra",
+  "it": "Controlli della fotocamera",
+  "ja": "カメラの操作",
+  "ko": "카메라 조작",
+  "pt-BR": "Controles da câmera",
+  "zh-Hans": "相机控制"
+ },
  "Camera on.": {
   "de": "Kamera ist an.",
   "es": "Cámara encendida.",
@@ -498,6 +508,16 @@
   "ko": "{1} 다운로드",
   "pt-BR": "Baixar {1}",
   "zh-Hans": "下载 {1}"
+ },
+ "Fit": {
+  "de": "Einpassen",
+  "es": "Ajustar",
+  "fr": "Ajuster",
+  "it": "Adatta",
+  "ja": "全体",
+  "ko": "맞춤",
+  "pt-BR": "Ajustar",
+  "zh-Hans": "适应"
  },
  "Frame rate": {
   "de": "Bildrate",
@@ -1408,6 +1428,16 @@
   "ko": "녹화에 웹캠 표시",
   "pt-BR": "Mostrar uma webcam nas gravações",
   "zh-Hans": "在录制中显示网络摄像头"
+ },
+ "Show the whole picture, as your computer receives it": {
+  "de": "Das ganze Bild zeigen, so wie dein Computer es bekommt",
+  "es": "Mostrar la imagen completa, tal como la recibe tu ordenador",
+  "fr": "Afficher toute l’image, telle que votre ordinateur la reçoit",
+  "it": "Mostra l’immagine intera, come la riceve il tuo computer",
+  "ja": "コンピュータが受け取るとおりに、映像全体を表示します",
+  "ko": "컴퓨터가 받는 그대로 화면 전체를 표시합니다",
+  "pt-BR": "Mostrar a imagem inteira, como o seu computador a recebe",
+  "zh-Hans": "显示完整画面，与电脑收到的一致"
  },
  "Size": {
   "de": "Größe",

@@ -11,6 +11,18 @@ const fromHash = () => decodeURIComponent((location.hash.match(/[#&]o=([^&]+)/) 
 let offerCode = fromHash();
 
 let stream = null, link = null, facing = "user", wake = null, scanning = null;
+const body = document.body;
+const FIT_KEY = "snapeye.camera.fit";
+// What the page is doing, for the layout: idle (no code), ready (a code, camera off), live (camera
+// on, waiting for the computer), connected. The picture's mirror and Fit are drawn by CSS only.
+const show = (state) => { body.dataset.state = state; };
+const setFacing = (f) => { facing = f; body.dataset.facing = f; };
+function setFit(on) {
+  body.classList.toggle("fit", on);
+  $("fit").setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem(FIT_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+}
+try { setFit(localStorage.getItem(FIT_KEY) === "1"); } catch { setFit(false); }
 const canCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
 
 // A pairing code has the shape SnapEye writes: 0 or 1, then URL-safe base64. A link from SnapEye
@@ -26,19 +38,33 @@ function ready() {
   const ok = !!offerCode && canCamera;
   $("start").disabled = !ok;
   $("pair").hidden = !!offerCode || !canCamera || !!link;
+  $("intro").hidden = !!link;
+  if (!link) show(offerCode && canCamera ? "ready" : "idle");
   if (!canCamera) say("This browser can't use the camera here.", "unsupported");
   else if (!offerCode && !link) say("Paste the code from SnapEye on your computer, or scan it.", "idle");
   else if (!link) say("Ready. Start the camera.", "idle");
 }
 ready();
 
+const videoWant = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } });
 async function camera() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
-    audio: { echoCancellation: false, noiseSuppression: false },
-  });
+  stream = await navigator.mediaDevices.getUserMedia({ video: videoWant(), audio: { echoCancellation: false, noiseSuppression: false } });
   $("preview").srcObject = stream;
+}
+// A new camera only: the sound track keeps going (and keeps its on or off), so a flip never cuts the sound.
+async function newVideo() {
+  const got = await navigator.mediaDevices.getUserMedia({ video: videoWant() });
+  const v = got.getVideoTracks()[0];
+  const old = stream ? stream.getVideoTracks() : [];
+  stream = new MediaStream([v, ...(stream ? stream.getAudioTracks() : [])]);
+  old.forEach((t) => t.stop());
+  $("preview").srcObject = stream;
+  return v;
+}
+function setMic(on) {
+  if (stream) stream.getAudioTracks().forEach((t) => { t.enabled = on; });
+  $("mic").setAttribute("aria-checked", String(on));
 }
 
 // ---- pairing: paste or scan
@@ -71,14 +97,14 @@ async function scanLoop(video) {
   }
   return "";
 }
-function stopScan() { scanning = null; const v = $("scan-view"); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; v.hidden = true; $("scan").textContent = "Scan it with the camera"; }
+function stopScan() { scanning = null; body.classList.remove("scanning"); const v = $("scan-view"); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; v.hidden = true; $("scan").textContent = "Scan it with the camera"; }
 $("scan").onclick = async () => {
   if (scanning) return stopScan();
   try {
     const v = $("scan-view");
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
     v.hidden = false; await v.play().catch(() => {});
-    scanning = true; $("scan").textContent = "Stop scanning"; say("Point the camera at the code on your computer.");
+    scanning = true; body.classList.add("scanning"); $("scan").textContent = "Stop scanning"; say("Point the camera at the code on your computer.");
     const c = await scanLoop(v);
     stopScan();
     if (c) { offerCode = c; ready(); }
@@ -109,6 +135,7 @@ function reset(message) {
   if (wake) { wake.release?.().catch?.(() => {}); wake = null; }
   link = null; stream = null; offerCode = ""; $("preview").srcObject = null;
   $("answer").hidden = true; $("flip").hidden = true; $("stop").hidden = true; $("start").hidden = false; $("answer-qr").hidden = true;
+  $("mic").hidden = true; $("fit").hidden = true; $("mic").setAttribute("aria-checked", "true");
   if (location.hash) history.replaceState(null, "", location.pathname);
   $("pair-code").value = "";
   ready();
@@ -124,12 +151,14 @@ $("start").onclick = async () => {
     $("code").value = link.code;
     drawQr(link.code);
     $("answer").hidden = false;
-    $("flip").hidden = false; $("stop").hidden = false;
-    $("start").hidden = true; $("pair").hidden = true;
+    $("flip").hidden = false; $("stop").hidden = false; $("mic").hidden = false; $("fit").hidden = false;
+    $("start").hidden = true; $("pair").hidden = true; $("intro").hidden = true;
+    show("live");
+    $("stop").focus({ preventScroll: true });
     say("Camera on. Paste the code into SnapEye on your computer.", "review");
     link.pc.onconnectionstatechange = () => {
       const s = link.pc.connectionState;
-      if (s === "connected") { say("Your computer is receiving the camera.", "connected"); $("answer").hidden = true; }
+      if (s === "connected") { say("Your computer is receiving the camera.", "connected"); $("answer").hidden = true; show("connected"); }
       else if (s === "failed") reset("Couldn't connect. Both devices must be on the same network.");
       else if (s === "disconnected") say("Disconnected. Waiting to see if it comes back.");
       else if (s === "closed") say("Disconnected.");
@@ -144,13 +173,15 @@ $("start").onclick = async () => {
 $("stop").onclick = () => reset("Disconnected.");
 
 $("flip").onclick = async () => {
-  facing = facing === "user" ? "environment" : "user";
+  const was = facing;
+  setFacing(facing === "user" ? "environment" : "user");
   try {
-    await camera();
-    const v = stream.getVideoTracks()[0];
+    const v = await newVideo();
     if (link && link.senders.video) await link.senders.video.replaceTrack(v);   // the computer keeps receiving
-  } catch (e) { say(friendlyError(e, "camera")); }
+  } catch (e) { setFacing(was); say(friendlyError(e, "camera")); }
 };
+$("mic").onclick = () => setMic($("mic").getAttribute("aria-checked") !== "true");
+$("fit").onclick = () => setFit(!body.classList.contains("fit"));
 
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText($("code").value); say("Copied. Paste it into SnapEye on your computer."); }
