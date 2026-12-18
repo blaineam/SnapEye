@@ -38,6 +38,15 @@ let gone = null;                // {name, until}: the chosen source went away
 const shownAngle = new Map();   // id -> the angle last drawn, unwrapped, so a turn animates the short way
 const aspects = new Map();      // id -> width / height of the source's own picture
 let ticker = 0, observer = null;
+// A drag's presses: at most one in flight, the newest value next (about ten a second). One queue for the
+// page, so a value still waiting from a drag is dropped when a button is pressed or the source changes
+// (it would otherwise land after the press and undo it).
+let busy = false, queued = null;
+function pump() {
+  if (busy || !queued) return;
+  busy = true; const { ctx, arg } = queued; queued = null;
+  Promise.all([ctx.send("source_orient", arg), new Promise((r) => setTimeout(r, 100))]).finally(() => { busy = false; pump(); });
+}
 
 const turnGap = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 const agrees = (d, o) => turnGap(d.turn, o.turn) < 1e-3 && !!d.mirror === !!o.mirror && M.SIDES.every((k) => Math.abs((d.crop[k] ?? 0) - (o.crop[k] ?? 0)) < 5e-4);
@@ -84,7 +93,7 @@ export const pictureView = {
   render(s, ctx) {
     const P = s.pictures ?? [], A = P.filter(M.adjustable), sel = ctx.ui.selection;
     // The chosen source went away: nothing more is sent, the choice falls back, and the stage says so for a moment.
-    if (sel.picture && !A.some((p) => p.id === sel.picture)) { gone = { name: sel.pictureName ?? sel.picture, until: Date.now() + 4000 }; live = null; draft = null; ctx.ui.dragging = false; sel.picture = null; }
+    if (sel.picture && !A.some((p) => p.id === sel.picture)) { gone = { name: sel.pictureName ?? sel.picture, until: Date.now() + 4000 }; live = null; draft = null; queued = null; ctx.ui.dragging = false; sel.picture = null; }
     if (!A.length) return `<div class="card fx fx-none"><div class="fx-empty">${svg(G.none)}<p data-testid="picture-none">There is no video source to adjust yet.</p><button class="btn" data-testid="picture-open-scenes" data-fxscenes>Open Scenes</button></div></div>`;
     const id = sel.picture ?? M.defaultSource(P); sel.picture = id;
     const eng = A.find((p) => p.id === id); sel.pictureName = eng.name;
@@ -131,10 +140,7 @@ export const pictureView = {
     const frame = stage.querySelector(".fx-frame"), keep = stage.querySelector(".crop-keep"), img = stage.querySelector(".fx-pic");
     let o = effective(eng);
     const send = (a) => ctx.send("source_orient", { source: id, ...a });
-    // At most one press in flight, the newest value next (about ten a second).
-    let busy = false, queued = null;
-    const pump = () => { if (busy || !queued) return; busy = true; const a = queued; queued = null; Promise.all([send(a), new Promise((r) => setTimeout(r, 100))]).finally(() => { busy = false; pump(); }); };
-    const stream = (a) => { queued = a; pump(); };
+    const stream = (a) => { queued = { ctx, arg: { source: id, ...a } }; pump(); };
     const cropArg = (c) => ({ crop: { left: r4(c.left), top: r4(c.top), right: r4(c.right), bottom: r4(c.bottom) } });
 
     // The picture's size on the stage: turned, it fits with room for the handles.
@@ -163,7 +169,7 @@ export const pictureView = {
 
     // The tiles are a radio group: a click or the arrow keys choose.
     const tiles = [...main.querySelectorAll("[data-picsrc]")];
-    const pick = (t) => { const k = t.dataset.picsrc; if (k === sel.picture) return; original = null; draft = null; sel.picture = k; ctx.rerender(); main.querySelector(`[data-picsrc="${CSS.escape(k)}"]`)?.focus(); };
+    const pick = (t) => { const k = t.dataset.picsrc; if (k === sel.picture) return; original = null; draft = null; queued = null; sel.picture = k; ctx.rerender(); main.querySelector(`[data-picsrc="${CSS.escape(k)}"]`)?.focus(); };
     tiles.forEach((t, i) => {
       t.onclick = () => pick(t);
       t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); pick(tiles[(i + d + tiles.length) % tiles.length]); };
@@ -171,7 +177,7 @@ export const pictureView = {
     { const t = main.querySelector('.fx-tile[aria-checked="true"]'), row = t?.parentElement; if (t && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, t.offsetLeft - row.clientWidth / 2 + t.offsetWidth / 2); }
 
     // Single presses go at once, and end Original.
-    const press = (a) => { original = null; draft = null; return send(a); };
+    const press = (a) => { original = null; draft = null; queued = null; return send(a); };
     main.querySelectorAll("[data-pturn]").forEach((b) => (b.onclick = () => press({ turn_by: +b.dataset.pturn })));
     main.querySelector("[data-pmirror]").onclick = () => press({ mirror: "toggle" });
     main.querySelector("[data-preset]").onclick = () => press({ reset: true });
@@ -196,6 +202,7 @@ export const pictureView = {
       h.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); drag(e, side, h); });
       if (!h.matches("[data-chandle]")) return;
       h.addEventListener("keydown", (e) => {
+        if (e.key === " ") { e.preventDefault(); e.stopPropagation(); return; }   // not the page's Next cue
         const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (!d) return;
         e.preventDefault();
         const c = { ...o.crop };
