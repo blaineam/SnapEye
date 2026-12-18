@@ -107,7 +107,7 @@ dialog.guide:is(#help, dialog)[open] { display: grid; grid-template-rows: auto m
 .gterm:target, .gterm:focus { background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: -12px 0 0 color-mix(in srgb, var(--accent) 6%, transparent), 12px 0 0 color-mix(in srgb, var(--accent) 6%, transparent); }
 .gtrouble { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); margin: 0 0 var(--s1); padding: 0 var(--s3); scroll-margin-top: var(--s2); }
 .gtrouble[open] { padding-bottom: var(--s2); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.gtrouble summary { cursor: pointer; font-weight: 650; padding: var(--s2) 0; min-height: 44px; display: flex; align-items: center; gap: var(--s1); list-style: none; border-radius: var(--r-sm); }
+.gtrouble summary { cursor: pointer; font-weight: 650; padding: var(--s2) 6px; margin-inline: -6px; outline-offset: -2px; min-height: 44px; display: flex; align-items: center; gap: var(--s1); list-style: none; border-radius: var(--r-sm); }
 .gtrouble summary::-webkit-details-marker { display: none; }
 .gtrouble summary::before { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(-45deg); transition: transform .15s var(--ease); margin-inline-end: 4px; }
 .gtrouble[open] summary::before { transform: rotate(45deg); }

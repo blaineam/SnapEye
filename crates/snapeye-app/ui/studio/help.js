@@ -234,7 +234,11 @@ export async function openGuide({ dialog, panel = null, tab = null, route = null
     if (e.target.closest("[data-guide-close]")) d.close();
   };
   input.oninput = () => { q = input.value; draw(false); };
-  input.onkeydown = (e) => { if (e.key === "ArrowDown" || e.key === "Enter") { const first = art.querySelector(".gresult"); if (first) { e.preventDefault(); first.focus(); } } };
+  input.onkeydown = (e) => {
+    // Escape in a search that holds words clears the search; the next Escape closes the guide.
+    if (e.key === "Escape" && input.value) { e.preventDefault(); e.stopPropagation(); input.value = ""; q = ""; draw(false); return; }
+    if (e.key === "ArrowDown" || e.key === "Enter") { const first = art.querySelector(".gresult"); if (first) { e.preventDefault(); first.focus(); } }
+  };
   d.onkeydown = (e) => {
     if (e.key === "/" && !e.target.closest("input, textarea") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); input.focus(); input.select(); }
     else if (e.altKey && e.key === "ArrowLeft" && d.dataset.back !== "none") { e.preventDefault(); back(); }
