@@ -21,7 +21,7 @@ struct RootView: View {
     var body: some View {
         if let size = Self.testWindow {
             screens.frame(width: size.width, height: size.height).clipped()
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.ignoresSafeArea())
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black).ignoresSafeArea()   // centred on the whole screen, not on what the status bar leaves
         } else { screens }
     }
 
