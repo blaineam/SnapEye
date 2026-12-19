@@ -101,14 +101,23 @@ final class RecordingViewerModel: ObservableObject {
         } catch { fail(.cannotPlay, error.localizedDescription); return }
         guard !closed else { return }
         self.asset = asset
-        let item = AVPlayerItem(asset: asset)
+        var item = AVPlayerItem(asset: asset)
         watch(item)
         player.replaceCurrentItem(with: item)
         async let made = RecordingThumbs.shared.poster(for: url, priority: .userInitiated)
-        let playable = await Self.becomesReady(item)
+        var playable = await becomesReady(item, within: 5)
+        if !playable, !closed, problem == nil, item.status == .unknown, let silent = await Self.pictureOnly(asset) {
+            // The player has not started (seen where no sound output can be opened: the picture then waits for the sound for
+            // ever). The picture alone needs no sound output, and a recording is looked at far more than it is listened to.
+            ViewerDiary.note("the player was not ready after 5 s (\(Self.state(of: item, in: player))); showing the picture without its sound")
+            item = silent
+            watch(item)
+            player.replaceCurrentItem(with: item)
+            playable = await becomesReady(item, within: 15)
+        }
         let poster = await made
         guard !closed, problem == nil else { return }
-        guard playable else { fail(.cannotPlay, item.error?.localizedDescription ?? "the item never became ready"); return }
+        guard playable else { fail(.cannotPlay, item.error?.localizedDescription ?? "the item never became ready (\(Self.state(of: item, in: player)))"); return }
         posterTime = min(poster?.time ?? 0, duration)
         if untouched { position = posterTime }
         // One exact seek, so a picture is always drawn before Play is pressed.
@@ -121,21 +130,30 @@ final class RecordingViewerModel: ObservableObject {
         startTiles()
     }
 
-    /// Waits until the player can show `item` (false when it cannot, or has not managed to within twenty seconds).
-    private static func becomesReady(_ item: AVPlayerItem) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask { @MainActor in
-                for await status in item.publisher(for: \.status).values {
-                    if status == .readyToPlay { return true }
-                    if status == .failed { return false }
-                }
-                return false
-            }
-            group.addTask { try? await Task.sleep(for: .seconds(20)); return false }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
-        }
+    /// Waits until the player can show `item`: false when it cannot, when it has not managed to in time, or when the viewer closed.
+    private func becomesReady(_ item: AVPlayerItem, within seconds: Double) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while item.status == .unknown, Date() < end, !closed { try? await Task.sleep(for: .milliseconds(40)) }
+        return item.status == .readyToPlay
+    }
+
+    /// The recording's picture track by itself, at the same times and the same way up.
+    private static func pictureOnly(_ asset: AVAsset) async -> AVPlayerItem? {
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let (range, turn) = try? await track.load(.timeRange, .preferredTransform) else { return nil }
+        let picture = AVMutableComposition()
+        guard let into = picture.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { return nil }
+        do { try into.insertTimeRange(range, of: track, at: range.start) } catch { return nil }
+        into.preferredTransform = turn
+        return AVPlayerItem(asset: picture)
+    }
+
+    /// What the player says about itself, for the diary.
+    private static func state(of item: AVPlayerItem, in player: AVPlayer) -> String {
+        let session = AVAudioSession.sharedInstance()
+        return "item \(item.status.rawValue), player \(player.status.rawValue), control \(player.timeControlStatus.rawValue), waiting \(player.reasonForWaitingToPlay?.rawValue ?? "-"), "
+            + "error \(item.error?.localizedDescription ?? player.error?.localizedDescription ?? "-"), tracks \(item.tracks.count), "
+            + "session \(session.category.rawValue) outputs \(session.currentRoute.outputs.count)"
     }
 
     private func fail(_ problem: Problem, _ why: String) {
