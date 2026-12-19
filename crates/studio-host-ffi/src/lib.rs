@@ -362,7 +362,8 @@ pub extern "C" fn snapeye_studio_mic_devices() -> *mut c_char {
 }
 
 /// Play the program sound into the output device called `device` (a virtual cable). 1 on success, 0 on failure,
-/// -2 when the Studio plan does not allow it (see `snapeye_studio_vcam_start`).
+/// -2 when the Studio plan does not allow it (see `snapeye_studio_vcam_start`). While the sound is already playing this moves
+/// it to `device` (never refused; on failure the old device keeps playing).
 ///
 /// # Safety
 /// `h` is a live host; `device` is NUL-terminated.
@@ -376,10 +377,12 @@ pub unsafe extern "C" fn snapeye_studio_mic_start(
     }
     // SAFETY: caller contract above.
     let (host, name) = unsafe { (&*h, CStr::from_ptr(device)) };
-    if host
-        .0
-        .refuse_start("vmic_on", &serde_json::Value::Bool(true))
-        .is_some()
+    // Moving a running microphone to another device is not a start: a plan that lapses never cuts it.
+    if !host.1.mic_running()
+        && host
+            .0
+            .refuse_start("vmic_on", &serde_json::Value::Bool(true))
+            .is_some()
     {
         return REFUSED;
     }
