@@ -153,9 +153,10 @@ final class RecordingViewerUITests: XCTestCase {
         let scrolling = app.scrollViews.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
         XCTAssertTrue(scrolling.isEmpty, "\(what): nothing in the viewer scrolls", line: line)
         let video = el("player-video").frame
-        for (a, b) in [(video.minX, w.minX), (video.minY, w.minY), (video.width, w.width), (video.height, w.height)] {
-            XCTAssertEqual(a, b, accuracy: 1, "\(what): the video fills the window (\(video) in \(w))", line: line)
-        }
+        // The element's reported frame stops at the safe area on some systems although the picture is drawn to every edge (the
+        // chrome-hidden gallery pictures show it): the frame must lie in the window and miss it by no more than the system's bars.
+        XCTAssertTrue(w.insetBy(dx: -0.5, dy: -0.5).contains(video), "\(what): the video is inside the window (\(video) in \(w))", line: line)
+        XCTAssertTrue(video.insetBy(dx: -64, dy: -64).contains(w), "\(what): the video fills the window to its safe area (\(video) in \(w))", line: line)
         var frames: [(String, CGRect)] = []
         for id in ["player-done", "player-play", "player-frame-back", "player-frame-forward", "player-scrub"] + toolbar {
             let e = el(id)
@@ -259,6 +260,12 @@ final class RecordingViewerUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         wait("the controls are gone") { !self.app.buttons["player-done"].exists && !self.el("player-toolbar").exists && !self.el("player-scrub").exists }
         XCTAssertEqual(el("player-video").frame, before, "the video did not move or change size")
+        // The picture is drawn to every edge, under the status bar and the home indicator too (paused: one flat colour).
+        let mid = colour(at: centre)
+        for corner in [CGPoint(x: 3, y: 3), CGPoint(x: window.maxX - 4, y: 3), CGPoint(x: 3, y: window.maxY - 4), CGPoint(x: window.maxX - 4, y: window.maxY - 4)] {
+            let c = colour(at: corner)
+            XCTAssertLessThan(abs(c.r - mid.r) + abs(c.g - mid.g) + abs(c.b - mid.b), 40, "the picture reaches the corner \(corner): \(c) against \(mid)")
+        }
         shot("chrome-hidden")
         turn(.landscapeLeft)
         XCTAssertFalse(app.buttons["player-done"].exists, "still hidden after turning")
