@@ -84,7 +84,7 @@ public final class StudioModel: ObservableObject {
     }
 
     // MARK: rundown authoring (design/STUDIO-PROTOCOL.md "Authoring the rundown")
-    /// Add a cue after `after` (a cue id or index; the end when nil) that takes `scene`, and optionally runs more actions.
+    /// Add a step (protocol: cue) after `after` (a step id or index; the end when nil) that takes `scene`, and optionally runs more actions.
     public func addCue(name: String, scene: String?, after: Any? = nil, extra: [[String: Any]] = []) async {
         var actions = extra
         if let scene { actions.insert(["type": "scene", "scene": scene], at: 0) }

@@ -49,16 +49,6 @@
   "pt-BR": "Corte",
   "zh-Hans": "切换"
  },
- "Cue {1} of {2}": {
-  "de": "Cue {1} von {2}",
-  "es": "Cue {1} de {2}",
-  "fr": "Cue {1} sur {2}",
-  "it": "Cue {1} di {2}",
-  "ja": "キュー {1} / {2}",
-  "ko": "큐 {1} / {2}",
-  "pt-BR": "Cue {1} de {2}",
-  "zh-Hans": "提示点 {1} / {2}"
- },
  "Now: {1}": {
   "de": "Jetzt: {1}",
   "es": "Ahora: {1}",
@@ -78,16 +68,6 @@
   "ko": "큐시트의 끝",
   "pt-BR": "Fim do espelho",
   "zh-Hans": "流程结束"
- },
- "No cues": {
-  "de": "Keine Cues",
-  "es": "Sin cues",
-  "fr": "Aucun cue",
-  "it": "Nessun cue",
-  "ja": "キューなし",
-  "ko": "큐 없음",
-  "pt-BR": "Sem cues",
-  "zh-Hans": "没有提示点"
  },
  "not started": {
   "de": "nicht gestartet",
@@ -258,16 +238,6 @@
   "ko": "(수동)",
   "pt-BR": "(manual)",
   "zh-Hans": "(手动)"
- },
- "Cue": {
-  "de": "Cue",
-  "es": "Cue",
-  "fr": "Cue",
-  "it": "Cue",
-  "ja": "キュー",
-  "ko": "큐",
-  "pt-BR": "Cue",
-  "zh-Hans": "提示点"
  },
  "Standby": {
   "de": "Standby",
@@ -1328,16 +1298,6 @@
   "ko": "숨김",
   "pt-BR": "Oculto",
   "zh-Hans": "已隐藏"
- },
- "Titles animate in and out over the program. Fill in the fields and show; hide when done. A cue can show a title for you.": {
-  "de": "Titel blenden animiert über das Programm ein und aus. Felder ausfüllen und einblenden, danach wieder ausblenden. Ein Cue kann einen Titel für dich einblenden.",
-  "es": "Los títulos entran y salen animados sobre el programa. Rellena los campos y muéstralo; ocúltalo al terminar. Un cue puede mostrar un título por ti.",
-  "fr": "Les titres entrent et sortent en animation sur le programme. Remplissez les champs et affichez ; masquez quand c'est fini. Un cue peut afficher un titre pour vous.",
-  "it": "I titoli entrano e escono con un'animazione sopra il programma. Compila i campi e mostra; nascondi quando hai finito. Un cue può mostrare un titolo al posto tuo.",
-  "ja": "タイトルはプログラム映像の上にアニメーションで出入りします。項目を入力して表示し、終わったら非表示にします。キューからタイトルを自動で出すこともできます。",
-  "ko": "타이틀은 프로그램 화면 위에 애니메이션으로 나타나고 사라집니다. 항목을 채워 표시하고, 끝나면 숨기세요. 큐가 대신 타이틀을 표시하게 할 수도 있습니다.",
-  "pt-BR": "Os títulos entram e saem animados sobre o programa. Preencha os campos e mostre; oculte ao terminar. Um cue pode mostrar um título para você.",
-  "zh-Hans": "标题会以动画方式在节目画面上出现和消失。填写各项后点击显示,用完再隐藏。提示点也可以自动为你显示标题。"
  },
  "Add a title": {
   "de": "Titel hinzufügen",
@@ -4939,26 +4899,6 @@
   "pt-BR": "Prévia de {1}",
   "zh-Hans": "预览 {1}"
  },
- "Next cue": {
-  "de": "Nächster Cue",
-  "es": "Siguiente cue",
-  "fr": "Cue suivant",
-  "it": "Cue successivo",
-  "ja": "次のキュー",
-  "ko": "다음 큐",
-  "pt-BR": "Próximo cue",
-  "zh-Hans": "下一个提示点"
- },
- "Previous cue": {
-  "de": "Vorheriger Cue",
-  "es": "Cue anterior",
-  "fr": "Cue précédent",
-  "it": "Cue precedente",
-  "ja": "前のキュー",
-  "ko": "이전 큐",
-  "pt-BR": "Cue anterior",
-  "zh-Hans": "上一个提示点"
- },
  "Hide titles": {
   "de": "Titel ausblenden",
   "es": "Ocultar títulos",
@@ -5459,16 +5399,6 @@
   "pt-BR": "Mídia",
   "zh-Hans": "媒体"
  },
- "video and sound files to play on cue": {
-  "de": "Video- und Audiodateien, die auf Cue abgespielt werden",
-  "es": "archivos de vídeo y sonido para reproducir con un cue",
-  "fr": "fichiers vidéo et audio à lire sur un cue",
-  "it": "file video e audio da riprodurre su cue",
-  "ja": "キューで再生する動画・音声ファイル",
-  "ko": "큐에서 재생할 동영상·소리 파일",
-  "pt-BR": "arquivos de vídeo e som para tocar em um cue",
-  "zh-Hans": "在提示点触发播放的视频和音频文件"
- },
  "Drop a video or sound file here": {
   "de": "Video- oder Audiodatei hier ablegen",
   "es": "Suelta aquí un archivo de vídeo o sonido",
@@ -5718,16 +5648,6 @@
   "ko": "이전 장면으로 돌아가기",
   "pt-BR": "Voltar à cena anterior",
   "zh-Hans": "返回上一个场景"
- },
- "Go to the next cue": {
-  "de": "Zum nächsten Cue gehen",
-  "es": "Ir al siguiente cue",
-  "fr": "Passer au cue suivant",
-  "it": "Vai al cue successivo",
-  "ja": "次のキューへ進む",
-  "ko": "다음 큐로 이동",
-  "pt-BR": "Ir para o próximo cue",
-  "zh-Hans": "转到下一个提示点"
  },
  "Go to {1}": {
   "de": "Zu {1} gehen",
@@ -6429,76 +6349,6 @@
   "pt-BR": "Voltar",
   "zh-Hans": "返回"
  },
- "Cue {1} name": {
-  "de": "Name von Cue {1}",
-  "es": "Nombre del cue {1}",
-  "fr": "Nom du cue {1}",
-  "it": "Nome del cue {1}",
-  "ja": "キュー {1} の名前",
-  "ko": "큐 {1} 이름",
-  "pt-BR": "Nome do cue {1}",
-  "zh-Hans": "提示点 {1} 的名称"
- },
- "Cue {1} scene": {
-  "de": "Szene von Cue {1}",
-  "es": "Escena del cue {1}",
-  "fr": "Scène du cue {1}",
-  "it": "Scena del cue {1}",
-  "ja": "キュー {1} のシーン",
-  "ko": "큐 {1} 장면",
-  "pt-BR": "Cena do cue {1}",
-  "zh-Hans": "提示点 {1} 的场景"
- },
- "Cue {1} brand mark": {
-  "de": "Senderlogo von Cue {1}",
-  "es": "Marca de identidad del cue {1}",
-  "fr": "Logo de marque du cue {1}",
-  "it": "Marchio del cue {1}",
-  "ja": "キュー {1} のブランドマーク",
-  "ko": "큐 {1} 브랜드 마크",
-  "pt-BR": "Marca de identidade do cue {1}",
-  "zh-Hans": "提示点 {1} 的品牌标志"
- },
- "Cue {1} media": {
-  "de": "Medien von Cue {1}",
-  "es": "Medios del cue {1}",
-  "fr": "Médias du cue {1}",
-  "it": "Media del cue {1}",
-  "ja": "キュー {1} のメディア",
-  "ko": "큐 {1} 미디어",
-  "pt-BR": "Mídia do cue {1}",
-  "zh-Hans": "提示点 {1} 的媒体"
- },
- "Cue {1} clip": {
-  "de": "Clip von Cue {1}",
-  "es": "Clip del cue {1}",
-  "fr": "Clip du cue {1}",
-  "it": "Clip del cue {1}",
-  "ja": "キュー {1} のクリップ",
-  "ko": "큐 {1} 클립",
-  "pt-BR": "Clipe do cue {1}",
-  "zh-Hans": "提示点 {1} 的片段"
- },
- "Cue {1} layout": {
-  "de": "Layout von Cue {1}",
-  "es": "Disposición del cue {1}",
-  "fr": "Disposition du cue {1}",
-  "it": "Layout del cue {1}",
-  "ja": "キュー {1} のレイアウト",
-  "ko": "큐 {1} 레이아웃",
-  "pt-BR": "Layout do cue {1}",
-  "zh-Hans": "提示点 {1} 的布局"
- },
- "Remove cue {1}": {
-  "de": "Cue {1} entfernen",
-  "es": "Quitar el cue {1}",
-  "fr": "Supprimer le cue {1}",
-  "it": "Rimuovi il cue {1}",
-  "ja": "キュー {1} を削除",
-  "ko": "큐 {1} 제거",
-  "pt-BR": "Remover o cue {1}",
-  "zh-Hans": "移除提示点 {1}"
- },
  "Move up": {
   "de": "Nach oben",
   "es": "Subir",
@@ -6518,16 +6368,6 @@
   "ko": "아래로",
   "pt-BR": "Descer",
   "zh-Hans": "下移"
- },
- "Add a cue": {
-  "de": "Cue hinzufügen",
-  "es": "Añadir un cue",
-  "fr": "Ajouter un cue",
-  "it": "Aggiungi un cue",
-  "ja": "キューを追加",
-  "ko": "큐 추가",
-  "pt-BR": "Adicionar um cue",
-  "zh-Hans": "添加提示点"
  },
  "mark up": {
   "de": "Logo einblenden",

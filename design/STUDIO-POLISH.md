@@ -99,7 +99,7 @@ label on the left and the switch on the right (native `Toggle`, web `.switch` bu
 buttons inside Studio on native; no `SEPrimaryButtonStyle` or `SESecondaryButtonStyle` in Studio files.
 
 Primaries that keep the tier (one per surface): welcome "Load the sample project"; paywall "Subscribe" /
-"Renew"; "Take" (bottom bar, Preview first on); Rundown "Next cue"; Slides "Next"; add-destination form
+"Renew"; "Take" (bottom bar, Preview first on); Rundown "Next"; Slides "Next"; add-destination form
 "Save"; add-channel form "Add"; set-up "Finish setup"; the confirm button of a non-destructive dialog.
 Everything else is listed in section 4.
 
@@ -279,7 +279,7 @@ spec; re-find by identifier.
 | C08 | Both. Help | Native: a text link inside the Projects card. Web: "?" labelled "Keyboard shortcuts" | Quiet **"Help"** button at the right end of the top bar (glyph "?" on phones), help "How Studio works and keyboard shortcuts". Ids `studio-how-open`, `#helpbtn` |
 | C09 | Both. State pills ("OFF AIR", "NOT RECORDING", "OFF") | Bordered capitals that look like buttons | Dot + sentence-case text, no border: "Off air", "Not recording"; live states keep the live-soft capsule |
 | C10 | Native strip "+" tile, help "Add a source" | Opens a settings panel | Help and label **"Add a camera"**; opens the Scenes panel with the cameras card first, titled "Add a camera" |
-| C11 | Web. Chip under the picture "Rundown Next: Welcome" | Reads as status, is a button; shows "No cues" when empty | Secondary glass button **"Next cue: <name>"** with a play glyph and the Space hint; hidden when the rundown is empty. Test id `cue-go` kept |
+| C11 | Web. Chip under the picture "Rundown Next: Welcome" | Reads as status, is a button; shows "No steps" when empty | Secondary glass button **"Next: <name>"** with a play glyph and the Space hint; hidden when the rundown is empty. Test id `step-go` kept |
 | C12 | Native message capsule on the picture | Every message is red | `showMessage(_:kind:)` with `.hint` (default; glass, info glyph) and `.error` (live fill). Engine refusals and failures are `.error`; guidance the view raises itself is `.hint` |
 | C13 | Web scene tile right-click | Goes straight to a delete dialog | Right-click, and a quiet "…" on hover or focus, open a menu: "Edit scene" (opens Scenes with it selected), "Delete scene…". Native: same two items in the tile's context menu; touch gets the "…" on the selected tile |
 | C14 | Native iPhone panel sheet | Title in the bar and again as a "Panel" menu picker | Picker removed; the rail changes panels |
@@ -300,7 +300,7 @@ spec; re-find by identifier.
 | C24 | Web "Delete scene" in the Scenes header | Permanent filled red button | Removed from the header; lives in the scene's menu (C13) |
 | C25 | Both. Picture card | Title "Picture"; hand-made Mirror checkbox; "Reset"; test card labelled "Preview" | Title **"Rotate and crop a source"**; Mirror is a switch; **"Reset rotation and crop"**; test card captioned "How it will be turned" |
 | C26 | Native Media clip row | Position shown twice; "Make clip" / "Clip ready" | One scrubber with elapsed and total under it; transport as three icon buttons (play/pause, back to start, stop) with help; volume slider labelled; **"Add to show"** / **"In the show"** |
-| C27 | Both. Rundown (**superseded by `design/STUDIO-RUNDOWN.md`**: steps, "Next: <name>", no per-row run) | Native cue name is an unstyled button; "Add cue for the preview"; empty text gives no step. Web "Go: next cue", per-row "Go", lower-case option text | Row is one full-width secondary row with a trailing play glyph, help **"Run this cue now"** (web per-row button reads "Run"). Header **"Next cue"** (primary) and "Previous cue" (quiet). **"Add cue from the next scene"**, with the helper "Pick a scene first" when disabled. Clip, layout and brand-mark choices show only in Edit, with labels "Layout", "Media", "Brand mark". Empty: "No cues yet. Press Edit to add the steps of your show." Help sheet says "Next cue" |
+| C27 | Both. Rundown (**superseded by `design/STUDIO-RUNDOWN.md`**: steps, "Next: <name>", no per-row run) | Native step name is an unstyled button; "Add step for the preview"; empty text gives no step. Web "Go: next step", per-row "Go", lower-case option text | Row is one full-width secondary row with a trailing play glyph, help **"Run this step now"** (web per-row button reads "Run"). Header **"Next"** (primary) and "Previous" (quiet). **"Add step from the next scene"**, with the helper "Pick a scene first" when disabled. Clip, layout and brand-mark choices show only in Edit, with labels "Layout", "Media", "Brand mark". Empty: "No steps yet. Press Edit to add the steps of your show." Help sheet says "Next" |
 | C28 | Both. "Autopilot" (slide following) next to "Auto-director" and "Auto layout" | Two near-identical names; on web two screens both titled Autopilot | The slide-following feature is named **"Follow speech"** everywhere (web Rundown sub-tab and the Presentation section; native card). Switch: **"Advance slides as the words are spoken"**. The words box is **"The words on your slides"**; there is no picker for kinds of words. "Install the speech engine" on both |
 | C29 | Web on/off wording (On/Off, Turn on/Turn off, Armed/Disarmed, "We are live / We are off air", inverted plugin bypass) | Six wordings; one inverted | The switch component with fixed labels: "Auto-director", "Live captions", "Follow speech", "Auto layout", "Show slides on the stream", "Brand mark"; plugin switches are labelled by the plugin name and on means active. The duplicate Auto-director toggle in "Right now" is removed |
 | C30 | Web Mixer | "Listen" used for three things; "+ Add plugin" truncated | **"Solo"** (next to Mute), **"Send to headphones"**, **"Hear the program in headphones"**, **"+ Plugin"** |
@@ -344,7 +344,7 @@ Every button that loses weight, and what it becomes. Tiers are those of 1.2.
 | Overlay "Add" | `StudioOverlays.swift` | Gone (chips in "Add a title or overlay") |
 | Brand mark "Show" / "Hide" | `BrandMark.swift` | Secondary with the On air state |
 | Clip "Play" / "Pause" | `StudioView.swift` | Icon button (quiet), Selected state while playing |
-| "Add cue for the preview" | `StudioView.swift` | Secondary "Add cue from the next scene" |
+| "Add step for the preview" | `StudioView.swift` | Secondary "Add step from the next scene" |
 | "Undo the last move" | `StudioView.swift` | Secondary |
 | "Install the speech engine" | `StudioView.swift` | Secondary |
 | Title preset "Save" | `TitleEditor.swift` | Secondary |
@@ -375,7 +375,7 @@ Every button that loses weight, and what it becomes. Tiers are those of 1.2.
 | Clip "Play" (`.btn.big.primary`, 64 px) | `media.js` | Secondary icon button, no `.big` |
 | Per-destination "Start" | `stream.js` | Gone (switch "Include in Go Live") |
 | Panel "Record", "Go live" / "End the stream" (`.btn.big`) | `views.js`, `stream.js` | Gone (C17) |
-| Header "Go: next cue" | `views.js` | Stays the Rundown panel's one primary, renamed "Next cue" |
+| Header "Go: next step" | `views.js` | Stays the Rundown panel's one primary, renamed "Next" |
 | Inline filled red `.btn.danger`: "Delete scene", "Remove layer", camera "Remove", layout "Delete", library "Delete" | `views.js`, `layouts.js`, `library.js` | `.btn.destructive` behind `ask()`; `.btn.danger` stays only on the confirm button, Stop recording and End stream |
 | Selected sub-tab (solid accent + glow), selected rail item (solid accent), selected segment (solid accent, white label) | `studio.css` | Selected state |
 | Status pills | `studio.css` | Dot + text (C09) |
@@ -676,7 +676,7 @@ Bars: "Preview first" · "Tiles pick the next scene. Press Take to put it on air
 "Take" · "Put the next scene on air with the transition" · "Cut" · "Put the next scene on air instantly" ·
 "Take with" · "Go Live" · "End stream" · "Record" · "Stop recording" · "Starting…" · "Free preview" ·
 "Recording and going live need the Studio plan. You can try everything else." · "Help" · "How Studio works
-and keyboard shortcuts" · "Off air" · "Not recording" · "Scenes" · "Add a camera" · "Next cue: %@" ·
+and keyboard shortcuts" · "Off air" · "Not recording" · "Scenes" · "Add a camera" · "Next: %@" ·
 "Edit scene" · "Delete scene…"
 
 Help entry: "Record saves the show to a file on this device. Go Live sends it to the destinations you set
@@ -700,8 +700,8 @@ copy on this device while streaming" · "Record and Go Live are under the pictur
 its sound to" · "Other apps then pick it as their microphone." · "Open slides…"
 
 Panels: "Effects" · "Settings" · "Switching help" · "Rotate and crop a source" · "Reset rotation and crop"
-· "How it will be turned" · "Add to show" · "In the show" · "Next cue" · "Previous cue" · "Run this cue
-now" · "Run" · "Add cue from the next scene" · "Pick a scene first" · "No cues yet. Press Edit to add the
+· "How it will be turned" · "Add to show" · "In the show" · "Next" · "Previous" · "Run this step
+now" · "Run" · "Add step from the next scene" · "Pick a scene first" · "No steps yet. Press Edit to add the
 steps of your show." · "Layout" · "Media" · "Brand mark" · "Follow speech" · "Advance slides as the words
 are spoken" · "Install the speech engine" ·
 "Editing scene" · "Show / Hide" · "Add a source to this scene" · "Solo" · "Send to headphones" · "Hear the

@@ -1,0 +1,42 @@
+{
+ "1 step": {
+  "de": "1 Schritt",
+  "es": "1 paso",
+  "fr": "1 étape",
+  "it": "1 passo",
+  "ja": "1 ステップ",
+  "ko": "1단계",
+  "pt-BR": "1 etapa",
+  "zh-Hans": "1 个步骤"
+ },
+ "{1} steps": {
+  "de": "{1} Schritte",
+  "es": "{1} pasos",
+  "fr": "{1} étapes",
+  "it": "{1} passi",
+  "ja": "{1} ステップ",
+  "ko": "{1}단계",
+  "pt-BR": "{1} etapas",
+  "zh-Hans": "{1} 个步骤"
+ },
+ "1 scene": {
+  "de": "1 Szene",
+  "es": "1 escena",
+  "fr": "1 scène",
+  "it": "1 scena",
+  "ja": "1 シーン",
+  "ko": "장면 1개",
+  "pt-BR": "1 cena",
+  "zh-Hans": "1 个场景"
+ },
+ "{1} scenes": {
+  "de": "{1} Szenen",
+  "es": "{1} escenas",
+  "fr": "{1} scènes",
+  "it": "{1} scene",
+  "ja": "{1} シーン",
+  "ko": "장면 {1}개",
+  "pt-BR": "{1} cenas",
+  "zh-Hans": "{1} 个场景"
+ }
+}

@@ -26,7 +26,7 @@ public struct StudioCamera: Identifiable, Equatable {
 }
 
 /// "Light setup" Studio: scenes and transitions, program and preview pictures, mixer with clean-up, record,
-/// cues, autopilot, titles. Shared by the iPad/iPhone app and the Mac app; it only speaks the JSON protocol
+/// steps, autopilot, titles. Shared by the iPad/iPhone app and the Mac app; it only speaks the JSON protocol
 /// through `StudioModel`.
 public struct StudioView: View {
     @ObservedObject var model: StudioModel
@@ -292,7 +292,7 @@ public struct StudioView: View {
         let t = Int(max(0, seconds).rounded()); return String(format: "%d:%02d", t / 60, t % 60)
     }
 
-    // MARK: titles and cues
+    // MARK: titles and the rundown
     var titles: some View {
         TitlesPanel(model: model, session: $titleSession, chooseImage: chooseLogo, quick: AnyView(quickTitles),
                     brandMark: AnyView(brandMarkCard), initialEditing: editingTitle, done: { closeTitleEditor() })
@@ -381,7 +381,7 @@ public struct StudioView: View {
     }
 
     // MARK: follow speech
-    /// Follow speech: the slides advance as the words are spoken or sung. (Named apart from Auto-director, which switches scenes.)
+    /// Follow speech: the slides advance as the words are spoken. (Named apart from Auto-director, which switches scenes.)
     /// One closed row until the words of the slides are loaded (StudioRundown.swift).
     var followSpeech: some View { FollowSpeechCard(model: model) }
 

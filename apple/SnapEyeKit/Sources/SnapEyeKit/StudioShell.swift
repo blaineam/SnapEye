@@ -300,7 +300,8 @@ extension StudioView {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Program picture")
             .accessibilityIdentifier("studio-program-picture")
-            .overlay { if let cam = heldCamera(scene: onAirScene?.itemID), let hold = cam.hold { CameraHoldBanner(name: cam.name, hold: hold).accessibilityIdentifier("studio-program-camera-held") } }
+            // Clear of a floating panel, like the clip banner: at the left while a panel covers the right side.
+            .overlay(alignment: isWide && panel != nil ? .leading : .center) { if let cam = heldCamera(scene: onAirScene?.itemID), let hold = cam.hold { CameraHoldBanner(name: cam.name, hold: hold).accessibilityIdentifier("studio-program-camera-held") } }
             // The edit canvas lies exactly over the program picture on every layout: one program picture on screen, not two.
             .overlay {
                 if let session = titleSession { TitleEditCanvas(session: session, model: model, backdrop: nil, onPicture: true) }

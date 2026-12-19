@@ -58,7 +58,7 @@ Only one of the two is ever on screen, and both read one list: `AppTab.visible` 
 
 Plan 1: `CameraScreen` reads `@Environment(\.tabBarPlacement)`. When it is not `.sidebar`, the camera tab content applies `.toolbarVisibility(.hidden, for: .tabBar)` and draws the strip. `RootView` keeps `.sidebarAdaptable`.
 
-Plan 2, used only if the layout test (10.2, check 5) fails in CI on either device: on iPhone and iPad `RootView` becomes a `ZStack`. `CameraScreen` is drawn above the `TabView` whenever `env.tab == .camera`, and stays mounted when it is not (opacity 0, no hit testing, hidden from accessibility), so a stream survives. The `TabView` underneath gets the same three modifiers while Camera is selected. Its Camera tab holds an empty view. The Mac path is unchanged. `openTab` keeps working because the strip buttons carry the same labels.
+Plan 2, used only if the layout test (10.2, check 5) fails in CI on either device: on iPhone and iPad `RootView` becomes a `ZStack`. `CameraScreen` is drawn above the `TabView` whenever `env.tab == .camera` and is removed (not hidden) when another tab is open. What ships is this unmounted form: the stream, the session and the settings live in `env.camera`, not in the view, so a stream survives the screen coming and going (`CameraScreen.onDisappear` only marks the screen not visible). The `TabView` underneath gets the same three modifiers while Camera is selected. Its Camera tab holds an empty view. The Mac path is unchanged. `openTab` keeps working because the strip buttons carry the same labels.
 
 The builder tries plan 1 first, reads the gallery, and switches to plan 2 without asking if the bar still shows or leaves a gap.
 

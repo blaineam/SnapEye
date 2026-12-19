@@ -353,8 +353,10 @@ extension StudioView {
                     }
                     .equatable()
                 }
+                // The whole guide. A book, not a question mark: an open panel's own header carries the "?" for that
+                // panel's topic, and the two must never look like one control drawn twice.
                 Button { openGuide(.resume) } label: {
-                    Image(systemName: "questionmark.circle").font(.system(size: StudioTheme.railIcon, weight: .medium))
+                    Image(systemName: "book.closed").font(.system(size: StudioTheme.railIcon, weight: .medium))
                         .frame(width: cell.width, height: cell.height).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(StudioTheme.text)

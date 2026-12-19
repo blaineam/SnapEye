@@ -19,26 +19,6 @@
   "pt-BR": "Há uma contagem regressiva definida",
   "zh-Hans": "已设置倒计时"
  },
- "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Space, or Next cue in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
-  "de": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Szene wechseln, einen Titel zeigen oder einen Clip starten. Drücke die Leertaste oder „Nächster Cue“ im Ablaufplan, um den nächsten Cue auszuführen. Rot markiert den aktuellen Cue, Grün den nächsten.",
-  "es": "Un cue es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar la escena, mostrar un título o iniciar un clip. Pulsa Espacio, o Siguiente cue en la Escaleta, para ejecutar el siguiente cue. El rojo marca el cue actual y el verde, el siguiente.",
-  "fr": "Un cue est une étape de votre émission, par exemple « Accueil » ou « Interview ». Il peut changer la scène, afficher un titre ou lancer un clip. Appuyez sur Espace, ou sur Cue suivant dans le Conducteur, pour lancer le cue suivant. Le rouge indique le cue en cours, le vert le suivant.",
-  "it": "Un cue è un passo della trasmissione, come «Benvenuto» o «Intervista». Può cambiare la scena, mostrare un titolo o avviare una clip. Premi Spazio, o Cue successivo nella Scaletta, per eseguire il cue successivo. Il rosso indica il cue attuale, il verde il successivo.",
-  "ja": "キューは番組の1ステップです（「オープニング」や「インタビュー」など）。シーンの切り替え、タイトルの表示、クリップの開始ができます。スペースキーか進行表の「次のキュー」で次のキューを実行します。赤は現在のキュー、緑は次のキューです。",
-  "ko": "큐는 ‘오프닝’이나 ‘인터뷰’ 같은 방송의 한 단계입니다. 장면을 바꾸거나 타이틀을 표시하거나 클립을 시작할 수 있습니다. 스페이스 키나 큐시트의 ‘다음 큐’를 눌러 다음 큐를 실행하세요. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
-  "pt-BR": "Um cue é um passo do seu programa, como “Boas-vindas” ou “Entrevista”. Ele pode mudar a cena, mostrar um título ou iniciar um clipe. Pressione Espaço, ou Próximo cue no Espelho, para executar o próximo cue. Vermelho marca o cue atual, verde o próximo.",
-  "zh-Hans": "提示点是节目的一个步骤，例如“开场”或“访谈”。它可以切换场景、显示标题或开始播放片段。按空格键，或在节目流程中按“下一个提示点”，即可运行下一个提示点。红色标出当前提示点，绿色标出下一个。"
- },
- "A cue is one step of your show. Next cue runs the next one. Red is the cue you are on, green is the next.": {
-  "de": "Ein Cue ist ein Schritt deiner Sendung. „Nächster Cue“ führt den nächsten aus. Rot ist der aktuelle Cue, Grün der nächste.",
-  "es": "Un cue es un paso de tu programa. «Siguiente cue» ejecuta el siguiente. El rojo es el cue actual y el verde, el siguiente.",
-  "fr": "Un cue est une étape de votre émission. « Cue suivant » lance le suivant. Le rouge indique le cue en cours, le vert le suivant.",
-  "it": "Un cue è un passo della trasmissione. «Cue successivo» esegue il prossimo. Il rosso è il cue attuale, il verde il successivo.",
-  "ja": "キューは番組の1ステップです。「次のキュー」で次を実行します。赤は現在のキュー、緑は次のキューです。",
-  "ko": "큐는 방송의 한 단계입니다. ‘다음 큐’가 다음 단계를 실행합니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
-  "pt-BR": "Um cue é um passo do seu programa. “Próximo cue” executa o seguinte. Vermelho é o cue atual, verde é o próximo.",
-  "zh-Hans": "提示点是节目的一个步骤。“下一个提示点”会运行下一步。红色是当前提示点，绿色是下一个。"
- },
  "A new destination": {
   "de": "Ein neues Ziel",
   "es": "Un destino nuevo",
@@ -108,16 +88,6 @@
   "ko": "타이틀 또는 오버레이 추가",
   "pt-BR": "Adicionar um título ou uma sobreposição",
   "zh-Hans": "添加标题或叠加层"
- },
- "Add cue from the next scene": {
-  "de": "Cue aus der nächsten Szene hinzufügen",
-  "es": "Añadir un cue desde la siguiente escena",
-  "fr": "Ajouter un cue à partir de la scène suivante",
-  "it": "Aggiungi un cue dalla scena successiva",
-  "ja": "次のシーンからキューを追加",
-  "ko": "다음 장면으로 큐 추가",
-  "pt-BR": "Adicionar cue a partir da próxima cena",
-  "zh-Hans": "用下一个场景添加提示点"
  },
  "Advance slides as the words are spoken": {
   "de": "Folien weiterschalten, während gesprochen wird",
@@ -709,16 +679,6 @@
   "pt-BR": "Meu canal",
   "zh-Hans": "我的频道"
  },
- "Next cue: {1}": {
-  "de": "Nächster Cue: {1}",
-  "es": "Siguiente cue: {1}",
-  "fr": "Cue suivant : {1}",
-  "it": "Cue successivo: {1}",
-  "ja": "次のキュー：{1}",
-  "ko": "다음 큐: {1}",
-  "pt-BR": "Próximo cue: {1}",
-  "zh-Hans": "下一个提示点：{1}"
- },
  "No change": {
   "de": "Keine Änderung",
   "es": "Sin cambios",
@@ -728,16 +688,6 @@
   "ko": "변경 없음",
   "pt-BR": "Sem alteração",
   "zh-Hans": "不变"
- },
- "No cues yet. Press Edit to add the steps of your show.": {
-  "de": "Noch keine Cues. Drücke „Bearbeiten“, um die Schritte deiner Sendung hinzuzufügen.",
-  "es": "Aún no hay cues. Pulsa Editar para añadir los pasos de tu programa.",
-  "fr": "Aucun cue pour l'instant. Appuyez sur Modifier pour ajouter les étapes de votre émission.",
-  "it": "Ancora nessun cue. Premi Modifica per aggiungere i passi della trasmissione.",
-  "ja": "まだキューがありません。「編集」を押して番組のステップを追加してください。",
-  "ko": "아직 큐가 없습니다. ‘편집’을 눌러 방송 단계를 추가하세요.",
-  "pt-BR": "Ainda não há cues. Pressione Editar para adicionar os passos do seu programa.",
-  "zh-Hans": "还没有提示点。按“编辑”添加节目的步骤。"
  },
  "No destinations yet. Add one below.": {
   "de": "Noch keine Ziele. Füge unten eines hinzu.",
@@ -1138,36 +1088,6 @@
   "ko": "소스 회전 및 자르기",
   "pt-BR": "Girar e recortar uma fonte",
   "zh-Hans": "旋转并裁剪来源"
- },
- "Run cue {1}": {
-  "de": "Cue {1} ausführen",
-  "es": "Ejecutar el cue {1}",
-  "fr": "Lancer le cue {1}",
-  "it": "Esegui il cue {1}",
-  "ja": "キュー {1} を実行",
-  "ko": "큐 {1} 실행",
-  "pt-BR": "Executar o cue {1}",
-  "zh-Hans": "运行提示点 {1}"
- },
- "Run the next cue (Space)": {
-  "de": "Nächsten Cue ausführen (Leertaste)",
-  "es": "Ejecutar el siguiente cue (Espacio)",
-  "fr": "Lancer le cue suivant (Espace)",
-  "it": "Esegui il cue successivo (Spazio)",
-  "ja": "次のキューを実行（スペース）",
-  "ko": "다음 큐 실행(스페이스)",
-  "pt-BR": "Executar o próximo cue (Espaço)",
-  "zh-Hans": "运行下一个提示点（空格）"
- },
- "Run this cue now": {
-  "de": "Diesen Cue jetzt ausführen",
-  "es": "Ejecutar este cue ahora",
-  "fr": "Lancer ce cue maintenant",
-  "it": "Esegui questo cue ora",
-  "ja": "このキューを今すぐ実行",
-  "ko": "이 큐를 지금 실행",
-  "pt-BR": "Executar este cue agora",
-  "zh-Hans": "立即运行此提示点"
  },
  "Scene options": {
   "de": "Szenenoptionen",

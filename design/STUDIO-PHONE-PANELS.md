@@ -59,7 +59,7 @@ Order of what gets covered, least important first: Next picture, scene strip. Ne
 
 ### Resting heights (points; estimates from the layout constants, enforced by the unit tests of section 7)
 
-Studio height is the screen less the status bar, the Studio/Slides picker and the tab bar. Fixed rows: top bar
+Studio height (portrait) is the screen less the status bar, the Studio/Slides picker and the tab bar; in landscape the picker is not drawn (Slides and About are in the Go to menu, section 4). Fixed rows: top bar
 44, strip 100, controls 96, rail 60, five 8 pt gaps; the two pictures share the rest.
 
 | | Smallest (375 x 667) | 402 x 874 | Largest (440 x 956) |

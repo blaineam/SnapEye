@@ -629,26 +629,6 @@
   "pt-BR": "Corte",
   "zh-Hans": "切换"
  },
- "Next cue": {
-  "de": "Nächster Cue",
-  "es": "Cue siguiente",
-  "fr": "Cue suivant",
-  "it": "Cue successivo",
-  "ja": "次のキュー",
-  "ko": "다음 큐",
-  "pt-BR": "Próximo cue",
-  "zh-Hans": "下一个提示点"
- },
- "Previous cue": {
-  "de": "Voriger Cue",
-  "es": "Cue anterior",
-  "fr": "Cue précédent",
-  "it": "Cue precedente",
-  "ja": "前のキュー",
-  "ko": "이전 큐",
-  "pt-BR": "Cue anterior",
-  "zh-Hans": "上一个提示点"
- },
  "Go to the standby card (you can undo it)": {
   "de": "Zur Standby-Karte wechseln (rückgängig möglich)",
   "es": "Ir a la tarjeta de espera (se puede deshacer)",
@@ -3659,86 +3639,6 @@
   "pt-BR": "Ir",
   "zh-Hans": "前往"
  },
- "Cue {1} name": {
-  "de": "Name von Cue {1}",
-  "es": "Nombre del cue {1}",
-  "fr": "Nom du cue {1}",
-  "it": "Nome del cue {1}",
-  "ja": "キュー {1} の名前",
-  "ko": "큐 {1} 이름",
-  "pt-BR": "Nome do cue {1}",
-  "zh-Hans": "提示点 {1} 的名称"
- },
- "Cue {1} scene": {
-  "de": "Szene von Cue {1}",
-  "es": "Escena del cue {1}",
-  "fr": "Scène du cue {1}",
-  "it": "Scena del cue {1}",
-  "ja": "キュー {1} のシーン",
-  "ko": "큐 {1} 장면",
-  "pt-BR": "Cena do cue {1}",
-  "zh-Hans": "提示点 {1} 的场景"
- },
- "Cue {1} brand mark": {
-  "de": "Senderlogo von Cue {1}",
-  "es": "Marca de la emisora del cue {1}",
-  "fr": "Logo de marque du cue {1}",
-  "it": "Logo del brand del cue {1}",
-  "ja": "キュー {1} のブランドマーク",
-  "ko": "큐 {1} 브랜드 마크",
-  "pt-BR": "Marca da emissora do cue {1}",
-  "zh-Hans": "提示点 {1} 的品牌标志"
- },
- "Cue {1} media": {
-  "de": "Medien von Cue {1}",
-  "es": "Medios del cue {1}",
-  "fr": "Médias du cue {1}",
-  "it": "Media del cue {1}",
-  "ja": "キュー {1} のメディア",
-  "ko": "큐 {1} 미디어",
-  "pt-BR": "Mídia do cue {1}",
-  "zh-Hans": "提示点 {1} 的媒体"
- },
- "Cue {1} clip": {
-  "de": "Clip von Cue {1}",
-  "es": "Clip del cue {1}",
-  "fr": "Clip du cue {1}",
-  "it": "Clip del cue {1}",
-  "ja": "キュー {1} のクリップ",
-  "ko": "큐 {1} 클립",
-  "pt-BR": "Clipe do cue {1}",
-  "zh-Hans": "提示点 {1} 的素材"
- },
- "Cue {1} layout": {
-  "de": "Layout von Cue {1}",
-  "es": "Disposición del cue {1}",
-  "fr": "Disposition du cue {1}",
-  "it": "Layout del cue {1}",
-  "ja": "キュー {1} のレイアウト",
-  "ko": "큐 {1} 레이아웃",
-  "pt-BR": "Layout do cue {1}",
-  "zh-Hans": "提示点 {1} 的布局"
- },
- "Remove cue {1}": {
-  "de": "Cue {1} entfernen",
-  "es": "Quitar el cue {1}",
-  "fr": "Retirer le cue {1}",
-  "it": "Rimuovi il cue {1}",
-  "ja": "キュー {1} を取り除く",
-  "ko": "큐 {1} 제거",
-  "pt-BR": "Remover o cue {1}",
-  "zh-Hans": "移除提示点 {1}"
- },
- "Add a cue": {
-  "de": "Cue hinzufügen",
-  "es": "Añadir un cue",
-  "fr": "Ajouter un cue",
-  "it": "Aggiungi un cue",
-  "ja": "キューを追加",
-  "ko": "큐 추가",
-  "pt-BR": "Adicionar um cue",
-  "zh-Hans": "添加提示点"
- },
  "{1} playing": {
   "de": "{1} läuft",
   "es": "{1} reproduciéndose",
@@ -4099,16 +3999,6 @@
   "pt-BR": "automático",
   "zh-Hans": "自动"
  },
- "cue": {
-  "de": "Cue",
-  "es": "cue",
-  "fr": "cue",
-  "it": "cue",
-  "ja": "キュー",
-  "ko": "큐",
-  "pt-BR": "cue",
-  "zh-Hans": "提示点"
- },
  "standby": {
   "de": "Standby",
   "es": "en espera",
@@ -4298,16 +4188,6 @@
   "ko": "{1} 저장",
   "pt-BR": "Salvar {1}",
   "zh-Hans": "保存 {1}"
- },
- "video and sound files to play on cue": {
-  "de": "Video- und Tondateien, die per Cue abgespielt werden",
-  "es": "archivos de vídeo y sonido para reproducir con un cue",
-  "fr": "fichiers vidéo et son à lancer sur un cue",
-  "it": "file video e audio da riprodurre su cue",
-  "ja": "キューで再生するビデオ/サウンドファイル",
-  "ko": "큐에 맞춰 재생할 비디오 및 사운드 파일",
-  "pt-BR": "arquivos de vídeo e som para tocar em um cue",
-  "zh-Hans": "按提示点播放的视频和声音文件"
  },
  "Drop a video or sound file here": {
   "de": "Video- oder Tondatei hier ablegen",
@@ -4568,16 +4448,6 @@
   "ko": "이전 장면으로 돌아가기",
   "pt-BR": "Voltar para a cena anterior",
   "zh-Hans": "返回上一个场景"
- },
- "Go to the next cue": {
-  "de": "Zum nächsten Cue gehen",
-  "es": "Ir al cue siguiente",
-  "fr": "Passer au cue suivant",
-  "it": "Vai al cue successivo",
-  "ja": "次のキューへ進む",
-  "ko": "다음 큐로 이동",
-  "pt-BR": "Ir para o próximo cue",
-  "zh-Hans": "前往下一个提示点"
  },
  "Go to {1}": {
   "de": "Zu {1} wechseln",
@@ -6838,66 +6708,6 @@
   "ko": "'{1}'이라는 컨트롤이 없습니다",
   "pt-BR": "nenhum controle chamado “{1}”",
   "zh-Hans": "没有名为“{1}”的控制项"
- },
- "a cue needs a name": {
-  "de": "Ein Cue braucht einen Namen",
-  "es": "un cue necesita un nombre",
-  "fr": "un cue a besoin d'un nom",
-  "it": "un cue ha bisogno di un nome",
-  "ja": "キューには名前が必要です",
-  "ko": "큐에는 이름이 필요합니다",
-  "pt-BR": "um cue precisa de um nome",
-  "zh-Hans": "提示点需要一个名称"
- },
- "there is no cue {1}": {
-  "de": "Es gibt keinen Cue {1}",
-  "es": "no existe el cue {1}",
-  "fr": "il n'y a pas de cue {1}",
-  "it": "non esiste il cue {1}",
-  "ja": "キュー {1} はありません",
-  "ko": "큐 {1}이(가) 없습니다",
-  "pt-BR": "não existe o cue {1}",
-  "zh-Hans": "没有提示点 {1}"
- },
- "there is no cue '{1}'": {
-  "de": "Es gibt keinen Cue „{1}“",
-  "es": "no existe el cue «{1}»",
-  "fr": "il n'y a pas de cue « {1} »",
-  "it": "non esiste il cue «{1}»",
-  "ja": "キュー「{1}」はありません",
-  "ko": "'{1}' 큐가 없습니다",
-  "pt-BR": "não existe o cue “{1}”",
-  "zh-Hans": "没有提示点“{1}”"
- },
- "no such cue": {
-  "de": "Diesen Cue gibt es nicht",
-  "es": "no existe ese cue",
-  "fr": "ce cue n'existe pas",
-  "it": "quel cue non esiste",
-  "ja": "そのようなキューはありません",
-  "ko": "해당 큐가 없습니다",
-  "pt-BR": "esse cue não existe",
-  "zh-Hans": "没有这个提示点"
- },
- "there is no place {1} (the rundown has {2} cues)": {
-  "de": "Platz {1} gibt es nicht (der Ablauf hat {2} Cues)",
-  "es": "no existe la posición {1} (la escaleta tiene {2} cues)",
-  "fr": "il n'y a pas de place {1} (le conducteur a {2} cues)",
-  "it": "non esiste la posizione {1} (la scaletta ha {2} cue)",
-  "ja": "位置 {1} はありません(進行表のキューは {2} 個です)",
-  "ko": "{1}번 자리가 없습니다(런다운에는 큐가 {2}개 있습니다)",
-  "pt-BR": "não existe a posição {1} (o roteiro tem {2} cues)",
-  "zh-Hans": "没有位置 {1}(节目流程共有 {2} 个提示点)"
- },
- "a cue called '{1}' already exists": {
-  "de": "Ein Cue namens „{1}“ gibt es bereits",
-  "es": "ya existe un cue llamado «{1}»",
-  "fr": "un cue nommé « {1} » existe déjà",
-  "it": "esiste già un cue chiamato «{1}»",
-  "ja": "「{1}」というキューはすでにあります",
-  "ko": "'{1}'이라는 큐가 이미 있습니다",
-  "pt-BR": "já existe um cue chamado “{1}”",
-  "zh-Hans": "已存在名为“{1}”的提示点"
  },
  "nothing to undo": {
   "de": "nichts zum Rückgängigmachen",
