@@ -120,7 +120,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; 
 .rd-next kbd { background: transparent; border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); color: var(--on-accent); }
 .rd-prev { grid-column: 1; grid-row: 1; justify-self: start; min-width: 0; max-width: 100%; } .rd-narrow { display: none; } .rd-tools { grid-column: 2; grid-row: 1; display: inline-flex; gap: var(--s0); }
 .rd-endbox { display: inline-flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .rd-end { color: var(--muted); font-weight: 600; }
-.rd-help { margin: 0; text-align: center; } .rd-count { display: flex; align-items: center; justify-content: center; gap: var(--s0); color: var(--info); font-weight: 600; font-variant-numeric: tabular-nums; } .rd-count .ic { width: 14px; height: 14px; }
+.rd-help { margin: 0; text-align: center; } .rd-count { display: flex; align-items: center; justify-content: center; gap: var(--s0); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; } .rd-count .ic { width: 14px; height: 14px; }
 .rd-list { display: grid; gap: var(--s0); }
 .step { border: 1px solid transparent; border-radius: var(--r-sm); min-width: 0; }
 .step.now { border-color: var(--rec); background: var(--rec-soft); } .step.now.stale { border-color: var(--line); background: transparent; } .step.next { border-color: var(--ok); }
@@ -137,14 +137,14 @@ button.step-main { cursor: pointer; } button.step-main:hover { background: var(-
 .step-what, .step-also { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; max-height: 2.9em; overflow: hidden; } .step-also, .step-what:has(.nothing) { max-height: none; }
 /* each part stays whole (its icon never parts from its words) and shortens with "…" when the row is too narrow for it */
 .what { display: inline-block; max-width: 100%; margin-right: var(--s2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } .what:last-child { margin-right: 0; }
-.what .ic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; } .what.nothing { display: inline; white-space: normal; color: var(--info); }
+.what .ic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; } .what.nothing { display: inline; white-space: normal; color: var(--muted); }
 .step-also .what { display: block; white-space: normal; }
 .rd-editing .step-row .step-thumb { display: none; }   /* the editor's scene tiles show the picture; the row keeps its room for words */
 .step-states { flex: none; display: inline-flex; gap: var(--s1); }
 .step-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; } .step-state i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .step-state.now { color: var(--rec); } .step-state.now i { background: var(--rec); } .step-state.now.stale { color: var(--muted); } .step-state.now.stale i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .step-state.next { color: var(--ok); } .step-state.next i { background: var(--ok); }
-.step-fill { color: var(--info); margin: 0 var(--s2) var(--s1); white-space: normal; text-align: left; } .step-fill .ic { flex: none; }
+.step-fill { color: var(--accent); margin: 0 var(--s2) var(--s1); white-space: normal; text-align: left; } .step-fill .ic { flex: none; }
 .rd-help .step-fill { margin: 0; }
 .step-handle { flex: none; width: 28px; height: 44px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; } .step-handle .ic { width: 16px; height: 16px; }
 .step.dragging { opacity: .55; } .step.drop-before { box-shadow: 0 -2px 0 var(--accent); } .step.drop-after { box-shadow: 0 2px 0 var(--accent); }
@@ -160,7 +160,7 @@ button.step-main { cursor: pointer; } button.step-main:hover { background: var(-
 .rd-add { margin-top: var(--s0); } .rd-all { justify-self: center; }
 .rd-empty { display: grid; gap: var(--s1); justify-items: start; } .rd-empty p { margin: 0; } .rd-empty > b { font-size: 16px; } .rd-empty .btn.quiet { margin-left: -15px; }   /* its words line up with the text above */
 .rd-first { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s0); } .rd-first .btn { min-height: 40px; }
-.rd-examples { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); justify-self: stretch; }
+.rd-examples { display: grid; gap: var(--s1); margin-top: var(--s1); justify-self: stretch; } .rd-examples .row { flex-wrap: wrap; }
 .nextchip.end { display: inline-flex; align-items: center; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--muted); font-size: 14px; font-weight: 600; }
 /* a phone: Previous keeps to one word; no drag (it would fight the panel's own scrolling); arrows at touch size */
 @media (max-width: 700px) {

@@ -158,7 +158,7 @@ for (const q of ["&wizard=done", "&wizard=done&live", "", "&wizard=done&remote=1
   const press = async (sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await snap(); };
   await press("#studio-rail-rundown");
   if (await page.locator('#subtabs [data-tab="rundown"]').count()) await press('#subtabs [data-tab="rundown"]');
-  await press('[data-testid="rd-examples"]'); await press('[data-testid="rd-example-interview"]');
+  await press('[data-testid="rd-example-interview"]');
   await press('[data-testid="step-auto"]'); await press('[data-testid="rd-edit"]');
   await press('[data-testid="rd-go"]');                                             // "Next in 10 s", and the next step is empty
   await press('[data-testid="rd-go"]'); await press('[data-testid="rd-go"]'); await press('[data-testid="rd-go"]');   // the end

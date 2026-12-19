@@ -3435,6 +3435,64 @@
         }
       }
     },
+    "Adjusts %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passt %@ an"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjusts %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Règle %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regola %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を調整"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 조정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajusta %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整 %@"
+          }
+        }
+      }
+    },
     "Advance slides as the words are spoken": {
       "localizations": {
         "de": {
@@ -12943,64 +13001,6 @@
         }
       }
     },
-    "Does nothing yet. Choose what it shows.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macht noch nichts. Wähle, was er zeigt."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Does nothing yet. Choose what it shows."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hace nada. Elige qué muestra."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ne fait rien pour l’instant. Choisissez ce qu’elle montre."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non fa ancora nulla. Scegli cosa mostra."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "まだ何もしません。表示する内容を選んでください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아직 아무것도 하지 않습니다. 무엇을 보여 줄지 고르세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não faz nada. Escolha o que ela mostra."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还不会做任何事。请选择它要显示的内容。"
-          }
-        }
-      }
-    },
     "Done": {
       "localizations": {
         "de": {
@@ -13463,64 +13463,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制"
-          }
-        }
-      }
-    },
-    "Each step sets the scene, titles and clips at once. During the show you press one button: Next.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeder Schritt stellt Szene, Titel und Clips auf einmal ein. Während der Sendung drückst du nur eine Taste: Weiter."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Each step sets the scene, titles and clips at once. During the show you press one button: Next."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada paso ajusta la escena, los títulos y los clips a la vez. Durante el programa pulsas un solo botón: Siguiente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque étape règle la scène, les titres et les clips d’un coup. Pendant l’émission, vous n’appuyez que sur un bouton : Suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogni passaggio imposta scena, titoli e clip in una volta. Durante la trasmissione premi un solo pulsante: Successivo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "各ステップでシーン、タイトル、クリップをまとめて切り替えます。本番中に押すボタンは「次」だけです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "각 단계가 장면, 타이틀, 클립을 한 번에 바꿉니다. 방송 중에는 ‘다음’ 버튼 하나만 누르면 됩니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada etapa ajusta a cena, os títulos e os clipes de uma vez. Durante o programa você pressiona um só botão: Próximo."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每个步骤会一次设好场景、标题和片段。节目进行时只需按一个按钮：下一个。"
           }
         }
       }
@@ -14047,6 +13989,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "邮件"
+          }
+        }
+      }
+    },
+    "Empty. Nothing happens yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer. Noch passiert nichts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty. Nothing happens yet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vacío. Aún no pasa nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vide. Rien ne se passe pour l’instant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuoto. Non succede ancora nulla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空です。まだ何も起こりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비어 있습니다. 아직 아무 일도 일어나지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vazia. Nada acontece ainda."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空的。目前什么都不会发生。"
           }
         }
       }
@@ -14631,64 +14631,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "团队第一周所需的一切，尽在一处。"
-          }
-        }
-      }
-    },
-    "Example: %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beispiel: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Example: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejemplo: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exemple : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esempio: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "例: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "예: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exemplo: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "示例：%@"
           }
         }
       }
@@ -17895,6 +17837,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏品牌标志"
+          }
+        }
+      }
+    },
+    "Hides the other titles": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendet die anderen Titel aus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hides the other titles"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta los demás títulos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masque les autres titres"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasconde gli altri titoli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのタイトルを隠す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 타이틀 숨김"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta os outros títulos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏其他标题"
           }
         }
       }
@@ -26578,6 +26578,64 @@
         }
       }
     },
+    "Off: the show waits until you press Next.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: Die Sendung wartet, bis du Weiter drückst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: the show waits until you press Next."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado: el programa espera hasta que pulses Siguiente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé : l’émission attend que vous appuyiez sur Suivant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spento: la trasmissione aspetta finché non premi Successivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ：「次」を押すまで待ちます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "꺼짐: 다음을 누를 때까지 기다립니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligado: o programa espera até você apertar Próximo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭：节目会等到你按下“下一个”。"
+          }
+        }
+      }
+    },
     "On %@": {
       "extractionState": "manual",
       "localizations": {
@@ -28212,6 +28270,64 @@
         }
       }
     },
+    "Or start from an example": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oder mit einem Beispiel beginnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or start from an example"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O empieza con un ejemplo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou partez d’un exemple"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oppure parti da un esempio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "または例から始める"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "또는 예시로 시작"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou comece com um exemplo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或者从示例开始"
+          }
+        }
+      }
+    },
     "Other apps then pick it as their microphone.": {
       "localizations": {
         "de": {
@@ -29551,6 +29667,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "粘贴遥控器链接"
+          }
+        }
+      }
+    },
+    "Paste what each slide says. Leave a blank line between slides.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge ein, was auf jeder Folie steht. Lass zwischen den Folien eine Leerzeile."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste what each slide says. Leave a blank line between slides."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega lo que dice cada diapositiva. Deja una línea en blanco entre diapositivas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez ce que dit chaque diapositive. Laissez une ligne vide entre les diapositives."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla ciò che dice ogni diapositiva. Lascia una riga vuota tra una diapositiva e l’altra."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各スライドの文言を貼り付けてください。スライドの間は空行で区切ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "각 슬라이드의 문구를 붙여 넣으세요. 슬라이드 사이에는 빈 줄을 두세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole o que cada slide diz. Deixe uma linha em branco entre os slides."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴每张幻灯片上的文字，幻灯片之间空一行。"
           }
         }
       }
@@ -33348,6 +33522,64 @@
         }
       }
     },
+    "Puts this scene on air": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bringt diese Szene auf Sendung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puts this scene on air"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pone esta escena en el aire"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met cette scène à l’antenne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manda in onda questa scena"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このシーンをオンエアします"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 장면을 온에어합니다"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coloca esta cena no ar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播出此场景"
+          }
+        }
+      }
+    },
     "Questions": {
       "localizations": {
         "de": {
@@ -35677,6 +35909,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "要移除品牌标志吗？"
+          }
+        }
+      }
+    },
+    "Remove “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ entfernen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove “%@”?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar «%@»?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere «%@»?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を取り除きますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%@\"을(를) 제거할까요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除“%@”吗？"
           }
         }
       }
@@ -40995,6 +41285,64 @@
         }
       }
     },
+    "Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle Szene, Titel und Clips für jeden Teil deiner Sendung einmal ein. Danach fährst du die ganze Sendung mit einer Taste: Weiter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepara una sola vez la escena, los títulos y los clips de cada parte de tu programa. Después conduce todo el programa con un solo botón: Siguiente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglez une fois la scène, les titres et les clips de chaque partie de votre émission. Ensuite, déroulez toute l’émission avec un seul bouton : Suivant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imposta una volta sola scena, titoli e clip di ogni parte della trasmissione. Poi conduci tutta la trasmissione con un solo pulsante: Successivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "番組の各パートのシーン、タイトル、クリップを一度設定しておけば、本番は「次」ボタンひとつで進められます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방송의 각 부분마다 장면, 타이틀, 클립을 한 번만 설정하세요. 그러면 방송 전체를 버튼 하나, 다음으로 진행할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure uma vez a cena, os títulos e os clipes de cada parte do seu programa. Depois conduza o programa inteiro com um só botão: Próximo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为节目的每个部分一次设好场景、标题和片段，之后只需一个按钮“下一个”就能完成整场节目。"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "de": {
@@ -44784,64 +45132,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅在我按“开始”后才开始计时"
-          }
-        }
-      }
-    },
-    "Start from an example": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit einem Beispiel beginnen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start from an example"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar con un ejemplo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partir d’un exemple"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inizia da un esempio"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "例から始める"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "예시로 시작"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar por um exemplo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从示例开始"
           }
         }
       }
@@ -50682,6 +50972,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法启动虚拟摄像头。"
+          }
+        }
+      }
+    },
+    "The words on your slides": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Text auf deinen Folien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The words on your slides"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto de tus diapositivas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte de vos diapositives"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo delle diapositive"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スライドの文言"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "슬라이드의 문구"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto dos seus slides"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "幻灯片上的文字"
           }
         }
       }

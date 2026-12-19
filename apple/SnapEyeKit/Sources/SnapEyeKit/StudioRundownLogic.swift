@@ -89,13 +89,19 @@ public enum StepSummary {
     /// `last` is the last step of the rundown: the engine never moves on from it by itself, so its time is not said.
     public static func parts(_ step: RundownStep, in s: StudioState, last: Bool = false) -> [Part] {
         var out: [Part] = []
-        if let id = step.scene, let name = s.scenes.first(where: { $0.itemID == id })?.name { out.append(Part(glyph: "rectangle.on.rectangle", text: name)) }
+        // A step named like its scene does not say the name twice: the row's picture and this line say it puts the scene on air.
+        if let id = step.scene, let name = s.scenes.first(where: { $0.itemID == id })?.name {
+            out.append(Part(glyph: "rectangle.on.rectangle", text: name == step.name ? tr("Puts this scene on air") : name))
+        }
         if let id = step.layout, let name = s.stepLayouts.first(where: { $0.id == id })?.name { out.append(Part(glyph: "rectangle.split.2x1", text: trf("Layout: %@", name))) }
         let titles = s.stepTitles
         let overlays = step.actions("overlay")
         let shown = overlays.filter { $0["on"]?.bool == true }.compactMap { a in titles.first { $0.id == a["overlay"]?.string }?.name }
         let hidden = overlays.contains { a in a["on"]?.bool == false && titles.contains { $0.id == a["overlay"]?.string } }
-        if !shown.isEmpty { out.append(Part(glyph: "textformat", text: trf("Shows %@", list(shown)))) }
+        if !shown.isEmpty {
+            out.append(Part(glyph: "textformat", text: trf("Shows %@", list(shown))))
+            if hidden || !step.actions("hide_title").isEmpty { out.append(Part(glyph: "eye.slash", text: tr("Hides the other titles"))) }
+        }
         else if hidden || !step.actions("hide_title").isEmpty { out.append(Part(glyph: "eye.slash", text: tr("Hides titles"))) }
         for t in step.actions("title") {
             let id = t["template"]?.string ?? ""
@@ -108,14 +114,20 @@ public enum StepSummary {
             case "stop": out.append(Part(glyph: "play.rectangle", text: trf("Stops %@", name)))
             case "restart": out.append(Part(glyph: "play.rectangle", text: trf("Restarts %@", name)))
             case "play": out.append(Part(glyph: "play.rectangle", text: trf("Plays %@", name)))
-            default: break       // a seek or a volume change: kept, not described
+            default: out.append(Part(glyph: "play.rectangle", text: trf("Adjusts %@", name)))      // a seek or a volume change
             }
         }
         if let on = step.mark { out.append(Part(glyph: "seal", text: on ? tr("Shows the brand mark") : tr("Hides the brand mark"))) }
         if let sec = step.timerSeconds, !last { out.append(Part(glyph: "timer", text: trf("Goes on after %lld s", sec))) }
         out += also(step)
-        if out.isEmpty { out.append(Part(glyph: "info.circle", text: tr("Does nothing yet. Choose what it shows."), empty: true)) }
+        if out.isEmpty { out.append(Part(glyph: "circle.dashed", text: tr("Empty. Nothing happens yet."), empty: true)) }
         return out
+    }
+
+    /// True when running the step would change nothing the rows can describe. The one test for "empty": the row's line, the
+    /// Next button's style and the line under it all use it, so they never disagree.
+    public static func doesNothing(_ step: RundownStep, in s: StudioState, last: Bool = false) -> Bool {
+        parts(step, in: s, last: last).first?.empty == true
     }
 
     /// What a step does that the step editor shows but does not change ("Also does"): kept untouched through every edit.
@@ -129,7 +141,7 @@ public enum StepSummary {
             case "music": out.append(Part(glyph: "music.note", text: a["on"]?.bool == false ? tr("Stops music") : tr("Starts music")))
             case "slides": out.append(Part(glyph: "play.rectangle.on.rectangle", text: tr("Moves the slides")))
             case "host": out.append(Part(glyph: "arrow.up.forward.app", text: tr("Sends a command")))
-            case "note": if let t = a["text"]?.string, !t.isEmpty { out.append(Part(glyph: "text.bubble", text: t)) }
+            case "note": if let t = a["text"]?.string, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append(Part(glyph: "text.bubble", text: t)) }
             default: break
             }
         }
@@ -217,10 +229,6 @@ public enum RundownExample: String, CaseIterable, Identifiable, Sendable {
         case .classroom: return [tr("Welcome"), tr("Lesson"), tr("Exercise"), tr("Questions"), tr("Goodbye")]
         }
     }
-    /// The one line under the empty panel: the same list the Interview choice makes.
-    public static func exampleLine(hasClips: Bool) -> String {
-        trf("Example: %@", RundownExample.interview.steps(hasClips: hasClips).joined(separator: " › "))
-    }
 }
 
 // MARK: editing without destroying
@@ -284,10 +292,11 @@ public enum RundownRun {
     }
 
     /// Nil when there is no next step (the end of the rundown).
-    public static func help(next: RundownStep?, nextInUs: Int64?, previewFirst: Bool) -> Help? {
+    /// `nextDoesNothing` is `StepSummary.doesNothing` for the next step; without it a step with no actions is the empty one.
+    public static func help(next: RundownStep?, nextInUs: Int64?, previewFirst: Bool, nextDoesNothing: Bool? = nil) -> Help? {
         guard let next else { return nil }
         if let us = nextInUs { return .countdown(max(0, Int((us + 999_999) / 1_000_000))) }
-        if next.actions.isEmpty { return .emptyStep }
+        if nextDoesNothing ?? next.actions.isEmpty { return .emptyStep }
         return previewFirst ? .noWait : .plain
     }
 

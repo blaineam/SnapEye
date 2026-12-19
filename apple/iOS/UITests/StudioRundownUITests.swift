@@ -149,20 +149,22 @@ final class StudioRundownUITests: XCTestCase {
         let why = any("studio-rundown-empty")
         XCTAssertTrue(why.waitForExistence(timeout: 15))
         XCTAssertTrue(why.label.contains("Plan your show as steps."), why.label)
-        XCTAssertTrue(why.label.contains("During the show you press one button: Next."), why.label)
-        let add = app.buttons["studio-rundown-add-first"], examples = app.buttons["studio-rundown-examples"]
+        XCTAssertTrue(why.label.contains("run the whole show with one button, Next."), "it says why: \(why.label)")
+        let add = app.buttons["studio-rundown-add-first"]
         XCTAssertTrue(add.exists && add.isEnabled, "Add the first step is there and never disabled")
         XCTAssertTrue(add.isHittable, "and in reach without scrolling, on this size of screen")
-        XCTAssertTrue(examples.exists && examples.isEnabled)
-        XCTAssertEqual(any("studio-rundown-example").label, "Example: Opening › Welcome › Interview › Goodbye", "the same list Interview makes (no clip in this project)")
+        for e in ["interview", "demo", "class"] {
+            let b = app.buttons["studio-rundown-example-" + e]
+            XCTAssertTrue(b.exists && b.isEnabled, "the \(e) example is in view, not behind another tap")
+        }
         for gone in ["studio-cue-go", "studio-cue-back", "studio-cues-edit", "studio-rundown-undo"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is not drawn on an empty panel") }
         let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-rundown' OR identifier BEGINSWITH 'studio-cue' OR identifier BEGINSWITH 'studio-follow'"))
         for i in 0..<mine.count { XCTAssertTrue(mine.element(boundBy: i).isEnabled, "\(mine.element(boundBy: i).identifier) is not disabled") }
         // The short phone panel: the whole card fits, and the primary is near its top.
         let card = any("studio-rundown")
         if phone {
-            XCTAssertLessThanOrEqual(card.frame.height, 244, "the empty card is short (was \(card.frame.height))")
-            XCTAssertLessThanOrEqual(add.frame.maxY - card.frame.minY, 174, "the primary is near the top of the card")
+            XCTAssertLessThanOrEqual(card.frame.height, 440, "the empty card is short (was \(card.frame.height))")
+            XCTAssertLessThanOrEqual(add.frame.maxY - card.frame.minY, 200, "the primary is near the top of the card")
         }
         keep("01-empty")
         // Follow speech is one closed row until the words of the slides are loaded: nothing that looks as if it runs.
@@ -288,9 +290,8 @@ final class StudioRundownUITests: XCTestCase {
     /// One Undo takes the whole example away.
     func testAnExampleAddsNamedEmptyStepsAndOpensTheFirst() {
         openRundown()
-        press(app.buttons["studio-rundown-examples"])
         let interview = app.buttons["studio-rundown-example-interview"]
-        XCTAssertTrue(interview.waitForExistence(timeout: 10), "the examples open in place")
+        XCTAssertTrue(interview.waitForExistence(timeout: 10), "the examples are in the empty panel")
         XCTAssertTrue(app.buttons["studio-rundown-example-demo"].exists && app.buttons["studio-rundown-example-class"].exists)
         keep("02-the-three-examples")
         interview.tap()
@@ -298,7 +299,7 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertFalse(row(5).exists)
         for (i, name) in ["Opening", "Welcome", "Interview", "Goodbye"].enumerated() {
             XCTAssertEqual(row(i + 1).label, "Step \(i + 1), \(name)")
-            XCTAssertTrue(value(row(i + 1)).contains("Does nothing yet. Choose what it shows."), value(row(i + 1)))
+            XCTAssertTrue(value(row(i + 1)).contains("Empty. Nothing happens yet."), value(row(i + 1)))
         }
         XCTAssertEqual(edit.label, "Finish editing", "edit mode")
         XCTAssertTrue(any("studio-step-editor").waitForExistence(timeout: 10), "with the first step's editor open")
@@ -309,22 +310,23 @@ final class StudioRundownUITests: XCTestCase {
         let scene = tile.label
         press(tile)
         XCTAssertTrue(wait(until: "value CONTAINS %@".replacingOccurrences(of: "%@", with: "'\(scene)'"), row(1)), "the row now says the scene: \(value(row(1)))")
-        XCTAssertFalse(value(row(1)).contains("Does nothing yet"))
+        XCTAssertFalse(value(row(1)).contains("Empty. Nothing happens yet."))
         // Running, an empty step still says so, and the line under Next does not promise what is not true.
         press(app.buttons["studio-step-done"])
         press(edit)
         press(next)
         XCTAssertTrue(wait(until: "label == 'Next: Welcome'", next))
         XCTAssertTrue(wait(until: "label CONTAINS 'This step is empty'", any("studio-rundown-takes")), any("studio-rundown-takes").label)
-        XCTAssertTrue(app.buttons["studio-cue-fill-cue-2"].exists, "the empty step offers to be filled")
+        XCTAssertTrue(any("studio-rundown-takes").exists, "the one line under Next offers to fill the empty step")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-cue-fill-'")).firstMatch.exists, "and the rows do not repeat it")
         keep("07-an-examples-empty-steps")
-        press(app.buttons["studio-cue-fill-cue-2"])
+        press(app.buttons["studio-rundown-takes"])
         XCTAssertTrue(any("studio-step-editor").waitForExistence(timeout: 10), "which opens its editor")
         XCTAssertEqual(app.textFields["studio-step-name"].value as? String, "Welcome")
         // Undo: the scene choice, then the whole example in one.
         let undo = app.buttons["studio-rundown-undo"]
         press(undo)
-        XCTAssertTrue(wait(until: "value CONTAINS 'Does nothing yet'", row(1)), "the scene choice is undone")
+        XCTAssertTrue(wait(until: "value CONTAINS 'Empty. Nothing happens yet.'", row(1)), "the scene choice is undone")
         press(undo)
         XCTAssertTrue(any("studio-rundown-empty").waitForExistence(timeout: 15), "one Undo takes the whole example away")
     }
@@ -349,5 +351,45 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertTrue(copy.label.hasSuffix(" copy"), copy.label)
         XCTAssertTrue(copy.label.hasPrefix("Step 2, "), "after the step it copies")
         XCTAssertTrue(value(copy).contains("Goes on after 10 s"), "with what it does and its time")
+    }
+
+    // MARK: more of the gallery (states the first tests do not reach)
+
+    /// 8. A show of five steps, part way through: the phone keeps Next in reach and says how many more steps there are.
+    func testAFiveStepShowKeepsNextInReach() {
+        for i in 0..<5 { addStep(scene: i % 2) }
+        XCTAssertTrue(row(5).waitForExistence(timeout: 20) || app.buttons["studio-rundown-all"].exists, "five steps")
+        press(next); press(next)
+        XCTAssertTrue(wait(until: "label BEGINSWITH 'Next: '", next))
+        keep("11-five-steps-running")
+        press(edit)
+        keep("12-five-steps-editing")
+    }
+
+    /// 9. Large text: the empty panel and an example's steps stay whole (nothing cut off, nothing overlapping).
+    func testLargeTextKeepsThePanelWhole() {
+        launch(["-SNAPEYE_EMPTY_RUNDOWN", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        openRundown()
+        XCTAssertTrue(any("studio-rundown-empty").waitForExistence(timeout: 15))
+        let add = app.buttons["studio-rundown-add-first"]
+        XCTAssertTrue(add.exists && add.isEnabled)
+        keep("13-large-text-empty")
+        press(app.buttons["studio-rundown-example-class"])
+        XCTAssertTrue(row(5).waitForExistence(timeout: 20), "the class example's five steps")
+        keep("14-large-text-example-steps")
+    }
+
+    /// 10. Follow speech with the words of some slides loaded: the card as it works.
+    func testFollowSpeechWithSlidesLoaded() {
+        openRundown()
+        let setUp = app.buttons["studio-follow-setup"]
+        reach(setUp); setUp.tap()
+        let box = app.textViews["studio-follow-text"]
+        reach(box); box.tap()
+        box.typeText("Welcome to the class\n\nToday we learn about light\n\nQuestions")
+        press(app.buttons["studio-follow-load"])
+        XCTAssertTrue(any("studio-follow-position").waitForExistence(timeout: 15), "loaded: the card shows the slide it follows")
+        reach(any("studio-follow-position"))
+        keep("15-follow-speech-loaded")
     }
 }

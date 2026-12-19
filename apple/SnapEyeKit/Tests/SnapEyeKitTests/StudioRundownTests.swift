@@ -35,7 +35,7 @@ final class StepSummaryTests: XCTestCase {
         XCTAssertEqual(words([["type": "layout", "layout": "mine"]]), ["Layout: Three up"], "the project's own by its name")
         XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true]]), ["Shows Name strap"])
         XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true], ["type": "overlay", "overlay": "ticker", "on": true]]), ["Shows Name strap and Ticker"])
-        XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true], ["type": "overlay", "overlay": "ticker", "on": false]]), ["Shows Name strap"])
+        XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true], ["type": "overlay", "overlay": "ticker", "on": false]]), ["Shows Name strap", "Hides the other titles"])
         XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": false]]), ["Hides titles"])
         XCTAssertEqual(words([["type": "hide_title"]]), ["Hides titles"])
         XCTAssertEqual(words([["type": "title", "template": "lower-third", "values": [String: String]()]],
@@ -66,15 +66,43 @@ final class StepSummaryTests: XCTestCase {
 
     func testAnEmptyStepSaysSoAndAsksToBeFilled() {
         let parts = StepSummary.parts(step([]), in: state(items: project))
-        XCTAssertEqual(parts.map(\.text), ["Does nothing yet. Choose what it shows."])
-        XCTAssertTrue(parts[0].empty, "drawn in the info colour")
+        XCTAssertEqual(parts.map(\.text), ["Empty. Nothing happens yet."])
+        XCTAssertTrue(parts[0].empty)
+        XCTAssertTrue(StepSummary.doesNothing(step([]), in: state(items: project)))
         XCTAssertFalse(StepSummary.parts(step([["type": "scene", "scene": "host"]]), in: state(items: project))[0].empty)
     }
 
     func testANameThatNoLongerExistsIsNotDrawn() {
         XCTAssertEqual(words([["type": "scene", "scene": "gone"], ["type": "overlay", "overlay": "gone", "on": true], ["type": "media", "clip": "gone", "command": ["type": "play"]],
                               ["type": "bug", "on": true]]), ["Shows the brand mark"])
-        XCTAssertEqual(words([["type": "scene", "scene": "gone"]]), ["Does nothing yet. Choose what it shows."])
+        XCTAssertEqual(words([["type": "scene", "scene": "gone"]]), ["Empty. Nothing happens yet."])
+    }
+
+    /// The row, the Next button's style and the line under Next use one test, so they cannot disagree.
+    func testEmptyIsOneTestForTheRowTheButtonAndTheLine() {
+        let s = state(items: project)
+        for actions in [[["type": "scene", "scene": "gone"]], [["type": "note", "text": "  "]], [["type": "media", "clip": "gone", "command": ["type": "play"]]]] as [[[String: Any]]] {
+            let st = step(actions, next: true)
+            XCTAssertFalse(st.actions.isEmpty)
+            XCTAssertTrue(StepSummary.doesNothing(st, in: s), "\(actions): the row says empty")
+            XCTAssertEqual(RundownRun.help(next: st, nextInUs: nil, previewFirst: false, nextDoesNothing: StepSummary.doesNothing(st, in: s)), .emptyStep)
+        }
+        let seek = step([["type": "media", "clip": "bumper", "command": ["type": "seek", "position_us": 5]]], next: true)
+        XCTAssertFalse(StepSummary.doesNothing(seek, in: s), "a seek is something")
+        XCTAssertEqual(StepSummary.parts(seek, in: s).map(\.text), ["Adjusts Product video"])
+    }
+
+    /// A step called like its scene does not say the name twice.
+    func testAStepNamedLikeItsSceneDoesNotRepeatTheName() {
+        let s = state(items: project)
+        XCTAssertEqual(StepSummary.parts(step([["type": "scene", "scene": "host"]], name: "Host"), in: s).map(\.text), ["Puts this scene on air"])
+        XCTAssertEqual(StepSummary.parts(step([["type": "scene", "scene": "host"]], name: "Welcome"), in: s).map(\.text), ["Host"])
+    }
+
+    /// A title that is shown and others that are hidden: both are said.
+    func testShowingOneTitleAndHidingTheOthersSaysBoth() {
+        XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true], ["type": "overlay", "overlay": "ticker", "on": false]]), ["Shows Name strap", "Hides the other titles"])
+        XCTAssertEqual(words([["type": "overlay", "overlay": "strap", "on": true]]), ["Shows Name strap"])
     }
 
     /// The engine never moves on from the last step by itself, so its time is not promised.
@@ -223,12 +251,6 @@ final class RundownExampleTests: XCTestCase {
     func testWithoutAClipTheInterviewHasNoClipStep() {
         XCTAssertEqual(RundownExample.interview.steps(hasClips: false), ["Opening", "Welcome", "Interview", "Goodbye"])
         XCTAssertEqual(RundownExample.demo.steps(hasClips: false).count, 5); XCTAssertEqual(RundownExample.classroom.steps(hasClips: false).count, 5)
-    }
-
-    /// The line on the empty panel is the list the Interview choice makes: it promises nothing the button does not do.
-    func testTheExampleLineIsWhatInterviewMakes() {
-        XCTAssertEqual(RundownExample.exampleLine(hasClips: true), "Example: Opening › Welcome › Interview › Clip › Goodbye")
-        XCTAssertEqual(RundownExample.exampleLine(hasClips: false), "Example: Opening › Welcome › Interview › Goodbye")
     }
 
     /// The steps are sent empty, and as one edit where the engine can take them together (one Undo for the example).
@@ -435,25 +457,51 @@ final class RundownGalleryTests: XCTestCase {
         try keep(snapshot(await studio(panel: .rundown), size: CGSize(width: 1280, height: 1100)), "mac-02-edit-mode-editor-open")
     }
 
-    /// The card alone at the floating panel's width: empty, the examples open, the end of the rundown, a hand-taken scene.
+    /// The card alone at the floating panel's width: empty, the end of the rundown, a hand-taken scene, empty steps from an
+    /// example, a chosen step, six steps at the smallest phone's width, and Follow speech closed and with words loaded.
     func testTheCardInEveryStateAtPanelWidth() async throws {
-        func card(_ items: [[String: Any]], program: String = "wide", choosing: Bool = false) async -> some View {
-            let o: [String: Any] = ["ok": true, "state": ["title": "", "status": "", "live": false, "controls": [[String: Any]](), "options": [[String: Any]](),
+        func model(_ items: [[String: Any]], program: String = "wide", options: [[String: Any]] = []) async -> StudioModel {
+            let o: [String: Any] = ["ok": true, "state": ["title": "", "status": "", "live": false, "controls": [[String: Any]](), "options": options,
                                                          "items": items, "preview": ["program": program]] as [String: Any]]
             let reply = String(decoding: try! JSONSerialization.data(withJSONObject: o), as: UTF8.self)
-            let model = StudioModel(transport: FakeStudio([reply]))
-            await model.refresh()
-            return ScrollView { RundownCard(model: model, compact: false, choosingExample: choosing).padding(16) }.background(StudioTheme.bg).studioDark()
+            let m = StudioModel(transport: FakeStudio([reply]))
+            await m.refresh()
+            return m
+        }
+        func card(_ items: [[String: Any]], program: String = "wide", compact: Bool = false) async -> some View {
+            let m = await model(items, program: program)
+            return ScrollView { RundownCard(model: m, compact: compact).padding(16) }.background(StudioTheme.bg).studioDark()
         }
         let demo = StudioDemoTransport()
         let base: [[String: Any]] = demo.scenes + demo.clips + demo.titleItems.filter { $0["kind"] as? String == "overlay" }
         let run: [String: Any] = ["kind": "rundown_run", "id": "rundown_run", "arm": true, "add_many": true]
-        try keep(snapshot(await card(base + [run]), size: CGSize(width: 360, height: 300)), "mac-03-empty")
-        try keep(snapshot(await card(base + [run], choosing: true), size: CGSize(width: 360, height: 340)), "mac-04-examples")
+        try keep(snapshot(await card(base + [run]), size: CGSize(width: 360, height: 400)), "mac-03-empty")
         var ended = demo.cues
         for i in 0..<3 { ended[i]["current"] = i == 2; ended[i]["next"] = false }
         try keep(snapshot(await card(base + ended), size: CGSize(width: 360, height: 420)), "mac-05-end")
         try keep(snapshot(await card(base + demo.cues, program: "closeup"), size: CGSize(width: 360, height: 420)), "mac-06-now-after-a-scene-taken-by-hand")
+        // An example's steps: named and empty, the first one next. One line under Next says so; the rows stay quiet.
+        var empties = demo.cues
+        for i in 0..<3 { empties[i]["actions"] = [[String: Any]](); empties[i]["current"] = false; empties[i]["next"] = i == 0 }
+        try keep(snapshot(await card(base + empties + [run]), size: CGSize(width: 360, height: 420)), "mac-07-an-examples-empty-steps")
+        // A step chosen by hand to be next.
+        var armed = demo.cues
+        armed[1]["next"] = false; armed[2]["next"] = true
+        let chosen: [String: Any] = ["kind": "rundown_run", "id": "rundown_run", "arm": true, "add_many": true, "armed": "c3"]
+        try keep(snapshot(await card(base + armed + [chosen]), size: CGSize(width: 360, height: 420)), "mac-08-a-step-chosen-as-next")
+        // Six steps on the narrowest phone's width: Now, Next and the two after it, and Next in reach.
+        var six = demo.cues
+        for n in 4...6 { six.append(["kind": "cue", "id": "c\(n)", "name": "Part \(n)", "current": false, "next": false, "index": n - 1, "actions": [["type": "scene", "scene": "closeup"] as [String: Any]]]) }
+        try keep(snapshot(await card(base + six + [run], compact: true), size: CGSize(width: 320, height: 520)), "mac-09-six-steps-at-320-points")
+        // Follow speech: the closed row, then with the words of some slides loaded (the switch, position, sensitivity).
+        func follow(_ item: [String: Any], options: [[String: Any]] = []) async -> some View {
+            let m = await model([item], options: options)
+            return ScrollView { FollowSpeechCard(model: m).padding(16) }.background(StudioTheme.bg).studioDark()
+        }
+        try keep(snapshot(await follow(["kind": "follow", "loaded": false, "hasModel": false, "speech": "", "canInstall": true]), size: CGSize(width: 360, height: 120)), "mac-10-follow-speech-closed")
+        let loaded: [String: Any] = ["kind": "follow", "loaded": true, "hasModel": true, "speech": "", "state": "off", "believed": 0, "total": 3, "line": "Welcome to the class", "confidence": 0.0]
+        let sens: [String: Any] = ["id": "follow_sensitivity", "label": "Sensitivity", "type": "range", "value": 0.5, "min": 0, "max": 1, "hint": "Higher moves sooner, lower waits for more certainty"]
+        try keep(snapshot(await follow(loaded, options: [sens]), size: CGSize(width: 360, height: 460)), "mac-11-follow-speech-with-words")
     }
 }
 #endif

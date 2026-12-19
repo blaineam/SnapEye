@@ -23,10 +23,9 @@ function installCard(F) {
 }
 
 /* The words to follow: pasted text, a blank line starts a new slide. */
-const loader = (F) => `<div class="card"><h2>Slides to follow <span class="muted small">${F.loaded ? (F.mode === "speech" ? `${F.total} loaded, a talk` : `${F.total} loaded, songs`) : "none yet"}</span></h2><div class="stack">
+const loader = (F) => `<div class="card"><h2>Slides to follow <span class="muted small">${F.loaded ? `${F.total} loaded` : "none yet"}</span></h2><div class="stack">
       <p class="muted small" style="margin:0">Paste your own words. A blank line starts a new slide. Nothing is bundled with SnapEye.</p>
-      <label class="f">What is being followed<select data-fmode aria-label="What is being followed"><option value="songs" ${F.mode === "songs" ? "selected" : ""}>Sung words</option><option value="speech" ${F.mode === "speech" ? "selected" : ""}>Spoken words</option></select></label>
-      <textarea rows="6" data-fslides aria-label="Slide text" placeholder="Line one of slide one&#10;Line two&#10;&#10;First line of slide two"></textarea>
+      <textarea rows="6" data-fslides aria-label="The words on your slides" placeholder="Paste what each slide says. Leave a blank line between slides."></textarea>
       <div><button class="btn" data-fload data-testid="follow-load">Load these slides</button></div></div></div>`;
 
 export const followView = {
@@ -73,7 +72,7 @@ export const followView = {
     main.querySelector("[data-fload]")?.addEventListener("click", () => {
       const slides = slidesFromText(main.querySelector("[data-fslides]").value);
       ctx.local.followSlides = slides;
-      send("follow_load", { mode: main.querySelector("[data-fmode]").value, slides });
+      send("follow_load", { mode: "speech", slides });
     });
   },
 };

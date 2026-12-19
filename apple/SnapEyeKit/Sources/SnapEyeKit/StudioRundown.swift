@@ -17,14 +17,13 @@ struct RundownCard: View {
     @Environment(\.studioRemote) private var remote
     @State private var editing: Bool
     @State private var openStep: String?
-    @State private var choosingExample: Bool
     @State private var showAll = false
     @State private var removing: RundownStep?
     @State private var dragging: String?
 
-    init(model: StudioModel, thumbs: [String: CGImage] = [:], compact: Bool, previewFirst: Bool = false, editing: Bool = false, openStep: String? = nil, choosingExample: Bool = false) {
+    init(model: StudioModel, thumbs: [String: CGImage] = [:], compact: Bool, previewFirst: Bool = false, editing: Bool = false, openStep: String? = nil) {
         self.model = model; self.thumbs = thumbs; self.compact = compact; self.previewFirst = previewFirst
-        _editing = State(initialValue: editing); _openStep = State(initialValue: openStep); _choosingExample = State(initialValue: choosingExample)
+        _editing = State(initialValue: editing); _openStep = State(initialValue: openStep)
     }
 
     /// For pictures of the panel (the gallery, store art): a step id set here before the panel is made opens it in edit mode
@@ -46,12 +45,13 @@ struct RundownCard: View {
 
     // MARK: empty
 
-    /// Why a rundown, then the one thing to do. Nothing here is disabled and nothing is a run control: there is nothing to run.
+    /// Why a rundown, then the one thing to do, then three ways to start from an example. Nothing here is disabled and nothing
+    /// is a run control: there is nothing to run.
     @ViewBuilder private var empty: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: StudioTheme.s0) {
                 Text("Plan your show as steps.").font(StudioTheme.bodyStrong).foregroundStyle(StudioTheme.text)
-                Text("Each step sets the scene, titles and clips at once. During the show you press one button: Next.")
+                Text("Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next.")
                     .studioHelper().fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("studio-rundown-empty")
@@ -59,22 +59,14 @@ struct RundownCard: View {
                 .buttonStyle(StudioButtonStyle(.primary, wide: compact)).padding(.top, StudioTheme.s15)
                 .accessibilityIdentifier("studio-rundown-add-first")
             Text("Saves what is on air now as step 1.").studioHelper().padding(.top, StudioTheme.s0)
-            if choosingExample { examples.padding(.top, StudioTheme.s1) } else {
-                Button { choosingExample = true } label: {
-                    HStack(spacing: StudioTheme.s0) { Text("Start from an example"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(StudioTheme.muted) }
-                }
-                    .buttonStyle(StudioButtonStyle(.quiet)).padding(.leading, -StudioTheme.s1)
-                    .accessibilityIdentifier("studio-rundown-examples")
-                Text(RundownExample.exampleLine(hasClips: !s.clips.isEmpty)).studioHelper().fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("studio-rundown-example")
-            }
+            examples.padding(.top, StudioTheme.s15)
         }
     }
 
-    /// The three examples, in place: plain buttons, so every test and assistive tool reaches them.
+    /// The three examples, always in view: plain buttons, so every test and assistive tool reaches them.
     private var examples: some View {
         VStack(alignment: .leading, spacing: StudioTheme.s1) {
-            Text("Start from an example").font(StudioTheme.helperStrong).foregroundStyle(StudioTheme.text)
+            Text("Or start from an example").font(StudioTheme.helperStrong).foregroundStyle(StudioTheme.text)
             StudioFlow(spacing: StudioTheme.s1) {
                 ForEach(RundownExample.allCases) { e in
                     Button(e.title) { Task { await addExample(e) } }.buttonStyle(StudioButtonStyle(.secondary))
@@ -121,8 +113,8 @@ struct RundownCard: View {
     @ViewBuilder private func nextButton(wide: Bool) -> some View {
         if let n = nextStep {
             Button { Task { await model.press("go") } } label: { Label(trf("Next: %@", n.name), systemImage: "play.fill").truncationMode(.middle) }
-                // A step that does nothing yet is not THE action: the quiet style, and the blue line under it says how to fill it.
-                .buttonStyle(StudioButtonStyle(n.actions.isEmpty ? .secondary : .primary, wide: wide))
+                // A step that does nothing yet is not THE action: the quiet style, and the line under it says how to fill it.
+                .buttonStyle(StudioButtonStyle(StepSummary.doesNothing(n, in: s, last: n.index == steps.count - 1) ? .secondary : .primary, wide: wide))
                 .accessibilityLabel(trf("Next: %@", n.name)).accessibilityIdentifier("studio-cue-go")
         } else {
             // Side by side where both fit whole; one under the other where they do not (a narrow panel, a long language).
@@ -151,17 +143,18 @@ struct RundownCard: View {
     }
     private var editButton: some View {
         Button(tr(editing ? "Finish editing" : "Edit")) { editing.toggle(); if !editing { openStep = nil } }
-            .buttonStyle(StudioButtonStyle(.quiet, selected: editing)).accessibilityIdentifier("studio-cues-edit")
+            .buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-cues-edit")
     }
 
     /// What Next will do, in a line: it puts the step on air (and does not wait for Take); or it is empty; or it goes by itself.
     @ViewBuilder private var helpLine: some View {
-        switch RundownRun.help(next: nextStep, nextInUs: run.nextInUs, previewFirst: previewFirst) {
+        switch RundownRun.help(next: nextStep, nextInUs: run.nextInUs, previewFirst: previewFirst,
+                           nextDoesNothing: nextStep.map { StepSummary.doesNothing($0, in: s, last: $0.index == steps.count - 1) }) {
         case .plain: Text("Next puts the step on air.").studioHelper().accessibilityIdentifier("studio-rundown-takes")
         case .noWait: Text("Next puts the step on air. It does not wait for Take.").studioHelper().fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("studio-rundown-takes")
         case .emptyStep:
             Button { if let n = nextStep { fill(n) } } label: {
-                Label("This step is empty. Choose what it shows.", systemImage: "info.circle").font(StudioTheme.helper).foregroundStyle(StudioTheme.info)
+                Label("This step is empty. Choose what it shows.", systemImage: "square.and.pencil").font(StudioTheme.helper).foregroundStyle(StudioTheme.accent)
                     .multilineTextAlignment(.leading)
             }.buttonStyle(.plain).accessibilityIdentifier("studio-rundown-takes")
         case .countdown(let seconds): StepCountdown(model: model, seconds: seconds, micros: run.nextInUs ?? 0)
@@ -179,7 +172,6 @@ struct RundownCard: View {
                 StepRow(step: step, state: s, last: i == steps.count - 1, thumb: step.scene.flatMap { thumbs[$0] }, compact: compact, editing: editing,
                         open: openStep == step.id, canArm: run.canArm,
                         tap: { editing ? (openStep = openStep == step.id ? nil : step.id) : arm(step) },
-                        fill: { fill(step) },
                         move: { to in Task { await model.moveCue(step.id, to: to) } },
                         duplicate: { Task { await duplicate(step) } }, remove: { removing = step },
                         drop: { id in Task { await model.moveCue(id, to: step.index) } },
@@ -242,7 +234,6 @@ struct RundownCard: View {
     private func addExample(_ e: RundownExample) async {
         let before = Set(s.cues.map(\.itemID))
         await model.addCues(e.steps(hasClips: !s.clips.isEmpty).map { ($0, [], nil) }, together: run.canAddMany)
-        choosingExample = false
         if let id = added(since: before) { editing = true; openStep = id }
     }
 
@@ -268,7 +259,7 @@ private struct AsksBeforeRemoving: ViewModifier {
     @Binding var removing: RundownStep?
     var perform: (RundownStep) -> Void
     func body(content: Content) -> some View {
-        content.confirmationDialog(trf("Remove \"%@\"?", step.name),
+        content.confirmationDialog(trf("Remove “%@”?", step.name),
                                    isPresented: Binding(get: { active && removing?.id == step.id }, set: { if !$0 { removing = nil } }),
                                    titleVisibility: .visible) {
             Button("Remove", role: .destructive) { removing = nil; perform(step) }
@@ -310,7 +301,6 @@ private struct StepRow: View {
     var open: Bool
     var canArm: Bool
     var tap: () -> Void
-    var fill: () -> Void
     var move: (Int) -> Void
     var duplicate: () -> Void
     var remove: () -> Void
@@ -320,7 +310,6 @@ private struct StepRow: View {
     @Binding var dragging: String?
 
     private var parts: [StepSummary.Part] { StepSummary.parts(step, in: state, last: last) }
-    private var isEmpty: Bool { parts.first?.empty == true }
     private var onAir: Bool { step.current && RundownRun.nowIsOnAir(step, programScene: state.programScene) }
     private var stateWord: String? { step.current ? tr("Now") : step.next ? tr("Next") : nil }
     private var label: String { trf("Step %lld, %@", step.index + 1, step.name) }
@@ -333,14 +322,6 @@ private struct StepRow: View {
                 if editing && !compact { handle }
                 main
                 if editing { arrows }
-            }
-            // Running, an empty step says so with a way to fill it (a tap on the row itself makes it next, it does not open it).
-            if isEmpty && !editing {
-                Button(action: fill) {
-                    Label("Does nothing yet. Choose what it shows.", systemImage: "info.circle").font(StudioTheme.helper).foregroundStyle(StudioTheme.info)
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain).padding(.top, StudioTheme.s0).accessibilityIdentifier("studio-cue-fill-" + step.id)
             }
         }
         .padding(StudioTheme.s1).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
@@ -387,7 +368,7 @@ private struct StepRow: View {
                     Spacer(minLength: StudioTheme.s0)
                     stateMark
                 }
-                if !isEmpty || editing { summary }
+                summary
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -402,7 +383,7 @@ private struct StepRow: View {
             if i > 0 { text = text + Text(verbatim: " · ") }
             text = text + Text(Image(systemName: p.glyph)) + Text(verbatim: "\u{00A0}" + p.text)      // the glyph stays with its words when the line wraps
         }
-        return text.font(StudioTheme.helper).foregroundStyle(isEmpty ? StudioTheme.info : StudioTheme.muted)
+        return text.font(StudioTheme.helper).foregroundStyle(StudioTheme.muted)
             .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -511,8 +492,9 @@ private struct StepEditor: View {
     private func field<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: StudioTheme.s0 + 2) { Text(label).studioHelper(); content() }
     }
+    /// The choices wrap onto more lines instead of scrolling sideways, so none is cut off at the edge.
     private func strip<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: StudioTheme.s1) { content() } }
+        StudioFlow(spacing: StudioTheme.s1) { content() }
     }
     private func chip(_ title: String, on: Bool, id: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action).buttonStyle(StudioButtonStyle(.secondary, selected: on)).accessibilityAddTraits(on ? .isSelected : [])
@@ -521,7 +503,8 @@ private struct StepEditor: View {
 
     private func rename() {
         let n = name.trimmingCharacters(in: .whitespaces)
-        guard !n.isEmpty, n != step.name else { return }
+        // A step that was just removed is not renamed (the editor closes after the engine has taken it away).
+        guard !n.isEmpty, n != step.name, model.state.cues.contains(where: { $0.itemID == step.id }) else { return }
         Task { await model.renameCue(step.id, to: n) }
     }
 
@@ -630,6 +613,8 @@ private struct StepEditor: View {
                 }
                 .accessibilityIdentifier("studio-step-auto-seconds")
                 Text("The show goes on to the next step after this long.").studioHelper()
+            } else {
+                Text("Off: the show waits until you press Next.").studioHelper()
             }
         }
     }
@@ -687,17 +672,17 @@ struct StudioFlow: Layout {
 
 // MARK: follow speech
 
-/// Follow speech: the slides move as the words are spoken or sung. It is a slides feature that lives under the rundown; until
+/// Follow speech: the slides move as the words are spoken. It is a slides feature that lives under the rundown; until
 /// the words of the slides are loaded it is one closed row that says what it is for, with nothing that looks as if it runs.
 struct FollowSpeechCard: View {
     @ObservedObject var model: StudioModel
-    @State private var pasted = ""
-    @State private var songs = true
     @State private var settingUp: Bool
 
     init(model: StudioModel, settingUp: Bool = false) { self.model = model; _settingUp = State(initialValue: settingUp) }
 
     private var s: StudioState { model.state }
+    /// The words being typed live in the model, so closing the panel does not lose them.
+    private var pasted: Binding<String> { Binding(get: { model.followDraft }, set: { model.followDraft = $0 }) }
 
     var body: some View {
         if let f = s.follow {
@@ -780,18 +765,22 @@ struct FollowSpeechCard: View {
         }
     }
 
-    /// The words of the slides: sung or spoken, pasted, a blank line between slides.
+    /// The words of the slides, pasted, a blank line between slides; the box says what goes in it until something does.
     private var words: some View {
         VStack(alignment: .leading, spacing: StudioTheme.s1) {
-            Text("What is being followed").studioHelper()
-            Picker("What is being followed", selection: $songs) { Text("Sung words").tag(true); Text("Spoken words").tag(false) }.pickerStyle(.segmented).labelsHidden()
-                .accessibilityIdentifier("studio-follow-mode")
-            TextEditor(text: $pasted).frame(minHeight: 110).scrollContentBackground(.hidden)
+            Text("The words on your slides").studioHelper()
+            TextEditor(text: pasted).frame(minHeight: 110).scrollContentBackground(.hidden)
                 .background(StudioTheme.surface2, in: RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous))
+                .overlay(alignment: .topLeading) {
+                    if model.followDraft.isEmpty {
+                        Text("Paste what each slide says. Leave a blank line between slides.").font(StudioTheme.helper).foregroundStyle(StudioTheme.muted)
+                            .padding(.horizontal, 6).padding(.vertical, 8).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .accessibilityIdentifier("studio-follow-text")
             Button("Load these slides") {
-                let slides = StudioView.slides(from: pasted)
-                Task { await model.press("follow_load", arg: ["mode": songs ? "songs" : "speech", "slides": slides]) }
+                let slides = StudioView.slides(from: model.followDraft)
+                Task { await model.press("follow_load", arg: ["mode": "speech", "slides": slides]) }
             }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-follow-load")
             Text("A blank line starts a new slide. Nothing is bundled with SnapEye.").studioHelper()
         }

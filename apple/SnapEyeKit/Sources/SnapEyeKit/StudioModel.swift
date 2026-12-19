@@ -95,6 +95,8 @@ public final class StudioModel: ObservableObject {
     public func removeCue(_ id: String) async { await press("cue_remove", arg: ["id": id]) }
     public func moveCue(_ id: String, to index: Int) async { await press("cue_move", arg: ["id": id, "to": index]) }
     public func renameCue(_ id: String, to name: String) async { await press("cue_rename", arg: ["id": id, "name": name]) }
+    /// The words typed into Follow speech's set-up, kept here so a panel that is closed and opened again still has them.
+    @Published public var followDraft = ""
     /// Choose the step Next will run without running anything (`cue_arm`); nil is the plain order again.
     public func armCue(_ id: String?) async { await press("cue_arm", arg: id.map { ["id": $0] as Any } ?? NSNull()) }
     /// Replace what a step does (`cue_set_actions`); its time is kept.

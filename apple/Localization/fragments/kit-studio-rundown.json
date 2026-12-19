@@ -61,16 +61,6 @@
   "pt-BR": "Planeje seu programa em etapas.",
   "zh-Hans": "把节目安排成一个个步骤。"
  },
- "Each step sets the scene, titles and clips at once. During the show you press one button: Next.": {
-  "de": "Jeder Schritt stellt Szene, Titel und Clips auf einmal ein. Während der Sendung drückst du nur eine Taste: Weiter.",
-  "es": "Cada paso ajusta la escena, los títulos y los clips a la vez. Durante el programa pulsas un solo botón: Siguiente.",
-  "fr": "Chaque étape règle la scène, les titres et les clips d’un coup. Pendant l’émission, vous n’appuyez que sur un bouton : Suivant.",
-  "it": "Ogni passaggio imposta scena, titoli e clip in una volta. Durante la trasmissione premi un solo pulsante: Successivo.",
-  "ja": "各ステップでシーン、タイトル、クリップをまとめて切り替えます。本番中に押すボタンは「次」だけです。",
-  "ko": "각 단계가 장면, 타이틀, 클립을 한 번에 바꿉니다. 방송 중에는 ‘다음’ 버튼 하나만 누르면 됩니다.",
-  "pt-BR": "Cada etapa ajusta a cena, os títulos e os clipes de uma vez. Durante o programa você pressiona um só botão: Próximo.",
-  "zh-Hans": "每个步骤会一次设好场景、标题和片段。节目进行时只需按一个按钮：下一个。"
- },
  "Add the first step": {
   "de": "Ersten Schritt hinzufügen",
   "es": "Añadir el primer paso",
@@ -91,16 +81,6 @@
   "pt-BR": "Salva o que está no ar agora como etapa 1.",
   "zh-Hans": "把当前播出的内容保存为步骤 1。"
  },
- "Start from an example": {
-  "de": "Mit einem Beispiel beginnen",
-  "es": "Empezar con un ejemplo",
-  "fr": "Partir d’un exemple",
-  "it": "Inizia da un esempio",
-  "ja": "例から始める",
-  "ko": "예시로 시작",
-  "pt-BR": "Começar por um exemplo",
-  "zh-Hans": "从示例开始"
- },
  "The steps start empty. Open each one and choose what it shows.": {
   "de": "Die Schritte sind zunächst leer. Öffne jeden und wähle, was er zeigt.",
   "es": "Los pasos empiezan vacíos. Abre cada uno y elige qué muestra.",
@@ -110,16 +90,6 @@
   "ko": "단계는 처음에 비어 있습니다. 하나씩 열어 무엇을 보여 줄지 고르세요.",
   "pt-BR": "As etapas começam vazias. Abra cada uma e escolha o que ela mostra.",
   "zh-Hans": "步骤一开始是空的。逐个打开，选择它要显示的内容。"
- },
- "Example: %@": {
-  "de": "Beispiel: %@",
-  "es": "Ejemplo: %@",
-  "fr": "Exemple : %@",
-  "it": "Esempio: %@",
-  "ja": "例: %@",
-  "ko": "예: %@",
-  "pt-BR": "Exemplo: %@",
-  "zh-Hans": "示例：%@"
  },
  "Product demo": {
   "de": "Produktdemo",
@@ -270,16 +240,6 @@
   "ko": "이 단계는 비어 있습니다. 무엇을 보여 줄지 고르세요.",
   "pt-BR": "Esta etapa está vazia. Escolha o que ela mostra.",
   "zh-Hans": "这个步骤是空的。请选择它要显示的内容。"
- },
- "Does nothing yet. Choose what it shows.": {
-  "de": "Macht noch nichts. Wähle, was er zeigt.",
-  "es": "Aún no hace nada. Elige qué muestra.",
-  "fr": "Ne fait rien pour l’instant. Choisissez ce qu’elle montre.",
-  "it": "Non fa ancora nulla. Scegli cosa mostra.",
-  "ja": "まだ何もしません。表示する内容を選んでください。",
-  "ko": "아직 아무것도 하지 않습니다. 무엇을 보여 줄지 고르세요.",
-  "pt-BR": "Ainda não faz nada. Escolha o que ela mostra.",
-  "zh-Hans": "还不会做任何事。请选择它要显示的内容。"
  },
  "All %lld steps": {
   "de": "Alle %lld Schritte",
@@ -750,5 +710,105 @@
   "ko": "편집 끝내기",
   "pt-BR": "Concluir edição",
   "zh-Hans": "完成编辑"
+ },
+ "Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next.": {
+  "de": "Stelle Szene, Titel und Clips für jeden Teil deiner Sendung einmal ein. Danach fährst du die ganze Sendung mit einer Taste: Weiter.",
+  "es": "Prepara una sola vez la escena, los títulos y los clips de cada parte de tu programa. Después conduce todo el programa con un solo botón: Siguiente.",
+  "fr": "Réglez une fois la scène, les titres et les clips de chaque partie de votre émission. Ensuite, déroulez toute l’émission avec un seul bouton : Suivant.",
+  "it": "Imposta una volta sola scena, titoli e clip di ogni parte della trasmissione. Poi conduci tutta la trasmissione con un solo pulsante: Successivo.",
+  "ja": "番組の各パートのシーン、タイトル、クリップを一度設定しておけば、本番は「次」ボタンひとつで進められます。",
+  "ko": "방송의 각 부분마다 장면, 타이틀, 클립을 한 번만 설정하세요. 그러면 방송 전체를 버튼 하나, 다음으로 진행할 수 있습니다.",
+  "pt-BR": "Configure uma vez a cena, os títulos e os clipes de cada parte do seu programa. Depois conduza o programa inteiro com um só botão: Próximo.",
+  "zh-Hans": "为节目的每个部分一次设好场景、标题和片段，之后只需一个按钮“下一个”就能完成整场节目。"
+ },
+ "Or start from an example": {
+  "de": "Oder mit einem Beispiel beginnen",
+  "es": "O empieza con un ejemplo",
+  "fr": "Ou partez d’un exemple",
+  "it": "Oppure parti da un esempio",
+  "ja": "または例から始める",
+  "ko": "또는 예시로 시작",
+  "pt-BR": "Ou comece com um exemplo",
+  "zh-Hans": "或者从示例开始"
+ },
+ "Puts this scene on air": {
+  "de": "Bringt diese Szene auf Sendung",
+  "es": "Pone esta escena en el aire",
+  "fr": "Met cette scène à l’antenne",
+  "it": "Manda in onda questa scena",
+  "ja": "このシーンをオンエアします",
+  "ko": "이 장면을 온에어합니다",
+  "pt-BR": "Coloca esta cena no ar",
+  "zh-Hans": "播出此场景"
+ },
+ "Hides the other titles": {
+  "de": "Blendet die anderen Titel aus",
+  "es": "Oculta los demás títulos",
+  "fr": "Masque les autres titres",
+  "it": "Nasconde gli altri titoli",
+  "ja": "ほかのタイトルを隠す",
+  "ko": "다른 타이틀 숨김",
+  "pt-BR": "Oculta os outros títulos",
+  "zh-Hans": "隐藏其他标题"
+ },
+ "Empty. Nothing happens yet.": {
+  "de": "Leer. Noch passiert nichts.",
+  "es": "Vacío. Aún no pasa nada.",
+  "fr": "Vide. Rien ne se passe pour l’instant.",
+  "it": "Vuoto. Non succede ancora nulla.",
+  "ja": "空です。まだ何も起こりません。",
+  "ko": "비어 있습니다. 아직 아무 일도 일어나지 않습니다.",
+  "pt-BR": "Vazia. Nada acontece ainda.",
+  "zh-Hans": "空的。目前什么都不会发生。"
+ },
+ "Off: the show waits until you press Next.": {
+  "de": "Aus: Die Sendung wartet, bis du Weiter drückst.",
+  "es": "Desactivado: el programa espera hasta que pulses Siguiente.",
+  "fr": "Désactivé : l’émission attend que vous appuyiez sur Suivant.",
+  "it": "Spento: la trasmissione aspetta finché non premi Successivo.",
+  "ja": "オフ：「次」を押すまで待ちます。",
+  "ko": "꺼짐: 다음을 누를 때까지 기다립니다.",
+  "pt-BR": "Desligado: o programa espera até você apertar Próximo.",
+  "zh-Hans": "已关闭：节目会等到你按下“下一个”。"
+ },
+ "The words on your slides": {
+  "de": "Der Text auf deinen Folien",
+  "es": "El texto de tus diapositivas",
+  "fr": "Le texte de vos diapositives",
+  "it": "Il testo delle diapositive",
+  "ja": "スライドの文言",
+  "ko": "슬라이드의 문구",
+  "pt-BR": "O texto dos seus slides",
+  "zh-Hans": "幻灯片上的文字"
+ },
+ "Paste what each slide says. Leave a blank line between slides.": {
+  "de": "Füge ein, was auf jeder Folie steht. Lass zwischen den Folien eine Leerzeile.",
+  "es": "Pega lo que dice cada diapositiva. Deja una línea en blanco entre diapositivas.",
+  "fr": "Collez ce que dit chaque diapositive. Laissez une ligne vide entre les diapositives.",
+  "it": "Incolla ciò che dice ogni diapositiva. Lascia una riga vuota tra una diapositiva e l’altra.",
+  "ja": "各スライドの文言を貼り付けてください。スライドの間は空行で区切ります。",
+  "ko": "각 슬라이드의 문구를 붙여 넣으세요. 슬라이드 사이에는 빈 줄을 두세요.",
+  "pt-BR": "Cole o que cada slide diz. Deixe uma linha em branco entre os slides.",
+  "zh-Hans": "粘贴每张幻灯片上的文字，幻灯片之间空一行。"
+ },
+ "Adjusts %@": {
+  "de": "Passt %@ an",
+  "es": "Ajusta %@",
+  "fr": "Règle %@",
+  "it": "Regola %@",
+  "ja": "%@ を調整",
+  "ko": "%@ 조정",
+  "pt-BR": "Ajusta %@",
+  "zh-Hans": "调整 %@"
+ },
+ "Remove “%@”?": {
+  "de": "„%@“ entfernen?",
+  "es": "¿Quitar «%@»?",
+  "fr": "Retirer « %@ » ?",
+  "it": "Rimuovere «%@»?",
+  "ja": "「%@」を取り除きますか?",
+  "ko": "\"%@\"을(를) 제거할까요?",
+  "pt-BR": "Remover “%@”?",
+  "zh-Hans": "要移除“%@”吗？"
  }
 }

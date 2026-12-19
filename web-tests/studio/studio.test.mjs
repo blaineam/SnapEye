@@ -203,10 +203,10 @@ if (want("rundown-empty")) await block(async () => {
   const page = await open("&norundown=1&media=1", { live: true });
   await tab(page, "Rundown");
   const empty = await tid(page, "rundown-empty").innerText();
-  check(empty.includes("Plan your show as steps.") && empty.includes("Each step sets the scene, titles and clips at once. During the show you press one button: Next."), "an empty rundown says what a rundown is for, in two lines", empty);
-  check(await tid(page, "rd-add-first").isEnabled() && await tid(page, "rd-examples").isEnabled() && (await page.locator("#main .btn.primary").count()) === 1, "its one loud button is Add the first step; Start from an example is beside it", "empty actions");
+  check(empty.includes("Plan your show as steps.") && empty.includes("Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next."), "an empty rundown says what a rundown is for, and what it saves you", empty);
+  check(await tid(page, "rd-add-first").isEnabled() && await tid(page, "rd-example-interview").isEnabled() && (await page.locator("#main .btn.primary").count()) === 1, "its one loud button is Add the first step; the examples are quiet buttons right under it", "empty actions");
   check(await tid(page, "rd-go").count() === 0 && await tid(page, "rd-back").count() === 0 && await tid(page, "rd-edit").count() === 0 && await tid(page, "cue-go").count() === 0 && await noDead(page) === 0, "there is no Next, Previous or Edit to press yet, and nothing in the panel is disabled", "a dead control on the empty panel");
-  check((await tid(page, "rd-sample").innerText()).replace(/\s+/g, " ") === "Example: Opening › Welcome › Interview › Goodbye", "the example line is the Interview example, name for name (no Clip step without a clip)", await tid(page, "rd-sample").innerText());
+  check(await tid(page, "rd-example-interview").isVisible() && await tid(page, "rd-example-demo").isVisible() && await tid(page, "rd-example-class").isVisible() && (await tid(page, "rd-examples").innerText()).includes("Or start from an example"), "the three examples are in view on the empty panel, not behind another press", await tid(page, "rd-examples").innerText());
   await page.screenshot({ path: join(shots, "web-rundown-empty.png") });
   // Add the first step: what is on air becomes step 1
   await tid(page, "rd-add-first").click();
@@ -235,14 +235,13 @@ if (want("rundown-empty")) await block(async () => {
 if (want("rundown-examples")) await block(async () => {
   const page = await rdOpen("&norundown=1&media=1");
   await tab(page, "Rundown");
-  await tid(page, "rd-examples").click();
-  check(await tid(page, "rd-example-interview").isVisible() && await tid(page, "rd-example-demo").isVisible() && await tid(page, "rd-example-class").isVisible() && (await page.locator("#main .rd-examples").innerText()).includes("The steps start empty. Open each one and choose what it shows."), "Start from an example offers Interview, Product demo and Class as plain buttons, and says the steps start empty", "examples");
+  check(await tid(page, "rd-example-interview").isVisible() && await tid(page, "rd-example-demo").isVisible() && await tid(page, "rd-example-class").isVisible() && (await page.locator("#main .rd-examples").innerText()).includes("The steps start empty. Open each one and choose what it shows."), "The examples are Interview, Product demo and Class as plain buttons, and says the steps start empty", "examples");
   await page.screenshot({ path: join(shots, "web-rundown-examples.png") });
   await tid(page, "rd-example-interview").click();
   await tid(page, "step-editor").waitFor();
   check((await rdNames(page)).join() === "Opening,Welcome,Interview,Goodbye", "Interview adds its named steps (no Clip step while the project has no clip)", (await rdNames(page)).join());
   const whats = await page.locator('#main [data-testid^="cue-what-"]').allTextContents();
-  check(whats.length === 4 && whats.every((w) => w.includes("Does nothing yet. Choose what it shows.")) && (await state(page)).cues.every((c) => c.actions.length === 0), "each step says it does nothing yet: no scene was guessed", whats.join(" | "));
+  check(whats.length === 4 && whats.every((w) => w.includes("Empty. Nothing happens yet.")) && (await state(page)).cues.every((c) => c.actions.length === 0), "each step says it is empty: no scene was guessed", whats.join(" | "));
   check((await tid(page, "rd-edit").getAttribute("aria-pressed")) === "true" && (await page.locator('[data-cueopen="0"]').getAttribute("aria-expanded")) === "true", "the first step's editor is open, in edit mode", "editor not open");
   const sent = (await rdPressed(page)).filter(([id]) => id.startsWith("cue_"));
   check(sent.length === 1 && sent[0][0] === "cue_add_many" && sent[0][1].cues.length === 4, "the example is one edit of the rundown", JSON.stringify(sent.map(([id]) => id)));
@@ -256,6 +255,7 @@ if (want("rundown-examples")) await block(async () => {
   await tid(page, "rd-edit").click();
   await tid(page, "rd-go").click();
   check((await tid(page, "rundown-help").innerText()).trim() === "This step is empty. Choose what it shows.", "when the next step is empty the line under Next says so (it would not be true that it puts something on air)", await tid(page, "rundown-help").innerText());
+  check(!(await tid(page, "rd-go").getAttribute("class")).includes("primary") && await page.locator("#main .step-fill").count() === 1, "an empty Next is not the loud button, and the fill line is the one place that says so (the rows do not repeat it)", await tid(page, "rd-go").getAttribute("class"));
   await tid(page, "rundown-help").click();
   check((await page.locator('[data-cueopen="1"]').getAttribute("aria-expanded")) === "true", "and pressing it opens that step's editor", "not opened");
   await page.context().close();
@@ -263,14 +263,13 @@ if (want("rundown-examples")) await block(async () => {
   const withClip = await open("&norundown=1&media=1", { live: true });
   await withClip.evaluate(() => window.studioTest.engine.press("media_import", { path: "/videos/intro.mp4" }));
   await tab(withClip, "Rundown");
-  check((await tid(withClip, "rd-sample").innerText()).includes("Clip"), "with a clip in the project the example line has its Clip step", await tid(withClip, "rd-sample").innerText());
-  await tid(withClip, "rd-examples").click(); await tid(withClip, "rd-example-interview").click(); await tid(withClip, "step-editor").waitFor();
+  await tid(withClip, "rd-example-interview").click(); await tid(withClip, "step-editor").waitFor();
   check((await rdNames(withClip)).join() === "Opening,Welcome,Interview,Clip,Goodbye", "and Interview adds five steps", (await rdNames(withClip)).join());
   await withClip.context().close();
   // an engine without the batch press: five adds, and Remove the example takes all five away
   const old = await rdOpen("&norundown=1&oldrundown=1");
   await tab(old, "Rundown");
-  await tid(old, "rd-examples").click(); await tid(old, "rd-example-class").click(); await tid(old, "step-editor").waitFor();
+  await tid(old, "rd-example-class").click(); await tid(old, "step-editor").waitFor();
   check((await rdNames(old)).join() === "Welcome,Lesson,Exercise,Questions,Goodbye" && (await rdPressed(old)).filter(([id]) => id === "cue_add").length === 5, "on an engine without the batch press the example is five adds", (await rdNames(old)).join());
   await tid(old, "rd-example-remove").click();
   await tid(old, "rundown-empty").waitFor();
@@ -368,7 +367,7 @@ if (want("rundown-editing")) await block(async () => {
   await openStep(page, 1);
   check(await page.locator('#main [data-act="cue_remove"]').count() === 0 && await page.locator("#main .step-row .destructive").count() === 0, "a row has no remove button of its own: Remove step is in the step's editor", "a per-row remove");
   await tid(page, "step-remove").click();
-  check((await tid(page, "confirm-title").innerText()) === 'Remove "Interview"?' && (await page.locator("#confirm").innerText()).includes("The step leaves the rundown. Its scene, titles and clips stay in the project.") && !(await page.locator("#confirm").innerText()).includes("Nothing changes on air"), "Remove step asks first, and says what stays in the project", await page.locator("#confirm").innerText());
+  check((await tid(page, "confirm-title").innerText()) === "Remove “Interview”?" && (await page.locator("#confirm").innerText()).includes("The step leaves the rundown. Its scene, titles and clips stay in the project.") && !(await page.locator("#confirm").innerText()).includes("Nothing changes on air"), "Remove step asks first, and says what stays in the project", await page.locator("#confirm").innerText());
   await page.screenshot({ path: join(shots, "web-rundown-remove.png") });
   await tid(page, "confirm-no").click();
   check((await state(page)).cues.length === 5 && !(await rdPressed(page)).some(([id]) => id === "cue_remove"), "Cancel keeps the step: nothing was sent", "removed on Cancel");
@@ -419,7 +418,8 @@ if (want("rundown-editing")) await block(async () => {
   check(["Side shot", "Layout: Side by side", "Shows Lower third", "Plays intro", "Goes on after 10 s", "Fade up on the wide shot"].every((w) => what0.includes(w)), "the row says everything the step does: scene, layout, title, clip, the time, and its note", what0);
   check(s.cues[0].actions.some((a) => a.type === "note") && s.cues[0].actions.findIndex((a) => a.type === "scene") < s.cues[0].actions.findIndex((a) => a.type === "layout") && s.cues[0].timerUs === 10e6, "the note the editor cannot show is still in the step, the scene comes before the layout, and the time is 10 s", JSON.stringify(s.cues[0].actions.map((a) => a.type)));
   check((await tid(page, "step-also").innerText()).includes("Fade up on the wide shot") && (await page.locator('[data-testid="step-editor"]').innerText()).includes("Changes this scene's layout until it is changed again."), "the editor lists what the step also does, and says a layout change stays", "editor notes");
-  await page.locator('#main [data-cue="0"]').evaluate((e) => e.scrollIntoView({ block: "start" }));
+  check((await tid(page, "rd-edit").innerText()).trim() === "Finish editing" && (await tid(page, "step-done").innerText()).trim() === "Close" && !(await page.locator("#main").innerText()).includes("Done"), "one word, one meaning: the bar's button is Finish editing and the open step closes with Close (no two Done buttons)", await tid(page, "rd-edit").innerText());
+  await page.locator('#main [data-cue="0"]').evaluate((e) => { for (let p = e.parentElement; p; p = p.parentElement) p.scrollTop = 0; });
   await page.screenshot({ path: join(shots, "web-rundown-editor.png") });
   await tid(page, "step-duplicate").click();
   await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 6);
@@ -482,13 +482,17 @@ if (want("rundown-unit")) await block(async () => {
       cap, cap2: cap2.name, upName: up.overlays.items.find((t) => t.on)?.name,
       onAir: [R.nowIsOnAir({ actions: [{ type: "scene", scene: s.program }] }, s), R.nowIsOnAir({ actions: [{ type: "scene", scene: "side" }] }, s), R.nowIsOnAir({ actions: [] }, s)],
       rows: [R.visibleSteps(9, 2, 3, { compact: true }), R.visibleSteps(9, -1, 0, { compact: true }), R.visibleSteps(9, 8, -1, { compact: true }), R.visibleSteps(9, 2, 3, { compact: true, all: true }), R.visibleSteps(9, 2, 3, {}), R.visibleSteps(4, 0, 1, { compact: true }), R.visibleSteps(9, 1, 6, { compact: true })].map((v) => v.rows.join("") + "+" + v.hidden),
-      ex, exNo, keys: [R.keyFor(s, "go"), R.keyFor({ keys: null }, "go"), R.keyFor({ keys: { bindings: [] } }, "go")],
+      same: keys({ name: "Wide", actions: [{ type: "scene", scene: "wide" }] }), seek: keys({ actions: [{ type: "media", clip, command: { type: "seek", position_us: 5 } }] }),
+      hideOthers: keys({ actions: [{ type: "overlay", overlay: "name", on: true }, { type: "overlay", overlay: "banner", on: false }] }),
+      nothing: [R.doesNothing({ actions: [{ type: "scene", scene: "deleted" }] }, s), R.doesNothing({ actions: [{ type: "note", text: " " }] }, s), R.doesNothing({ actions: [{ type: "bug", on: true }] }, s)].join(),
+            ex, exNo, keys: [R.keyFor(s, "go"), R.keyFor({ keys: null }, "go"), R.keyFor({ keys: { bindings: [] } }, "go")],
       lines: [R.helperLine(s, false).key, R.helperLine(s, true).key, R.helperLine({ ...s, cues: [{ actions: [] }] }, false).kind, R.helperLine({ ...s, rundown: { nextInS: 8 } }, false).key],
     };
   });
-  check(r.every.join(" | ") === "Wide | Layout: Side by side | Shows Lower third | Pauses intro | Hides the brand mark | Goes on after {1} s | Standby card | Back from standby | Starts recording | Stops recording | Starts music | Stops music | Moves the slides | Sends a command | Smile".replace("{1}", "8"), "a step's summary names everything it does, in a fixed order and in the spec's words", r.every.join(" | "));
-  check(!r.last.some((k) => k.startsWith("Goes on")) && r.empty.empty && r.empty.key === "Does nothing yet. Choose what it shows." && r.hides.join() === "Hides titles" && r.oldHide.join() === "Hides titles", "the last step's time is left out, an empty step says so, and a step that only takes titles down says Hides titles", JSON.stringify([r.last, r.empty, r.hides]));
-  check(r.gone.length === 1 && r.gone[0] === "Does nothing yet. Choose what it shows.", "a scene, title or clip that no longer exists is not drawn", r.gone.join());
+  check(r.every.join(" | ") === "Wide | Layout: Side by side | Shows Lower third | Hides the other titles | Pauses intro | Hides the brand mark | Goes on after {1} s | Standby card | Back from standby | Starts recording | Stops recording | Starts music | Stops music | Moves the slides | Sends a command | Smile".replace("{1}", "8"), "a step's summary names everything it does, in a fixed order and in the spec's words", r.every.join(" | "));
+  check(!r.last.some((k) => k.startsWith("Goes on")) && r.empty.empty && r.empty.key === "Empty. Nothing happens yet." && r.hides.join() === "Hides titles" && r.oldHide.join() === "Hides titles", "the last step's time is left out, an empty step says so, and a step that only takes titles down says Hides titles", JSON.stringify([r.last, r.empty, r.hides]));
+  check(r.gone.length === 1 && r.gone[0] === "Empty. Nothing happens yet.", "a scene, title or clip that no longer exists is not drawn", r.gone.join());
+  check(r.same.join() === "Puts this scene on air" && r.seek.join() === "Adjusts intro" && r.hideOthers.join() === "Shows Lower third,Hides the other titles" && r.nothing === "true,true,false", "a step named like its scene does not say the name twice; a seek is described; a shown title and hidden others are both said; empty is one test", JSON.stringify([r.same, r.seek, r.hideOthers, r.nothing]));
   check(r.scene[1].scene === "side" && r.scene[1].transition.kind === "fade" && !r.noScene.some((a) => a.type === "scene") && r.first === "scene,layout,note", "changing the scene keeps its transition, No change removes only the scene, and a new scene goes ahead of the layout", JSON.stringify(r.scene[1]));
   check(r.keptAll && r.titles === "note,overlaynametrue,overlaybannerfalse,note", "every edit keeps the actions the editor does not own (a command, an older title, hide titles, music, a note), in their place", r.titles);
   check(JSON.stringify(r.cap.actions.map((a) => a.type)) === '["scene","layout","overlay","overlay","media"]' && r.cap.actions[2].on === true && r.cap.actions[3].on === false && r.cap.name === `Wide, ${r.upName}` && r.cap2 === `Wide, ${r.upName} 2`, "what is on air is captured as scene, layout, each title up or down and the playing clip (never the brand mark), named after the scene and its title", JSON.stringify(r.cap));
@@ -1564,11 +1568,13 @@ if (want("slide-autopilot")) await block(async () => {
   const live0 = [await tid(page, "follow-switch").count(), await tid(page, "follow-status").count(), await tid(page, "follow-pos").count(), await page.locator("[data-fsens]").count(), await page.locator("[data-fstep]").count()];
   check(await tid(page, "follow-setup").count() === 1 && live0.every((n) => n === 0), "with no words loaded Follow speech shows no switch, state, slide position or sensitivity", `live-looking controls: ${live0}`);
   check((await tid(page, "follow-setup").innerText()).includes("Moves your slides as you speak") && (await tid(page, "follow-setup").innerText()).includes("Add the words of your slides first") && await tid(page, "follow-load").count() === 1, "it says what it is for and what to do first, beside the box for the words", await tid(page, "follow-setup").innerText());
+  check(await page.locator("[data-fmode]").count() === 0 && (await page.locator("[data-fslides]").getAttribute("placeholder")).includes("Paste what each slide says") && !(await page.locator("#main").innerText()).match(/Sung|songs/i), "the box says what to paste, and there is no choice between kinds of words", "a mode choice or a church word is back");
   await page.screenshot({ path: join(shots, "follow-no-words.png") });
   await page.locator("[data-fslides]").fill("Twinkle twinkle\nhow I wonder what you are\n\nThat wonder what you are\nlike me\n\nUp above the world");
   await tid(page, "follow-load").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.total === 3);
   check((await tid(page, "follow-pos").innerText()) === "Slide 1 of 3", "three slides loaded from pasted text (blank line splits)", await tid(page, "follow-pos").innerText());
+  check((await state(page)).follow.mode === "speech", "the words are loaded as spoken words", (await state(page)).follow.mode);
   await tid(page, "follow-switch").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "armed");
   check((await tid(page, "follow-status").textContent()).includes("listening"), "armed shows that it is listening", "status");

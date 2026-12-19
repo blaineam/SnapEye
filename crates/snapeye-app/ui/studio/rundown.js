@@ -22,12 +22,14 @@ const GLYPH = {
   host: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   note: '<path d="M4 5h16v11H9l-5 4z"/>',
   grip: '<path d="M5 8h14M5 12h14M5 16h14"/>',
+  empty: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>',
 };
 const glyph = (name) => (GLYPH[name] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${GLYPH[name]}</svg>` : icon(name));
 
 /* ------------------------------------------------------------------ pure */
 const MEDIA_OPS = ["play", "pause", "stop", "restart"];
 const MEDIA_WORDS = { play: "Plays {1}", pause: "Pauses {1}", stop: "Stops {1}", restart: "Restarts {1}" };
+const EMPTY_WORDS = "Empty. Nothing happens yet.";
 export const actionsOf = (cue) => cue?.actions ?? [];
 export const sceneOfStep = (cue) => actionsOf(cue).find((a) => a.type === "scene")?.scene ?? "";
 /** The project's titles a step can show or hide: every overlay and designed title, in the Titles order. */
@@ -48,14 +50,16 @@ export function stepSummary(cue, s, { last = false } = {}) {
   const A = actionsOf(cue), out = [], add = (ic, key, ...args) => out.push({ ic, key, args });
   const titles = titlesOf(s);
   const scene = A.find((a) => a.type === "scene");
-  if (scene) { const sc = s.scenes.find((x) => x.id === scene.scene); if (sc) add("scene", "{1}", sc.name); }
+  // a step named like its scene does not say the name twice: its picture and this line say it puts the scene on air
+  if (scene) { const sc = s.scenes.find((x) => x.id === scene.scene); if (sc) { if (sc.name === cue.name) add("scene", "Puts this scene on air"); else add("scene", "{1}", sc.name); } }
   const lay = A.find((a) => a.type === "layout"); if (lay) { const nm = layoutName(s, lay.layout); if (nm) add("layout", "Layout: {1}", nm); }
   const ov = A.filter((a) => a.type === "overlay"), shown = ov.filter((a) => a.on).map((a) => titles.find((t) => t.id === a.overlay)?.name).filter(Boolean);
   const old = A.find((a) => a.type === "title");
   if (old) shown.push(old.values?.name ?? old.values?.text ?? s.titleTemplates?.find((t) => t.id === old.template)?.name ?? old.template);
-  if (shown.length) add("title", "Shows {1}", shown.join(", "));
-  else if (ov.some((a) => !a.on && titles.some((t) => t.id === a.overlay)) || A.some((a) => a.type === "hide_title")) add("titleoff", "Hides titles");
-  for (const m of A.filter((a) => a.type === "media")) { const c = s.media?.clips.find((x) => x.id === m.clip), key = MEDIA_WORDS[m.command?.type]; if (c && key) add("clip", key, c.name); }
+  const hides = ov.some((a) => !a.on && titles.some((t) => t.id === a.overlay)) || A.some((a) => a.type === "hide_title");
+  if (shown.length) { add("title", "Shows {1}", shown.join(", ")); if (hides) add("titleoff", "Hides the other titles"); }
+  else if (hides) add("titleoff", "Hides titles");
+  for (const m of A.filter((a) => a.type === "media")) { const c = s.media?.clips.find((x) => x.id === m.clip), key = MEDIA_WORDS[m.command?.type] ?? "Adjusts {1}"; if (c) add("clip", key, c.name); }   // a seek or a volume change: "Adjusts"
   const bug = A.find((a) => a.type === "bug"); if (bug) add("mark", bug.on ? "Shows the brand mark" : "Hides the brand mark");
   if (cue.timerUs && !last) add("timer", "Goes on after {1} s", Math.round(cue.timerUs / 1e6));
   if (A.some((a) => a.type === "standby")) add("standby", "Standby card");
@@ -65,9 +69,12 @@ export function stepSummary(cue, s, { last = false } = {}) {
   if (A.some((a) => a.type === "slides")) add("slides", "Moves the slides");
   if (A.some((a) => a.type === "host")) add("host", "Sends a command");
   for (const n of A.filter((a) => a.type === "note" && String(a.text ?? "").trim())) add("note", "{1}", n.text);
-  if (!out.length) out.push({ ic: "info", key: "Does nothing yet. Choose what it shows.", args: [], empty: true });
+  if (!out.length) out.push({ ic: "empty", key: EMPTY_WORDS, args: [], empty: true });
   return out;
 }
+/** True when running the step would change nothing the rows can describe: the one test for "empty" (the row, the
+ *  Next button's look and the line under it all use it). */
+export const doesNothing = (cue, s, opts) => !!stepSummary(cue, s, opts)[0]?.empty;
 /** The parts of a step the editor only shows: kept untouched through every edit. */
 export function alsoDoes(cue, s) {
   const mine = new Set(["scene", "layout", "overlay", "media", "bug"]);
@@ -172,7 +179,7 @@ export function keyFor(s, press) {
 export function helperLine(s, previewFirst) {
   const { next } = place(s), nx = s.cues[next];
   if (s.rundown?.nextInS != null && nx) return { kind: "countdown", key: "Next in {1} s", n: s.rundown.nextInS };
-  if (nx && !actionsOf(nx).length) return { kind: "empty", key: "This step is empty. Choose what it shows." };
+  if (nx && doesNothing(nx, s, { last: next === s.cues.length - 1 })) return { kind: "empty", key: "This step is empty. Choose what it shows." };
   return { kind: "takes", key: takesLine(previewFirst) };
 }
 /** What Next does, in six words; with Preview first on it also says that Take is not part of it. */
@@ -195,16 +202,12 @@ let watching = false;
 let said = null;   // the id of the step a row tap made next: read out once the engine says it is
 
 function emptyCard(s, ctx) {
-  const sel = ctx.ui.selection;
   if (ctx.remote) return `<div class="card rd" data-testid="rundown-card"><div class="rd-empty" data-testid="rundown-empty"><b>Plan your show as steps.</b><p class="muted small">Build the rundown on the computer, then run it from here.</p></div></div>`;
-  const ex = rundownExamples(s);
   return `<div class="card rd" data-testid="rundown-card"><div class="rd-empty" data-testid="rundown-empty">
     <b>Plan your show as steps.</b>
-    <p class="muted small">Each step sets the scene, titles and clips at once. During the show you press one button: Next.</p>
+    <p class="muted small">Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next.</p>
     <div class="rd-first"><button class="btn primary" data-rd="add-first" data-testid="rd-add-first">${icon("plus")}Add the first step</button><span class="muted small">Saves what is on air now as step 1.</span></div>
-    <div><button class="btn quiet" data-rd="examples" aria-expanded="${!!sel.rdExamples}" data-testid="rd-examples">Start from an example</button></div>
-    ${sel.rdExamples ? `<div class="rd-examples" role="group" aria-label="Start from an example"><div class="row">${EXAMPLES.map(([k, l]) => `<button class="btn" data-rd="example" data-kind="${k}" data-testid="rd-example-${k}">${l}</button>`).join("")}</div><p class="muted small">The steps start empty. Open each one and choose what it shows.</p></div>` : ""}
-    <p class="muted small rd-sample" data-testid="rd-sample"><span>Example:</span> ${ex.interview.map((n) => `<span>${n}</span>`).join(" › ")}</p>
+    <div class="rd-examples" role="group" aria-label="Or start from an example" data-testid="rd-examples"><b class="small">Or start from an example</b><div class="row">${EXAMPLES.map(([k, l]) => `<button class="btn" data-rd="example" data-kind="${k}" data-testid="rd-example-${k}">${l}</button>`).join("")}</div><p class="muted small">The steps start empty. Open each one and choose what it shows.</p></div>
   </div></div>`;
 }
 
@@ -224,20 +227,18 @@ function editor(s, ctx, c, i) {
     ${field("Titles", titles.length ? `${switchRow("Set the titles", setTitles, `data-steptitles="${i}" data-testid="step-titles-set"`)}${setTitles ? `<div class="step-titles">${titles.map((t) => switchRow(user(t.name), !!ov.find((a) => a.overlay === t.id)?.on, `data-steptitle="${esc(t.id)}" data-testid="step-title-${esc(t.id)}"`)).join("")}</div><p class="muted small">Titles that are on show. The rest hide.</p>` : `<p class="muted small">Titles stay as they are.</p>`}` : `<p class="helpline" data-testid="step-no-titles">${icon("info")}<span>Add a title in Titles to show it from a step.</span></p>`)}
     ${s.media ? field("Clip", s.media.clips.length ? `<div class="chips" role="radiogroup" aria-label="Clip" data-cuemediaclip="${i}">${radio(!media, 'data-clip=""', "No clip")}${s.media.clips.map((x) => radio(media?.clip === x.id, `data-clip="${esc(x.id)}"`, `<span data-no-i18n>${esc(x.name)}</span>`)).join("")}</div>${media ? `<div class="seg" role="radiogroup" aria-label="What the clip does" data-cuemedia="${i}">${[["play", "Play"], ["pause", "Pause"], ["stop", "Stop"], ["restart", "Restart"]].map(([op, l]) => `<button type="button" role="radio" aria-checked="${media.command.type === op}" data-op="${op}">${l}</button>`).join("")}</div>` : ""}` : `<p class="helpline" data-testid="step-no-clips">${icon("info")}<span>Add a video in Media to play it from a step.</span></p>`) : ""}
     ${s.bug?.marks.length ? field("Brand mark", `<div class="seg" role="radiogroup" aria-label="Brand mark" data-cuebug="${i}">${[["", "No change", !bug], ["on", "Show", !!bug?.on], ["off", "Hide", !!bug && !bug.on]].map(([v, l, on]) => `<button type="button" role="radio" aria-checked="${on}" data-mark="${v}">${l}</button>`).join("")}</div>`, "step-mark") : ""}
-    ${i < n - 1 ? `<div class="step-field">${switchRow("Go on by itself", secs > 0, `data-stepauto="${i}" data-testid="step-auto"`)}${secs > 0 ? `<label class="f step-secs">Seconds <input type="number" min="1" max="3600" step="1" value="${secs}" data-stepsecs="${i}" data-testid="step-auto-seconds"></label><p class="muted small">Next runs by itself after this long.</p>` : ""}</div>` : ""}
+    ${i < n - 1 ? `<div class="step-field">${switchRow("Go on by itself", secs > 0, `data-stepauto="${i}" data-testid="step-auto"`)}${secs > 0 ? `<label class="f step-secs">Seconds <input type="number" min="1" max="3600" step="1" value="${secs}" data-stepsecs="${i}" data-testid="step-auto-seconds"></label><p class="muted small">Next runs by itself after this long.</p>` : `<p class="muted small">Off: the show waits until you press Next.</p>`}</div>` : ""}
     ${also.length ? field("Also does", `<div class="step-also" data-testid="step-also">${whatHtml(also)}</div>`) : ""}
-    <div class="row step-foot"><button class="btn" data-rd="duplicate" data-i="${i}" data-testid="step-duplicate">Duplicate</button><button class="btn destructive" data-rd="remove" data-i="${i}" data-testid="step-remove">Remove step</button><span class="grow"></span><button class="btn quiet" data-rd="close" data-testid="step-done">Done</button></div>
+    <div class="row step-foot"><button class="btn" data-rd="duplicate" data-i="${i}" data-testid="step-duplicate">Duplicate</button><button class="btn destructive" data-rd="remove" data-i="${i}" data-testid="step-remove">Remove step</button><span class="grow"></span><button class="btn quiet" data-rd="close" data-testid="step-done">Close</button></div>
   </div>`;
 }
 
 function row(s, ctx, c, i, { edit, cur, next, open }) {
-  const n = s.cues.length, parts = stepSummary(c, s, { last: i === n - 1 }), empty = !!parts[0].empty;
+  const n = s.cues.length, parts = stepSummary(c, s, { last: i === n - 1 });
   const isNow = i === cur, isNext = i === next, live = isNow && nowIsOnAir(c, s), arm = !edit && !!s.rundown?.canArm;
   const state = `${isNow ? `<span class="step-state now${live ? "" : " stale"}"><i></i>Now</span>` : ""}${isNext ? `<span class="step-state next"><i></i>Next</span>` : ""}`;
   const label = `aria-label="Step ${i + 1}, ${esc(c.name)}" aria-describedby="cue-what-${i} cue-state-${i}"`;
-  // an empty step's note is a button of its own while running (a row tap chooses the next step, it does not open one)
-  const fillBtn = empty && !edit && !ctx.remote;
-  const what = fillBtn ? "" : `<span class="step-what" id="cue-what-${i}" data-testid="cue-what-${i}">${whatHtml(parts)}</span>`;
+  const what = `<span class="step-what" id="cue-what-${i}" data-testid="cue-what-${i}">${whatHtml(parts)}</span>`;
   const body = `${thumb(s, ctx, sceneOfStep(c))}<span class="n" aria-hidden="true">${i + 1}</span><span class="step-text"><b class="step-name" data-no-i18n>${esc(c.name)}</b>${what}</span><span class="step-states" id="cue-state-${i}" data-testid="cue-state-${i}">${state}</span>`;
   const main = edit ? `<button type="button" class="step-main" data-cueopen="${i}" aria-expanded="${open}" ${label} title="Opens this step">${body}</button>`
     : arm ? `<button type="button" class="step-main" data-cuearm="${i}" ${label} title="Make this step next">${body}</button>`
@@ -246,7 +247,6 @@ function row(s, ctx, c, i, { edit, cur, next, open }) {
   const moves = edit ? `<span class="step-moves"><button class="btn quiet icon" data-cuemove="${i}" data-by="-1" aria-label="Move up" title="Move up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="btn quiet icon" data-cuemove="${i}" data-by="1" aria-label="Move down" title="Move down" ${i === n - 1 ? "disabled" : ""}>${icon("down")}</button></span>` : "";
   return `<div class="step${isNow ? (live ? " now" : " now stale") : ""}${isNext ? " next" : ""}${edit ? " editing" : ""}${open ? " open" : ""}" role="listitem" data-cue="${i}" data-cueid="${esc(c.id)}"${isNow ? ' aria-current="step"' : ""}>
     <div class="step-row">${tools}${main}${moves}</div>
-    ${fillBtn ? `<button type="button" class="btn quiet small step-fill" data-rd="fill" data-i="${i}" id="cue-what-${i}" data-testid="cue-what-${i}">${icon("info")}<span>Does nothing yet. Choose what it shows.</span></button>` : ""}
     ${open ? editor(s, ctx, c, i) : ""}</div>`;
 }
 
@@ -259,10 +259,10 @@ export const rundownView = {
     const openAt = edit ? s.cues.findIndex((c) => c.id === sel.rdOpen) : -1;
     const key = keyFor(s, "go"), help = helperLine(s, !!ctx.ui.previewMode);
     const prev = pv ? `<button class="btn quiet rd-prev" data-act="cue_back" data-testid="rd-back" aria-label="Previous: ${esc(pv.name)}" title="Run the step before again">${icon("back")}<span class="rd-wide">Previous: ${user(pv.name)}</span><span class="rd-narrow">Previous</span></button>` : "";
-    const go = nx ? `<button class="btn primary rd-next" data-act="cue_go" data-testid="rd-go" aria-label="Next: ${esc(nx.name)}">${icon("play")}<span class="rd-nextname">Next: ${user(nx.name)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ""}</button>`
+    const go = nx ? `<button class="btn ${doesNothing(nx, s, { last: next === n - 1 }) ? "" : "primary "}rd-next" data-act="cue_go" data-testid="rd-go" aria-label="Next: ${esc(nx.name)}">${icon("play")}<span class="rd-nextname">Next: ${user(nx.name)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ""}</button>`
       : `<span class="rd-endbox"><span class="rd-end" role="status" data-testid="rd-end">End of the rundown</span>${R.canArm ? `<button class="btn" data-rd="restart" data-testid="rd-restart">Back to the start</button>` : ""}</span>`;
     const undo = !edit ? "" : sel.rdExample ? `<button class="btn quiet" data-rd="unexample" data-testid="rd-example-remove">Remove the example</button>` : R.canUndo ? `<button class="btn quiet" data-act="rundown_undo" data-testid="rd-undo">Undo</button>` : "";
-    const tools = ctx.remote ? "" : `<span class="rd-tools">${undo}<button class="btn quiet" data-rd="edit" aria-pressed="${edit}" data-testid="rd-edit">${edit ? "Done" : "Edit"}</button></span>`;
+    const tools = ctx.remote ? "" : `<span class="rd-tools">${undo}<button class="btn quiet" data-rd="edit" aria-pressed="${edit}" data-testid="rd-edit">${edit ? "Finish editing" : "Edit"}</button></span>`;
     const helpHtml = !nx ? "" : help.kind === "countdown" ? `<p class="small rd-help rd-count" data-testid="rundown-help" role="status">${glyph("timer")}<span>Next in ${help.n} s</span></p>`
       : help.kind === "empty" && !ctx.remote && !edit ? `<p class="rd-help"><button type="button" class="btn quiet small step-fill" data-rd="fill" data-i="${next}" data-testid="rundown-help">${icon("info")}<span>${help.key}</span></button></p>`
         : `<p class="muted small rd-help" data-testid="rundown-help">${help.key}</p>`;
@@ -285,18 +285,17 @@ export const rundownView = {
     const remove = async (i) => {
       const c = s.cues[i]; if (!c) return;
       const note = `The step leaves the rundown. Its scene, titles and clips stay in the project.${i === cur ? " Nothing changes on air." : ""}`;
-      if (!(await ctx.ask('Remove "{1}"?', c.name, note, "Remove"))) return;   // the only place that sends cue_remove
+      if (!(await ctx.ask("Remove “{1}”?", c.name, note, "Remove"))) return;   // the only place that sends cue_remove
       if (sel.rdOpen === c.id) sel.rdOpen = null;
       send("cue_remove", i);
     };
     const act = {
       "add-first": () => send("cue_add", captureStage(s)),
-      examples: () => { sel.rdExamples = !sel.rdExamples; ctx.rerender(); focusOn(sel.rdExamples ? "[data-rd=example]" : "[data-rd=examples]"); },
       example: async (el) => {
         const cues = rundownExamples(s)[el.dataset.kind].map((name) => ({ name: tr(name), actions: [] }));
         if (R.canAddMany) await send("cue_add_many", { cues }); else for (const c of cues) await send("cue_add", c);
         const now = fresh(); if (!now.cues.length) return;
-        Object.assign(sel, { rdExamples: false, rdEdit: true, rdOpen: now.cues[0].id, rdExample: { undos: R.canAddMany ? 1 : cues.length, sig: stepsSig(now.cues) } });
+        Object.assign(sel, { rdEdit: true, rdOpen: now.cues[0].id, rdExample: { undos: R.canAddMany ? 1 : cues.length, sig: stepsSig(now.cues) } });
         ctx.rerender(); focusOn("[data-cuename]");
       },
       unexample: async () => { const k = sel.rdExample?.undos ?? 0; sel.rdExample = null; for (let j = 0; j < k; j++) await send("rundown_undo"); ctx.rerender(); },
