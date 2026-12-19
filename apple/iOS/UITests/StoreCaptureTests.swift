@@ -142,12 +142,19 @@ final class StoreCaptureTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 30))
         try picture("titles", wait: 6)
         launch("capture")
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recording-' AND NOT identifier BEGINSWITH 'recording-more-'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 60))
         row.tap()
-        let scrub = app.sliders["player-scrub"]
-        XCTAssertTrue(scrub.waitForExistence(timeout: 20))
-        for p in [0.2, 0.7, 0.45] { scrub.adjust(toNormalizedSliderPosition: p); app.buttons["player-mark"].tap() }
+        // The viewer's filmstrip is the scrubber: a tap on it seeks there (time runs between its two 16 pt insets).
+        let scrub = app.descendants(matching: .any).matching(identifier: "player-scrub").firstMatch
+        XCTAssertTrue(scrub.waitForExistence(timeout: 30))
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["player-play"])], timeout: 60), .completed)
+        let mark = app.descendants(matching: .any).matching(identifier: "player-mark").firstMatch
+        for p in [0.2, 0.7, 0.45] {
+            let w = Double(scrub.frame.width)
+            scrub.coordinate(withNormalizedOffset: CGVector(dx: (16 + p * (w - 32)) / w, dy: 0.5)).tap()
+            mark.tap()
+        }
         try picture("stills", wait: 3)
         launch("remote")
         let unpair = app.buttons["unpair"]

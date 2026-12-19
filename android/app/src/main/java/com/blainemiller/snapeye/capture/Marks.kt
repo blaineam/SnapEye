@@ -10,6 +10,13 @@ data class Marks(val at: List<Long> = emptyList()) {
 /** The part of a recording to keep, in milliseconds. A cut keeps at least half a second. */
 data class TrimRange(val start: Long, val end: Long, val duration: Long) {
     fun isCut(): Boolean = start > 0 || end < duration
+    val length: Long get() = end - start
+
+    /** Moves the start; it stops half a second short of the end, and the end never moves. */
+    fun movingStart(to: Long): TrimRange = copy(start = to.coerceIn(0, (end - MIN_MS).coerceAtLeast(0)))
+
+    /** Moves the end; it stops half a second after the start, and the start never moves. */
+    fun movingEnd(to: Long): TrimRange = copy(end = to.coerceIn((start + MIN_MS).coerceAtMost(duration), duration))
 
     companion object {
         const val MIN_MS = 500L

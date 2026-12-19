@@ -6,15 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.format.DateUtils
-import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +24,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,12 +51,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.capture.CameraBubble
 import com.blainemiller.snapeye.capture.CaptureRequests
@@ -61,7 +63,7 @@ import com.blainemiller.snapeye.capture.CaptureService
 import com.blainemiller.snapeye.capture.CaptureState
 import com.blainemiller.snapeye.capture.Library
 import com.blainemiller.snapeye.capture.Recording
-import com.blainemiller.snapeye.capture.clockText
+import com.blainemiller.snapeye.capture.Thumbs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -70,7 +72,7 @@ private enum class Wanted { None, Record, Shot }
 
 /**
  * One main action: record the screen. A screenshot is the smaller second one. When a recording ends it opens
- * in the player, to cut it down or keep stills from it; older recordings are listed underneath.
+ * in the viewer, to cut it down or keep stills from it; older recordings are listed underneath.
  */
 @Composable
 fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
@@ -82,17 +84,25 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
     var askBubble by remember { mutableStateOf(false) }
     var explain by remember { mutableStateOf(Wanted.None) }
     var wanted by rememberSaveable { mutableStateOf(Wanted.None) }
-    var playing by remember { mutableStateOf<Recording?>(null) }
+    // The open recording is kept through a turn of the device, so turning it does not close the viewer.
+    var playing by rememberSaveable(stateSaver = RecordingSaver) { mutableStateOf<Recording?>(null) }
     var wasRecording by rememberSaveable { mutableStateOf(false) }
     var library by remember { mutableStateOf(0) }
-    var deleting by remember { mutableStateOf<Recording?>(null) }
-    val scope = rememberCoroutineScope()
+    var listMessage by remember { mutableStateOf<String?>(null) }
+    val deleter = rememberDeleter { _, ok ->
+        listMessage = if (ok) null else context.getString(R.string.viewer_delete_failed)
+        library++
+    }
 
     fun record() = CaptureService.record(context, mic, bubble && CameraBubble.canShow(context), system)
 
     var recordings by remember { mutableStateOf(emptyList<Recording>()) }
     LaunchedEffect(state, library, playing) {
-        recordings = withContext(Dispatchers.IO) { runCatching { Library(context.contentResolver).videos() }.getOrDefault(emptyList()) }
+        recordings = withContext(Dispatchers.IO) {
+            runCatching { Library(context.contentResolver).videos() }.getOrDefault(emptyList())
+                // Thumbnails of recordings that are gone go with them.
+                .also { found -> runCatching { Thumbs.sweep(context.cacheDir, found.map { it.key }.toSet()) } }
+        }
     }
 
     LaunchedEffect(state) {
@@ -154,25 +164,14 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
         onCancel = { explain = Wanted.None },
     )
 
-    deleting?.let { r ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.player_delete_title)) },
-            text = { Text(stringResource(R.string.player_delete_text)) },
-            confirmButton = {
-                TextButton({
-                    deleting = null
-                    scope.launch { withContext(Dispatchers.IO) { runCatching { Library(context.contentResolver).discard(r.uri) } }; library++ }
-                }, Modifier.testTag("confirm-delete-row")) { Text(stringResource(R.string.player_delete)) }
-            },
-            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    DeleteDialog(deleter, marks = false, tag = "confirm-delete-row", inViewer = false)
     val open = playing
     LaunchedEffect(open != null) { onPlaying(open != null) }
-    if (open != null) {
-        PlayerScreen(open, onBack = { playing = null; library++ })
-        return
+    // The viewer has a window of its own over the app, so the tab bar is covered and the picture has every edge.
+    if (open != null) ViewerDialog(onClose = { playing = null; library++ }) {
+        key(open.uri) {
+            PlayerScreen(open, onDeleted = { playing = null; listMessage = null; library++ }, onBack = { playing = null; library++ })
+        }
     }
 
     Page(stringResource(R.string.tab_capture)) {
@@ -228,7 +227,8 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
                 Card {
                     Text(stringResource(R.string.recordings_title), style = MaterialTheme.typography.titleMedium)
                     if (recordings.isEmpty()) Text(stringResource(R.string.recordings_none), Modifier.testTag("no-recordings"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    for ((i, r) in recordings.take(30).withIndex()) RecordingRow(context, r, "recording-$i", onDelete = { deleting = r }) { playing = r }
+                    listMessage?.let { Text(it, Modifier.testTag("recordings-message"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    for ((i, r) in recordings.take(30).withIndex()) RecordingRow(context, r, "recording-$i", onDelete = { deleter.ask(r) }) { playing = r }
                 }
             }
         }
@@ -243,34 +243,34 @@ private fun Option(label: String, on: Boolean, tag: String, change: (Boolean) ->
     }
 }
 
-/** A picture of the recording's start, for when the gallery has not made a thumbnail. */
-private fun firstFrame(context: Context, uri: Uri): Bitmap? = runCatching {
-    val retriever = MediaMetadataRetriever()
-    try {
-        retriever.setDataSource(context, uri)
-        retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 256, 256)
-    } finally { retriever.release() }
-}.getOrNull()
-
 @Composable
 private fun RecordingRow(context: Context, r: Recording, tag: String, onDelete: () -> Unit, open: () -> Unit) {
     var thumb by remember(r.uri) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(r.uri) {
-        thumb = withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.loadThumbnail(r.uri, Size(256, 256), null) }.getOrNull() ?: firstFrame(context, r.uri)
-        }
-    }
+    // The first moment that is not dark, not the first frame: a screen recording begins on SnapEye's own dark screen.
+    LaunchedEffect(r.uri, r.key) { thumb = Thumbs.poster(context, r)?.picture }
     Row(
         Modifier.fillMaxWidth().testTag(tag).clickable(onClick = open),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        // Until its picture is ready the row keeps the picture's place, so nothing jumps when it arrives.
+        Box(
+            Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
             thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp).testTag("thumbnail"), contentScale = ContentScale.Crop) }
         }
         Column(Modifier.weight(1f)) {
-            Text(DateUtils.formatDateTime(context, r.addedSec * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH))
-            Text(clockText(r.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            // The same words the viewer's title uses; the length tells copies made in one sitting apart.
+            Text(shortTitle(context, r))
+            Text(dateAndLength(context, r), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
-        TextButton(onDelete, Modifier.testTag("delete-$tag")) { Text(stringResource(R.string.player_delete)) }
+        // A quiet icon rather than a word: on a narrow screen the word took the room the title needs.
+        val deleteWord = stringResource(R.string.player_delete)
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onDelete)
+                .testTag("delete-$tag").semantics { contentDescription = deleteWord },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) }
     }
 }

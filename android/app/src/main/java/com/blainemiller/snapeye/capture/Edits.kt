@@ -12,13 +12,14 @@ import java.nio.ByteBuffer
 /** What can be made from a recording: a shorter copy, and full-size stills. The original is never changed. */
 object Edits {
     /**
-     * Saves the part between [startMs] and [endMs] as a new recording. The video is not re-encoded, so it is
-     * fast and loses nothing; the cut starts at the nearest earlier key frame (about a second apart in
-     * SnapEye's recordings).
+     * Saves the part between [startMs] and [endMs] as a new recording, named as a trimmed copy of its source.
+     * The video is not re-encoded, so it is fast and loses nothing; the cut starts at the nearest earlier key
+     * frame (about a second apart in SnapEye's recordings), which is why the viewer rests its start handle on
+     * one ([keyFrame]) and so shows the copy's real first picture. The copy is invisible until it is complete.
      */
     fun trim(context: Context, source: Uri, startMs: Long, endMs: Long, library: Library = Library(context.contentResolver)): Uri {
         val extractor = MediaExtractor()
-        val out = library.newVideo()
+        val out = library.newTrimmedCopy(source)
         var muxer: MediaMuxer? = null
         try {
             extractor.setDataSource(context, source, null)
@@ -69,6 +70,40 @@ object Edits {
             runCatching { out.fd.close() }
             library.discard(out.uri)
             throw e
+        } finally {
+            extractor.release()
+        }
+    }
+
+    enum class Key { AtOrBefore, After }
+
+    /**
+     * The key frame at or before [ms], or the first one after it: the only places a copy made without
+     * re-encoding can begin. Null when the file cannot be read or has no later key frame.
+     *
+     * A key frame's own time is in microseconds; the answer is that time rounded UP to a millisecond, so that
+     * [trim] asked to start there finds this key frame at or before it. Rounded down, the start would fall a
+     * hair before the key frame and the copy would begin at the one before, up to seconds early.
+     */
+    fun keyFrame(context: Context, source: Uri, ms: Long, which: Key = Key.AtOrBefore): Long? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, source, null)
+            val video = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/")
+            } ?: return null
+            extractor.selectTrack(video)
+            if (which == Key.AtOrBefore) {
+                extractor.seekTo(ms * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            } else {
+                extractor.seekTo((ms + 1) * 1000, MediaExtractor.SEEK_TO_NEXT_SYNC)
+            }
+            val at = extractor.sampleTime
+            if (at < 0) return null
+            val found = (at + 999) / 1000
+            return if (which == Key.After && found <= ms) null else found
+        } catch (e: Exception) {
+            return null
         } finally {
             extractor.release()
         }

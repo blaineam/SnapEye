@@ -8,7 +8,6 @@ import android.provider.MediaStore
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.platform.app.InstrumentationRegistry
@@ -93,13 +92,20 @@ class RecordingEditsTest {
         }
     }
 
+    /**
+     * The question belongs to the recording it was asked about, not to a place in the list: a newer recording
+     * that arrives while the question is up is not the one that goes.
+     */
     @Test fun aRecordingCanBeDeletedFromTheList() {
         val uri = recording(2)
         compose.setContent { SnapEyeTheme { com.blainemiller.snapeye.ui.CaptureScreen() } }
         compose.waitUntil(30_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("delete-recording-0")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("delete-recording-0").performClick()
+        compose.waitUntil(30_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("confirm-delete-row")).fetchSemanticsNodes().isNotEmpty() }
+        val newer = recording(1)
         compose.onNodeWithTag("confirm-delete-row").performClick()
         compose.waitUntil(30_000) { library.videos().none { it.uri == uri } }
+        assertTrue("the newer recording stays", library.videos().any { it.uri == newer })
     }
 
     @Test fun thePlayerMarksTwoMomentsAndSavesThemTogether() {
@@ -107,13 +113,14 @@ class RecordingEditsTest {
         val row = library.videos().first { it.uri == original }
         val before = pictures()
         compose.setContent { SnapEyeTheme { PlayerScreen(row) {} } }
-        compose.onNodeWithTag("scrub").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(500f) }
-        compose.onNodeWithTag("mark").performScrollTo().performClick()
-        compose.onNodeWithTag("scrub").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(2000f) }
+        compose.waitUntil(30_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("scrub")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("scrub").performSemanticsAction(SemanticsActions.SetProgress) { it(500f) }
+        compose.onNodeWithTag("mark").performClick()
+        compose.onNodeWithTag("scrub").performSemanticsAction(SemanticsActions.SetProgress) { it(2000f) }
         compose.waitForIdle()
         Thread.sleep(800)
-        compose.onNodeWithTag("mark").performScrollTo().performClick()
-        compose.onNodeWithTag("save-stills").performScrollTo().performClick()
+        compose.onNodeWithTag("mark").performClick()
+        compose.onNodeWithTag("save-stills").performClick()
         compose.waitUntil(20_000) { pictures() >= before + 2 }
         context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID), null, null, "${MediaStore.MediaColumns._ID} DESC")!!
             .use { c -> var n = 0; while (c.moveToNext() && n < 2) { made += android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0)); n++ } }
