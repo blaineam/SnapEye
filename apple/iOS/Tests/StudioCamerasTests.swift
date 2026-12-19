@@ -94,4 +94,70 @@ final class StudioCamerasTests: XCTestCase {
         XCTAssertEqual(watch.check(running: running, sources: CameraSwitch.sourceIDs(in: model.state)), [])
         XCTAssertEqual(watch.check(running: running, sources: CameraSwitch.sourceIDs(in: model.state)), ["cam-b"])
     }
+
+    // MARK: the Studio's own switch (the controller, the real engine, a generated camera)
+
+    @MainActor private func studio() async -> StudioController {
+        let c = StudioController()
+        c.setCameras([], testPattern: true)
+        await c.model.refresh()
+        return c
+    }
+    @MainActor private func isOn(_ c: StudioController) -> Bool { c.cameras.first { $0.id == "cam-test" }?.on ?? false }
+
+    /// The engine refuses (the camera's scene is in preview) and an unrelated message is showing: the switch still goes off,
+    /// says what holds it, and switching on again does not add the source twice.
+    @MainActor
+    func testTheSwitchGoesOffWhateverTheEngineAnswers() async throws {
+        let c = await studio()
+        await c.toggleCameraNow("cam-test")
+        XCTAssertTrue(isOn(c))
+        await c.model.press("preview:cam-test")
+        await c.model.press("no_such_press")
+        await c.toggleCameraNow("cam-test")
+        XCTAssertFalse(isOn(c), "the switch reads off although the engine kept the source")
+        XCTAssertEqual(c.model.message, CameraSwitch.words(c.cameras.first { $0.id == "cam-test" }?.name ?? "", .preview))
+        await c.toggleCameraNow("cam-test")
+        XCTAssertTrue(isOn(c), "switching on again uses the source that stayed")
+        await c.toggleCameraNow("cam-test")
+    }
+
+    /// Its scene is deleted: the camera is released after two looks and the switch reads off.
+    @MainActor
+    func testDeletingTheScenesSourceSwitchesTheSwitchOff() async throws {
+        let c = await studio()
+        await c.toggleCameraNow("cam-test")
+        XCTAssertTrue(isOn(c))
+        await c.model.press("source_remove", arg: ["id": "cam-test"])
+        await c.model.refresh()
+        c.reconcileCameras(c.model.state)
+        XCTAssertTrue(isOn(c), "one look is not enough")
+        c.reconcileCameras(c.model.state)
+        for _ in 0..<50 where isOn(c) { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertFalse(isOn(c))
+    }
+
+    /// A camera that leaves the list while it is on is released: no switch is left running it.
+    @MainActor
+    func testACameraThatLeavesTheListIsReleased() async throws {
+        let c = await studio()
+        await c.toggleCameraNow("cam-test")
+        XCTAssertTrue(isOn(c))
+        c.setCameras([CameraChoice(id: "other", name: "Other", position: .unspecified, deviceType: nil)], testPattern: false)
+        for _ in 0..<50 where isOn(c) { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertFalse(isOn(c))
+        XCTAssertNil(c.cameras.first { $0.id == "cam-test" })
+    }
+
+    /// A camera the rig gave up on reads off with its reason, and its source and scene stay.
+    @MainActor
+    func testADeadCameraReadsOffAndKeepsItsScene() async throws {
+        let c = await studio()
+        await c.toggleCameraNow("cam-test")
+        await c.switchDeadOff(["cam-test": .held(.unavailable)])
+        XCTAssertFalse(isOn(c))
+        XCTAssertEqual(c.cameras.first { $0.id == "cam-test" }?.hold, .unavailable)
+        await c.model.refresh()
+        XCTAssertTrue(CameraSwitch.sourceIDs(in: c.model.state).contains("cam-test"))
+    }
 }

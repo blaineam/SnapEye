@@ -24,7 +24,8 @@ public enum CameraSwitch {
     /// switched off is used again; adding it again would be refused as a duplicate).
     public static func needsSource(_ id: String, in state: StudioState) -> Bool { !sourceIDs(in: state).contains(id) }
 
-    /// What holds a source that the engine did not let go: its scene on air or in preview, or something else showing it.
+    /// What holds a source that the engine did not let go: its scene on air or in preview; anything else the engine refuses for
+    /// (a layout or another scene showing it, a transition or standby return in progress) is told in general words, never guessed.
     public static func reason(for id: String, in state: StudioState) -> Reason {
         if state.programScene == id { return .onAir }
         if state.previewScene == id { return .preview }
@@ -41,7 +42,7 @@ public enum CameraSwitch {
         switch reason {
         case .onAir: return trf("%@ is off. Its scene is on air, so the scene stays. Take another scene to air, then delete this scene to remove it.", name)
         case .preview: return trf("%@ is off. Its scene is in preview, so the scene stays. Preview another scene, then delete this scene to remove it.", name)
-        case .shared: return trf("%@ is off. Another scene or layout still shows it, so its scene stays. Take it out of that scene or layout, then delete this scene to remove it.", name)
+        case .shared: return trf("%@ is off. Its scene is still in use (on air, in preview, in the middle of a change, or shown by another scene or layout), so the scene stays. Finish or undo that, then delete this scene to remove it.", name)
         }
     }
 

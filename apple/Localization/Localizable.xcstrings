@@ -177,64 +177,6 @@
         }
       }
     },
-    "%@ is off. Another scene or layout still shows it, so its scene stays. Take it out of that scene or layout, then delete this scene to remove it.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist aus. Eine andere Szene oder ein Layout zeigt sie noch, deshalb bleibt ihre Szene erhalten. Entferne sie aus dieser Szene oder diesem Layout und lösche dann diese Szene, um sie zu entfernen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ is off. Another scene or layout still shows it, so its scene stays. Take it out of that scene or layout, then delete this scene to remove it."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ está apagada. Otra escena o composición todavía la muestra, así que su escena se queda. Quítala de esa escena o composición y luego elimina esta escena para quitarla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ est éteinte. Une autre scène ou une autre disposition l’affiche encore, sa scène reste donc. Retirez-la de cette scène ou disposition, puis supprimez cette scène pour la retirer."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ è spenta. Un’altra scena o disposizione la mostra ancora, quindi la sua scena resta. Toglila da quella scena o disposizione, poi elimina questa scena per rimuoverla."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@をオフにしました。ほかのシーンまたはレイアウトがまだこのカメラを使っているため、シーンは残ります。そのシーンやレイアウトから外してから、このシーンを削除すると取り除けます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 카메라를 껐습니다. 다른 장면이나 레이아웃이 아직 이 카메라를 사용하고 있어 장면은 그대로 남습니다. 해당 장면이나 레이아웃에서 뺀 뒤 이 장면을 삭제하면 제거됩니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ está desligada. Outra cena ou layout ainda a mostra, então a cena dela fica. Tire-a dessa cena ou layout e depois exclua esta cena para removê-la."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@已关闭。其他场景或布局仍在使用它，所以它的场景会保留。先把它从那个场景或布局中移除，再删除此场景即可。"
-          }
-        }
-      }
-    },
     "%@ is off. Its scene is in preview, so the scene stays. Preview another scene, then delete this scene to remove it.": {
       "localizations": {
         "de": {
@@ -347,6 +289,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@已关闭。它的场景正在直播，所以场景会保留。先切换到另一个场景，再删除此场景即可移除。"
+          }
+        }
+      }
+    },
+    "%@ is off. Its scene is still in use (on air, in preview, in the middle of a change, or shown by another scene or layout), so the scene stays. Finish or undo that, then delete this scene to remove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist aus. Die zugehörige Szene wird noch verwendet (auf Sendung, in der Vorschau, mitten in einem Übergang oder in einer anderen Szene oder einem Layout) und bleibt deshalb erhalten. Beende oder entferne das und lösche dann diese Szene, um sie zu entfernen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is off. Its scene is still in use (on air, in preview, in the middle of a change, or shown by another scene or layout), so the scene stays. Finish or undo that, then delete this scene to remove it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está apagada. Su escena sigue en uso (en el aire, en la vista previa, en plena transición o en otra escena o composición), así que la escena se queda. Termina o quita ese uso y luego elimina esta escena para quitarla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est éteinte. Sa scène est encore utilisée (à l’antenne, en prévisualisation, en pleine transition ou dans une autre scène ou disposition), la scène reste donc. Terminez ou retirez cet usage, puis supprimez cette scène pour la retirer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è spenta. La sua scena è ancora in uso (in onda, in anteprima, in piena transizione o in un’altra scena o disposizione), quindi la scena resta. Concludi o togli quell’uso, poi elimina questa scena per rimuoverla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@をオフにしました。このカメラのシーンはまだ使用中(放送中、プレビュー中、切り替え中、または別のシーンやレイアウト)のため、シーンは残ります。その使用を終えるか外してから、このシーンを削除すると取り除けます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 카메라를 껐습니다. 이 카메라의 장면이 아직 사용 중(방송 중, 미리보기 중, 전환 중이거나 다른 장면 또는 레이아웃)이라 장면은 그대로 남습니다. 사용을 끝내거나 뺀 뒤 이 장면을 삭제하면 제거됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está desligada. A cena dela ainda está em uso (no ar, na pré-visualização, em plena transição ou em outra cena ou layout), então a cena fica. Encerre ou tire esse uso e depois exclua esta cena para removê-la."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@已关闭。它的场景仍在使用中(正在直播、预览、转场,或被其他场景或布局使用),所以场景会保留。先结束或移除该用途,再删除此场景即可。"
           }
         }
       }

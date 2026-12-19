@@ -154,11 +154,30 @@ final class MacCamerasTests: XCTestCase {
 
     /// A message left over from something else does not decide whether the camera stops.
     func testAnUnrelatedMessageDoesNotKeepTheCameraRunning() async {
-        let (_, model, cameras, capture, _) = await cameraOn()
+        let (_, model, cameras, capture, source) = await cameraOn()
         await model.press("no_such_press")
         XCTAssertNotNil(model.message)
+        var notice: String?
+        cameras.onNotice = { notice = $0 }
         cameras.toggle(StudioCamera(id: "usb-1", name: "USB Webcam"))
         XCTAssertTrue(capture.stopped)
         XCTAssertEqual(cameras.cameras.first?.on, false)
+        XCTAssertNil(notice, "nothing held the source: no words")
+        await model.refresh()
+        XCTAssertFalse(CameraSwitch.sourceIDs(in: model.state).contains(source), "and the source was taken out")
+    }
+
+    /// A camera unplugged while on stops and leaves the list; it is not forgotten, so it returns on when plugged in again.
+    func testAnUnpluggedCameraStopsAndLeaves() async {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let catalog = Changing(); catalog.list = [VideoInput(id: "usb-1", name: "USB Webcam")]
+        let capture = StandIn()
+        let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!, makeCapture: { _ in capture })
+        await cameras.refresh()
+        cameras.start(VideoInput(id: "usb-1", name: "USB Webcam"))
+        catalog.list = []
+        await cameras.refresh()
+        XCTAssertTrue(capture.stopped)
+        XCTAssertTrue(cameras.cameras.isEmpty)
     }
 }

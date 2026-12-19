@@ -251,7 +251,7 @@ final class StudioController: ObservableObject {
         }
     }
 
-    private func setCameras(_ found: [CameraChoice], testPattern: Bool) {
+    func setCameras(_ found: [CameraChoice], testPattern: Bool) {
         var list = found
         if testPattern || list.isEmpty {
             list.append(CameraChoice(id: "cam-test", name: tr("Test pattern camera"), position: .unspecified, deviceType: nil))
@@ -265,6 +265,8 @@ final class StudioController: ObservableObject {
         rig.setChoices(list)
         if !cameraOn.isEmpty { cameraDirector.camerasChanged() }
         publishCameras()
+        // A camera that is on and has left the list (unplugged) has no switch to turn it off: it is released here.
+        for id in cameraOn where cameraChoices[id] == nil { Task { @MainActor in await switchOff(id, note: nil) } }
     }
     private var cameraOrder: [String] = []
 
@@ -281,52 +283,67 @@ final class StudioController: ObservableObject {
     /// Off: only this camera leaves the rig; the others keep running. A camera that is on can always be switched off: it stops
     /// first, whatever the engine answers, and what the engine keeps is told in words (see `CameraSwitch`).
     func toggleCamera(_ cam: StudioCamera) {
-        guard let choice = cameraChoices[cam.id] else { return }
         ReaderTrace.note("toggleCamera \(cam.id) tapped, on=\(cameraOn.contains(cam.id))")
-        Task { @MainActor in
-            if cameraOn.contains(cam.id) {
-                await switchOff(cam.id, note: nil)
-                return
-            }
-            cameraNotes[cam.id] = nil
-            if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { cameraNotes[cam.id] = .noAccess; publishCameras(); return }
-            await model.refresh()
-            // A source that stayed when the camera was last switched off is used again; adding it would be refused as a duplicate.
-            if CameraSwitch.needsSource(cam.id, in: model.state) {
-                await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
-                ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
-                guard model.message == nil else { publishCameras(); return }
-            }
-            cameraOn.insert(cam.id)
-            cameraDirector.want(cam.id)
-            publishCameras()
-        }
+        Task { @MainActor in await toggleCameraNow(cam.id) }
     }
 
-    /// The one way a camera goes off: switched off by the person, its source gone from the engine, or the camera dead. The
-    /// capture stops and the switch reads off first, whatever the engine then says about the source.
-    private func switchOff(_ id: String, note: CameraHold?) async {
-        guard cameraOn.contains(id), let choice = cameraChoices[id] else { return }
+    /// One change per camera at a time: a tap while this camera is still being switched on or off is ignored (the switch shows
+    /// the state it will have), so a pending removal can never delete the source of a camera that was just switched on again.
+    func toggleCameraNow(_ id: String) async {
+        guard let choice = cameraChoices[id], busy.insert(id).inserted else { return }
+        defer { busy.remove(id) }
+        if cameraOn.contains(id) { await turnOff(id, note: nil, takeOut: true); return }
+        cameraNotes[id] = nil
+        if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { cameraNotes[id] = .noAccess; publishCameras(); return }
+        await model.refresh()
+        // A source that stayed when the camera was last switched off is used again; adding it would be refused as a duplicate.
+        if CameraSwitch.needsSource(id, in: model.state) {
+            await model.press("source_add", arg: ["id": id, "name": choice.name, "kind": "external"])
+            ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
+            guard model.message == nil else { publishCameras(); return }
+        }
+        cameraOn.insert(id)
+        cameraDirector.want(id)
+        publishCameras()
+    }
+    private var busy = Set<String>()
+
+    /// A camera goes off: switched off by the person, its source gone from the engine, the camera dead, or no longer in the list.
+    /// It needs no entry in the list (a camera that left it is still stopped), and a change already under way for it is not doubled.
+    private func switchOff(_ id: String, note: CameraHold?, takeOut: Bool = true) async {
+        guard cameraOn.contains(id), busy.insert(id).inserted else { return }
+        defer { busy.remove(id) }
+        await turnOff(id, note: note, takeOut: takeOut)
+    }
+
+    /// The capture stops and the switch reads off first, whatever the engine then says about the source. `takeOut: false` keeps
+    /// the source and its scene (a camera that failed is tried again with its switch, and its scene is still there).
+    private func turnOff(_ id: String, note: CameraHold?, takeOut: Bool) async {
+        guard cameraOn.contains(id) else { return }
         cameraDirector.release(id); cameraOn.remove(id); cameraStates[id] = nil; cameraNotes[id] = note
         publishCameras()
-        _ = await CameraSwitch.takeOut(sourceID: id, name: choice.name, model: model)
+        if takeOut { _ = await CameraSwitch.takeOut(sourceID: id, name: cameraChoices[id]?.name ?? id, model: model) }
     }
 
     /// The switches follow what is real: a camera whose source the engine no longer has (its scene was deleted) is stopped, and
     /// one the rig gave up on (it could not be started, or stopped and did not come back) reads off with its reason.
-    private func reconcileCameras(_ state: StudioState) {
-        guard model.connected, !cameraOn.isEmpty, !readding else { sourceWatch = CameraSwitch.SourceWatch(); return }
+    func reconcileCameras(_ state: StudioState) {
+        guard model.connected, !cameraOn.isEmpty, readding == 0 else { sourceWatch = CameraSwitch.SourceWatch(); return }
         let gone = sourceWatch.check(running: Dictionary(uniqueKeysWithValues: cameraOn.map { ($0, $0) }), sources: CameraSwitch.sourceIDs(in: state))
         for id in gone { Task { @MainActor in await switchOff(id, note: nil) } }
     }
     private var sourceWatch = CameraSwitch.SourceWatch()
-    private var readding = false
+    private var readding = 0
     private var stateSink: AnyCancellable?
 
     private func reconcileDead(_ states: [String: CameraState]) {
-        for (id, state) in states where state == .held(.unavailable) && cameraOn.contains(id) {
-            Task { @MainActor in await switchOff(id, note: .unavailable) }
-        }
+        Task { @MainActor in await switchDeadOff(states) }
+    }
+
+    /// A camera the rig gave up on reads off with its reason. Its source and scene stay, so a failure to attach does not delete
+    /// the person's scene, and its switch tries again.
+    func switchDeadOff(_ states: [String: CameraState]) async {
+        for (id, state) in states where state == .held(.unavailable) && cameraOn.contains(id) { await switchOff(id, note: .unavailable, takeOut: false) }
     }
 
     /// The first-run choice "Load the sample project", and what a UI test or capture asking for the samples does at start.
@@ -338,10 +355,13 @@ final class StudioController: ObservableObject {
 
     /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
     func projectChanged() {
+        // Set at once, before the engine's restart shows in the polled state: until the cameras are added again, no camera is
+        // judged by what the engine has.
+        readding += 1; sourceWatch = CameraSwitch.SourceWatch()
         Task { @MainActor in
-            readding = true; defer { readding = false }
-            for id in cameraOn {
-                guard let cam = cameras.first(where: { $0.id == id }) else { continue }
+            defer { sourceWatch = CameraSwitch.SourceWatch(); readding -= 1 }
+            for id in cameraOn.sorted() {
+                guard cameraOn.contains(id), let cam = cameras.first(where: { $0.id == id }) else { continue }
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
             }
             await model.refresh()
