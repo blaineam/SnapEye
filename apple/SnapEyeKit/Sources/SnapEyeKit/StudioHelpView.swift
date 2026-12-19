@@ -108,6 +108,8 @@ public struct StudioGuideView: View, Equatable {
     /// The pages opened one after another; the last is the one on screen. Empty: the contents.
     @State private var trail: [StudioGuidePlace] = []
     @State private var query = ""
+    /// The search field has the keyboard. Opening a page gives it back, so the page is not read behind a keyboard.
+    @FocusState private var searching: Bool
     /// Where the person was when the guide was last closed.
     @AppStorage("studio.guide.place") private var remembered = ""
 
@@ -155,6 +157,7 @@ public struct StudioGuideView: View, Equatable {
         guard let read = await StudioGuideLibrary.loaded(language: StudioGuideLibrary.appLanguage, device: .current) else { failed = true; return }
         let place = (opening ?? StudioGuideDesk.request).place(in: read.guide, remembered: remembered)
         trail = place.kind == .home ? [] : [place]
+        remembered = place.stored
         loaded = read
     }
 
@@ -168,7 +171,7 @@ public struct StudioGuideView: View, Equatable {
     private func stack(_ loaded: StudioGuideLibrary.Loaded) -> some View {
         NavigationStack(path: $trail) {
             ScrollView {
-                contents(loaded, selected: nil, titled: true) { trail.append($0) }
+                contents(loaded, selected: nil, titled: true) { searching = false; trail.append($0) }
             }
             .scrollDismissesKeyboard(.immediately)
             .background(StudioTheme.bg)
@@ -204,8 +207,9 @@ public struct StudioGuideView: View, Equatable {
             HStack(spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        contents(loaded, selected: current.page, titled: false) { trail = [$0] }
+                        contents(loaded, selected: current.page, titled: false) { searching = false; trail = [$0] }
                     }
+                    .scrollDismissesKeyboard(.immediately)
                     // The entry of the page on screen is in view: when the guide opens at a panel's topic, and after a link.
                     .onAppear { DispatchQueue.main.async { proxy.scrollTo(current.page, anchor: .center) } }
                     .onChange(of: current.page) { _, now in proxy.scrollTo(now, anchor: .center) }
@@ -310,6 +314,7 @@ public struct StudioGuideView: View, Equatable {
                 #if os(iOS)
                 .textInputAutocapitalization(.never).submitLabel(.search)
                 #endif
+                .focused($searching)
                 .accessibilityIdentifier("studio-guide-search")
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(StudioTheme.muted) }
@@ -417,6 +422,7 @@ struct StudioGuidePage: View {
                 .padding(.horizontal, StudioTheme.s2).padding(.top, StudioTheme.s2).padding(.bottom, StudioTheme.s3)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.immediately)
             .onAppear {
                 guard let anchor = place.anchor else { return }
                 if place.kind == .troubleshooting { opened.insert(anchor) }
