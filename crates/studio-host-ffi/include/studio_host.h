@@ -22,6 +22,11 @@ char *snapeye_studio_dispatch(SnapEyeStudio *h, const char *request);
 // Returns 1 when read, 0 for NULL or text that is not a grant. dispatch can never grant a plan. Recording and
 // going live are gated only after this has been called once (pass "null" for no subscription).
 int32_t snapeye_studio_set_entitlement(SnapEyeStudio *h, const char *grant);
+// Whether the app may start an output it runs itself (virtual camera or microphone, program monitor window, the
+// program or slides on another display): NULL when it may, else the engine's refusal JSON
+// {"ok":false,"code":"paid_feature","feature":"live","plan":...} (free with snapeye_studio_string_free). id/arg are
+// the press that would start it: "vcam_on"/"true", "vmic_on"/"true", "monitor_on"/"true", "pres_output"/{"on":true}.
+char *snapeye_studio_refusal(SnapEyeStudio *h, const char *id, const char *arg);
 void snapeye_studio_string_free(char *s);
 // Copy the newest program picture (RGBA, top row first) into out. Returns 1 and sets *width/*height when copied,
 // 0 when there is none yet or out_len is too small, -1 for bad arguments. preview != 0 asks for the preview picture
@@ -32,11 +37,13 @@ int snapeye_studio_pilot_listening(SnapEyeStudio *h);
 // Mono float samples for the autopilot at `rate` Hz.
 void snapeye_studio_pilot_feed(SnapEyeStudio *h, const float *samples, unsigned long count, unsigned rate);
 // Virtual camera: create the picture ring file at ring_path (the camera extension reads it) and feed it the program
-// picture as BGRA. 1 on success, 0 on failure. vcam_stop shows readers the no-signal card.
+// picture as BGRA. 1 on success, 0 on failure, -2 when the Studio plan refuses it (snapeye_studio_refusal).
+// vcam_stop shows readers the no-signal card.
 int snapeye_studio_vcam_start(SnapEyeStudio *h, const char *ring_path);
 void snapeye_studio_vcam_stop(SnapEyeStudio *h);
 // Virtual microphone: audio output device names as JSON (free with snapeye_studio_string_free); play the program
-// sound into the named device (a virtual cable such as BlackHole). macOS only; 1 on success, 0 on failure.
+// sound into the named device (a virtual cable). macOS only; 1 on success, 0 on failure, -2 when the Studio plan
+// refuses it. While it plays, mic_start moves it to another device (never refused; on failure the old one plays on).
 char *snapeye_studio_mic_devices(void);
 int snapeye_studio_mic_start(SnapEyeStudio *h, const char *device);
 void snapeye_studio_mic_stop(SnapEyeStudio *h);

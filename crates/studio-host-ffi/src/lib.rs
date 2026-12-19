@@ -19,6 +19,9 @@ pub mod slides;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::Arc;
 
+/// What an output start returns when the Studio plan does not allow it (the engine's gate).
+const REFUSED: i32 = -2;
+
 /// The engine, started with the host and stopped when it is freed.
 pub struct StudioHost(studio_host::StudioState, Arc<outputs::Outs>);
 
@@ -175,6 +178,47 @@ pub unsafe extern "C" fn snapeye_studio_set_entitlement(
     }
 }
 
+/// Whether the host may start an output it runs itself (the Mac's virtual camera and microphone,
+/// program monitor window and program on another display, the phone's slides on another screen):
+/// NULL when it may, else the engine's refusal as JSON text (`{"ok":false,"code":"paid_feature",
+/// "feature":"live","plan":"free"|"expired",...}`) to free with `snapeye_studio_string_free`.
+/// `id` and `arg` are the press that would start it (`"vmic_on"`, `true`; `"monitor_on"`, `true`;
+/// `"pres_output"`, `{"on":true}`); `arg` NULL is JSON `null`. The same gate as every press, so
+/// the app has no second answer of its own. NULL too for a NULL host or id (nothing to refuse).
+///
+/// # Safety
+/// `h` must come from `snapeye_studio_new` and not be freed; `id` and `arg` must be NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_refusal(
+    h: *mut StudioHost,
+    id: *const c_char,
+    arg: *const c_char,
+) -> *mut c_char {
+    if h.is_null() || id.is_null() {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: caller contract above.
+    let (host, id) = unsafe { (&*h, CStr::from_ptr(id)) };
+    let Ok(id) = id.to_str() else {
+        return std::ptr::null_mut();
+    };
+    let arg = if arg.is_null() {
+        serde_json::Value::Null
+    } else {
+        // SAFETY: caller contract above.
+        let text = unsafe { CStr::from_ptr(arg) };
+        text.to_str()
+            .ok()
+            .and_then(|t| serde_json::from_str(t).ok())
+            .unwrap_or(serde_json::Value::Null)
+    };
+    host.0
+        .refuse_start(id, &arg)
+        .map_or(std::ptr::null_mut(), |r| {
+            CString::new(r.to_string()).map_or(std::ptr::null_mut(), CString::into_raw)
+        })
+}
+
 /// Free a reply from `snapeye_studio_dispatch`.
 ///
 /// # Safety
@@ -285,7 +329,8 @@ pub unsafe extern "C" fn snapeye_studio_pilot_feed(
 }
 
 /// Start feeding the virtual camera: creates the picture ring file at `ring_path` (the camera extension reads it).
-/// Returns 1 on success, 0 on failure.
+/// Returns 1 on success, 0 on failure, -2 when the Studio plan does not allow it (ask
+/// `snapeye_studio_refusal(h, "vcam_on", "true")` first to show the paywall).
 ///
 /// # Safety
 /// `h` is a live host; `ring_path` is NUL-terminated.
@@ -301,7 +346,15 @@ pub unsafe extern "C" fn snapeye_studio_vcam_start(
         return 0;
     };
     // SAFETY: caller contract above.
-    i32::from(unsafe { &*h }.1.vcam_start(&path).is_ok())
+    let host = unsafe { &*h };
+    if host
+        .0
+        .refuse_start("vcam_on", &serde_json::Value::Bool(true))
+        .is_some()
+    {
+        return REFUSED;
+    }
+    i32::from(host.1.vcam_start(&path).is_ok())
 }
 
 /// Stop feeding the virtual camera (readers show the no-signal card).
@@ -323,7 +376,9 @@ pub extern "C" fn snapeye_studio_mic_devices() -> *mut c_char {
     CString::new(json).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
-/// Play the program sound into the output device called `device` (a virtual cable). 1 on success, 0 on failure.
+/// Play the program sound into the output device called `device` (a virtual cable). 1 on success, 0 on failure,
+/// -2 when the Studio plan does not allow it (see `snapeye_studio_vcam_start`). While the sound is already playing this moves
+/// it to `device` (never refused; on failure the old device keeps playing).
 ///
 /// # Safety
 /// `h` is a live host; `device` is NUL-terminated.
@@ -337,6 +392,15 @@ pub unsafe extern "C" fn snapeye_studio_mic_start(
     }
     // SAFETY: caller contract above.
     let (host, name) = unsafe { (&*h, CStr::from_ptr(device)) };
+    // Moving a running microphone to another device is not a start: a plan that lapses never cuts it.
+    if !host.1.mic_running()
+        && host
+            .0
+            .refuse_start("vmic_on", &serde_json::Value::Bool(true))
+            .is_some()
+    {
+        return REFUSED;
+    }
     i32::from(name.to_str().is_ok_and(|n| host.1.mic_start(n).is_ok()))
 }
 
@@ -939,6 +1003,80 @@ mod tests {
                 snapeye_studio_vcam_start(std::ptr::null_mut(), c.as_ptr()),
                 0
             );
+            snapeye_studio_free(h);
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn refusal(h: *mut StudioHost, id: &str, arg: &str) -> Option<serde_json::Value> {
+        let (id, arg) = (CString::new(id).unwrap(), CString::new(arg).unwrap());
+        // SAFETY: h is live; both strings are NUL-terminated.
+        let p = unsafe { snapeye_studio_refusal(h, id.as_ptr(), arg.as_ptr()) };
+        if p.is_null() {
+            return None;
+        }
+        // SAFETY: p came from snapeye_studio_refusal and is freed once.
+        let v = serde_json::from_str(unsafe { CStr::from_ptr(p) }.to_str().unwrap()).unwrap();
+        unsafe { snapeye_studio_string_free(p) };
+        Some(v)
+    }
+
+    #[test]
+    fn the_macs_own_outputs_are_refused_without_the_plan_and_start_with_it() {
+        let dir = std::env::temp_dir().join(format!("snapeye-vcam-gate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ring = CString::new(dir.join("ring").to_str().unwrap()).unwrap();
+        let missing = CString::new("No such device 7f3a").unwrap();
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        // Not gated until the app speaks.
+        assert!(refusal(h, "vmic_on", "true").is_none());
+        let none = CString::new("null").unwrap();
+        // SAFETY: h is live; strings are NUL-terminated.
+        assert_eq!(
+            unsafe { snapeye_studio_set_entitlement(h, none.as_ptr()) },
+            1
+        );
+        for (id, arg) in [
+            ("vcam_on", "true"),
+            ("vmic_on", "true"),
+            ("monitor_on", "true"),
+            ("pres_output", r#"{"on":true}"#),
+        ] {
+            let r = refusal(h, id, arg).unwrap_or_else(|| panic!("{id} is refused"));
+            assert_eq!(r["code"], "paid_feature", "{id}");
+            assert_eq!(r["feature"], "live", "{id}");
+            assert_eq!(r["plan"], "free", "{id}");
+        }
+        // Turning off is never refused.
+        assert!(refusal(h, "monitor_on", "false").is_none());
+        // No C caller can start them unpaid, whatever it asked first.
+        // SAFETY: h is live; strings are NUL-terminated.
+        unsafe {
+            assert_eq!(snapeye_studio_vcam_start(h, ring.as_ptr()), REFUSED);
+            assert_eq!(snapeye_studio_mic_start(h, missing.as_ptr()), REFUSED);
+        }
+        assert!(!dir.join("ring").exists(), "a refused camera makes no ring");
+        // With a lifetime grant they start (the mic still fails for a missing device: 0, not refused).
+        let life = CString::new(r#"{"plan":"active","expires_at":null,"source":"test"}"#).unwrap();
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!(snapeye_studio_set_entitlement(h, life.as_ptr()), 1);
+        }
+        for id in ["vcam_on", "vmic_on", "monitor_on"] {
+            assert!(refusal(h, id, "true").is_none(), "{id}");
+        }
+        assert!(refusal(h, "pres_output", r#"{"on":true}"#).is_none());
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!(snapeye_studio_mic_start(h, missing.as_ptr()), 0);
+            assert_eq!(snapeye_studio_vcam_start(h, ring.as_ptr()), 1);
+            snapeye_studio_vcam_stop(h);
+            // NULL host or id: nothing to refuse.
+            assert!(
+                snapeye_studio_refusal(std::ptr::null_mut(), none.as_ptr(), none.as_ptr())
+                    .is_null()
+            );
+            assert!(snapeye_studio_refusal(h, std::ptr::null(), std::ptr::null()).is_null());
             snapeye_studio_free(h);
         }
         let _ = std::fs::remove_dir_all(dir);

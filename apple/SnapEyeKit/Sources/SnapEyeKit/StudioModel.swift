@@ -262,4 +262,12 @@ public struct StudioPaywallRequest: Identifiable, Equatable {
     public var id = UUID()
     public var feature: String
     public var plan: String
+    public init(feature: String, plan: String) { self.feature = feature; self.plan = plan }
+    /// The request for an engine refusal (`{"ok":false,"code":"paid_feature","feature":…,"plan":…}`, as a press answer or
+    /// `snapeye_studio_refusal` gives it); nil for anything that is not a paid-feature refusal.
+    public init?(refusal json: String) {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+              o["code"] as? String == "paid_feature" else { return nil }
+        self.init(feature: o["feature"] as? String ?? "live", plan: o["plan"] as? String ?? "free")
+    }
 }

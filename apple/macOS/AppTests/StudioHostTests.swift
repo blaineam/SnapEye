@@ -53,17 +53,17 @@ final class StudioHostTests: XCTestCase {
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         let ring = FileManager.default.temporaryDirectory.appendingPathComponent("snapeye-ring-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: ring) }
-        XCTAssertTrue(host.vcamStart(ringFile: ring))
+        XCTAssertEqual(host.vcamStart(ringFile: ring), .started)
         XCTAssertTrue(FileManager.default.fileExists(atPath: ring.path))
         XCTAssertGreaterThan(try FileManager.default.attributesOfItem(atPath: ring.path)[.size] as? Int ?? 0, 1_000_000, "a ring sized for full-HD frames")
         host.vcamStop()
-        XCTAssertFalse(host.vcamStart(ringFile: URL(fileURLWithPath: "/nonexistent-dir/ring")), "an unwritable path is refused")
+        XCTAssertEqual(host.vcamStart(ringFile: URL(fileURLWithPath: "/nonexistent-dir/ring")), .failed, "an unwritable path is refused")
     }
 
     func testVirtualMicrophoneListsDevicesAndRefusesAMissingOne() {
         _ = StudioHost.micDevices()      // a CI runner may have none; the call must still answer
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
-        XCTAssertFalse(host.micStart(device: "No such device 7f3a"))
+        XCTAssertEqual(host.micStart(device: "No such device 7f3a"), .failed)
         host.micStop()
     }
 

@@ -37,3 +37,8 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 - `StudioShell.swift`, program and next pictures: multicam's held-camera banner overlays kept together with panels' comment,
   accessibility hiding and anchor preference (the held banner is not touched by either of the panels changes).
 - `CHANGELOG.md`: kept every line.
+
+## mac-paid-outputs
+- `apple/iOS/App/SnapEyeApp.swift` `AppEnvironment`: samples added the `-SNAPEYE_NO_DECK` presentation; the paid-outputs lane
+  added `presentPaywall`. Independent; kept both (the second-screen gate is set in `init` for either deck).
+- `CHANGELOG.md`: kept every line.

@@ -43,6 +43,8 @@ final class AppEnvironment: ObservableObject {
     /// `-SNAPEYE_NO_DECK` (UI tests): no deck at all, for the Slides panel's empty state.
     let presentation = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_NO_DECK") ? PresentationModel(source: nil)
         : PresentationModel(source: (try? StudioDeck(titles: ["Welcome", "How SnapEye presents", "Thank you"])) ?? SampleDeck())
+    /// The paywall for Present refused on a second screen (shown over the Studio tab, whichever pane started it).
+    @Published var presentPaywall: StudioPaywallRequest?
     @Published var deckName = tr("Sample slides")
     @Published var deckError: String?
     let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
@@ -62,6 +64,12 @@ final class AppEnvironment: ObservableObject {
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "-SNAPEYE_TAB"), i + 1 < a.count, let t = AppTab(rawValue: a[i + 1]) { tab = t }   // screenshots and tests start on a tab
         if let i = a.firstIndex(of: "-SNAPEYE_OPEN_DECK"), i + 1 < a.count { openDeck(url: URL(fileURLWithPath: a[i + 1])) }
+        // The slide on a second screen is part of the Studio plan: the engine's gate answers, as for every other output.
+        presentation.secondScreenGate = { [weak self] pressed in
+            guard let self, let refused = self.studio.host.refusal("pres_output", ["on": true]) else { return true }
+            if pressed { self.presentPaywall = refused }
+            return false
+        }
     }
 
     /// Opens a .pptx, PDF or saved deck chosen in the document picker (security-scoped) or named by a test.

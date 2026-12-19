@@ -30031,6 +30031,64 @@
         }
       }
     },
+    "Part of the Studio plan.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teil des Studio-Tarifs."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of the Studio plan."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte del plan Studio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclus dans le forfait Studio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte del piano Studio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studioプランに含まれます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studio 플랜에 포함됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte do plano Studio."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "属于 Studio 方案。"
+          }
+        }
+      }
+    },
     "Paste the link or code": {
       "localizations": {
         "de": {
@@ -35283,64 +35341,6 @@
         }
       }
     },
-    "Recording and going live are the paid parts of Studio. Capture and trying everything else are free.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufnehmen und Livegehen sind die kostenpflichtigen Teile von Studio. Aufnahmen vom Bildschirm und alles andere Ausprobieren sind kostenlos."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recording and going live are the paid parts of Studio. Capture and trying everything else are free."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabar y emitir en directo son las partes de pago de Studio. La captura y probar todo lo demás son gratis."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer et passer en direct sont les parties payantes de Studio. La capture et l’essai de tout le reste sont gratuits."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrare e andare in diretta sono le parti a pagamento di Studio. La cattura e provare tutto il resto sono gratuiti."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "録画とライブ配信は Studio の有料部分です。キャプチャと、それ以外のお試しは無料です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "녹화와 라이브 방송은 Studio의 유료 기능입니다. 캡처와 나머지 기능 체험은 무료입니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gravar e transmitir ao vivo são as partes pagas do Studio. A captura e experimentar todo o resto são gratuitos."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录制和直播是 Studio 的付费部分。截取和试用其他功能都是免费的。"
-          }
-        }
-      }
-    },
     "Recording and going live need SnapEye Studio. You can try everything else.": {
       "localizations": {
         "de": {
@@ -35512,6 +35512,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制失败：%@"
+          }
+        }
+      }
+    },
+    "Recording, going live and sending the picture to other apps or screens are the paid parts of Studio. Capture and trying everything else are free.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnehmen, Livegehen und das Senden des Bildes an andere Apps oder Bildschirme sind die kostenpflichtigen Teile von Studio. Aufnahmen vom Bildschirm und alles andere Ausprobieren sind kostenlos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording, going live and sending the picture to other apps or screens are the paid parts of Studio. Capture and trying everything else are free."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar, emitir en directo y enviar la imagen a otras apps o pantallas son las partes de pago de Studio. La captura y probar todo lo demás son gratis."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer, passer en direct et envoyer l’image vers d’autres apps ou écrans sont les parties payantes de Studio. La capture et l’essai de tout le reste sont gratuits."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrare, andare in diretta e inviare l’immagine ad altre app o schermi sono le parti a pagamento di Studio. La cattura e provare tutto il resto sono gratuiti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録画、ライブ配信、ほかのアプリや画面への映像の送出は Studio の有料部分です。キャプチャと、それ以外のお試しは無料です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹화, 라이브 방송, 다른 앱이나 화면으로 영상을 보내는 기능은 Studio의 유료 기능입니다. 캡처와 나머지 기능 체험은 무료입니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar, transmitir ao vivo e enviar a imagem para outros apps ou telas são as partes pagas do Studio. A captura e experimentar todo o resto são gratuitos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制、直播以及把画面发送到其他应用或屏幕是 Studio 的付费部分。截取和试用其他功能都是免费的。"
           }
         }
       }

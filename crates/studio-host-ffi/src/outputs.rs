@@ -112,6 +112,14 @@ impl Outs {
         }
     }
 
+    /// Whether the program sound is being played into a device now (moving it to another device is then not a new start).
+    pub fn mic_running(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.cable.lock().is_ok_and(|g| g.is_some());
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+
     pub fn mic_stop(&self) {
         #[cfg(target_os = "macos")]
         if let Ok(mut g) = self.cable.lock() {

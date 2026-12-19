@@ -59,15 +59,25 @@
   "pt-BR": "A compra está aguardando aprovação.",
   "zh-Hans": "购买正在等待批准。"
  },
- "Recording and going live are the paid parts of Studio. Capture and trying everything else are free.": {
-  "de": "Aufnehmen und Livegehen sind die kostenpflichtigen Teile von Studio. Aufnahmen vom Bildschirm und alles andere Ausprobieren sind kostenlos.",
-  "es": "Grabar y emitir en directo son las partes de pago de Studio. La captura y probar todo lo demás son gratis.",
-  "fr": "Enregistrer et passer en direct sont les parties payantes de Studio. La capture et l’essai de tout le reste sont gratuits.",
-  "it": "Registrare e andare in diretta sono le parti a pagamento di Studio. La cattura e provare tutto il resto sono gratuiti.",
-  "ja": "録画とライブ配信は Studio の有料部分です。キャプチャと、それ以外のお試しは無料です。",
-  "ko": "녹화와 라이브 방송은 Studio의 유료 기능입니다. 캡처와 나머지 기능 체험은 무료입니다.",
-  "pt-BR": "Gravar e transmitir ao vivo são as partes pagas do Studio. A captura e experimentar todo o resto são gratuitos.",
-  "zh-Hans": "录制和直播是 Studio 的付费部分。截取和试用其他功能都是免费的。"
+ "Recording, going live and sending the picture to other apps or screens are the paid parts of Studio. Capture and trying everything else are free.": {
+  "de": "Aufnehmen, Livegehen und das Senden des Bildes an andere Apps oder Bildschirme sind die kostenpflichtigen Teile von Studio. Aufnahmen vom Bildschirm und alles andere Ausprobieren sind kostenlos.",
+  "es": "Grabar, emitir en directo y enviar la imagen a otras apps o pantallas son las partes de pago de Studio. La captura y probar todo lo demás son gratis.",
+  "fr": "Enregistrer, passer en direct et envoyer l’image vers d’autres apps ou écrans sont les parties payantes de Studio. La capture et l’essai de tout le reste sont gratuits.",
+  "it": "Registrare, andare in diretta e inviare l’immagine ad altre app o schermi sono le parti a pagamento di Studio. La cattura e provare tutto il resto sono gratuiti.",
+  "ja": "録画、ライブ配信、ほかのアプリや画面への映像の送出は Studio の有料部分です。キャプチャと、それ以外のお試しは無料です。",
+  "ko": "녹화, 라이브 방송, 다른 앱이나 화면으로 영상을 보내는 기능은 Studio의 유료 기능입니다. 캡처와 나머지 기능 체험은 무료입니다.",
+  "pt-BR": "Gravar, transmitir ao vivo e enviar a imagem para outros apps ou telas são as partes pagas do Studio. A captura e experimentar todo o resto são gratuitos.",
+  "zh-Hans": "录制、直播以及把画面发送到其他应用或屏幕是 Studio 的付费部分。截取和试用其他功能都是免费的。"
+ },
+ "Part of the Studio plan.": {
+  "de": "Teil des Studio-Tarifs.",
+  "es": "Parte del plan Studio.",
+  "fr": "Inclus dans le forfait Studio.",
+  "it": "Parte del piano Studio.",
+  "ja": "Studioプランに含まれます。",
+  "ko": "Studio 플랜에 포함됩니다.",
+  "pt-BR": "Parte do plano Studio.",
+  "zh-Hans": "属于 Studio 方案。"
  },
  "Free preview": {
   "de": "Gratis-Vorschau",

@@ -61,9 +61,17 @@ public final class PresentationModel: ObservableObject {
     public var count: Int { source?.count ?? 0 }
     public var hasSlides: Bool { count > 0 }
 
+    /// Asked before the slide goes to a second screen: the Studio plan's gate (`pres_output` on). `pressed` is true when the
+    /// person pressed Present (a refusal then opens the paywall) and false when a screen connected during the show (refused, the
+    /// slide stays on this device). Presenting on this device's own screen is free and never asks.
+    public var secondScreenGate: @MainActor (_ pressed: Bool) -> Bool = { _ in true }
+    /// Whether the second screen may show the slide in this show. Once allowed it stays for the show: a plan that lapses never
+    /// blanks a screen that is showing.
+    @Published public private(set) var secondScreenAllowed = true
+
     public var target: PresentationTarget {
         guard presenting, hasSlides else { return .off }
-        if let name = externalScreens.first { return .externalDisplay(name: name) }
+        if let name = externalScreens.first, secondScreenAllowed { return .externalDisplay(name: name) }
         return .thisScreen
     }
 
@@ -83,15 +91,28 @@ public final class PresentationModel: ObservableObject {
         }
     }
 
-    public func start() { if hasSlides { presenting = true; blanked = false } }
-    public func stop() { presenting = false; blanked = false }
+    /// Start the show. With a second screen connected this asks the Studio plan first; refused, nothing starts (the paywall opens).
+    public func start() {
+        guard hasSlides else { return }
+        if !presenting, !externalScreens.isEmpty {
+            guard secondScreenGate(true) else { return }
+            secondScreenAllowed = true
+        }
+        presenting = true; blanked = false
+    }
+    public func stop() { presenting = false; blanked = false; secondScreenAllowed = true }
     public func next() { if index + 1 < count { index += 1 } }
     public func previous() { if index > 0 { index -= 1 } }
     public func go(to i: Int) { if (0..<max(count, 1)).contains(i) { index = i } }
     public func toggleBlank() { blanked.toggle() }
 
     // Display and route events from the system.
-    public func externalScreenConnected(_ name: String) { if !externalScreens.contains(name) { externalScreens.append(name) } }
+    public func externalScreenConnected(_ name: String) {
+        guard !externalScreens.contains(name) else { return }
+        // A screen arriving during a show is a new output: asked quietly; refused, the slide stays on this device.
+        if presenting, externalScreens.isEmpty { secondScreenAllowed = secondScreenGate(false) }
+        externalScreens.append(name)
+    }
     public func externalScreenDisconnected(_ name: String) { externalScreens.removeAll { $0 == name } }
     public func routeChanged(mirroring: Bool) { routeIsMirroring = mirroring }
 }

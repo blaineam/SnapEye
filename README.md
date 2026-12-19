@@ -57,8 +57,9 @@ The code in this repository stays open under the AGPL-3.0-or-later, and the lice
   have.
 - **Needs the optional SnapEye Studio plan in the official builds:** recording the program (and each
   camera) in Studio, and going live: streaming (RTMP, RTMPS, SRT, WHIP), NDI out, the virtual
-  camera, the virtual microphone and sending slides to another screen. Plain capture never needs a
-  plan and never contacts the licensing service.
+  camera, the virtual microphone, sending slides to another screen, and on the Mac the program
+  monitor window and the program on another display. Plain capture never needs a plan and never
+  contacts the licensing service.
 - **Ways to have the plan:** a SnapEye Studio subscription (monthly, or yearly with a 7-day free
   trial), a one-time lifetime purchase, or an active Miller Suite or Miller Ultimate subscription,
   which both include Studio. Prices are shown in the store or the app, not here.

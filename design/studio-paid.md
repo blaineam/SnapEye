@@ -21,12 +21,24 @@ the web, Apple, Android and desktop work follows.
 | Free preview (everything else) | Needs the plan |
 |---|---|
 | Every camera and source, scenes and layouts, titles, overlays, the brand bug, slides inside the app, the rundown and cues, captions, autopilot, the mixer, the program preview, saving and opening projects, editing and exporting recordings already made | **Recording**: starting a recording of the program and of each camera |
-| | **Going live**: streaming (RTMP and the like), SRT, NDI, the virtual camera, the virtual microphone, slides sent to another screen |
+| | **Going live**: streaming (RTMP and the like), SRT, NDI, the virtual camera, the virtual microphone, slides sent to another screen, and on the Mac the program monitor window and the program or slides on another display |
 
 **Slides to another screen is an output**, so it is on the plan's side: a second display, a cast
 device or a browser page puts the slide in front of an audience, which is going live in the sense
 that matters. The slide rail and the preview inside the app are free. (If the owner wants second
 displays free, remove the `pres_output` line in `gate`; it is one line.)
+
+**The Mac's own outputs** (owner decision 2026-12-18: "those should all be paid") are the virtual
+camera, the virtual microphone, the program monitor window and the Audience or Presenter picture on
+another display. The Mac app runs them itself rather than through a press, so before starting one
+it asks the same gate through `snapeye_studio_refusal(h, id, arg)` (`StudioState::refuse_start`):
+`vcam_on`, `vmic_on`, `monitor_on` with `true`, and `pres_output` with `{"on": true}`. A refusal
+opens the paywall like any other; `snapeye_studio_vcam_start` and `snapeye_studio_mic_start`
+also return `-2` when refused, so no caller can start them unpaid. Moving a running one (another
+sound device, the monitor sent to another display, Audience changed to Presenter on a display that
+is on) is not a start and is never refused. On iPhone and iPad the native presenter's "Present"
+asks `pres_output` the same way when another screen is connected (presenting on the device's own
+screen stays free).
 
 ### The gated press list (final, the engine's `entitlement::gate`)
 
@@ -37,6 +49,7 @@ displays free, remove the `pres_output` line in `gate`; it is one line.)
 | `stream_ndi` | `arg.on` is not `false` | `live` |
 | `vcam_on` | `arg` is not `false` (a bare toggle counts as a start) | `live` |
 | `vmic_on` | `arg` is not `false` | `live` |
+| `monitor_on` | `arg` is not `false` (the Mac's program monitor window; asked by the host, not pressed) | `live` |
 | `pres_output` | `arg.on == true` (the flat shape `{id, on}` the page sends) | `live` |
 
 Everything else is free, including setting up a destination (`stream_dest_save`, `stream_key`,
@@ -76,7 +89,9 @@ sentence is the refusal's `error` / `entitlement::REASON`, not in the item; the 
 - **Free preview.** A small, always visible "Free preview" mark in the Studio header. The Record
   and Go Live buttons are drawn **enabled and labelled with a lock**, never hidden or greyed
   without a reason; pressing one opens the paywall (not an error banner). Virtual camera,
-  virtual microphone, NDI and "send slides to a screen" show the same lock and the same paywall.
+  virtual microphone, NDI and "send slides to a screen" show the same lock and the same paywall,
+  and so do the Mac's program monitor window and displays (with "Part of the Studio plan." beside
+  them).
 - **Paywall.** The sentence above, what the plan costs (from the store product, never typed into
   the app), the optional-support line (below), **Subscribe** and **Restore purchases**, and
   "Keep trying everything else" which closes it. For `expired`, **Renew** replaces **Subscribe**.

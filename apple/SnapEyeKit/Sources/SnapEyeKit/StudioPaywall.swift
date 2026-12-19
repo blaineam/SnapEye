@@ -5,12 +5,31 @@ import SwiftUI
 enum StudioSupportNote {
     static let text = tr("Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated.")
     static let free = tr("The free app stays free either way.")
-    static let paidThings = tr("Recording and going live are the paid parts of Studio. Capture and trying everything else are free.")
+    static let paidThings = tr("Recording, going live and sending the picture to other apps or screens are the paid parts of Studio. Capture and trying everything else are free.")
 }
 
-/// A lock beside Record and Go Live while the plan is missing. Nothing is hidden or greyed out: pressing them opens the paywall.
-struct StudioLockMark: View {
-    var body: some View { Image(systemName: "lock.fill").imageScale(.small).accessibilityHidden(true) }
+/// A lock beside Record and Go Live (and every other paid output) while the plan is missing. Nothing is hidden or greyed out:
+/// pressing them opens the paywall.
+public struct StudioLockMark: View {
+    public init() {}
+    public var body: some View { Image(systemName: "lock.fill").imageScale(.small).accessibilityHidden(true) }
+}
+
+/// The label of a paid output an app runs itself (the Mac's virtual camera and microphone, program monitor window and displays;
+/// the phone's Present to another screen): its title, and while the plan is missing the same lock as Go Live, with the same
+/// help. Nothing is greyed out: turning it on opens the paywall (guideline 2.3.2: the paid control says so beside it).
+public struct StudioPaidLabel: View {
+    let title: String
+    let locked: Bool
+    public init(_ title: String, locked: Bool) { self.title = title; self.locked = locked }
+    public var body: some View {
+        HStack(spacing: StudioTheme.s1) { Text(tr(title)); if locked { StudioLockMark() } }
+            .help(locked ? StudioView.lockedHelp : "")
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(locked ? StudioView.lockedHelp : "")
+    }
+    /// The line under a group of paid outputs, always shown (paid or not) so nothing paid looks free.
+    public static var note: String { tr("Part of the Studio plan.") }
 }
 
 /// "Free preview" in the top bar while something is locked: a quiet mark with a lock. Its help says what is locked; pressing it
@@ -31,6 +50,15 @@ struct StudioFreePreviewMark: View {
 /// Presents the paywall when the engine refuses a paid press, and the plan sheet when the header mark is tapped. Only an app that
 /// sells the plan injects a store; a view that shows another computer's Studio keeps the plain refusal message instead.
 @MainActor private func paywall<P: StudioPlanProviding>(_ store: P, _ request: StudioPaywallRequest?) -> AnyView { AnyView(StudioPaywall(store: store, request: request)) }
+
+/// The paywall as a sheet of its own, for a screen outside the Studio view that is refused (the phone's Present to another
+/// screen): the same sheet the Studio opens.
+public struct StudioPaywallSheet: View {
+    let store: any StudioPlanProviding
+    let request: StudioPaywallRequest?
+    public init(store: any StudioPlanProviding, request: StudioPaywallRequest?) { self.store = store; self.request = request }
+    public var body: some View { paywall(store, request).studioSheet() }
+}
 
 struct StudioPlanPresenter: ViewModifier {
     @ObservedObject var model: StudioModel
