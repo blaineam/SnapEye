@@ -42,18 +42,6 @@ struct RundownCard: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-rundown")
         // A rundown that became empty (the last step removed, an example undone) is the empty panel again, not edit mode.
         .onChange(of: steps.isEmpty) { _, none in if none { editing = false; openStep = nil } }
-        .confirmationDialog(trf("Remove \"%@\"?", removing?.name ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-            // The one place a step is removed from: every Remove (the editor's button, a row's accessibility action) comes here.
-            Button("Remove", role: .destructive) {
-                if let step = removing { Task { await remove(step) } }
-                removing = nil
-            }
-            Button("Cancel", role: .cancel) { removing = nil }
-        } message: {
-            Text(removing?.current == true
-                 ? tr("The step leaves the rundown. Its scene, titles and clips stay in the project. Nothing changes on air.")
-                 : tr("The step leaves the rundown. Its scene, titles and clips stay in the project."))
-        }
     }
 
     // MARK: empty
@@ -195,9 +183,11 @@ struct RundownCard: View {
                         duplicate: { Task { await duplicate(step) } }, remove: { removing = step },
                         drop: { id in Task { await model.moveCue(id, to: step.index) } },
                         count: steps.count, dragging: $dragging)
+                    .modifier(AsksBeforeRemoving(step: step, active: !(editing && openStep == step.id), removing: $removing) { st in Task { await remove(st) } })
                 if editing, openStep == step.id {
                     StepEditor(model: model, step: step, last: i == steps.count - 1, thumbs: thumbs, remote: remote,
-                               duplicate: { Task { await duplicate(step) } }, remove: { removing = step }, done: { openStep = nil })
+                               duplicate: { Task { await duplicate(step) } }, removing: $removing, perform: { st in Task { await remove(st) } },
+                               done: { openStep = nil })
                         .id(step.id)
                 }
             }
@@ -266,6 +256,27 @@ struct RundownCard: View {
         await model.removeCue(step.id)
         if openStep == step.id { openStep = nil }
         if model.state.cues.isEmpty { editing = false }
+    }
+}
+
+/// Removing a step asks first, and the question points at what it is about: the step's own Remove button when its editor is
+/// open, else its row (a row's accessibility action "Remove"). This is the one place a step is removed from.
+private struct AsksBeforeRemoving: ViewModifier {
+    var step: RundownStep
+    var active: Bool
+    @Binding var removing: RundownStep?
+    var perform: (RundownStep) -> Void
+    func body(content: Content) -> some View {
+        content.confirmationDialog(trf("Remove \"%@\"?", step.name),
+                                   isPresented: Binding(get: { active && removing?.id == step.id }, set: { if !$0 { removing = nil } }),
+                                   titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { removing = nil; perform(step) }
+            Button("Cancel", role: .cancel) { removing = nil }
+        } message: {
+            Text(step.current
+                 ? tr("The step leaves the rundown. Its scene, titles and clips stay in the project. Nothing changes on air.")
+                 : tr("The step leaves the rundown. Its scene, titles and clips stay in the project."))
+        }
     }
 }
 
@@ -458,7 +469,8 @@ private struct StepEditor: View {
     var thumbs: [String: CGImage]
     var remote: Bool
     var duplicate: () -> Void
-    var remove: () -> Void
+    @Binding var removing: RundownStep?
+    var perform: (RundownStep) -> Void
     var done: () -> Void
     @State private var name = ""
     @FocusState private var naming: Bool
@@ -640,7 +652,8 @@ private struct StepEditor: View {
             if !computerOnly {
                 Button("Duplicate", action: duplicate).buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-step-duplicate")
             }
-            Button("Remove step", action: remove).buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-cue-remove-" + step.id)
+            Button("Remove step") { removing = step }.buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-cue-remove-" + step.id)
+                .modifier(AsksBeforeRemoving(step: step, active: true, removing: $removing, perform: perform))
             Spacer(minLength: 0)
             // "Close", not "Done": the run bar's Done (leave edit mode) is a few rows above, and one word must not do two things.
             Button("Close", action: done).buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-step-done")
@@ -711,7 +724,7 @@ struct FollowSpeechCard: View {
 
     /// "Set up", still no words: only what to do first.
     private func setUp(_ f: StudioItem) -> some View {
-        StudioCard(tr("Follow speech"), trailing: Button("Done") { settingUp = false }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-follow-setup-done")) {
+        StudioCard(tr("Follow speech"), trailing: Button("Close") { settingUp = false }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-follow-setup-done")) {
             Text("Moves your slides as you speak. Add the words of your slides to use it.").studioHelper().fixedSize(horizontal: false, vertical: true)
             problems(f)
             listening(f)

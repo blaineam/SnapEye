@@ -264,7 +264,13 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertTrue(sure.waitForExistence(timeout: 10), "removing asks first")
         keep("08-remove-asks-first")
         let cancel = app.buttons.matching(NSPredicate(format: "label == 'Cancel'")).firstMatch
-        if cancel.exists && cancel.isHittable { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }   // iPad: a popover has no Cancel, a tap outside is it
+        // Shown as a popover (iPad, and an iPhone's panel sheet) the question has no Cancel button: a tap outside it is Cancel.
+        if cancel.exists && cancel.isHittable { cancel.tap() }
+        else {
+            let pop = app.popovers.firstMatch, window = app.windows.firstMatch.frame
+            let low = pop.exists && pop.frame.midY > window.midY      // tap well away from the popover, on the side it is not
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: low ? 0.12 : 0.97)).tap()
+        }
         XCTAssertTrue(wait(until: "exists == false", sure, 10))
         XCTAssertTrue(row(1).exists, "Cancel keeps the step")
         press(app.buttons["studio-cue-remove-cue-1"])
