@@ -301,7 +301,7 @@ public struct StudioGuideIndex: Sendable {
 
     public init(_ guide: StudioGuide) {
         func lines(_ items: [StudioGuideItem]) -> [String] { items.compactMap { $0.text.map(StudioGuideText.plain) } }
-        func join(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " ") }
+        func join(_ parts: [String]) -> String { parts.map(StudioGuideText.plain).filter { !$0.isEmpty }.joined(separator: " ") }
         var out: [Entry] = []
         let s = guide.start
         out.append(Entry(place: .start, title: s.title, context: "",
@@ -323,7 +323,7 @@ public struct StudioGuideIndex: Sendable {
                              body: StudioGuideText.plain(term.text)))
         }
         for t in guide.troubleshooting {
-            out.append(Entry(place: StudioGuidePlace(.troubleshooting, anchor: t.id), title: t.question, context: guide.label("troubleshooting"),
+            out.append(Entry(place: StudioGuidePlace(.troubleshooting, anchor: t.id), title: StudioGuideText.plain(t.question), context: guide.label("troubleshooting"),
                              body: join([t.cause] + lines(t.fix))))
         }
         entries = out

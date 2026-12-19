@@ -259,6 +259,18 @@ final class StudioHelpTests: XCTestCase {
         }
     }
 
+    /// A control name in a question of "When something is wrong" is drawn as a name, and the search lists the question in plain words.
+    func testNoHitShowsTheMarkersOfAControlName() throws {
+        for language in Self.languages {
+            let loaded = try XCTUnwrap(StudioGuideLibrary.load(language: language, device: .ipad))
+            for word in ["lock", "Studio", "a", "e"] {
+                for hit in loaded.index.search(word, limit: 400) {
+                    XCTAssertFalse(hit.title.contains("[[") || hit.snippet.contains("[["), "\(language): \(hit.title)")
+                }
+            }
+        }
+    }
+
     func testSearchIgnoresCaseAndAccentsAndWantsEveryWord() throws {
         let en = StudioGuideIndex(try guide("en").shown(on: .mac))
         XCTAssertEqual(en.search("KEYBOARD shortcuts").first?.place, StudioGuidePlace(.topic, "keys"))

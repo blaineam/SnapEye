@@ -599,7 +599,7 @@ struct StudioGuidePage: View {
                             if reduceMotion { toggle(entry.id) } else { withAnimation(.easeOut(duration: 0.2)) { toggle(entry.id) } }
                         } label: {
                             HStack(alignment: .top, spacing: StudioTheme.s1) {
-                                Text(entry.question).font(StudioGuideType.strong).foregroundStyle(StudioTheme.text)
+                                StudioGuideType.rich(entry.question, font: StudioGuideType.strong)
                                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: StudioTheme.s1)
                                 Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(StudioTheme.muted)
