@@ -95,6 +95,8 @@ struct StudioHub: View {
             case .slides: PresentScreen(model: env.presentation)
             }
         }
+        // Present refused on a second screen (from this pane or the Studio's slide panel): the Studio's own paywall.
+        .sheet(item: $env.presentPaywall) { StudioPaywallSheet(store: env.studio.plan, request: $0) }
         // An inset, not a row in a stack: the system's top bar (the tab bar on a Mac or iPad) keeps its own room and nothing overlaps it.
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 4) {

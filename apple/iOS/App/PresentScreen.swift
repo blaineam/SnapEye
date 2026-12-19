@@ -45,7 +45,7 @@ struct PresentScreen: View {
 
     var body: some View {
         // With an AirPlay or HDMI screen this device is the presenter: current and next slide, notes, clock, thumbnails, controls.
-        if model.presenting, !model.externalScreens.isEmpty { PresenterView(model: model).background(SE.bg).accessibilityIdentifier("presenter") }
+        if case .externalDisplay = model.target { PresenterView(model: model).background(SE.bg).accessibilityIdentifier("presenter") }
         else { setUp }
     }
 
@@ -85,8 +85,14 @@ struct PresentScreen: View {
                         Button("Stop") { model.stop() }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-stop")
                         Button(model.blanked ? tr("Show") : tr("Blank")) { model.toggleBlank() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-blank")
                     } else {
-                        Button("Present") { model.start() }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-start")
+                        // With a second screen connected the slide goes there, which is part of the Studio plan: the same lock as Go
+                        // Live, and pressing it then opens the paywall. On this device's own screen it is free.
+                        Button { model.start() } label: { StudioPaidLabel("Present", locked: secondScreenLocked) }
+                            .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-start")
                     }
+                }
+                if !model.externalScreens.isEmpty {
+                    Text(StudioPaidLabel.note).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("present-paid-note")
                 }
             }
         }
@@ -96,6 +102,10 @@ struct PresentScreen: View {
             case .failure(let e): env.deckError = e.localizedDescription
             }
         }
+    }
+
+    private var secondScreenLocked: Bool {
+        !model.externalScreens.isEmpty && env.studio.model.state.entitlement?.isLocked("live") == true
     }
 
     static let deckTypes: [UTType] = [.pdf, .json, UTType(filenameExtension: "pptx") ?? .data]
@@ -176,6 +186,12 @@ struct ThisScreenOverlay: View {
     }
 }
 
+/// The slide on a second screen, or black while the Studio plan has not allowed the second screen in this show.
+struct SecondScreenAudience: View {
+    @ObservedObject var model: PresentationModel
+    var body: some View { if model.secondScreenAllowed { AudienceView(model: model) } else { Color.black.ignoresSafeArea() } }
+}
+
 /// Second-screen scenes (AirPlay as an external display, HDMI): the slide goes there, never the controls.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var presentation: PresentationModel?
@@ -191,7 +207,7 @@ final class ExternalSceneDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let ws = scene as? UIWindowScene, let model = AppDelegate.presentation else { return }
         let w = UIWindow(windowScene: ws)
-        let root = UIHostingController(rootView: AudienceView(model: model))
+        let root = UIHostingController(rootView: SecondScreenAudience(model: model))
         w.rootViewController = root
         w.isHidden = false
         window = w

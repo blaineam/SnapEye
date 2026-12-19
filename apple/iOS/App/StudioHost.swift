@@ -1,5 +1,6 @@
 import Foundation
 import StudioHostC
+import SnapEyeKit
 
 /// The Studio engine (Rust, `crates/studio-host-ffi`) behind a small Swift face. Requests and replies are the JSON
 /// wire format of `design/STUDIO-PROTOCOL.md`, the same the Windows and Linux app speaks.
@@ -38,6 +39,16 @@ final class StudioHost: @unchecked Sendable {
     func setEntitlement(_ grant: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
         return snapeye_studio_set_entitlement(handle, grant) == 1
+    }
+
+    /// Whether the Studio plan lets the app start an output it runs itself (the slide on a second screen): nil when it may, else
+    /// the paywall to open. The engine's own gate answers (`snapeye_studio_refusal`), the one every press passes.
+    func refusal(_ id: String, _ arg: Any) -> StudioPaywallRequest? {
+        let text = (try? JSONSerialization.data(withJSONObject: arg, options: [.fragmentsAllowed])).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+        lock.lock(); defer { lock.unlock() }
+        guard let p = snapeye_studio_refusal(handle, id, text) else { return nil }
+        defer { snapeye_studio_string_free(p) }
+        return StudioPaywallRequest(refusal: String(cString: p)) ?? StudioPaywallRequest(feature: "live", plan: "free")
     }
 
     /// The newest small picture of a scene asked for with `thumbnails_watch`, nil when there is none yet.

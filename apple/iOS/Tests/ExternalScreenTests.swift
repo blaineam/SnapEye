@@ -7,6 +7,26 @@ import SnapEyeKit
 /// size, the controller shows them, Identify flashes the screen's number, unplugging removes it from the engine's list.
 @MainActor
 final class ExternalScreenTests: XCTestCase {
+    /// The native presenter's slide on a second screen is part of the Studio plan: the app asks the engine's gate (the same one
+    /// as every output) and the refusal is the paywall request; with a plan, or a lifetime purchase, it is allowed.
+    func testTheSlideOnASecondScreenAsksTheEnginesGate() {
+        let host = StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil)
+        XCTAssertNil(host.refusal("pres_output", ["on": true]), "not gated until the app speaks")
+        XCTAssertTrue(host.setEntitlement("null"))
+        let r = host.refusal("pres_output", ["on": true])
+        XCTAssertEqual(r?.feature, "live"); XCTAssertEqual(r?.plan, "free")
+        XCTAssertNil(host.refusal("pres_output", ["on": false]), "turning it off is never refused")
+        XCTAssertTrue(host.setEntitlement(#"{"plan":"active","expires_at":null,"source":"test"}"#))
+        XCTAssertNil(host.refusal("pres_output", ["on": true]))
+        // The model asks it: refused, Present starts nothing; allowed, the slide goes to the screen.
+        let m = PresentationModel(source: SampleDeck())
+        m.secondScreenGate = { _ in host.refusal("pres_output", ["on": true]) == nil }
+        m.externalScreenConnected("TV"); m.start()
+        XCTAssertEqual(m.target, .externalDisplay(name: "TV"))
+        m.stop(); XCTAssertTrue(host.setEntitlement("null")); m.start()
+        XCTAssertFalse(m.presenting)
+    }
+
     func testTheEngineDrawsSlidesOntoARegisteredExternalScreen() async throws {
         let host = StudioHost(recordingsDirectory: FileManager.default.temporaryDirectory, keysFile: nil)
         let c = StudioClient(transport: host)
