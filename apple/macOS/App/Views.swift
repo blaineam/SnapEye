@@ -72,7 +72,7 @@ struct ControlsView: View {
                 }.accessibilityIdentifier("review-choose")
             }
             PhoneCameraSection().environmentObject(m.phone)
-            PresentationSection(controller: m.presentation, model: m.presentation.model)
+            PresentationSection(controller: m.presentation, model: m.presentation.model, locked: StudioPlanStore.lastKnownLocked())
             Spacer()
             Text(m.status).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("status")
         }

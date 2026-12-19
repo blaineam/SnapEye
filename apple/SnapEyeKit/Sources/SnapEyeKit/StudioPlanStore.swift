@@ -48,7 +48,7 @@ public final class StudioPlanStore: StudioPlanProviding {
     private var products: [String: Product] = [:]
     private var updates: Task<Void, Never>?
     private let defaults: UserDefaults
-    private static let savedKey = "studio.plan.lastGrant"
+    nonisolated private static let savedKey = "studio.plan.lastGrant"
     /// UI tests and store pictures fix the plan instead of asking the store: `-SNAPEYE_STUDIO_PLAN free|active|trial`.
     private let fixed: StudioGrant?
     /// `-SNAPEYE_STORE_PRODUCTS`: keep the fixed plan but still ask the store for the real products (review pictures show the store's prices).
@@ -57,17 +57,39 @@ public final class StudioPlanStore: StudioPlanProviding {
     public init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
         self.defaults = defaults
         self.askStore = arguments.contains("-SNAPEYE_STORE_PRODUCTS")
-        var fixed: StudioGrant?
-        let testing = arguments.contains("-SNAPEYE_UITEST") || arguments.contains("--fake-capture") || arguments.contains("--store-art")
-        if testing {
-            let asked = arguments.firstIndex(of: "-SNAPEYE_STUDIO_PLAN").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "active"
-            let paid = asked != "free"
-            fixed = StudioGrant(plan: asked == "trial" ? "trial" : paid ? "active" : "free", expiresAt: paid ? Int(Date().timeIntervalSince1970) + 86_400 * 30 : nil, source: "test")
-        }
+        let fixed = Self.fixedGrant(arguments: arguments)
         self.fixed = fixed
         if let data = defaults.data(forKey: Self.savedKey), let saved = try? JSONDecoder().decode(StudioGrant.self, from: data) { grant = saved } else { grant = .free }
     }
     deinit { updates?.cancel() }
+
+    /// The plan a UI test or store picture fixes with `-SNAPEYE_STUDIO_PLAN free|active|trial`; nil in a real run.
+    nonisolated public static func fixedGrant(arguments: [String]) -> StudioGrant? {
+        let testing = arguments.contains("-SNAPEYE_UITEST") || arguments.contains("--fake-capture") || arguments.contains("--store-art")
+        guard testing else { return nil }
+        let asked = arguments.firstIndex(of: "-SNAPEYE_STUDIO_PLAN").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "active"
+        let paid = asked != "free"
+        return StudioGrant(plan: asked == "trial" ? "trial" : paid ? "active" : "free", expiresAt: paid ? Int(Date().timeIntervalSince1970) + 86_400 * 30 : nil, source: "test")
+    }
+
+    /// Writes down the grant that was just proven, so a screen that must not start the store (the Mac capture window's display list)
+    /// can show the lock truthfully from the last run. Both Mac builds write it; only the engine's gate decides.
+    nonisolated public static func remember(_ grant: StudioGrant, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(grant) { defaults.set(data, forKey: savedKey) }
+    }
+
+    /// Whether the paid plan was missing at the last proof, read from what is stored (no StoreKit, no licence call, no engine). A
+    /// plan that was proven and has not ended (the engine's own 7-day grace included) is not locked. With no record at all (the
+    /// first run, or a download build that has not opened the Studio since this was written down) nothing is known, so no lock is
+    /// drawn and the plain "Part of the Studio plan." line carries the label. This only draws a mark: pressing the control still
+    /// asks the engine.
+    nonisolated public static func lastKnownLocked(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, now: Date = Date()) -> Bool {
+        guard let grant = fixedGrant(arguments: arguments)
+            ?? defaults.data(forKey: savedKey).flatMap({ try? JSONDecoder().decode(StudioGrant.self, from: $0) }) else { return false }
+        guard grant.isPaid else { return true }
+        guard let end = grant.expiresAt else { return false }
+        return now.timeIntervalSince1970 >= Double(end) + 7 * 86_400
+    }
 
     /// Call once at launch. `apply` receives the grant's JSON for `snapeye_studio_set_entitlement`, immediately (the stored grant, or
     /// "null" for none) and again on every change: purchase, restore, renewal, lapse, refund.

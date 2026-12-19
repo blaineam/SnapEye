@@ -98,4 +98,25 @@ final class StudioPlanTests: XCTestCase {
         XCTAssertTrue(s.entitlement?.isLocked("recording") == true)
         XCTAssertNil(StudioState.empty.entitlement)
     }
+
+    /// The Mac capture window's display list draws its lock from the last proven grant without starting the store or the engine.
+    func testTheLastKnownGrantDrawsTheLockWithoutStartingAnything() {
+        let suite = "snapeye.test.plan.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func locked(_ args: [String] = []) -> Bool { StudioPlanStore.lastKnownLocked(defaults: defaults, arguments: args, now: now) }
+        XCTAssertFalse(locked(), "nothing is known yet: no lock, the plain line says it is part of the plan")
+        StudioPlanStore.remember(.free, defaults: defaults)
+        XCTAssertTrue(locked())
+        StudioPlanStore.remember(StudioGrant(plan: "active", expiresAt: nil), defaults: defaults)
+        XCTAssertFalse(locked(), "a lifetime purchase")
+        StudioPlanStore.remember(StudioGrant(plan: "active", expiresAt: 1_800_100_000), defaults: defaults)
+        XCTAssertFalse(locked())
+        StudioPlanStore.remember(StudioGrant(plan: "active", expiresAt: 1_800_000_000 - 3 * 86_400), defaults: defaults)
+        XCTAssertFalse(locked(), "inside the engine's 7-day grace")
+        StudioPlanStore.remember(StudioGrant(plan: "active", expiresAt: 1_800_000_000 - 8 * 86_400), defaults: defaults)
+        XCTAssertTrue(locked(), "ended")
+        XCTAssertTrue(locked(["-SNAPEYE_UITEST", "-SNAPEYE_STUDIO_PLAN", "free"]), "a UI test's fixed plan wins")
+        XCTAssertFalse(locked(["-SNAPEYE_UITEST", "-SNAPEYE_STUDIO_PLAN", "active"]))
+    }
 }

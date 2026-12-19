@@ -23,12 +23,7 @@ final class DirectStudioPlan: StudioPlanProviding {
     static let appID = "snapeye-mac"
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, supportDirectory: URL? = nil) {
-        let testing = arguments.contains("-SNAPEYE_UITEST") || arguments.contains("--fake-capture") || arguments.contains("--store-art")
-        if testing {
-            let asked = arguments.firstIndex(of: "-SNAPEYE_STUDIO_PLAN").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "active"
-            let paid = asked != "free"
-            fixed = StudioGrant(plan: asked == "trial" ? "trial" : paid ? "active" : "free", expiresAt: paid ? Int(Date().timeIntervalSince1970) + 86_400 * 30 : nil, source: "test")
-        } else { fixed = nil }
+        fixed = StudioPlanStore.fixedGrant(arguments: arguments)
         let dir = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye", isDirectory: true)
         if let dir { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         storePath = dir?.appendingPathComponent("studio-plan.json").path
@@ -58,6 +53,7 @@ final class DirectStudioPlan: StudioPlanProviding {
         if let data = text.data(using: .utf8), let w = try? JSONDecoder().decode(Wire.self, from: data), w.plan == "active" || w.plan == "trial" {
             grant = StudioGrant(plan: w.plan, expiresAt: w.expires_at, source: w.source ?? "licence")
         } else { grant = .free }
+        StudioPlanStore.remember(grant)     // the capture window's display list draws its lock from this without starting the Studio
         apply(grant.isPaid ? text : "null")
     }
 
