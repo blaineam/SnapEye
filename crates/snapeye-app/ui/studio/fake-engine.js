@@ -265,7 +265,7 @@ export function createFakeEngine(opts = {}) {
       case "record": return s.recording.on || s.recording.phase === "preparing" ? null : "recording";
       case "stream_start": return "live";
       case "stream_ndi": return arg?.on !== false ? "live" : null;
-      case "vcam_on": case "vmic_on": return arg !== false ? "live" : null;
+      case "vcam_on": case "vmic_on": case "monitor_on": return arg !== false ? "live" : null;
       case "pres_output": return arg?.on === true || arg?.output?.on === true ? "live" : null;
       default: return null;
     }

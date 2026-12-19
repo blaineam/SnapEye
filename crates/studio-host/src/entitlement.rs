@@ -3,7 +3,8 @@
 //! Studio is fully playable without a subscription: every camera, scene, title, overlay and slide
 //! works, and the program can be watched. What needs the plan is what makes it real: **recording**
 //! (the program and each camera) and **going live** (streaming, SRT, NDI, the virtual camera and
-//! microphone, slides sent to another screen). Stopping is never refused, and nothing here ever
+//! microphone, slides sent to another screen, and on the Mac the program monitor window and the
+//! program on another display). Stopping is never refused, and nothing here ever
 //! deletes or locks away anything already made.
 //!
 //! The host (the app that embeds the engine) proves a subscription with its platform's own means
@@ -117,7 +118,8 @@ pub enum Feature {
     /// Starting a recording (the program and each camera).
     Recording,
     /// Sending the program out of the app: streaming, SRT, NDI, the virtual camera and
-    /// microphone, slides on another screen.
+    /// microphone, slides on another screen, the program monitor window and the program on
+    /// another display.
     Live,
 }
 
@@ -143,7 +145,11 @@ pub fn gate(id: &str, arg: &Value, recording_started: bool) -> Option<Feature> {
         "stream_start" => Some(Feature::Live),
         "stream_ndi" => (arg["on"].as_bool() != Some(false)).then_some(Feature::Live),
         // A bare toggle (null) is treated as a start: a client turning one off says `false`.
-        "vcam_on" | "vmic_on" => (arg.as_bool() != Some(false)).then_some(Feature::Live),
+        // `monitor_on` is the Mac's program monitor window: the program in a window of its own,
+        // which can be put full screen on another display, so it is an output too.
+        "vcam_on" | "vmic_on" | "monitor_on" => {
+            (arg.as_bool() != Some(false)).then_some(Feature::Live)
+        }
         // Slides to a display, a cast device or a browser go to an audience, so they are an
         // output; the slide rail and the preview inside the app are not.
         "pres_output" => (arg["on"].as_bool() == Some(true)).then_some(Feature::Live),
@@ -348,6 +354,12 @@ mod tests {
             "a bare toggle may start"
         );
         assert_eq!(gate("vmic_on", &json!(true), false), Some(Feature::Live));
+        assert_eq!(gate("monitor_on", &json!(true), false), Some(Feature::Live));
+        assert_eq!(
+            gate("monitor_on", &none, false),
+            Some(Feature::Live),
+            "a bare toggle may start"
+        );
         let on = json!({"id": "screen-2", "on": true});
         assert_eq!(gate("pres_output", &on, false), Some(Feature::Live));
         // Everything else is the free preview: cameras, scenes, titles, overlays, slides in the app.
@@ -395,6 +407,7 @@ mod tests {
         assert_eq!(gate("stream_ndi", &json!({"on": false}), false), None);
         assert_eq!(gate("vcam_on", &json!(false), false), None);
         assert_eq!(gate("vmic_on", &json!(false), false), None);
+        assert_eq!(gate("monitor_on", &json!(false), false), None);
         let off = json!({"id": "screen-2", "on": false});
         assert_eq!(gate("pres_output", &off, false), None);
         // Changing what a running slide output shows, without turning it on, is not a start.

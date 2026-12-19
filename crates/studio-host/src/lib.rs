@@ -1895,6 +1895,14 @@ impl StudioState {
     pub fn plan(&self) -> entitlement::Plan {
         self.entitlements.plan()
     }
+    /// The refusal for starting an output the host runs itself rather than through a press (the
+    /// Mac's virtual camera and microphone, program monitor window and program on another
+    /// display), or `None` when it may start. The same gate as every press, so there is one
+    /// answer: `id` and `arg` are the press that would start it (`"vmic_on"`, `true`;
+    /// `"pres_output"`, `{"on": true}`). Off until the host has set an entitlement.
+    pub fn refuse_start(&self, id: &str, arg: &Value) -> Option<Value> {
+        self.entitlements.refuse(id, arg, false)
+    }
 
     /// The running engine's project as JSON; `None` before Studio has started.
     pub(crate) fn project_json(&self) -> Option<String> {
@@ -6336,6 +6344,7 @@ mod tests {
             ("stream_ndi", json!({"on": true})),
             ("vcam_on", json!(true)),
             ("vmic_on", json!(true)),
+            ("monitor_on", json!(true)),
             ("pres_output", json!({"id": "x", "on": true})),
         ] {
             let r = press(&s, id, arg);
@@ -6392,5 +6401,66 @@ mod tests {
         assert!(paid(&press(&s, "vcam_on", json!(true))));
         assert!(!paid(&press(&s, "stream_stop", Value::Null)));
         assert!(!paid(&press(&s, "overlay_add", json!({"name": "x"}))));
+    }
+
+    #[test]
+    fn an_output_the_host_starts_itself_asks_the_same_gate() {
+        // No engine needs to run: the host asks before it starts the output.
+        let s = StudioState::new(HostConfig::default());
+        let starts = [
+            ("vcam_on", json!(true)),
+            ("vmic_on", json!(true)),
+            ("monitor_on", json!(true)),
+            ("pres_output", json!({"on": true})),
+        ];
+        // Not gated until the host speaks.
+        for (id, arg) in &starts {
+            assert!(s.refuse_start(id, arg).is_none(), "{id}");
+        }
+        s.set_entitlement(None);
+        for (id, arg) in &starts {
+            let r = s.refuse_start(id, arg).expect(id);
+            assert_eq!(
+                (&r["code"], &r["feature"], &r["plan"]),
+                (&json!("paid_feature"), &json!("live"), &json!("free")),
+                "{id}"
+            );
+        }
+        // Turning one off, or changing what a running display shows, is never refused.
+        assert!(s.refuse_start("vmic_on", &json!(false)).is_none());
+        assert!(s.refuse_start("monitor_on", &json!(false)).is_none());
+        assert!(s
+            .refuse_start("pres_output", &json!({"content": "stage"}))
+            .is_none());
+        // Expired: refused, and the plan says so (the paywall offers to renew).
+        s.set_entitlement(Some(entitlement::Grant {
+            trial: false,
+            expires_at: Some(1),
+            source: "test".into(),
+        }));
+        assert_eq!(
+            s.refuse_start("monitor_on", &json!(true)).unwrap()["plan"],
+            "expired"
+        );
+        // Active, in its grace, a trial and a lifetime purchase all start them.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        for (trial, end) in [
+            (false, Some(now + 3_600)),
+            (false, Some(now - 3_600)),
+            (true, Some(now + 3_600)),
+            (false, None),
+        ] {
+            s.set_entitlement(Some(entitlement::Grant {
+                trial,
+                expires_at: end,
+                source: "test".into(),
+            }));
+            for (id, arg) in &starts {
+                assert!(s.refuse_start(id, arg).is_none(), "{id} {trial} {end:?}");
+            }
+        }
     }
 }
