@@ -15,7 +15,14 @@ public struct StudioCamera: Identifiable, Equatable {
     public var id: String
     public var name: String
     public var on: Bool
-    public init(id: String, name: String, on: Bool = false) { self.id = id; self.name = name; self.on = on }
+    /// Why this camera gives no picture right now (switched on but paused or waiting, or could not be switched on), in words
+    /// on its switch, its scene's tile and the big picture. Nil: it is live, or simply off.
+    public var hold: CameraHold?
+    /// The engine's source id, which is also its scene's id (the same as `id` unless the host says otherwise).
+    public var sourceID: String
+    public init(id: String, name: String, on: Bool = false, hold: CameraHold? = nil, sourceID: String? = nil) {
+        self.id = id; self.name = name; self.on = on; self.hold = hold; self.sourceID = sourceID ?? id
+    }
 }
 
 /// "Light setup" Studio: scenes and transitions, program and preview pictures, mixer with clean-up, record,
@@ -158,6 +165,7 @@ public struct StudioView: View {
                 ForEach(cameras) { cam in
                     Toggle(cam.name, isOn: Binding(get: { cam.on }, set: { _ in onToggleCamera?(cam) }))
                         .accessibilityIdentifier("studio-camera-" + cam.id)
+                    if let hold = cam.hold { CameraHoldNote(hold: hold).accessibilityIdentifier("studio-camera-note-" + cam.id) }
                 }
                 Text("A camera you switch on becomes a scene you can cut to.").studioHelper()
             }

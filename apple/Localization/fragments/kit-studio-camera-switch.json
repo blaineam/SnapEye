@@ -1,0 +1,32 @@
+{
+ "%@ is off. Its scene is on air, so the scene stays. Take another scene to air, then delete this scene to remove it.": {
+  "de": "%@ ist aus. Die zugehörige Szene ist auf Sendung und bleibt deshalb erhalten. Schalte eine andere Szene auf Sendung und lösche dann diese Szene, um sie zu entfernen.",
+  "es": "%@ está apagada. Su escena está en el aire, así que la escena se queda. Pon otra escena en el aire y luego elimina esta escena para quitarla.",
+  "fr": "%@ est éteinte. Sa scène est à l’antenne, la scène reste donc. Passez une autre scène à l’antenne, puis supprimez cette scène pour la retirer.",
+  "it": "%@ è spenta. La sua scena è in onda, quindi la scena resta. Manda in onda un’altra scena, poi elimina questa scena per rimuoverla.",
+  "ja": "%@をオフにしました。このカメラのシーンは放送中のため、シーンは残ります。別のシーンを放送に切り替えてから、このシーンを削除すると取り除けます。",
+  "ko": "%@ 카메라를 껐습니다. 이 카메라의 장면이 방송 중이라 장면은 그대로 남습니다. 다른 장면을 방송에 올린 뒤 이 장면을 삭제하면 제거됩니다.",
+  "pt-BR": "%@ está desligada. A cena dela está no ar, então a cena fica. Coloque outra cena no ar e depois exclua esta cena para removê-la.",
+  "zh-Hans": "%@已关闭。它的场景正在直播，所以场景会保留。先切换到另一个场景，再删除此场景即可移除。"
+ },
+ "%@ is off. Its scene is in preview, so the scene stays. Preview another scene, then delete this scene to remove it.": {
+  "de": "%@ ist aus. Die zugehörige Szene ist in der Vorschau und bleibt deshalb erhalten. Zeige eine andere Szene in der Vorschau und lösche dann diese Szene, um sie zu entfernen.",
+  "es": "%@ está apagada. Su escena está en la vista previa, así que la escena se queda. Previsualiza otra escena y luego elimina esta escena para quitarla.",
+  "fr": "%@ est éteinte. Sa scène est en prévisualisation, la scène reste donc. Prévisualisez une autre scène, puis supprimez cette scène pour la retirer.",
+  "it": "%@ è spenta. La sua scena è in anteprima, quindi la scena resta. Mostra in anteprima un’altra scena, poi elimina questa scena per rimuoverla.",
+  "ja": "%@をオフにしました。このカメラのシーンはプレビュー中のため、シーンは残ります。別のシーンをプレビューしてから、このシーンを削除すると取り除けます。",
+  "ko": "%@ 카메라를 껐습니다. 이 카메라의 장면이 미리보기 중이라 장면은 그대로 남습니다. 다른 장면을 미리보기로 바꾼 뒤 이 장면을 삭제하면 제거됩니다.",
+  "pt-BR": "%@ está desligada. A cena dela está na pré-visualização, então a cena fica. Pré-visualize outra cena e depois exclua esta cena para removê-la.",
+  "zh-Hans": "%@已关闭。它的场景正在预览，所以场景会保留。先预览另一个场景，再删除此场景即可移除。"
+ },
+ "%@ is off. Its scene is still in use (on air, in preview, in the middle of a change, or shown by another scene or layout), so the scene stays. Finish or undo that, then delete this scene to remove it.": {
+  "de": "%@ ist aus. Die zugehörige Szene wird noch verwendet (auf Sendung, in der Vorschau, mitten in einem Übergang oder in einer anderen Szene oder einem Layout) und bleibt deshalb erhalten. Beende oder entferne das und lösche dann diese Szene, um sie zu entfernen.",
+  "es": "%@ está apagada. Su escena sigue en uso (en el aire, en la vista previa, en plena transición o en otra escena o composición), así que la escena se queda. Termina o quita ese uso y luego elimina esta escena para quitarla.",
+  "fr": "%@ est éteinte. Sa scène est encore utilisée (à l’antenne, en prévisualisation, en pleine transition ou dans une autre scène ou disposition), la scène reste donc. Terminez ou retirez cet usage, puis supprimez cette scène pour la retirer.",
+  "it": "%@ è spenta. La sua scena è ancora in uso (in onda, in anteprima, in piena transizione o in un’altra scena o disposizione), quindi la scena resta. Concludi o togli quell’uso, poi elimina questa scena per rimuoverla.",
+  "ja": "%@をオフにしました。このカメラのシーンはまだ使用中(放送中、プレビュー中、切り替え中、または別のシーンやレイアウト)のため、シーンは残ります。その使用を終えるか外してから、このシーンを削除すると取り除けます。",
+  "ko": "%@ 카메라를 껐습니다. 이 카메라의 장면이 아직 사용 중(방송 중, 미리보기 중, 전환 중이거나 다른 장면 또는 레이아웃)이라 장면은 그대로 남습니다. 사용을 끝내거나 뺀 뒤 이 장면을 삭제하면 제거됩니다.",
+  "pt-BR": "%@ está desligada. A cena dela ainda está em uso (no ar, na pré-visualização, em plena transição ou em outra cena ou layout), então a cena fica. Encerre ou tire esse uso e depois exclua esta cena para removê-la.",
+  "zh-Hans": "%@已关闭。它的场景仍在使用中(正在直播、预览、转场,或被其他场景或布局使用),所以场景会保留。先结束或移除该用途,再删除此场景即可。"
+ }
+}

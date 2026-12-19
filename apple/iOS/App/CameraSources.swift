@@ -11,8 +11,7 @@ struct PictureFrame: Sendable {
     var rotation: Int = 0
 }
 
-/// A picture source that pushes frames to a handler: a real camera, or a generated picture
-/// in tests and in the simulator, which has no camera.
+/// A picture source that pushes frames to a handler: a generated picture in tests and in the simulator, which has no camera.
 protocol PictureSource: AnyObject {
     func start(_ handler: @escaping @Sendable (PictureFrame) -> Void) throws
     func stop()
@@ -64,50 +63,7 @@ enum CameraCatalog {
     }
 }
 
-/// A real camera through AVCaptureSession.
-final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private let choice: CameraChoice
-    private let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "snapeye.camera")
-    private var handler: (@Sendable (PictureFrame) -> Void)?
-    private var coordinator: AVCaptureDevice.RotationCoordinator?
-    init(_ choice: CameraChoice) { self.choice = choice }
-
-    func start(_ handler: @escaping @Sendable (PictureFrame) -> Void) throws {
-        guard let type = choice.deviceType,
-              let device = choice.deviceID.flatMap({ AVCaptureDevice(uniqueID: $0) }) ?? AVCaptureDevice.default(type, for: .video, position: choice.position) else {
-            throw NSError(domain: "snapeye", code: 2, userInfo: [NSLocalizedDescriptionKey: tr("That camera is not available.")])
-        }
-        self.handler = handler
-        session.beginConfiguration()
-        session.sessionPreset = .hd1280x720
-        session.addInput(try AVCaptureDeviceInput(device: device))
-        let out = AVCaptureVideoDataOutput()
-        out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        out.alwaysDiscardsLateVideoFrames = true
-        out.setSampleBufferDelegate(self, queue: queue)
-        session.addOutput(out)
-        session.commitConfiguration()
-        // Upright pictures however the phone is held: the sensor is landscape, so a portrait phone's picture arrives on its side.
-        // The system knows the angle that makes this camera level as it is held now; it goes to the engine with each picture.
-        coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-        queue.async { [session] in session.startRunning() }
-    }
-
-    func stop() { queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil }
-
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let handler else { return }
-        CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
-        let stride = CVPixelBufferGetBytesPerRow(pb), h = CVPixelBufferGetHeight(pb)
-        handler(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
-                             rotation: Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))))
-    }
-
-    /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
-    static func quarterTurns(_ degrees: Double) -> Int { CameraUpright.quarterTurns(degrees) }
-}
+// A real camera is not a source of its own: every Studio camera goes through the one `StudioCameraRig`.
 
 enum PixelConvert {
     /// BGRA pixel buffer to tightly packed RGBA.

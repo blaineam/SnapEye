@@ -10,3 +10,10 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
   `SNAPEYE_VIEWER_SHOTS`); kept both, and both gallery uploads are present.
 - `CHANGELOG.md`: kept the camera lines and the recording viewer line.
 - `Localizable.xcstrings`: regenerated from the fragments (`l10n.py merge`), never hand-merged.
+
+## studio-multicam
+- `apple/iOS/App/CameraSources.swift`: the camera screen lane moved the quarter-turn maths into `CameraUpright` and
+  re-pointed `CaptureCameraSource.quarterTurns` at it; multicam deletes `CaptureCameraSource` (every Studio camera now goes
+  through `StudioCameraRig`). Took the deletion; nothing else referenced the old class. The rig keeps its own
+  `quarterTurns` for the upright angle of each frame, same result as `CameraUpright.quarterTurns`.
+- `CHANGELOG.md`, catalog: kept every line; catalog regenerated.

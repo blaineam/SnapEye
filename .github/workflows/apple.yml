@@ -132,7 +132,7 @@ jobs:
           retention-days: 14
       - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
         if: always()
-        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|start step|studio start|dispatch .*record|toggleCamera|source_add|media_|clip state|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-1600 | tail -250; else echo "APPDIAG no diary file"; fi
+        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|start step|studio start|dispatch .*record|toggleCamera|source_add|media_|clip state|camera rig|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-1600 | tail -250; else echo "APPDIAG no diary file"; fi
       - name: Shut the simulator down
         if: always()
         run: xcrun simctl shutdown all
