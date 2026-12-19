@@ -185,7 +185,7 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertFalse(scene.isEmpty)
         XCTAssertTrue(row(1).waitForExistence(timeout: 15), "one row")
         XCTAssertTrue(row(1).label.hasPrefix("Step 1, " + scene), row(1).label)
-        XCTAssertTrue(value(row(1)).contains(scene), "the row says the scene it puts on air: \(value(row(1)))")
+        XCTAssertTrue(value(row(1)).contains("Puts this scene on air"), "the step is named after its scene, so the row says what it does instead of repeating the name: \(value(row(1)))")
         XCTAssertTrue(value(row(1)).hasPrefix("Next"), "and that it is next")
         XCTAssertTrue(next.waitForExistence(timeout: 10))
         XCTAssertTrue(next.label.hasPrefix("Next: " + scene), next.label)
@@ -387,6 +387,9 @@ final class StudioRundownUITests: XCTestCase {
         let box = app.textViews["studio-follow-text"]
         reach(box); box.tap()
         box.typeText("Welcome to the class\n\nToday we learn about light\n\nQuestions")
+        let hide = app.buttons["studio-follow-keyboard-hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 10), "the keyboard has a way to be put away, so Load is not left under it")
+        hide.tap()
         press(app.buttons["studio-follow-load"])
         XCTAssertTrue(any("studio-follow-position").waitForExistence(timeout: 15), "loaded: the card shows the slide it follows")
         reach(any("studio-follow-position"))

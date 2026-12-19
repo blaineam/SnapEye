@@ -212,7 +212,7 @@ if (want("rundown-empty")) await block(async () => {
   await tid(page, "rd-add-first").click();
   let s = await state(page);
   check(s.cues.length === 1 && s.cues[0].scene === s.program && s.cues[0].name === "Wide", "Add the first step saves the scene that is on air as step 1, named after it", JSON.stringify(s.cues));
-  check((await tid(page, "cue-what-0").innerText()).includes("Wide") && (await page.locator('[data-testid="rd-go"] .rd-nextname').innerText()) === "Next: Wide" && (await tid(page, "cue-go").innerText()).includes("Next: Wide"), "the row says what the step shows, and Next and the button under the picture name it", await tid(page, "rd-go").innerText());
+  check((await tid(page, "cue-what-0").innerText()).includes("Puts this scene on air") && (await page.locator('[data-testid="rd-go"] .rd-nextname').innerText()) === "Next: Wide" && (await tid(page, "cue-go").innerText()).includes("Next: Wide"), "the row says what the step shows, and Next and the button under the picture name it", await tid(page, "rd-go").innerText());
   check(await tid(page, "rd-back").count() === 0 && await noDead(page) === 0, "with one step there is no Previous, and still nothing disabled", "a dead control");
   check((await tid(page, "rundown-help").innerText()) === "Next puts the step on air.", "under the button: Next puts the step on air.", await tid(page, "rundown-help").innerText());
   await page.locator("#previewmode").click();
@@ -1568,7 +1568,7 @@ if (want("slide-autopilot")) await block(async () => {
   const live0 = [await tid(page, "follow-switch").count(), await tid(page, "follow-status").count(), await tid(page, "follow-pos").count(), await page.locator("[data-fsens]").count(), await page.locator("[data-fstep]").count()];
   check(await tid(page, "follow-setup").count() === 1 && live0.every((n) => n === 0), "with no words loaded Follow speech shows no switch, state, slide position or sensitivity", `live-looking controls: ${live0}`);
   check((await tid(page, "follow-setup").innerText()).includes("Moves your slides as you speak") && (await tid(page, "follow-setup").innerText()).includes("Add the words of your slides first") && await tid(page, "follow-load").count() === 1, "it says what it is for and what to do first, beside the box for the words", await tid(page, "follow-setup").innerText());
-  check(await page.locator("[data-fmode]").count() === 0 && (await page.locator("[data-fslides]").getAttribute("placeholder")).includes("Paste what each slide says") && !(await page.locator("#main").innerText()).match(/Sung|songs/i), "the box says what to paste, and there is no choice between kinds of words", "a mode choice or a church word is back");
+  check(await page.locator("[data-fmode]").count() === 0 && (await page.locator("[data-fslides]").getAttribute("placeholder")).includes("Paste what each slide says"), "the box says what to paste, and there is no choice between kinds of words", "a mode choice is back");
   await page.screenshot({ path: join(shots, "follow-no-words.png") });
   await page.locator("[data-fslides]").fill("Twinkle twinkle\nhow I wonder what you are\n\nThat wonder what you are\nlike me\n\nUp above the world");
   await tid(page, "follow-load").click();

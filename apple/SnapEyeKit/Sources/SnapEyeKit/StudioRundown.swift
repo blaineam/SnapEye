@@ -677,6 +677,7 @@ struct StudioFlow: Layout {
 struct FollowSpeechCard: View {
     @ObservedObject var model: StudioModel
     @State private var settingUp: Bool
+    @FocusState private var typing: Bool
 
     init(model: StudioModel, settingUp: Bool = false) { self.model = model; _settingUp = State(initialValue: settingUp) }
 
@@ -777,6 +778,16 @@ struct FollowSpeechCard: View {
                             .padding(.horizontal, 6).padding(.vertical, 8).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
+                .focused($typing)
+                #if os(iOS)
+                // A multi-line box has no Return that puts the keyboard away, and the keyboard would sit over "Load these slides".
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Hide keyboard") { typing = false }.accessibilityIdentifier("studio-follow-keyboard-hide")
+                    }
+                }
+                #endif
                 .accessibilityIdentifier("studio-follow-text")
             Button("Load these slides") {
                 let slides = StudioView.slides(from: model.followDraft)

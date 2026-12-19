@@ -810,5 +810,15 @@
   "ko": "\"%@\"을(를) 제거할까요?",
   "pt-BR": "Remover “%@”?",
   "zh-Hans": "要移除“%@”吗？"
+ },
+ "Hide keyboard": {
+  "de": "Tastatur ausblenden",
+  "es": "Ocultar teclado",
+  "fr": "Masquer le clavier",
+  "it": "Nascondi tastiera",
+  "ja": "キーボードを閉じる",
+  "ko": "키보드 숨기기",
+  "pt-BR": "Ocultar teclado",
+  "zh-Hans": "隐藏键盘"
  }
 }
