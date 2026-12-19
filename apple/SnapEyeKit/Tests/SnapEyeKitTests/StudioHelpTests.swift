@@ -165,6 +165,31 @@ final class StudioHelpTests: XCTestCase {
         XCTAssertEqual(StudioGuideRequest.resume.place(in: mac, remembered: "topic:keys"), StudioGuidePlace(.topic, "keys"))
     }
 
+    /// A panel's "?" pressed before the guide is read lands on that panel's topic once it is; the place lives outside the
+    /// sheet, so a sheet drawn again keeps it, and the next Help in the top bar goes back to it, also after a relaunch.
+    @MainActor func testTheSessionOpensWhereAskedAndKeepsThePlaceOutsideTheSheet() async throws {
+        let suite = "studio-guide-session-test"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defaults.removePersistentDomain(forName: suite)
+        let session = StudioGuideSession(defaults: defaults)
+        session.open(.panel("audio"))
+        for _ in 0..<200 where session.loaded == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertNotNil(session.loaded, "the guide is read off the main thread and arrives")
+        XCTAssertEqual(session.trail, [StudioGuidePlace(.topic, "audio")])
+        session.trail.append(StudioGuidePlace(.topic, "titles"))
+        session.query = "lower third"
+        session.open(.resume)
+        XCTAssertEqual(session.trail, [StudioGuidePlace(.topic, "titles")], "Help goes back to the page that was open")
+        XCTAssertEqual(session.query, "lower third", "and keeps the search")
+        session.open(.panel("rundown"))
+        XCTAssertEqual(session.trail, [StudioGuidePlace(.topic, "rundown")])
+        XCTAssertEqual(session.query, "", "a help button that names a page shows the page, not an old search")
+        let relaunched = StudioGuideSession(defaults: defaults)
+        relaunched.open(.resume)
+        for _ in 0..<200 where relaunched.loaded == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(relaunched.trail, [StudioGuidePlace(.topic, "rundown")], "the place is kept between launches")
+        defaults.removePersistentDomain(forName: suite)
+    }
+
     func testAPlaceIsRememberedAsText() {
         for place in [StudioGuidePlace.home, .start, StudioGuidePlace(.topic, "phone-camera"), StudioGuidePlace(.topic, "titles", anchor: "task-3"),
                       StudioGuidePlace(.example, "town-hall"), StudioGuidePlace(.glossary, anchor: "term-7"), StudioGuidePlace(.troubleshooting)] {

@@ -811,7 +811,7 @@ extension StudioView {
         projectsCard
         StudioCard(tr("Help")) {
             Text("Every panel explained, with worked examples and what to do when something is wrong.").studioHelper()
-            Button { openGuide(.place(.home)) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
+            Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
         if plan != nil {

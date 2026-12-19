@@ -16,9 +16,65 @@ public struct StudioGuideKey: Equatable, Sendable {
     public init(chord: String, action: String) { self.chord = chord; self.action = action }
 }
 
-/// What the next opening of the guide shows. A help button says where it wants to land, then opens the sheet.
-@MainActor public enum StudioGuideDesk {
-    public static var request: StudioGuideRequest = .resume
+/// The guide while the app runs: the guide as read, the pages open one after another, and the search. It lives outside the
+/// sheet, so a sheet drawn again (a panel's sheet redraws several times a second while a show runs) never loses its place
+/// or starts reading again, and the reading starts when a help button is pressed, not when the sheet appears.
+@MainActor public final class StudioGuideSession: ObservableObject {
+    public static let shared = StudioGuideSession()
+
+    @Published public private(set) var loaded: StudioGuideLibrary.Loaded?
+    @Published public private(set) var failed = false
+    /// The pages opened one after another; the last is the one on screen. Empty: the contents.
+    @Published public var trail: [StudioGuidePlace] = [] {
+        didSet { if loaded != nil { defaults?.set((trail.last ?? .home).stored, forKey: Self.placeKey) } }
+    }
+    @Published public var query = ""
+
+    /// Where the person was when the guide was last closed, kept between launches.
+    static let placeKey = "studio.guide.place"
+    /// Where the place is kept; nil remembers nothing.
+    private let defaults: UserDefaults?
+    private var asked: StudioGuideRequest = .resume
+    private var reading = false
+
+    init(defaults: UserDefaults? = .standard) { self.defaults = defaults }
+
+    /// A guide that is already read, open at `opening`, remembering nothing (tests and pictures).
+    public init(preloaded: StudioGuideLibrary.Loaded, opening: StudioGuideRequest) {
+        defaults = nil
+        loaded = preloaded
+        go(to: opening, in: preloaded.guide)
+    }
+
+    /// Opens the guide at what a help button asks for: now if it is read, as soon as it is otherwise.
+    public func open(_ request: StudioGuideRequest) {
+        asked = request
+        if let loaded { go(to: request, in: loaded.guide) } else { read() }
+    }
+
+    private func go(to request: StudioGuideRequest, in guide: StudioGuide) {
+        let remembered = defaults?.string(forKey: Self.placeKey) ?? ""
+        let place = request.place(in: guide, remembered: remembered)
+        // A help button that names a page shows that page, not an old search over it.
+        if request != .resume { query = "" }
+        trail = place.kind == .home ? [] : [place]
+    }
+
+    /// Starts reading the guide unless it is read or being read; where it opens stays what was last asked.
+    public func readIfNeeded() { read() }
+
+    private func read() {
+        guard !reading, loaded == nil else { return }
+        reading = true; failed = false
+        let language = StudioGuideLibrary.appLanguage
+        Task { @MainActor in
+            let read = await StudioGuideLibrary.loaded(language: language, device: .current)
+            reading = false
+            guard let read else { failed = true; return }
+            loaded = read
+            go(to: asked, in: read.guide)
+        }
+    }
 }
 
 /// The text sizes of the guide. On iPhone and iPad they are the system's text styles, so they follow the person's text size.
@@ -103,25 +159,21 @@ public struct StudioGuideView: View, Equatable {
     let columns: Bool?
     let close: () -> Void
 
-    @State private var loaded: StudioGuideLibrary.Loaded?
-    @State private var failed = false
-    /// The pages opened one after another; the last is the one on screen. Empty: the contents.
-    @State private var trail: [StudioGuidePlace] = []
-    @State private var query = ""
+    @ObservedObject private var session: StudioGuideSession
     /// The search field has the keyboard. Opening a page gives it back, so the page is not read behind a keyboard.
     @FocusState private var searching: Bool
-    /// Where the person was when the guide was last closed.
-    @AppStorage("studio.guide.place") private var remembered = ""
 
     /// `keys` is the engine's key list as it is now. `preloaded`, `opening` and `columns` are for tests and pictures: a guide
     /// that is already read, the page to open, and the layout whatever the width.
     public init(keys: [StudioGuideKey] = [], preloaded: StudioGuideLibrary.Loaded? = nil, opening: StudioGuideRequest? = nil, columns: Bool? = nil, close: @escaping () -> Void) {
         self.keys = keys; self.preloaded = preloaded; self.opening = opening; self.columns = columns; self.close = close
-        if let preloaded {
-            _loaded = State(initialValue: preloaded)
-            let place = (opening ?? .place(.home)).place(in: preloaded.guide, remembered: "")
-            _trail = State(initialValue: place.kind == .home ? [] : [place])
-        }
+        if let preloaded { session = StudioGuideSession(preloaded: preloaded, opening: opening ?? .place(.home)) } else { session = .shared }
+    }
+
+    private var loaded: StudioGuideLibrary.Loaded? { session.loaded }
+    private var trail: [StudioGuidePlace] {
+        get { session.trail }
+        nonmutating set { session.trail = newValue }
     }
 
     /// The Studio around the sheet redraws several times a second while a show runs. Nothing here depends on that: only a
@@ -134,31 +186,25 @@ public struct StudioGuideView: View, Equatable {
             Group {
                 if let loaded {
                     if wide { twoColumns(loaded, width: geo.size.width) } else { stack(loaded) }
-                } else if failed {
+                } else {
+                    // Reading (a moment) or, if the files cannot be read, a sentence: Done closes the sheet either way.
                     VStack(spacing: StudioTheme.s2) {
-                        Text(tr("The guide could not be opened.")).font(StudioGuideType.body).foregroundStyle(StudioTheme.muted)
+                        if session.failed {
+                            Text(tr("The guide could not be opened.")).font(StudioGuideType.body).foregroundStyle(StudioTheme.muted)
+                        } else {
+                            ProgressView()
+                        }
                         doneButton
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
         .background(StudioTheme.bg)
         .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-how"))
-        .task { await open() }
-        .onChange(of: trail) { _, now in if loaded != nil { remembered = (now.last ?? .home).stored } }
+        // Shown without a help button having started the reading (a reading that failed is tried again).
+        .onAppear { session.readIfNeeded() }
         .studioGuideSheetSize()
-    }
-
-    private func open() async {
-        guard loaded == nil else { return }
-        guard let read = await StudioGuideLibrary.loaded(language: StudioGuideLibrary.appLanguage, device: .current) else { failed = true; return }
-        let place = (opening ?? StudioGuideDesk.request).place(in: read.guide, remembered: remembered)
-        trail = place.kind == .home ? [] : [place]
-        remembered = place.stored
-        loaded = read
     }
 
     private var doneButton: some View {
@@ -169,7 +215,7 @@ public struct StudioGuideView: View, Equatable {
     // MARK: narrow: contents, then a page
 
     private func stack(_ loaded: StudioGuideLibrary.Loaded) -> some View {
-        NavigationStack(path: $trail) {
+        NavigationStack(path: $session.trail) {
             ScrollView {
                 contents(loaded, selected: nil, titled: true) { searching = false; trail.append($0) }
             }
@@ -235,7 +281,7 @@ public struct StudioGuideView: View, Equatable {
 
     private func contents(_ loaded: StudioGuideLibrary.Loaded, selected: StudioGuidePlace?, titled: Bool, go: @escaping (StudioGuidePlace) -> Void) -> some View {
         let guide = loaded.guide
-        let asked = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let asked = session.query.trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: StudioTheme.s2) {
             if titled {
                 Text(guide.title).font(StudioGuideType.title).foregroundStyle(StudioTheme.text).fixedSize(horizontal: false, vertical: true)
@@ -309,15 +355,15 @@ public struct StudioGuideView: View, Equatable {
     private func searchField(_ guide: StudioGuide) -> some View {
         HStack(spacing: StudioTheme.s1) {
             Image(systemName: "magnifyingglass").foregroundStyle(StudioTheme.muted).accessibilityHidden(true)
-            TextField(guide.label("search"), text: $query)
+            TextField(guide.label("search"), text: $session.query)
                 .textFieldStyle(.plain).font(StudioGuideType.body).foregroundStyle(StudioTheme.text).autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never).submitLabel(.search)
                 #endif
                 .focused($searching)
                 .accessibilityIdentifier("studio-guide-search")
-            if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(StudioTheme.muted) }
+            if !session.query.isEmpty {
+                Button { session.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(StudioTheme.muted) }
                     .buttonStyle(.plain).accessibilityLabel(tr("Clear search")).accessibilityIdentifier("studio-guide-search-clear")
             }
         }
@@ -751,7 +797,7 @@ struct StudioGuidePage: View {
 extension StudioView {
     /// Opens the guide at what a help button asks for.
     func openGuide(_ request: StudioGuideRequest) {
-        StudioGuideDesk.request = request
+        StudioGuideSession.shared.open(request)
         showHow = true
     }
 
