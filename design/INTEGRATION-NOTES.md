@@ -28,3 +28,12 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
   `DemoStudioManifest.isSample`; multicam appends the held camera's words to the value. Combined: the sample test from
   samples and the on-air / preview / held-camera value from multicam.
 - `CHANGELOG.md`, catalog: kept every line; catalog regenerated.
+
+## studio-phone-panels
+- `StudioShell.swift`, phone panel sheet: effects added a message-bar overlay inside the phone's panel sheet, panels
+  removes that sheet (a panel floats on every layout; the root presents help, plan and paywall). Took the removal. The
+  message bar is the root overlay on the phone layout, which sits above the floating panel's place (the panel rests under
+  the program picture), so an Effects refusal still shows; the sheet-only offset is gone with the sheet.
+- `StudioShell.swift`, program and next pictures: multicam's held-camera banner overlays kept together with panels' comment,
+  accessibility hiding and anchor preference (the held banner is not touched by either of the panels changes).
+- `CHANGELOG.md`: kept every line.

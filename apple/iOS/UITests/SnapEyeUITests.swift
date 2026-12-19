@@ -93,7 +93,8 @@ final class SnapEyeUITests: XCTestCase {
         anywhere.tap()
     }
 
-    /// Studio's panels open from the rail (a sheet on iPhone, a slide-over on iPad).
+    /// Studio's panels open from the rail: a floating panel on every device (under the picture on an upright iPhone, beside it on
+    /// its side, over the picture's right side on iPad).
     func rail(_ id: String) -> XCUIElement { app.buttons["studio-rail-" + id] }
     func openPanel(_ id: String) {
         let r = rail(id)
@@ -104,7 +105,7 @@ final class SnapEyeUITests: XCTestCase {
         if !opened { print("UIDUMP-PANEL", app.debugDescription) }
         XCTAssertTrue(opened, "the \(id) panel opened")
     }
-    /// The panel's own close control: "Done" on the iPhone sheet, the close button on the iPad slide-over.
+    /// The panel's own close control: the close cross in the panel's header (every device).
     var panelCloseButton: XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR (label == 'Done' AND NOT identifier BEGINSWITH 'studio-')")).firstMatch
     }
@@ -114,6 +115,9 @@ final class SnapEyeUITests: XCTestCase {
     @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
         let anchor = app.descendants(matching: .any)[marker]
         guard anchor.waitForExistence(timeout: timeout) else { return false }
+        // A phone's long panel rests under the picture: make it taller first, the way a person would before going through a long list.
+        let grabber = app.buttons["studio-panel-grabber"]
+        if grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.5) }
         let list = app.scrollViews.containing(.any, identifier: marker).firstMatch
         for _ in 0..<14 {
             if element.exists && element.isHittable { return true }
@@ -459,15 +463,15 @@ final class SnapEyeUITests: XCTestCase {
         }
     }
 
-    /// NDI needs a runtime a phone or tablet cannot load, so the Destinations sheet (and the brand mark card in the scenes
-    /// panel) never mention it: no toggle, no note, no install hint. The sheet starts with the service picker.
+    /// NDI needs a runtime a phone or tablet cannot load, so the Destinations panel (and the brand mark card in the scenes
+    /// panel) never mention it: no toggle, no note, no install hint. The panel starts with the service picker.
     func testDestinationsSheetNeverMentionsNDI() {
         openTab("Studio")
         openPanel("destinations")
         XCTAssertTrue(app.buttons["studio-preset-rtmp"].waitForExistence(timeout: 8), "the service picker offers Custom")
         XCTAssertFalse(app.switches["studio-stream-ndi"].exists, "no NDI toggle on iPhone or iPad")
         let mentions = NSPredicate(format: "label CONTAINS[c] 'NDI' OR identifier CONTAINS[c] 'ndi' OR value CONTAINS[c] 'NDI'")
-        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nothing in the Destinations sheet says NDI")
+        XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nothing in the Destinations panel says NDI")
         app.buttons["studio-preset-rtmp"].tap()
         XCTAssertTrue(app.textFields["studio-dest-url"].waitForExistence(timeout: 5), "Custom is the address and key form")
         XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nor in the form")
@@ -666,7 +670,7 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
     }
 
-    /// On iPhone a panel is a sheet: help and the plan must open over it, not wait behind it.
+    /// Help and the plan open over an open panel (on iPhone they used to wait behind the panel's sheet).
     func testSettingsOpensHelpAndThePlanOverThePanel() {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
         openPanel("settings")
@@ -678,7 +682,7 @@ final class SnapEyeUITests: XCTestCase {
         done.tap()
         let plan = app.buttons["studio-plan-open"]
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "Settings has the plan row")
-        if !plan.isHittable { app.swipeUp() }
+        if !plan.isHittable { scrollPanel(to: plan, listWith: "studio-settings-how") }
         plan.tap()
         XCTAssertTrue(app.buttons["studio-restore"].waitForExistence(timeout: 10), "the plan sheet opens while the Settings panel is up")
     }
@@ -972,15 +976,17 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     /// Panels float on the iPad's wide layout (owner decision 2026-12-17): opening one leaves the picture where it was and as
-    /// large, and Record and Go Live are beside the panel, not under it. (On a phone a panel is a sheet, as before.)
+    /// large, and Record and Go Live are beside the panel, not under it. (A phone's panel rests under the picture instead:
+    /// StudioPhonePanelTests.)
     func testOnIPadAnOpenPanelFloatsOverThePicture() throws {
+        try XCTSkipUnless(app.windows.firstMatch.frame.width >= 600, "wide layout only: a phone's panel rests under the picture")
         openTab("Studio")
         let program = app.descendants(matching: .any)["studio-program-picture"]
         XCTAssertTrue(program.waitForExistence(timeout: 30), "the program picture")
         let before = program.frame
         openPanel("scenes")
         let panel = app.descendants(matching: .any)["studio-panel-scenes"]
-        try XCTSkipUnless(panel.waitForExistence(timeout: 3), "wide layout only: on a phone the panel is a sheet")
+        XCTAssertTrue(panel.waitForExistence(timeout: 3), "the panel floats in the shell")
         Thread.sleep(forTimeInterval: 0.6)      // the slide-in has ended
         let after = program.frame
         XCTAssertEqual(after.minX, before.minX, accuracy: 1, "the picture did not move")

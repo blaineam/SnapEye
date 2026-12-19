@@ -261,18 +261,21 @@ public struct StudioIconButtonStyle: ButtonStyle {
 /// Go Live: the one loud button in the app. Teal at rest; solid live red with a white label and no glow while live.
 public struct StudioGoLiveButtonStyle: ButtonStyle {
     var live: Bool
-    public init(live: Bool) { self.live = live }
-    public func makeBody(configuration: Configuration) -> some View { Drawn(live: live, configuration: configuration) }
+    /// 176, or 136 in a phone's landscape row (design/STUDIO-PHONE-PANELS.md 4).
+    var minWidth: CGFloat
+    public init(live: Bool, minWidth: CGFloat = StudioTheme.goLiveMinWidth) { self.live = live; self.minWidth = minWidth }
+    public func makeBody(configuration: Configuration) -> some View { Drawn(live: live, minWidth: minWidth, configuration: configuration) }
 
     private struct Drawn: View {
         let live: Bool
+        let minWidth: CGFloat
         let configuration: Configuration
         @Environment(\.isEnabled) private var enabled
         var body: some View {
             configuration.label
                 .font(StudioTheme.goLive).foregroundStyle(live ? Color.white : StudioTheme.onAccent).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, StudioTheme.s3)
-                .frame(minWidth: StudioTheme.goLiveMinWidth, minHeight: StudioTheme.goLiveHeight)
+                .frame(minWidth: minWidth, minHeight: StudioTheme.goLiveHeight)
                 .background(live ? AnyShapeStyle(StudioTheme.live) : AnyShapeStyle(LinearGradient(colors: [StudioTheme.accent2, StudioTheme.accent], startPoint: .top, endPoint: .bottom)), in: Capsule())
                 .contentShape(Capsule())
                 .shadow(color: live ? .clear : StudioTheme.accent.opacity(0.35), radius: 12, y: 8)

@@ -1,0 +1,395 @@
+import XCTest
+
+/// How a Studio panel is presented on a phone, upright and on its side (design/STUDIO-PHONE-PANELS.md 7), and the review
+/// pictures of it. Runs where `SNAPEYE_PANELS` names a folder for the pictures (apple.yml job `panels`, one job per device:
+/// TEST_RUNNER_SNAPEYE_PANELS and TEST_RUNNER_SNAPEYE_PANELS_DEVICE); elsewhere it is skipped, so the main UI-test run is not
+/// doubled. Pictures are `<device>-<orientation>-<what>.png`.
+final class StudioPhonePanelTests: XCTestCase {
+    var app: XCUIApplication!
+    var dir: URL!
+    var device = "phone"
+    static let panels = ["scenes", "titles", "audio", "effects", "media", "slides", "rundown", "destinations", "settings"]
+
+    override func setUpWithError() throws {
+        let env = ProcessInfo.processInfo.environment
+        let path = (env["SNAPEYE_PANELS"] ?? "").trimmingCharacters(in: .whitespaces)
+        try XCTSkipIf(path.isEmpty, "the phone panel suite runs in the apple.yml panels job (SNAPEYE_PANELS is not set)")
+        dir = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        device = env["SNAPEYE_PANELS_DEVICE"].flatMap { $0.isEmpty ? nil : $0 } ?? (UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")
+        continueAfterFailure = false
+        executionTimeAllowance = 900
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+        super.tearDown()
+    }
+
+    override func record(_ issue: XCTIssue) {
+        if let app, !issue.compactDescription.contains("Thread running at") {
+            print("UITREE-ON-FAILURE: \(issue.compactDescription)\n\(app.debugDescription)")
+        }
+        super.record(issue)
+    }
+
+    // MARK: helpers
+
+    var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    func launch(_ extra: [String] = [], demo: Bool = true) {
+        app = XCUIApplication()
+        app.launchArguments = ["-SNAPEYE_UITEST", "-SNAPEYE_TAB", "studio"] + (demo ? ["-SNAPEYE_DEMO_STUDIO"] : []) + extra
+        app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"
+        app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"
+        app.launch()
+        XCTAssertTrue(program.waitForExistence(timeout: 60), "the Studio is open")
+        if demo { XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'")).firstMatch.waitForExistence(timeout: 60), "the sample scenes") }
+    }
+
+    func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
+    var program: XCUIElement { element("studio-program-picture") }
+    var window: CGRect { app.windows.firstMatch.frame }
+    func rail(_ id: String) -> XCUIElement { app.buttons["studio-rail-" + id] }
+    func panel(_ id: String) -> XCUIElement { element("studio-panel-" + id) }
+    var close: XCUIElement { app.buttons["studio-panel-close"] }
+    var visiblePanels: [String] { Self.panels.filter { rail($0).exists } }
+
+    func same(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= 1 && abs(a.minY - b.minY) <= 1 && abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
+    }
+
+    /// Let the panel's rise and height change end before a frame is read or a picture taken.
+    func settle(_ s: TimeInterval = 0.8) { Thread.sleep(forTimeInterval: s) }
+
+    func shot(_ name: String) {
+        settle(1.0)
+        let file = dir.appendingPathComponent("\(device)-\(name).png")
+        do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: file) } catch { XCTFail("could not write \(file.path): \(error)") }
+    }
+
+    func open(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let r = rail(id)
+        XCTAssertTrue(r.waitForExistence(timeout: 10), "the \(id) rail button", file: file, line: line)
+        r.tap()
+        XCTAssertTrue(panel(id).waitForExistence(timeout: 10), "the \(id) panel opened", file: file, line: line)
+        settle()
+    }
+
+    func closeOpenPanel() {
+        if close.exists { close.tap() }
+        _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)], timeout: 5)
+    }
+
+    func hittable(_ e: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(e.exists && e.isHittable, "\(what) is in reach", file: file, line: line)
+    }
+
+    /// Nothing of the Studio lies under the app's Studio/Slides row (RootView's StudioHub inset), where it would be hidden and
+    /// take no tap. (XCUITest calls an element under that row hittable, so its frame is compared.)
+    func assertBelowHubRow(_ e: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("studio-pane").firstMatch
+        guard row.exists, row.frame.height > 0 else { return }
+        XCTAssertTrue(e.exists, "\(what) exists", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(e.frame.minY, row.frame.maxY - 1, "\(what) \(e.frame) is below the Studio/Slides row \(row.frame)", file: file, line: line)
+    }
+
+    func assertBarsWhole(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let rec = app.buttons["studio-record"].frame, live = app.buttons["studio-go-live"].frame
+        hittable(app.buttons["studio-record"], "\(what): Record", file: file, line: line)
+        hittable(app.buttons["studio-go-live"], "\(what): Go Live", file: file, line: line)
+        XCTAssertFalse(rec.intersects(live), "\(what): Record \(rec) and Go Live \(live) do not overlap", file: file, line: line)
+        let inner = window.insetBy(dx: 7, dy: 7)
+        XCTAssertTrue(inner.contains(rec) && inner.contains(live), "\(what): Record \(rec) and Go Live \(live) are whole, 8 from the edge of \(window)", file: file, line: line)
+    }
+
+    // MARK: upright
+
+    /// 1. Each panel at rest: the program picture stays whole and uncovered, Record, Go Live and the rail stay in reach, and
+    /// nothing behind the panel moved or shrank. One panel swaps to the next from the rail, without closing.
+    func testUprightEveryPanelRestsUnderTheProgram() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        assertBelowHubRow(app.switches["studio-preview-mode"], "the top bar's Preview first")
+        assertBelowHubRow(program, "the program picture")
+        let before = program.frame
+        var heights: [String] = []
+        for id in visiblePanels {
+            rail(id).tap()
+            XCTAssertTrue(panel(id).waitForExistence(timeout: 10), "\(id) opened")
+            settle()
+            let p = panel(id).frame
+            hittable(program, "\(id): the program picture")
+            XCTAssertFalse(p.intersects(program.frame), "\(id): the panel \(p) is not over the program \(program.frame)")
+            XCTAssertEqual(p.minY, program.frame.maxY + 8, accuracy: 2, "\(id): it rests 8 under the program picture")
+            XCTAssertTrue(same(program.frame, before), "\(id): the program picture did not move or shrink: \(program.frame) was \(before)")
+            assertBarsWhole(id)
+            let controlsTop = min(app.buttons["studio-record"].frame.minY, app.buttons["studio-go-live"].frame.minY)
+            XCTAssertLessThanOrEqual(p.maxY, controlsTop, "\(id): the panel ends above the controls")
+            for r in visiblePanels { hittable(rail(r), "\(id): the \(r) rail button") }
+            XCTAssertTrue(rail(id).isSelected, "\(id): its rail button is drawn selected")
+            heights.append("\(id)=\(Int(p.height))")
+            shot("portrait-\(id)")
+        }
+        print("PANELHEIGHTS \(device) portrait program=\(Int(before.width))x\(Int(before.height)) \(heights.joined(separator: " "))")
+        closeOpenPanel()
+    }
+
+    /// 2. Slides is a short panel: no taller than its content, every control in reach without scrolling, and Next and Back step
+    /// the deck with the panel open and the program in view.
+    func testUprightSlidesIsCompactAndSteps() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("slides")
+        let slides = element("studio-slides"), p = panel("slides")
+        XCTAssertTrue(slides.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(p.frame.maxY - slides.frame.maxY, 16 + 2, "the panel \(p.frame) is no taller than its content \(slides.frame)")
+        for c in ["studio-slides-next", "studio-slides-back", "studio-slides-black", "studio-slides-stop"] { XCTAssertTrue(element(c).exists, c) }
+        for c in ["studio-slides-next", "studio-slides-back"] { hittable(app.buttons[c], c) }
+        let black = element("studio-slides-black").firstMatch   // a pressed-style toggle button upright
+        XCTAssertTrue(black.exists && black.frame.maxY <= p.frame.maxY && black.frame.minY >= p.frame.minY, "Black is in view without scrolling")
+        let stop = app.buttons["studio-slides-stop"]
+        XCTAssertTrue(stop.exists && stop.frame.maxY <= p.frame.maxY && stop.frame.minY >= p.frame.minY, "Stop is in view without scrolling")
+        let position = app.staticTexts["studio-slides-position"]
+        func expect(_ n: Int, _ what: String) {
+            let e = expectation(for: NSPredicate(format: "label BEGINSWITH %@", "\(n) /"), evaluatedWith: position)
+            XCTAssertEqual(XCTWaiter().wait(for: [e], timeout: 10), .completed, "\(what): \(position.label)")
+            hittable(program, "\(what): the program picture")
+            XCTAssertTrue(p.exists, "\(what): the panel is still open")
+        }
+        app.buttons["studio-slides-next"].tap(); expect(1, "Next")
+        app.buttons["studio-slides-next"].tap(); expect(2, "Next again")
+        shot("portrait-slides-after-next")
+        if black.isEnabled {
+            black.tap()
+            shot("portrait-slides-black")
+            black.tap()
+        } else {
+            print("PANELNOTE \(device): Black is off while no second screen shows the slides; picture taken with it unavailable")
+            shot("portrait-slides-black-unavailable")
+        }
+        app.buttons["studio-slides-back"].tap(); expect(1, "Back")
+    }
+
+    /// The Slides panel with no deck: the sentence alone, a short panel.
+    func testUprightSlidesWithNoDeck() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch(["-SNAPEYE_NO_DECK"])
+        open("slides")
+        XCTAssertTrue(element("studio-slides-none").waitForExistence(timeout: 10), "the no-deck sentence")
+        XCTAssertLessThanOrEqual(panel("slides").frame.height, 49 + 120, "a short panel: \(panel("slides").frame)")
+        shot("portrait-slides-no-deck")
+    }
+
+    /// 3. With Slides open the Studio behind stays live: Preview first brings Cut and Take, and the panel stays.
+    func testUprightTheStudioBehindAnOpenPanelStaysLive() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("slides")
+        let preview = app.switches["studio-preview-mode"]
+        hittable(preview, "Preview first")
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears")
+        hittable(app.buttons["studio-cut"], "Cut"); hittable(app.buttons["studio-take"], "Take")
+        XCTAssertTrue(panel("slides").exists, "the Slides panel is still open")
+        XCTAssertFalse(panel("slides").frame.intersects(program.frame), "and still under the program")
+    }
+
+    /// 4. The open panel's rail button closes it; another one swaps the content in place (the close button never goes away).
+    func testUprightTheRailClosesAndSwapsThePanel() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("slides")
+        if device.contains("max") { shot("portrait-swap-1-slides") }
+        rail("audio").tap()
+        XCTAssertTrue(close.exists, "the close button stayed through the swap")
+        XCTAssertTrue(panel("audio").waitForExistence(timeout: 10), "the Audio panel")
+        XCTAssertFalse(panel("slides").exists, "the Slides panel left")
+        settle()
+        if device.contains("max") { shot("portrait-swap-2-audio") }
+        rail("audio").tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: panel("audio"))], timeout: 5), .completed, "tapping the open panel's button closes it")
+    }
+
+    /// 5. A long panel grows by its grabber (then it may cover the picture); opened again, it starts at rest.
+    func testUprightALongPanelExpandsByItsGrabber() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("titles")
+        let grabber = app.buttons["studio-panel-grabber"]
+        XCTAssertTrue(grabber.waitForExistence(timeout: 5), "a long panel has the grabber")
+        XCTAssertEqual(grabber.label, "Expand panel")
+        grabber.tap(); settle()
+        let p = panel("titles").frame
+        XCTAssertLessThan(p.minY, program.frame.maxY, "expanded, it covers the pictures")
+        assertBarsWhole("expanded")
+        shot("portrait-titles-expanded")
+        XCTAssertEqual(grabber.label, "Shrink panel")
+        closeOpenPanel()
+        open("titles")
+        XCTAssertFalse(panel("titles").frame.intersects(program.frame), "opened again, it is at rest")
+    }
+
+    /// 6. Editing a title's words: the field is in reach with the keyboard up.
+    func testUprightTitleFieldIsInReachWithTheKeyboard() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("titles")
+        let use = app.buttons["studio-title-use-lower-third-bar"]
+        XCTAssertTrue(use.waitForExistence(timeout: 30), "the preset gallery")
+        use.tap()
+        let text = app.buttons["studio-title-tab-text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 20)); text.tap()
+        let name = app.textFields["studio-title-word-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard is up")
+        settle()
+        hittable(name, "the focused field")
+        XCTAssertLessThanOrEqual(panel("titles").frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "the panel ends above the keyboard")
+        shot("portrait-titles-keyboard")
+    }
+
+    // MARK: on its side
+
+    func rotate() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        XCTAssertGreaterThan(window.width, window.height, "the phone is on its side")
+    }
+
+    /// The landscape rules for the Studio as it stands (no panel, or `id` open).
+    func assertLandscape(_ what: String, panel id: String?, file: StaticString = #filePath, line: UInt = #line) {
+        hittable(program, "\(what): the program picture", file: file, line: line)
+        assertBelowHubRow(program, "\(what): the program picture", file: file, line: line)
+        assertBelowHubRow(element("studio-goto").firstMatch, "\(what): the Studio menu", file: file, line: line)
+        assertBelowHubRow(app.buttons["studio-how-open"], "\(what): Help", file: file, line: line)
+        if let id {
+            XCTAssertFalse(panel(id).frame.intersects(program.frame), "\(what): the panel \(panel(id).frame) is beside the program \(program.frame)", file: file, line: line)
+        }
+        for r in visiblePanels { hittable(rail(r), "\(what): the \(r) rail button", file: file, line: line) }
+        hittable(app.buttons["studio-how-open"], "\(what): Help", file: file, line: line)
+        hittable(element("studio-goto"), "\(what): the Studio menu", file: file, line: line)
+        assertBarsWhole(what, file: file, line: line)
+        let strip = element("studio-scenes-strip")
+        XCTAssertTrue(strip.exists && window.contains(strip.frame), "\(what): the scene strip \(strip.frame) is whole in \(window)", file: file, line: line)
+        let bar = app.tabBars.firstMatch
+        XCTAssertFalse(bar.exists && bar.isHittable, "\(what): no tab bar over the Studio", file: file, line: line)
+        for b in app.tabBars.buttons.allElementsBoundByIndex where b.exists && b.isHittable {
+            XCTAssertFalse(b.frame.intersects(strip.frame) || b.frame.intersects(app.buttons["studio-go-live"].frame), "\(what): a tab button \(b.label) over the Studio", file: file, line: line)
+        }
+    }
+
+    /// 7. On its side: the picture is never covered, the rail is whole, Record and Go Live are whole and apart, the strip is whole
+    /// and there is no tab bar, with no panel and with each panel. The program keeps its size with a panel except on the
+    /// 667 x 375 class. The Studio menu leads back to the other tabs.
+    func testLandscapeEveryPanelBesideThePicture() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        rotate()
+        assertLandscape("no panel", panel: nil)
+        let before = program.frame
+        shot("landscape-none")
+        var widths: [String] = []
+        for id in visiblePanels {
+            rail(id).tap()
+            XCTAssertTrue(panel(id).waitForExistence(timeout: 10), "\(id) opened")
+            settle()
+            assertLandscape(id, panel: id)
+            if window.height > 375 { XCTAssertTrue(same(program.frame, before), "\(id): opening a panel resized nothing: \(program.frame) was \(before)") }
+            widths.append("\(id)=\(Int(panel(id).frame.width))x\(Int(panel(id).frame.height))")
+            shot("landscape-\(id)")
+        }
+        print("PANELHEIGHTS \(device) landscape program=\(Int(before.width))x\(Int(before.height)) open=\(Int(program.frame.width))x\(Int(program.frame.height)) \(widths.joined(separator: " "))")
+        closeOpenPanel()
+        settle()
+        XCTAssertTrue(same(program.frame, before), "closing gives the picture back its size: \(program.frame) was \(before)")
+        // The Studio menu: Camera takes the app to the Camera tab, whose tab bar is back.
+        element("studio-goto").tap()
+        let camera = app.buttons.matching(NSPredicate(format: "label == 'Camera'")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(camera, "the Studio menu offers Camera")
+        shot("landscape-menu")
+        camera?.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the Camera tab has its tab bar")
+    }
+
+    /// Landscape with Preview first on: the Next picture beside the program; then Slides open (two rows of controls on the
+    /// smallest phone).
+    func testLandscapePreviewFirstAndSlides() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        rotate()
+        let preview = app.switches["studio-preview-mode"]
+        hittable(preview, "Preview first at the strip's start")
+        if (preview.value as? String) != "1" { preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears")
+        let next = element("studio-next-picture")
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertFalse(next.frame.intersects(program.frame), "the Next picture is beside the program")
+        assertLandscape("preview first", panel: nil)
+        for b in ["studio-cut", "studio-take"] { hittable(app.buttons[b], b) }
+        shot("landscape-preview-first")
+        open("slides")
+        assertLandscape("slides with preview first", panel: "slides")
+        for b in ["studio-cut", "studio-take", "studio-slides-next", "studio-slides-back"] { hittable(app.buttons[b], b) }
+        for (a, b) in [("studio-cut", "studio-take"), ("studio-record", "studio-take"), ("studio-go-live", "studio-cut")] {
+            XCTAssertFalse(app.buttons[a].frame.intersects(app.buttons[b].frame), "\(a) and \(b) apart")
+        }
+        shot("landscape-slides-preview-first")
+    }
+
+    /// Landscape while live and recording: the pills on the picture; End stream and Stop recording whole. Going live needs an
+    /// ingest on the runner (`SNAPEYE_PANELS_RTMP`, an ffmpeg listener in the job); without one only recording is shown.
+    func testLandscapeLiveAndRecording() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        let ingest = ProcessInfo.processInfo.environment["SNAPEYE_PANELS_RTMP"] ?? ""
+        if !ingest.isEmpty {
+            open("destinations")
+            let custom = app.buttons["studio-preset-rtmp"]
+            XCTAssertTrue(custom.waitForExistence(timeout: 10)); custom.tap()
+            for (id, text) in [("studio-dest-name", "Test ingest"), ("studio-dest-url", ingest)] {
+                let f = app.textFields[id]; XCTAssertTrue(f.waitForExistence(timeout: 10)); f.tap(); f.typeText(text)
+            }
+            let key = app.secureTextFields["studio-dest-key"]; key.tap(); key.typeText("k")
+            app.buttons["studio-dest-add"].tap()
+            XCTAssertTrue(element("studio-dest-test-ingest").waitForExistence(timeout: 10) || app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-dest-state-'")).firstMatch.waitForExistence(timeout: 10), "the destination is saved")
+            closeOpenPanel()
+        }
+        rotate()
+        if !ingest.isEmpty {
+            app.buttons["studio-go-live"].tap()
+            let live = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: element("studio-pill-live"))], timeout: 45) == .completed
+            if !live { print("PANELNOTE \(device): the stream did not reach the ingest: \(app.buttons["studio-go-live"].label)") }
+        }
+        let record = app.buttons["studio-record"]
+        record.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'recording'"), evaluatedWith: record)], timeout: 60), .completed, "recording")
+        XCTAssertTrue(element("studio-pill-rec").waitForExistence(timeout: 10), "the Recording pill is on the picture")
+        let pill = element("studio-pill-rec").frame
+        XCTAssertTrue(program.frame.insetBy(dx: -1, dy: -1).contains(pill), "the pill \(pill) is on the program picture \(program.frame)")
+        assertLandscape("live and recording", panel: nil)
+        shot("landscape-live-recording")
+        record.tap()
+        _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'idle'"), evaluatedWith: record)], timeout: 90)
+        if element("studio-pill-live").exists {
+            app.buttons["studio-go-live"].tap()
+            let end = app.buttons.matching(NSPredicate(format: "label == 'End stream'")).allElementsBoundByIndex.first { $0.isHittable && $0.identifier != "studio-go-live" }
+            end?.tap()
+        }
+    }
+
+    // MARK: iPad
+
+    /// The iPad keeps its floating panel: Slides open, on its side, as before.
+    func testIPadSlidesUnchanged() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad only")
+        launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        settle(1.5)
+        open("slides")
+        XCTAssertFalse(app.buttons["studio-panel-grabber"].exists, "no grabber on the iPad")
+        shot("landscape-slides")
+    }
+}

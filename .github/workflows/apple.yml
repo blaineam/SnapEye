@@ -157,3 +157,102 @@ jobs:
       - name: Shut the simulator down
         if: always()
         run: xcrun simctl shutdown all
+
+  # How a Studio panel is presented on a phone, upright and on its side (design/STUDIO-PHONE-PANELS.md 7): its UI tests on the
+  # smallest and the largest iPhone and an iPad, and the review pictures, always uploaded as panels-gallery-<device>.
+  panels:
+    name: Phone panels and landscape (${{ matrix.device }})
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iphone-se
+            want: iPhone SE (3rd generation)
+            type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+          - device: iphone-17-pro-max
+            want: iPhone 17 Pro Max
+            type: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max
+          - device: ipad
+            want: iPad
+            type: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Studio engine host for iOS
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick the simulator (made from its device type when the image has none)
+        id: sim
+        env:
+          WANT: ${{ matrix.want }}
+          TYPE: ${{ matrix.type }}
+        run: |
+          id=$(xcrun simctl list -j | python3 -c "
+          import json,sys,os,subprocess
+          d=json.load(sys.stdin)
+          want,typ=os.environ['WANT'],os.environ['TYPE']
+          devs=[x for k,v in d['devices'].items() if 'iOS' in k for x in v if x.get('isAvailable')]
+          exact=[x for x in devs if x['name']==want]
+          if exact: print(exact[-1]['udid']); sys.exit()
+          rts=[r for r in d['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS')]
+          if typ and rts and any(t['identifier']==typ for t in d['devicetypes']):
+              print(subprocess.check_output(['xcrun','simctl','create','Panels '+want,typ,rts[-1]['identifier']]).decode().strip()); sys.exit()
+          print([x for x in devs if x['name'].startswith('iPhone' if typ else want)][-1]['udid'])")
+          name=$(xcrun simctl list -j devices | python3 -c "import json,sys; print([x['name'] for v in json.load(sys.stdin)['devices'].values() for x in v if x['udid']=='$id'][0])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
+          echo "Panels on: $name ($id)" | tee -a "$GITHUB_STEP_SUMMARY"
+          xcrun simctl boot "$id" || true; xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+      - name: A local RTMP ingest, so the live picture can be taken (ffmpeg listening once)
+        if: matrix.device != 'ipad'
+        continue-on-error: true
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          nohup ffmpeg -nostdin -loglevel warning -listen 1 -i rtmp://127.0.0.1:1935/live/k -f null - > "$RUNNER_TEMP/ingest.log" 2>&1 &
+          sleep 2
+          echo "PANELS_RTMP=rtmp://127.0.0.1:1935/live" >> "$GITHUB_ENV"
+      - name: Phone panel UI tests and pictures
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          TEST_RUNNER_SNAPEYE_PANELS: ${{ runner.temp }}/panels-gallery
+          TEST_RUNNER_SNAPEYE_PANELS_DEVICE: ${{ matrix.device }}
+        run: |
+          export TEST_RUNNER_SNAPEYE_PANELS_RTMP="${PANELS_RTMP:-}"
+          ../../scripts/ci/xcuitest.sh panels "$RUNNER_TEMP/panels-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -only-testing:SnapEyeUITests/StudioPhonePanelTests \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO
+      - name: What the tests measured, and the pictures
+        if: always()
+        run: |
+          grep -hE "PANELHEIGHTS|PANELNOTE" "$RUNNER_TEMP"/panels-logs/*.log 2>/dev/null | sed 's/^.*\(PANEL[A-Z]*\)/\1/' | sort -u | tee -a "$GITHUB_STEP_SUMMARY" || true
+          ls -1 "$RUNNER_TEMP/panels-gallery" 2>/dev/null || echo "no pictures"
+          if [ -f "$RUNNER_TEMP/ingest.log" ]; then tail -20 "$RUNNER_TEMP/ingest.log"; fi
+      - name: Upload the pictures (always)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panels-gallery-${{ matrix.device }}
+          path: ${{ runner.temp }}/panels-gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload the test output when it failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panels-ui-${{ matrix.device }}
+          path: ${{ runner.temp }}/panels-logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all

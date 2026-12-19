@@ -1025,12 +1025,23 @@ if (want("clock-offset")) await block(async () => {
 // ---- every panel at three widths: nothing overflows, the picture stays the main thing; pictures for review
 if (want("panels-three-widths")) await block(async () => {
   const outDir = process.env.STUDIO_SHOTS || shots;
-  for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844]].map((r) => [c, ...r]))) {
+  for (const [scheme, label, w, h] of ["light", "dark"].flatMap((c) => [["wide", 1400, 860], ["medium", 900, 800], ["phone", 390, 844], ["phone-landscape", 844, 390]].map((r) => [c, ...r]))) {
     const page = await open("&keys=1&follow=1&media=1&bug=1&stream=1", { live: true, viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: scheme === "dark" ? "reduce" : "no-preference" });
     await page.evaluate(() => window.studioTest.engine.press("pres_enable", true));
     await page.screenshot({ path: join(outDir, `${scheme}-${label}-picture.png`) });
+    // on a phone on its side the picture is as large as the height allows (not a thumbnail), whole, and the rail is whole
+    if (label === "phone-landscape") {
+      const pg0 = await page.locator("#stage .pgmwrap").boundingBox();
+      check(pg0 && pg0.x >= 0 && pg0.width >= 240, `${scheme} ${label}: the picture is large (${Math.round(pg0?.width ?? 0)}px wide), not a thumbnail`, JSON.stringify(pg0));
+      const rb = await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).filter((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth).length);
+      check(rb === 0, `${scheme} ${label}: every rail button is whole inside the window`, `${rb} rail button(s) cut off`);
+    }
     await page.locator("#previewmode").click(); await page.waitForTimeout(100);
     await page.screenshot({ path: join(outDir, `${scheme}-${label}-preview-mode.png`) });
+    if (label === "phone-landscape") {
+      const pg1 = await page.locator("#stage .pgmwrap").boundingBox(), tk = await page.locator("[data-testid=take]").boundingBox();
+      check(pg1 && pg1.x >= 0 && pg1.width >= 240 && tk && tk.x >= 0 && tk.x + tk.width <= w && tk.y + tk.height <= h, `${scheme} ${label}: with Preview first the picture is large and Take is whole`, `picture ${JSON.stringify(pg1)}, take ${JSON.stringify(tk)}`);
+    }
     await page.locator("#previewmode").click();
     const alone = await page.locator("#stage").boundingBox();   // the picture's room with no panel open
     for (const id of await page.locator("#rail .railbtn").evaluateAll((l) => l.map((e) => e.dataset.panel))) {
@@ -1040,6 +1051,22 @@ if (want("panels-three-widths")) await block(async () => {
       check(over <= 0 && pw && pw.width <= w, `${scheme} ${label}: the ${id} panel fits (${Math.round(pw?.width ?? 0)}px)`, `${label} ${id}: overflow ${over}, panel ${JSON.stringify(pw)}`);
       // the panel floats: the picture's room is the same with it open, and the panel lies over its right side
       if (w > 760) check(Math.abs(sw.width - alone.width) <= 1 && Math.abs(sw.x - alone.x) <= 1 && pw.x < sw.x + sw.width - 1 && pw.x + pw.width <= sw.x + sw.width + 1, `${scheme} ${label}: the ${id} panel floats over the picture and takes no room from it`, `picture ${Math.round(sw.x)}+${Math.round(sw.width)}px (alone ${Math.round(alone.width)}px), panel at ${Math.round(pw.x)}+${Math.round(pw.width)}px`);
+      // a phone (design/STUDIO-PHONE-PANELS.md 8): the panel never lies over the on-air picture, and it is no taller than what it holds
+      if (label.startsWith("phone")) {
+        const pg = await page.locator("#stage .pgmwrap").boundingBox();
+        const overlaps = pg && pw.x < pg.x + pg.width - 1 && pg.x < pw.x + pw.width - 1 && pw.y < pg.y + pg.height - 1 && pg.y < pw.y + pw.height - 1;
+        check(pg && !overlaps, `${scheme} ${label}: the ${id} panel is not over the on-air picture`, `picture ${JSON.stringify(pg)}, panel ${JSON.stringify(pw)}`);
+        const room = await page.evaluate(() => { const p = document.querySelector("#panel"), b = p.querySelector(".panel-body"); return [...p.children].filter((c) => c !== b).reduce((n, c) => n + c.getBoundingClientRect().height, 0) + b.scrollHeight + 2; });
+        if (w <= 760) check(pw.height <= room + 2, `${scheme} ${label}: the ${id} panel is no taller than its content`, `panel ${Math.round(pw.height)}px, content ${Math.round(room)}px`);
+      }
+      // Slides on a phone: Back and Next are in the panel without scrolling it, and inside the window
+      if (label.startsWith("phone") && id === "slides") {
+        const nx = await page.locator("[data-testid=clk-next]").boundingBox(), bk = await page.locator("[data-testid=clk-prev]").boundingBox();
+        check(nx && bk && nx.y + nx.height <= pw.y + pw.height + 1 && bk.y + bk.height <= pw.y + pw.height + 1 && nx.y + nx.height <= h, `${scheme} ${label}: Back and Next of the Slides panel are in view without scrolling`, `next ${JSON.stringify(nx)}, panel ${JSON.stringify(pw)}`);
+      }
+      // a picture's chip in a panel (Slides' "On screen") sits on its picture, never over the panel's title
+      const chipOverTitle = await page.evaluate(() => { const p = document.querySelector("#panel"), b = p?.querySelector(".panel-body"); if (!b) return []; const head = [...p.children].filter((c) => c !== b).map((c) => c.getBoundingClientRect()); return [...b.querySelectorAll(".mon-head.pgm, .mon-head.pvw")].map((c) => c.getBoundingClientRect()).filter((r) => r.width && head.some((h) => r.top < h.bottom - 1 && h.top < r.bottom - 1)).length; });
+      check(chipOverTitle === 0, `${scheme} ${label}: no picture chip of the ${id} panel lies over its title`, `${chipOverTitle} chip(s) over the panel header`);
       await page.screenshot({ path: join(outDir, `${scheme}-${label}-${id}.png`) });
       await page.keyboard.press("Escape");
     }

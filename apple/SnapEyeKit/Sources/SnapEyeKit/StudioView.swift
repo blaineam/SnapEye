@@ -58,9 +58,13 @@ public struct StudioView: View {
     @State var removingDestination: StudioDestinationRow?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     var wide: Bool { sizeClass == .regular }
+    /// A phone on its side (never an iPad): the Studio has its own landscape layout (design/STUDIO-PHONE-PANELS.md 4).
+    var phoneLandscape: Bool { verticalSizeClass == .compact }
     #else
     var wide: Bool { true }
+    var phoneLandscape: Bool { false }
     #endif
     @State private var pasted = ""
     @State private var songs = true
@@ -75,12 +79,23 @@ public struct StudioView: View {
     @State private var editingCues = false
     /// Stop was pressed and the engine has not finished its files yet (it reports no phase for that, so the view tracks it).
     @State var stopping = false
-    /// The title or overlay being edited: its options are in the Titles panel and its canvas is on the picture (wide) or pinned
-    /// at the top of the sheet (compact). Nil while no editor is open.
+    /// The title or overlay being edited: its options are in the Titles panel and its canvas lies on the program picture (every
+    /// layout). Nil while no editor is open.
     @State var titleSession: TitleEditSession?
+    /// Where the app's other places are (the landscape rail's "Go to" menu); empty where the host has none (Mac, iPad).
+    var hostMenu: [StudioMenuItem]
+    /// The phone's floating panel (design/STUDIO-PHONE-PANELS.md): its content's height, whether it was expanded, what it covers
+    /// completely (hidden from accessibility while covered) and the height the keyboard leaves.
+    @State var phonePanelContent: CGFloat = 0
+    @State var phonePanelExpanded = false
+    @State var phoneCovered: Set<String> = []
+    @State var phoneVisibleHeight: CGFloat = 0
+    /// On its side: the open panel's least width, where its content is wider than 248 (a title's row of buttons); 0 otherwise.
+    @State var phonePanelMinWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil) {
-        self.slides = slides; self.openSlides = openSlides
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = []) {
+        self.slides = slides; self.openSlides = openSlides; self.hostMenu = hostMenu
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle
         _previewMode = State(initialValue: previewMode)
@@ -99,7 +114,7 @@ public struct StudioView: View {
     /// Record is drawn with a lock while the plan is missing (and nothing is recording or starting): pressing it opens the paywall.
     var recordLocked: Bool { s.entitlement?.isLocked("recording") == true && !s.recording && !s.preparingRecording }
     var liveLocked: Bool { s.entitlement?.isLocked("live") == true }
-    public var body: some View { shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan, active: rootPresents)) }
+    public var body: some View { shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan)) }
 
     // MARK: scenes
     /// The layout the scene on air uses now, when the engine says (`preview.layout.current`, or a layout item's `active`).

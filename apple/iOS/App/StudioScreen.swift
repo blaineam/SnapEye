@@ -452,16 +452,28 @@ final class StudioController: ObservableObject {
 struct StudioScreen: View {
     @ObservedObject var controller: StudioController
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var pickingFile = false
     @State private var photo: PhotosPickerItem?
+    /// The landscape rail's "Go to" menu: the one way to the other tabs while the tab bar is hidden (design/STUDIO-PHONE-PANELS.md 4).
+    /// Slides and About join it once the Studio/Slides row is hidden in landscape too (RootView.swift, StudioHub), so no control is
+    /// shown twice.
+    private var goTo: [StudioMenuItem] {
+        var items = [StudioMenuItem("Camera", systemImage: "iphone.rear.camera") { env.tab = .camera },
+                     StudioMenuItem("Remote", systemImage: "dot.radiowaves.left.and.right") { env.tab = .remote }]
+        if !ProcessInfo.processInfo.isiOSAppOnMac { items.append(StudioMenuItem("Capture", systemImage: "record.circle") { env.tab = .capture }) }
+        return items
+    }
     var body: some View {
-        NavigationStack {
-            StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
-                       mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
-                       loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation)
-                .toolbar(.hidden, for: .navigationBar)   // the picture is the window: no large title above it
-                .environment(\.studioPlan, controller.plan)
-        }
+        // No NavigationStack: the Studio has no title bar and pushes nothing (its sheets bring their own), and inside one it was
+        // laid out under the app's Studio/Slides row (StudioHub's safe-area inset), which then covered the top bar upright and
+        // the picture's top and the "Go to" and Help buttons on its side.
+        StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
+                   mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
+                   loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation, hostMenu: goTo)
+            // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab and on Slides.
+            .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+            .environment(\.studioPlan, controller.plan)
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { Task { await controller.importVideo(url) } }
             else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }

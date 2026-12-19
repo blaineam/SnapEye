@@ -74,7 +74,7 @@ final class StudioSourceScanTests: XCTestCase {
     }
     static let studioFiles: [String] = {
         let kit = "SnapEyeKit/Sources/SnapEyeKit/"
-        return ["StudioShell", "StudioView", "StudioOverlays", "StudioPicture", "StudioSlides", "StudioPaywall", "StudioProjects", "TitleEditor", "TitleDesigner",
+        return ["StudioShell", "StudioPhoneLayout", "StudioView", "StudioOverlays", "StudioPicture", "StudioSlides", "StudioPaywall", "StudioProjects", "TitleEditor", "TitleDesigner",
                 "BrandMark", "MixerEditing", "AudioInputs"].map { kit + $0 + ".swift" } + ["macOS/App/ProgramMonitor.swift", "macOS/App/StudioWindow.swift", "iOS/App/StudioScreen.swift"]
     }()
 
