@@ -353,7 +353,7 @@ extension StudioView {
                     }
                     .equatable()
                 }
-                Button { showHow = true } label: {
+                Button { openGuide(.resume) } label: {
                     Image(systemName: "questionmark.circle").font(.system(size: StudioTheme.railIcon, weight: .medium))
                         .frame(width: cell.width, height: cell.height).contentShape(Rectangle())
                 }

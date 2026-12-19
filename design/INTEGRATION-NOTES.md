@@ -64,3 +64,8 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 - Studio/Slides row in landscape: `StudioHub` draws it only when the vertical size class is not compact or the Slides pane is up;
   `StudioScreen`'s "Go to" menu adds Slides and About and support under the same compact condition. The camera screen is drawn
   above the tab view (plan 2), so nothing else needed to change; the camera's own behaviour is untouched.
+
+## Review fixes
+
+- The landscape rail Help button (StudioPhoneLayout) set showHow directly, so it skipped the guide session and could reopen on a stale page or search. It now goes through openGuide(.resume) like the top-bar help button. The accessibility id is unchanged.
+- Rejected as nits: the lockedHelp wording (true as written, and changing it would reopen nine-language strings), the Present note appearing only once a second screen is connected (Present on the device's own screen is free, so the label belongs with the paid part), and no lock mark on a first run with no stored grant (chosen so a paid user never sees a false lock).
