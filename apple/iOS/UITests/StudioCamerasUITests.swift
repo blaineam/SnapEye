@@ -93,4 +93,48 @@ final class StudioCamerasUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the third camera started when there was room")
         XCTAssertFalse(note("cam-test").exists)
     }
+
+    /// "Once a camera is added the toggle can't be turned off, not even after deleting the camera scene."
+    /// The scene in preview keeps the engine from removing the source (it refuses); the camera still switches off, and says so.
+    func testACameraWhoseSceneIsInPreviewStillSwitchesOff() {
+        openStudio()
+        openScenesPanel()
+        set("cam-test", on: true)
+        closePanel()
+        let tile = app.buttons["studio-strip-cam-test"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the camera's scene")
+        tile.tap()      // picks it as next: the engine will not remove a source that is in preview
+        openScenesPanel()
+        set("cam-test", on: false)
+        XCTAssertFalse(note("cam-test").exists, "an off camera carries no waiting note")
+    }
+
+    /// Deleting the camera's scene takes its source with it: the camera stops by itself and its switch reads off, and it can be
+    /// switched on again.
+    func testDeletingACamerasSceneSwitchesItOff() {
+        openStudio()
+        openScenesPanel()
+        set("cam-test", on: true)
+        closePanel()
+        let tile = app.buttons["studio-strip-cam-test"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the camera's scene")
+        tile.tap()
+        let more = app.descendants(matching: .any)["studio-scene-more-cam-test"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "the selected scene has a menu")
+        more.tap()
+        let item = app.buttons["Delete scene…"]
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        item.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete scene'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "it asks first")
+        confirm.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: tile)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "the scene is gone from the strip")
+        openScenesPanel()
+        let s = app.switches["studio-camera-cam-test"]
+        reach(s)
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: s)
+        XCTAssertEqual(XCTWaiter().wait(for: [off], timeout: 30), .completed, "the camera's switch followed the engine and reads off")
+        set("cam-test", on: true)
+    }
 }

@@ -99,4 +99,66 @@ final class MacCamerasTests: XCTestCase {
         let loud = await peak(amplitude: 0.5)
         XCTAssertGreaterThan(loud, -20, "a loud voice reads loud, got \(loud) dB")
     }
+
+    // MARK: a camera that is on can always be switched off
+
+    final class StandIn: MacCapturing, @unchecked Sendable {
+        var onTrouble: (@Sendable (CameraHold?) -> Void)?
+        var stopped = false
+        func start(_ handler: @escaping MacCameraCapture.Handler) throws {}
+        func stop() { stopped = true }
+    }
+
+    /// One camera on, running through a stand-in capture; returns what a test needs.
+    private func cameraOn() async -> (StudioHost, StudioModel, MacCameras, StandIn, String) {
+        let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
+        let catalog = Changing(); catalog.list = [VideoInput(id: "usb-1", name: "USB Webcam")]
+        let capture = StandIn()
+        let cameras = MacCameras(host: host, catalog: catalog, defaults: UserDefaults(suiteName: "snapeye.cams.\(UUID().uuidString)")!, makeCapture: { _ in capture })
+        await cameras.refresh()
+        cameras.start(VideoInput(id: "usb-1", name: "USB Webcam"))
+        let model = StudioModel(transport: host)
+        await model.refresh()
+        return (host, model, cameras, capture, MacCameras.sourceID(for: "usb-1"))
+    }
+
+    /// The engine will not remove a source whose scene is in preview. The camera stops and its switch goes off all the same, and the
+    /// person is told what still uses it; switching on again uses the source that stayed.
+    func testAnEngineRefusalDoesNotKeepTheSwitchOn() async {
+        let (_, model, cameras, capture, source) = await cameraOn()
+        XCTAssertEqual(cameras.cameras.first?.on, true)
+        await model.press("preview:" + source)
+        var notice: String?
+        cameras.onNotice = { notice = $0 }
+        cameras.toggle(StudioCamera(id: "usb-1", name: "USB Webcam"))
+        XCTAssertTrue(capture.stopped, "the capture stopped")
+        XCTAssertEqual(cameras.cameras.first?.on, false, "the switch reads off")
+        XCTAssertEqual(notice, CameraSwitch.words("USB Webcam", .preview), "and says what still uses it")
+        await model.refresh()
+        XCTAssertTrue(CameraSwitch.sourceIDs(in: model.state).contains(source), "the engine kept the source")
+        cameras.start(VideoInput(id: "usb-1", name: "USB Webcam"))
+        XCTAssertNil(cameras.cameras.first?.hold, "switching on again is not refused as a duplicate")
+    }
+
+    /// Deleting the camera's scene removes its source; the camera stops by itself when the engine no longer has it.
+    func testDeletingTheSceneStopsTheCameraAndTheSwitchReadsOff() async {
+        let (_, model, cameras, capture, source) = await cameraOn()
+        await model.press("source_remove", arg: ["id": source])
+        await model.refresh()
+        cameras.reconcile(with: model.state)
+        XCTAssertFalse(capture.stopped, "one look is not enough: a project change has a gap")
+        cameras.reconcile(with: model.state)
+        XCTAssertTrue(capture.stopped)
+        XCTAssertEqual(cameras.cameras.first?.on, false)
+    }
+
+    /// A message left over from something else does not decide whether the camera stops.
+    func testAnUnrelatedMessageDoesNotKeepTheCameraRunning() async {
+        let (_, model, cameras, capture, _) = await cameraOn()
+        await model.press("no_such_press")
+        XCTAssertNotNil(model.message)
+        cameras.toggle(StudioCamera(id: "usb-1", name: "USB Webcam"))
+        XCTAssertTrue(capture.stopped)
+        XCTAssertEqual(cameras.cameras.first?.on, false)
+    }
 }

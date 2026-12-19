@@ -95,7 +95,7 @@ final class StudioController: ObservableObject {
     }
     private lazy var cameraDirector: CameraDirector = {
         let d = CameraDirector(hardware: rig, log: { ReaderTrace.note($0) })
-        d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras() } }
+        d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras(); self?.reconcileDead(states) } }
         return d
     }()
     private var pump: Task<Void, Never>?
@@ -179,6 +179,7 @@ final class StudioController: ObservableObject {
         let model = model
         speech.onWords = { words in Task { await model.hear(words) } }
         mic.onBuffer = { [weak self] b in Task { @MainActor in self?.speech.append(b) } }
+        stateSink = model.$state.sink { [weak self] st in Task { @MainActor in self?.reconcileCameras(st) } }
     }
 
     /// The cameras this device has, as switchable Studio sources (a test pattern where there is none).
@@ -277,24 +278,54 @@ final class StudioController: ObservableObject {
 
     /// On: the engine gets a source (and a scene) for it, and the rig is asked to run it beside the cameras already on. It may
     /// have to wait (the device cannot run it with them) or be paused; it then says so, and starts by itself when it can.
-    /// Off: only this camera leaves the rig; the others keep running.
+    /// Off: only this camera leaves the rig; the others keep running. A camera that is on can always be switched off: it stops
+    /// first, whatever the engine answers, and what the engine keeps is told in words (see `CameraSwitch`).
     func toggleCamera(_ cam: StudioCamera) {
         guard let choice = cameraChoices[cam.id] else { return }
         ReaderTrace.note("toggleCamera \(cam.id) tapped, on=\(cameraOn.contains(cam.id))")
         Task { @MainActor in
             if cameraOn.contains(cam.id) {
-                await model.press("source_remove", arg: ["id": cam.id])
-                if model.message == nil { cameraDirector.release(cam.id); cameraOn.remove(cam.id); cameraStates[cam.id] = nil }   // refused while it is on air: keep feeding
-            } else {
-                cameraNotes[cam.id] = nil
-                if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { cameraNotes[cam.id] = .noAccess; publishCameras(); return }
+                await switchOff(cam.id, note: nil)
+                return
+            }
+            cameraNotes[cam.id] = nil
+            if choice.deviceType != nil, !(await AVCaptureDevice.requestAccess(for: .video)) { cameraNotes[cam.id] = .noAccess; publishCameras(); return }
+            await model.refresh()
+            // A source that stayed when the camera was last switched off is used again; adding it would be refused as a duplicate.
+            if CameraSwitch.needsSource(cam.id, in: model.state) {
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])
                 ReaderTrace.note("source_add answered, message=\(model.message ?? "none")")
                 guard model.message == nil else { publishCameras(); return }
-                cameraOn.insert(cam.id)
-                cameraDirector.want(cam.id)
             }
+            cameraOn.insert(cam.id)
+            cameraDirector.want(cam.id)
             publishCameras()
+        }
+    }
+
+    /// The one way a camera goes off: switched off by the person, its source gone from the engine, or the camera dead. The
+    /// capture stops and the switch reads off first, whatever the engine then says about the source.
+    private func switchOff(_ id: String, note: CameraHold?) async {
+        guard cameraOn.contains(id), let choice = cameraChoices[id] else { return }
+        cameraDirector.release(id); cameraOn.remove(id); cameraStates[id] = nil; cameraNotes[id] = note
+        publishCameras()
+        _ = await CameraSwitch.takeOut(sourceID: id, name: choice.name, model: model)
+    }
+
+    /// The switches follow what is real: a camera whose source the engine no longer has (its scene was deleted) is stopped, and
+    /// one the rig gave up on (it could not be started, or stopped and did not come back) reads off with its reason.
+    private func reconcileCameras(_ state: StudioState) {
+        guard model.connected, !cameraOn.isEmpty, !readding else { sourceWatch = CameraSwitch.SourceWatch(); return }
+        let gone = sourceWatch.check(running: Dictionary(uniqueKeysWithValues: cameraOn.map { ($0, $0) }), sources: CameraSwitch.sourceIDs(in: state))
+        for id in gone { Task { @MainActor in await switchOff(id, note: nil) } }
+    }
+    private var sourceWatch = CameraSwitch.SourceWatch()
+    private var readding = false
+    private var stateSink: AnyCancellable?
+
+    private func reconcileDead(_ states: [String: CameraState]) {
+        for (id, state) in states where state == .held(.unavailable) && cameraOn.contains(id) {
+            Task { @MainActor in await switchOff(id, note: .unavailable) }
         }
     }
 
@@ -308,6 +339,7 @@ final class StudioController: ObservableObject {
     /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
     func projectChanged() {
         Task { @MainActor in
+            readding = true; defer { readding = false }
             for id in cameraOn {
                 guard let cam = cameras.first(where: { $0.id == id }) else { continue }
                 await model.press("source_add", arg: ["id": cam.id, "name": cam.name, "kind": "external"])

@@ -61,7 +61,13 @@ final class StudioController: ObservableObject {
     /// Pictures from the engine for the presentation windows.
     let frames = EngineFrameSource()
     /// Every video input of this Mac as a Studio source.
-    lazy var cameras = MacCameras(host: host)
+    lazy var cameras: MacCameras = {
+        let list = MacCameras(host: host)
+        list.onNotice = { [weak self] words in Task { @MainActor in await self?.model.showMessage(words, kind: .hint) } }
+        cameraWatch = model.$state.sink { [weak list] st in Task { @MainActor in list?.reconcile(with: st) } }   // a deleted scene stops its camera
+        return list
+    }()
+    private var cameraWatch: AnyCancellable?
     /// A window showing what is going out, on any display.
     lazy var programMonitor = ProgramMonitorController(source: frames)
     @Published var pictures = StudioPictures()

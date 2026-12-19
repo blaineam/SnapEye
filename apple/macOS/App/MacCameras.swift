@@ -25,6 +25,13 @@ struct SystemVideoInputs: VideoInputCatalog {
     }
 }
 
+/// One camera's capture, as the list uses it (the system's in the app, a stand-in in tests).
+protocol MacCapturing: AnyObject, Sendable {
+    var onTrouble: (@Sendable (CameraHold?) -> Void)? { get set }
+    func start(_ handler: @escaping MacCameraCapture.Handler) throws
+    func stop()
+}
+
 /// The Mac's video inputs as Studio sources: each is a switch in the Sources panel; on, the camera runs and its pictures
 /// go into the engine as that source's picture. Which ones were on is remembered and comes back when the camera does.
 @MainActor
@@ -46,7 +53,10 @@ final class MacCameras: NSObject, ObservableObject {
     private let host: StudioHost
     private let catalog: VideoInputCatalog
     private let defaults: UserDefaults
-    private var running: [String: MacCameraCapture] = [:]     // device id -> capture
+    private let makeCapture: (String) -> MacCapturing
+    /// Told in words when a camera is off but its source stayed in the engine (the Studio shows it as a message).
+    var onNotice: ((String) -> Void)?
+    private var running: [String: MacCapturing] = [:]     // device id -> capture
     /// Why a camera gives no picture, by device id: one that is on but stopped (an error, or another app took it), or one that
     /// could not be started (its switch stays off). Shown in words with the camera and on its scene, never a silent frozen picture.
     private var holds: [String: CameraHold] = [:]
@@ -54,8 +64,9 @@ final class MacCameras: NSObject, ObservableObject {
     private var inputs: [VideoInput] = []
     private static let rememberKey = "studio.cameras.on"
 
-    init(host: StudioHost, catalog: VideoInputCatalog = SystemVideoInputs(), defaults: UserDefaults = .standard) {
-        self.host = host; self.catalog = catalog; self.defaults = defaults
+    init(host: StudioHost, catalog: VideoInputCatalog = SystemVideoInputs(), defaults: UserDefaults = .standard,
+         makeCapture: @escaping (String) -> MacCapturing = { MacCameraCapture(deviceID: $0) }) {
+        self.host = host; self.catalog = catalog; self.defaults = defaults; self.makeCapture = makeCapture
         super.init()
         let nc = NotificationCenter.default
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
@@ -99,10 +110,7 @@ final class MacCameras: NSObject, ObservableObject {
     private func show(_ found: [VideoInput], allowed: Bool) {
         inputs = Self.inputs(from: found.map { ($0.id, $0.name) })   // each once, by name
         let present = Set(inputs.map(\.id))
-        for (id, capture) in running where !present.contains(id) {
-            capture.stop(); running[id] = nil
-            _ = host.removeSource(id: Self.sourceID(for: id))
-        }
+        for id in running.keys where !present.contains(id) { stop(id, forget: false) }
         if allowed {
             for input in inputs where remembered.contains(input.id) && running[input.id] == nil { start(input) }
         }
@@ -116,11 +124,8 @@ final class MacCameras: NSObject, ObservableObject {
     func toggle(_ cam: StudioCamera) {
         guard let input = inputs.first(where: { $0.id == cam.id }) else { return }
         if running[input.id] != nil {
-            // Refused while it is on air: keep feeding, and keep it remembered.
-            if host.removeSource(id: Self.sourceID(for: input.id)) {
-                running[input.id]?.stop(); running[input.id] = nil; holds[input.id] = nil
-                remembered.remove(input.id)
-            }
+            // A camera that is on can always be switched off: it stops whatever the engine says about its source.
+            stop(input.id, forget: true)
             publish()
         } else {
             Task { @MainActor in
@@ -131,6 +136,33 @@ final class MacCameras: NSObject, ObservableObject {
         }
     }
 
+    /// Stops a camera and takes its source out of the engine. The capture stops first; the engine's own state (not a message)
+    /// says whether the source went, and one that stays (its scene is on air, a layout shows it) is told in words.
+    /// `forget`: the person switched it off, so it is not brought back with the camera; a camera that was unplugged is.
+    private func stop(_ deviceID: String, forget: Bool) {
+        running[deviceID]?.stop(); running[deviceID] = nil
+        if forget { holds[deviceID] = nil; remembered.remove(deviceID) }
+        let id = Self.sourceID(for: deviceID)
+        let client = StudioClient(transport: host)
+        guard let before = try? client.state(), CameraSwitch.sourceIDs(in: before).contains(id) else { return }
+        let after = (try? client.press("source_remove", arg: ["id": id])) ?? (try? client.state()) ?? before
+        if case .stays(let why) = CameraSwitch.outcome(for: id, after: after) {
+            onNotice?(CameraSwitch.words(inputs.first { $0.id == deviceID }?.name ?? deviceID, why))
+        }
+    }
+
+    /// The switches follow the engine: a camera whose source is gone (its scene was deleted, or the engine started over and
+    /// nothing put it back) is stopped. Missing in two looks in a row, so a project change does not switch cameras off.
+    private var sourceWatch = CameraSwitch.SourceWatch()
+    func reconcile(with state: StudioState) {
+        guard !running.isEmpty else { sourceWatch = CameraSwitch.SourceWatch(); return }
+        let map = Dictionary(uniqueKeysWithValues: running.keys.map { ($0, Self.sourceID(for: $0)) })
+        let gone = sourceWatch.check(running: map, sources: CameraSwitch.sourceIDs(in: state))
+        guard !gone.isEmpty else { return }
+        for id in gone { stop(id, forget: true) }
+        publish()
+    }
+
     private static func allowed() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: return true
@@ -139,10 +171,12 @@ final class MacCameras: NSObject, ObservableObject {
         }
     }
 
-    private func start(_ input: VideoInput) {
+    func start(_ input: VideoInput) {
         let id = Self.sourceID(for: input.id)
-        guard host.addExternalSource(id: id, name: input.name) else { return }
-        let capture = MacCameraCapture(deviceID: input.id)
+        // A source that stayed when the camera was switched off is used again; adding it would be refused as a duplicate.
+        let had = (try? StudioClient(transport: host).state()).map { !CameraSwitch.needsSource(id, in: $0) } ?? false
+        guard had || host.addExternalSource(id: id, name: input.name) else { holds[input.id] = .unavailable; return }
+        let capture = makeCapture(input.id)
         let deviceID = input.id
         capture.onTrouble = { [weak self, weak capture] hold in
             Task { @MainActor in
@@ -156,9 +190,10 @@ final class MacCameras: NSObject, ObservableObject {
             }
             running[input.id] = capture; holds[input.id] = nil
         } catch {
-            _ = host.removeSource(id: id)
+            if !had { _ = host.removeSource(id: id) }
             holds[input.id] = .unavailable      // the switch stays off, and says why
         }
+        publish()
     }
 
     /// The engine started over (a project was opened or a blank one begun): the cameras that are running become sources again.
@@ -173,7 +208,7 @@ final class MacCameras: NSObject, ObservableObject {
 }
 
 /// One camera through AVCaptureSession, handing the engine upright BGRA pictures.
-final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, MacCapturing, @unchecked Sendable {
     /// `rotation`: clockwise degrees that stand the picture upright (the system's answer for this camera, as it is held now).
     typealias Handler = @Sendable (_ width: Int, _ height: Int, _ bytesPerRow: Int, _ base: UnsafeRawPointer, _ rotation: Int) -> Void
     private let deviceID: String
