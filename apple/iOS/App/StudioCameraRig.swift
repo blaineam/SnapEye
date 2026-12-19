@@ -30,6 +30,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         var pattern: TestPatternSource?
         var pressure: NSKeyValueObservation?
         var observers: [NSObjectProtocol] = []
+        var gate: Gate?
         let queue: DispatchQueue
         let deliver: @Sendable (PictureFrame) -> Void
         init(id: String, device: AVCaptureDevice?, deliver: @escaping @Sendable (PictureFrame) -> Void) {
@@ -45,6 +46,14 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             deliver(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
                                  rotation: StudioCameraRig.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))))
         }
+    }
+
+    /// Open while a camera is in the rig.
+    private final class Gate: @unchecked Sendable {
+        private let lock = NSLock(); private var open = true
+        /// Runs `body` only while open; once `close` returns it never runs again.
+        func ifOpen(_ body: () -> Void) -> Bool { lock.lock(); defer { lock.unlock() }; if open { body() }; return open }
+        func close() { lock.lock(); open = false; lock.unlock() }
     }
 
     var onEvent: (@Sendable (CameraHardwareEvent) -> Void)?
@@ -108,17 +117,22 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         if units[id] != nil { return cost() }
         guard let c = choice(id) else { return nil }
         let sink = onFrame
-        let deliver: @Sendable (PictureFrame) -> Void = { [weak self] f in self?.count(id); sink(id, f) }
+        // A picture already on its way when the camera is taken out is dropped: nothing reaches the engine after `detach`.
+        let gate = Gate()
+        let deliver: @Sendable (PictureFrame) -> Void = { [weak self] f in
+            guard gate.ifOpen({ self?.count(id) }) else { return }
+            sink(id, f)
+        }
         self.step = step
         if c.deviceType == nil {           // a generated picture (the simulator, tests)
-            let unit = Unit(id: id, device: nil, deliver: deliver)
+            let unit = Unit(id: id, device: nil, deliver: deliver); unit.gate = gate
             let pattern = TestPatternSource()
             do { try pattern.start(deliver) } catch { return nil }
             unit.pattern = pattern; units[id] = unit
             return cost()
         }
         guard let device = Self.device(for: c), let input = try? AVCaptureDeviceInput(device: device) else { return nil }
-        let unit = Unit(id: id, device: device, deliver: deliver)
+        let unit = Unit(id: id, device: device, deliver: deliver); unit.gate = gate
         let out = AVCaptureVideoDataOutput()
         out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         out.alwaysDiscardsLateVideoFrames = true
@@ -187,6 +201,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
 
     func detach(_ id: String) {
         guard let unit = units.removeValue(forKey: id) else { return }
+        unit.gate?.close()
         unit.pattern?.stop()
         unit.pressure?.invalidate()
         unit.observers.forEach(NotificationCenter.default.removeObserver)
