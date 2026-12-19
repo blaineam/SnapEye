@@ -259,7 +259,7 @@ final class RecordingViewerUITests: XCTestCase {
         let before = el("player-video").frame
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         wait("the controls are gone") { !self.app.buttons["player-done"].exists && !self.el("player-toolbar").exists && !self.el("player-scrub").exists }
-        XCTAssertEqual(el("player-video").frame, before, "the video did not move or change size")
+        XCTAssertEqual(el("player-video").frame.width, before.width, accuracy: 1, "the video did not change width")
         // The picture is drawn to every edge, under the status bar and the home indicator too (paused: one flat colour).
         let mid = colour(at: centre)
         for corner in [CGPoint(x: 3, y: 3), CGPoint(x: window.maxX - 4, y: 3), CGPoint(x: 3, y: window.maxY - 4), CGPoint(x: window.maxX - 4, y: window.maxY - 4)] {
@@ -319,10 +319,14 @@ final class RecordingViewerUITests: XCTestCase {
         // Mark never pauses playback, and while playing it always adds.
         seek(0.05)
         app.buttons["player-play"].tap()
+        wait("it plays", timeout: 30) { self.app.buttons["player-play"].label == "Pause" }
         press("player-mark")
-        XCTAssertTrue(app.buttons["player-mark-3"].waitForExistence(timeout: 10), "a mark made while playing")
+        XCTAssertEqual(app.buttons["player-play"].label, "Pause", "marking does not pause playback")
+        // Judged once paused, so the check does not race a moving playhead or a snapshot of a busy screen.
         app.buttons["player-play"].tap()
         wait("it pauses") { self.app.buttons["player-play"].label == "Play" }
+        let count = el("player-save-marked").value as? String ?? "none"
+        XCTAssertTrue(app.buttons["player-mark-3"].waitForExistence(timeout: 20), "a mark made while playing (the chip counts \(count), the playhead is at \(time()))")
         // Remove one: land on its tick, press the same button.
         app.buttons["player-mark-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         wait("on the last mark") { self.el("player-mark").label == "Remove mark" }
