@@ -17,6 +17,8 @@ final class FakeRig: CameraHardware, @unchecked Sendable {
     var calls: [String] = []
     var restarts = 0
     var onRestart: (() -> Void)?
+    /// Times a set-up over the hardware budget was committed (a real device raises an error for the whole session then).
+    var overBudgetCommits = 0
 
     init(_ able: CameraRigAbility) { self.able = able }
 
@@ -25,11 +27,24 @@ final class FakeRig: CameraHardware, @unchecked Sendable {
         calls.append("attach \(id)@\(step)")
         if refuse.contains(id) { return nil }
         if !able.multiCam && !able.independent && !able.free.contains(id) { silenced.formUnion(attached.filter { !able.free.contains($0) }) }
-        attached.append(id); self.step = step
-        return cost(attached.count, step)
+        // Like the real rig: beside running cameras the new one goes in at the smallest step, and is left out when even that is over.
+        let last = CameraPlan.steps.count - 1
+        let at = attached.isEmpty ? step : last
+        let c = cost(attached.count + 1, at)
+        if c.hardware > 1 && !attached.isEmpty { calls.append("refused \(id)"); return CameraCost(hardware: 9) }
+        if c.hardware > 1 { overBudgetCommits += 1 }
+        attached.append(id); self.step = at
+        return c
     }
     func detach(_ id: String) { calls.append("detach \(id)"); attached.removeAll { $0 == id }; silenced.remove(id) }
-    func setStep(_ step: Int) -> CameraCost { calls.append("step \(step)"); self.step = step; return cost(attached.count, step) }
+    func fit(from step: Int) -> (step: Int, cost: CameraCost) {
+        var s = step
+        while cost(attached.count, s).hardware > 1 || cost(attached.count, s).pressure > 1, s < CameraPlan.steps.count - 1 { s += 1 }
+        let c = cost(attached.count, s)
+        if c.hardware > 1 { overBudgetCommits += 1 }
+        calls.append("fit \(step)->\(s)"); self.step = s
+        return (s, c)
+    }
     func delivered(_ id: String) -> Int { counts[id] ?? 0 }
     func restart() { restarts += 1; onRestart?() }
 
@@ -143,11 +158,26 @@ final class CameraRigTests: XCTestCase {
         d.want("cam-tele")
         XCTAssertEqual(live(d), ["cam-front", "cam-back", "cam-tele"])
         XCTAssertEqual(rig.step, 2, "\(rig.calls)")
-        XCTAssertEqual(rig.calls.suffix(3), ["attach cam-tele@0", "step 1", "step 2"])
+        XCTAssertEqual(rig.calls.suffix(2), ["attach cam-tele@0", "fit 0->2"])
+        XCTAssertEqual(rig.overBudgetCommits, 0, "no set-up over budget was ever committed: \(rig.calls)")
         XCTAssertEqual(CameraPlan.steps.map(\.fps), [30, 24, 15, 15]); XCTAssertEqual(CameraPlan.steps.map(\.maxHeight), [720, 720, 720, 540])
         // One fewer: the picture goes back up.
         d.release("cam-tele")
         XCTAssertEqual(live(d), ["cam-front", "cam-back"]); XCTAssertEqual(rig.step, 0, "\(rig.calls)")
+    }
+
+    /// Switching one camera off must not put the rest back on a picture size that is over the budget.
+    func testSwitchingOneOffKeepsTheOthersOnTheStepTheyNeed() {
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        rig.cost = { cams, step in CameraCost(hardware: Float(cams) * (0.39 - Float(step) * 0.05)) }   // 4 cameras need step 3, 3 need step 2, 2 fit at 0
+        four.forEach(d.want)
+        XCTAssertEqual(live(d), Set(four)); XCTAssertEqual(rig.step, 3, "\(rig.calls)")
+        d.release("cam-tele")
+        XCTAssertEqual(live(d), ["cam-front", "cam-back", "cam-ultrawide"])
+        XCTAssertEqual(rig.step, 2, "three still need step 2, not 0: \(rig.calls)")
+        d.release("cam-ultrawide")
+        XCTAssertEqual(rig.step, 0, "two fit at the first step again")
+        XCTAssertEqual(rig.overBudgetCommits, 0, "\(rig.calls)")
     }
 
     func testACameraThatDoesNotFitAtAnyStepWaitsAndTheOthersGoBackToTheirStep() {

@@ -177,12 +177,17 @@ public enum CameraHardwareEvent: Equatable, Sendable {
 public protocol CameraHardware: AnyObject {
     /// Asked before cameras are added, and again when the list of cameras changed.
     func ability() -> CameraRigAbility
-    /// Adds this camera at a step WITHOUT stopping the ones that run. Nil when the system refuses it.
+    /// Adds this camera WITHOUT stopping the ones that run. While other cameras run it is added at the smallest step, so that
+    /// adding it can never take the session over its budget; the rig then calls `fit`. `step` is where the first camera starts.
+    /// Nil when the system refuses it. A cost over budget (hardware above 1) means it would not fit even at the smallest step:
+    /// the camera was NOT added.
     func attach(_ id: String, step: Int) -> CameraCost?
     /// Removes only this camera.
     func detach(_ id: String)
-    /// Puts every running camera on a step.
-    func setStep(_ step: Int) -> CameraCost
+    /// Puts every running camera on the first step at or after `step` that fits the budget (hardware not above 1, heat not
+    /// above 1 where a step can help), reading the cost before the change is committed so a set-up over budget never runs.
+    /// Returns the step reached and what it costs there (still above 1 at the last step: it does not fit).
+    func fit(from step: Int) -> (step: Int, cost: CameraCost)
     /// How many pictures this camera has delivered so far (the rig watches that the number keeps growing).
     func delivered(_ id: String) -> Int
     /// Start again what should be running (after an error, or when the Studio comes back).
@@ -244,7 +249,8 @@ public final class CameraDirector: @unchecked Sendable {
         queue.async { [self] in
             guard wanted.contains(id) else { return }
             wanted.removeAll { $0 == id }
-            drop(id); refused = [:]; costStep = 0
+            drop(id); refused = [:]
+            if wanted.isEmpty { timer?.cancel(); timer = nil }
             replan("release \(id)")
             settleStep()
         }
@@ -320,28 +326,29 @@ public final class CameraDirector: @unchecked Sendable {
     /// over at the last step, the new camera is taken out again and the others go back to where they were.
     private func bring(_ id: String) -> Bool {
         let before = costStep
-        guard var cost = hardware.attach(id, step: step) else { refused[id] = .unavailable; return false }
-        if applied != step, !attached.isEmpty { cost = hardware.setStep(step) }
-        applied = step
-        while (cost.hardware > 1 || cost.pressure > 1), step < CameraPlan.steps.count - 1 {
-            costStep = step + 1
-            cost = hardware.setStep(step); applied = step
-            log("camera rig: \(id) needs step \(applied) (hardware \(cost.hardware), heat \(cost.pressure))")
+        guard let first = hardware.attach(id, step: step) else { refused[id] = .unavailable; return false }
+        if first.hardware > 1 {      // not even the smallest picture fits beside the others: it was not added
+            refused[id] = .tooMuch; costStep = before; settleStep()
+            return false
         }
-        if cost.hardware > 1 {
+        let fit = hardware.fit(from: floorStep)
+        costStep = fit.step; applied = fit.step
+        log("camera rig: \(id) fits at step \(fit.step) (hardware \(fit.cost.hardware), heat \(fit.cost.pressure))")
+        if fit.cost.hardware > 1 {
             hardware.detach(id); refused[id] = .tooMuch; costStep = before
-            if !attached.isEmpty { _ = hardware.setStep(step) }
-            applied = step
+            settleStep()
             return false
         }
         attached.append(id); seen[id] = hardware.delivered(id); quiet[id] = 0
         return true
     }
 
-    /// After a camera left: the ones still running go to the step they need now.
+    /// After a camera left, or heat changed: the ones still running go to the step they need now, found by asking the cost
+    /// again (a camera leaving does not mean the others fit at the first step).
     private func settleStep() {
-        guard applied != step, !attached.isEmpty else { applied = step; return }
-        _ = hardware.setStep(step); applied = step
+        guard !attached.isEmpty else { costStep = 0; applied = step; return }
+        let fit = hardware.fit(from: floorStep)
+        costStep = fit.step; applied = fit.step
     }
 
     private func handle(_ e: CameraHardwareEvent) {

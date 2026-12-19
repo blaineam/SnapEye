@@ -26,7 +26,8 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         var input: AVCaptureDeviceInput?
         var output: AVCaptureVideoDataOutput?
         var connection: AVCaptureConnection?
-        var coordinator: AVCaptureDevice.RotationCoordinator?
+        /// Made with the unit, before its delegate can be called, and never changed: the sample queue reads it without a lock.
+        let coordinator: AVCaptureDevice.RotationCoordinator?
         var pattern: TestPatternSource?
         var pressure: NSKeyValueObservation?
         var observers: [NSObjectProtocol] = []
@@ -35,6 +36,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         let deliver: @Sendable (PictureFrame) -> Void
         init(id: String, device: AVCaptureDevice?, deliver: @escaping @Sendable (PictureFrame) -> Void) {
             self.id = id; self.device = device; self.deliver = deliver
+            coordinator = device.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: nil) }
             queue = DispatchQueue(label: "snapeye.camera." + id, qos: .userInitiated)
         }
         func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
@@ -51,7 +53,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     /// Open while a camera is in the rig.
     private final class Gate: @unchecked Sendable {
         private let lock = NSLock(); private var open = true
-        /// Runs `body` only while open; once `close` returns it never runs again.
+        /// Runs `body` only while open, holding the gate: once `close` returns, no `body` is running and none ever runs again.
         func ifOpen(_ body: () -> Void) -> Bool { lock.lock(); defer { lock.unlock() }; if open { body() }; return open }
         func close() { lock.lock(); open = false; lock.unlock() }
     }
@@ -120,8 +122,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         // A picture already on its way when the camera is taken out is dropped: nothing reaches the engine after `detach`.
         let gate = Gate()
         let deliver: @Sendable (PictureFrame) -> Void = { [weak self] f in
-            guard gate.ifOpen({ self?.count(id) }) else { return }
-            sink(id, f)
+            _ = gate.ifOpen { self?.count(id); sink(id, f) }
         }
         self.step = step
         if c.deviceType == nil {           // a generated picture (the simulator, tests)
@@ -138,9 +139,17 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         out.alwaysDiscardsLateVideoFrames = true
         out.setSampleBufferDelegate(unit, queue: unit.queue)
         unit.input = input; unit.output = out
-        let added = (kind ?? .single) == .multi ? addToShared(unit, device: device, step: step) : addAlone(unit, device: device, step: step)
-        guard added else { out.setSampleBufferDelegate(nil, queue: nil); return nil }
-        unit.coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        var added = Added.refused
+        if (kind ?? .single) == .multi {
+            added = addToShared(unit, device: device, step: step)
+            // A camera the multi-camera session does not take (an external one, say) still runs when it is the only one:
+            // in a session of its own, as before the rig existed.
+            if added == .refused, !units.values.contains(where: { $0.session === multi }) { added = addAlone(unit, device: device, step: step) ? .yes : .refused }
+        } else {
+            added = addAlone(unit, device: device, step: step) ? .yes : .refused
+        }
+        if added == .overBudget { out.setSampleBufferDelegate(nil, queue: nil); return CameraCost(hardware: 9) }   // not added: it does not fit
+        guard added == .yes else { out.setSampleBufferDelegate(nil, queue: nil); return nil }
         unit.pressure = device.observe(\.systemPressureState, options: [.initial, .new]) { [weak self] d, _ in
             self?.pressureChanged(id, level: d.systemPressureState.level)
         }
@@ -148,27 +157,38 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         return cost()
     }
 
-    /// Into the one shared session, beside the cameras that run, without stopping them.
-    private func addToShared(_ unit: Unit, device: AVCaptureDevice, step: Int) -> Bool {
-        guard let input = unit.input, let out = unit.output else { return false }
+    private enum Added { case yes, refused, overBudget }
+
+    /// Into the one shared session, beside the cameras that run, without stopping them. Beside running cameras it goes in at the
+    /// smallest step and the cost is read BEFORE the change is committed: over budget, it is taken out again and nothing was
+    /// committed, so the cameras that run never see an over-budget set-up.
+    private func addToShared(_ unit: Unit, device: AVCaptureDevice, step: Int) -> Added {
+        guard let input = unit.input, let out = unit.output else { return .refused }
         let s = sharedSession()
+        let others = units.values.contains { $0.session === s }
         s.beginConfiguration()
-        guard s.canAddInput(input) else { s.commitConfiguration(); return false }
+        guard s.canAddInput(input) else { s.commitConfiguration(); return .refused }
         s.addInputWithNoConnections(input)
-        guard s.canAddOutput(out) else { s.removeInput(input); s.commitConfiguration(); return false }
+        // Whether another app beside this one may use the cameras is only reported once there is an input.
+        if s.isMultitaskingCameraAccessSupported, !s.isMultitaskingCameraAccessEnabled { s.isMultitaskingCameraAccessEnabled = true }
+        guard s.canAddOutput(out) else { s.removeInput(input); s.commitConfiguration(); return .refused }
         s.addOutputWithNoConnections(out)
         let ports = input.ports(for: .video, sourceDeviceType: device.deviceType, sourceDevicePosition: device.position)
         guard let port = ports.first ?? input.ports.first(where: { $0.mediaType == .video }) else {
-            s.removeOutput(out); s.removeInput(input); s.commitConfiguration(); return false
+            s.removeOutput(out); s.removeInput(input); s.commitConfiguration(); return .refused
         }
         let connection = AVCaptureConnection(inputPorts: [port], output: out)
-        guard s.canAddConnection(connection) else { s.removeOutput(out); s.removeInput(input); s.commitConfiguration(); return false }
+        guard s.canAddConnection(connection) else { s.removeOutput(out); s.removeInput(input); s.commitConfiguration(); return .refused }
         s.addConnection(connection)
+        Self.applyFormat(device, step: others ? CameraPlan.steps.count - 1 : step, multiCam: true)
+        if others, s.hardwareCost > 1 {
+            s.removeConnection(connection); s.removeOutput(out); s.removeInput(input); s.commitConfiguration()
+            return .overBudget
+        }
         unit.connection = connection; unit.session = s
-        Self.applyFormat(device, step: step, multiCam: true)
         s.commitConfiguration()
         if !s.isRunning { s.startRunning() }
-        return true
+        return .yes
     }
 
     /// A session of its own: the only camera on a device without multi-camera support, or any camera on a Mac.
@@ -176,9 +196,9 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         guard let input = unit.input, let out = unit.output else { return false }
         let s = AVCaptureSession()
         s.beginConfiguration()
-        if s.isMultitaskingCameraAccessSupported { s.isMultitaskingCameraAccessEnabled = true }
         guard s.canAddInput(input) else { s.commitConfiguration(); return false }
         s.addInput(input)
+        if s.isMultitaskingCameraAccessSupported { s.isMultitaskingCameraAccessEnabled = true }
         guard s.canAddOutput(out) else { s.removeInput(input); s.commitConfiguration(); return false }
         s.addOutput(out)
         Self.applyFormat(device, step: step, multiCam: false)
@@ -192,8 +212,6 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     private func sharedSession() -> AVCaptureMultiCamSession {
         if let multi { return multi }
         let s = AVCaptureMultiCamSession()
-        // On iPad another app beside this one would otherwise stop the cameras.
-        if s.isMultitaskingCameraAccessSupported { s.isMultitaskingCameraAccessEnabled = true }
         multi = s
         multiObservers = watchSession(s, ids: nil)
         return s
@@ -219,16 +237,30 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             }
         }
         unit.output?.setSampleBufferDelegate(nil, queue: nil)
-        unit.coordinator = nil
         reportPressure()
     }
 
-    func setStep(_ step: Int) -> CameraCost {
-        self.step = step
-        multi?.beginConfiguration()
-        for u in units.values { if let d = u.device { Self.applyFormat(d, step: step, multiCam: !u.ownSession) } }
-        multi?.commitConfiguration()
-        return cost()
+    /// Every camera on the first step, from `step` on, whose cost fits. The cost is read inside the configuration, before it
+    /// is committed, so a step that is over budget is replaced by a lower one without ever running; it is read again after
+    /// the commit in case the system only counts it then.
+    func fit(from step: Int) -> (step: Int, cost: CameraCost) {
+        let last = CameraPlan.steps.count - 1
+        var s = min(max(step, 0), last)
+        func over(_ c: CameraCost) -> Bool { c.hardware > 1 || c.pressure > 1 }
+        func applyAll(_ s: Int) -> CameraCost {
+            for u in units.values { if let d = u.device { Self.applyFormat(d, step: s, multiCam: !u.ownSession) } }
+            return cost()
+        }
+        while true {
+            multi?.beginConfiguration()
+            var c = applyAll(s)
+            while over(c), s < last { s += 1; c = applyAll(s) }
+            multi?.commitConfiguration()
+            c = cost()
+            if over(c), s < last { s += 1; continue }
+            self.step = s
+            return (s, c)
+        }
     }
 
     func delivered(_ id: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[id] ?? 0 }
