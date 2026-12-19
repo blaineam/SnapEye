@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -148,7 +148,8 @@ internal fun ToolButton(
     val tint = if (destructive) ViewerLook.LiveText else if (selected) ViewerLook.Accent else ViewerLook.Text
     val shape = RoundedCornerShape(10.dp)
     Box(
-        modifier.height(height).clip(shape)
+        // A minimum, not a fixed height: at a large text size a two-line word needs more than the row's usual height.
+        modifier.heightIn(min = height).clip(shape)
             .then(if (selected) Modifier.background(ViewerLook.AccentSoft).border(1.dp, ViewerLook.Accent, shape) else Modifier)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .alpha(if (enabled || busy) 1f else 0.45f)

@@ -739,7 +739,7 @@ struct RecordingPlayer: View {
                     Text(name).font(.system(size: 15 * scale, weight: .semibold)).foregroundStyle(StudioTheme.text).lineLimit(1).truncationMode(.middle)
                     if scale > 1.25 {
                         // At a big text size the date and the length take a line each, so neither is cut short.
-                        Text(model.recording.dateText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(model.recording.dateText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.55)
                         if model.duration > 0 {
                             Text(RecordingViewer.clock(model.duration, tenths: false)).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1)
                         }
