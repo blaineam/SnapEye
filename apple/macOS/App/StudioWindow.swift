@@ -21,7 +21,8 @@ final class StudioController: ObservableObject {
     /// The first-run choice "Load the sample project".
     func loadSamples() {
         for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
-        if demoLoaded { demo.startFeeding() } else if demo.load() { demoLoaded = true }
+        // always through load(): it writes the choice down and adds what is missing, even where some samples are already in
+        if demo.load() { demoLoaded = true } else if demoLoaded { demo.startFeeding() }
         Task { await model.refresh() }
     }
     /// A project was opened or a blank one begun: the engine started over, so the cameras that are running are added again.
@@ -29,7 +30,7 @@ final class StudioController: ObservableObject {
         cameras.readdRunning()
         Task { await model.refresh() }
     }
-    func clearSamples() { demo.clear(); Task { await model.refresh() } }
+    func clearSamples() { demo.clear(); demoLoaded = false; Task { await model.refresh() } }
     lazy var audioInputs: MacAudioInputs = {
         let inputs = MacAudioInputs { [host] id, samples in host.feedAudio(input: id, mono48k: samples) }
         inputs.reportDevices = { [host] list in

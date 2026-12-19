@@ -28,7 +28,20 @@ public struct DemoStudioManifest: Decodable, Sendable {
     public static func load(from folder: URL) throws -> DemoStudioManifest {
         try JSONDecoder().decode(DemoStudioManifest.self, from: Data(contentsOf: folder.appendingPathComponent("demo-studio.json")))
     }
-    public static func isSample(_ id: String) -> Bool { id.hasPrefix("demo-") }
+    /// The ids the sample pack gives (design/demo-studio/demo-studio.json; a test holds the two together, as the engine's
+    /// studio-core `samples.rs` does). Not every id starting "demo-" is a sample: a person's own clip demo-reel.mp4 or title
+    /// "Demo night" gets one too.
+    public static let packIDs: Set<String> = [
+        "demo-wide", "demo-host", "demo-guest", "demo-desk", "demo-lower-third", "demo-name-strap", "demo-logo-bug", "demo-title-card",
+        "demo-slide", "demo-clip", "demo-mic-host", "demo-mic-guest", "demo-music", "demo-clip-sound", "demo-single", "demo-wide-s",
+        "demo-two-up", "demo-pip", "demo-screen", "demo-clip-s", "demo-title",
+    ]
+    /// Whether an id is one the sample pack gives: one of its own, a cue demo-cue-1 to demo-cue-7, or its clip's own scene.
+    public static func isSample(_ id: String) -> Bool {
+        if id.hasPrefix("c-") { return id == "c-demo-clip" }
+        if id.hasPrefix("demo-cue-"), let n = Int(id.dropFirst("demo-cue-".count)), (1...7).contains(n), id == "demo-cue-\(n)" { return true }
+        return packIDs.contains(id)
+    }
 
     /// Cameras and full-screen graphics (title card, slide) are pictures a host pushes into engine sources.
     public func pictureSources() -> [(id: String, name: String, image: String, motion: Motion?)] {

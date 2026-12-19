@@ -102,7 +102,7 @@ public struct StudioView: View {
 
     var scenes: some View {
         VStack(spacing: StudioTheme.s2) {
-            if let clearSamples, !SampleMarks.hidden(), s.scenes.contains(where: { $0.itemID.hasPrefix("demo-") }) {
+            if let clearSamples, !SampleMarks.hidden(), s.scenes.contains(where: { DemoStudioManifest.isSample($0.itemID) }) {
                 StudioCard(tr("Sample studio")) {
                     Text("These scenes, graphics and sounds are samples so you can look around. Nothing of yours is changed.").studioHelper()
                     Button("Clear samples") { clearSamples() }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-clear-samples")

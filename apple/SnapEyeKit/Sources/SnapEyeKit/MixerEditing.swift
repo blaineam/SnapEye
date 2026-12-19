@@ -236,13 +236,35 @@ struct AddChannelSheet: View {
         Task { await model.press("channel_add", arg: arg); done() }
     }
 
-    /// A safe, unique channel id from a name.
+    /// The longest channel id the engine takes (1 to 32 of a-z, 0-9, - and _; studio-audio-rt `valid_id`).
+    static let idLimit = 32
+
+    /// A unique channel id from a name, always one the engine takes: the input names come from the system in the person's
+    /// language ("Micrófono del iPhone", "iPhoneのマイク", "…, Eingänge 1 und 2"), so letters are written in Latin without
+    /// accents, anything else becomes "-", and the id is cut to fit with room for its "-2".
     static func channelID(for name: String, existing: Set<String>) -> String {
-        let base = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }).split(separator: "-").joined(separator: "-")
+        let latin = (name.applyingTransform(.toLatin, reverse: false) ?? name)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .lowercased()
+        let mapped = String(latin.unicodeScalars.map { s -> Character in
+            ("a"..."z").contains(s) || ("0"..."9").contains(s) ? Character(s) : "-"
+        })
+        let base = mapped.split(separator: "-").joined(separator: "-")
         let b = base.isEmpty ? "channel" : base
-        if !existing.contains(b) { return b }
-        var n = 2; while existing.contains("\(b)-\(n)") { n += 1 }
-        return "\(b)-\(n)"
+        func cut(_ s: String, _ room: Int) -> String {
+            var t = String(s.prefix(room))
+            while t.hasSuffix("-") { t.removeLast() }
+            return t
+        }
+        let first = cut(b, idLimit)
+        if !existing.contains(first) { return first }
+        var n = 2
+        while true {
+            let tail = "-\(n)"
+            let id = cut(b, idLimit - tail.count) + tail
+            if !existing.contains(id) { return id }
+            n += 1
+        }
     }
 }
 

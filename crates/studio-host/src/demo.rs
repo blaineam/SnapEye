@@ -368,6 +368,7 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
         .into_iter()
         .filter(|i| !is_sample(i) && !BUILTIN.contains(&i.as_str()))
         .collect();
+    // (A layout the person gave it, with their camera in a slot, is something put in too.)
     let untouched = items(&before, "scene")
         .iter()
         .any(|i| i["id"] == "scene-1" && i["name"] == "Scene 1")
@@ -375,7 +376,10 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
             .iter()
             .filter(|l| l["scene"] == "scene-1")
             .count()
-            <= 1;
+            <= 1
+        && !items(&before, "scene_layout")
+            .iter()
+            .any(|u| u["scene"] == "scene-1");
     let blank = own == ["scene-1"] && untouched;
     // a clip this computer cannot read (no video decoder) takes its scene and its cue's switch
     // with it, instead of failing three times
@@ -515,14 +519,44 @@ pub fn load(s: &StudioState, pack: &Pack, skip: &BTreeSet<String>) -> Result<Vec
     Ok(problems)
 }
 
-/// Take every sample out: cues, overlays, channels, clips, scenes, sources, layouts.
+/// Add what is missing of the pack to a set-up that already holds some of it (the person chose the
+/// samples where a sample they made their own was kept): every sample the engine lists is left as
+/// it is. A picture source is not listed, so one still there refuses its second add, which is no
+/// problem.
+pub fn load_missing(s: &StudioState, pack: &Pack) -> Result<Vec<String>, String> {
+    let st = state(s)?;
+    let there: BTreeSet<String> = st["items"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|i| i["id"].as_str())
+                .filter(|i| is_sample(i))
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(load(s, pack, &there)?
+        .into_iter()
+        .filter(|p| !p.starts_with("source_add:"))
+        .collect())
+}
+
+/// Take every sample out: cues, overlays, channels, clips, scenes, sources, layouts ("Remove the
+/// samples").
 pub fn clear(s: &StudioState) -> Result<(), String> {
+    clear_where(s, &|id| is_sample(id))
+}
+
+/// Take out the samples `gone` says go (only ever sample ids), and nothing else. A kept sample
+/// scene counts as the person's own to cut to.
+pub fn clear_where(s: &StudioState, gone: &dyn Fn(&str) -> bool) -> Result<(), String> {
+    let gone = |id: &str| is_sample(id) && gone(id);
     let st = state(s)?;
     // Samples cannot be removed while on air: cut to a scene of the person's own first; with none,
     // one empty scene is made (never the colour placeholders again).
     let own = ids(&st, "scene")
         .into_iter()
-        .find(|i| !is_sample(i) && !BUILTIN.contains(&i.as_str()));
+        .find(|i| !gone(i) && !BUILTIN.contains(&i.as_str()));
     let own = match own {
         Some(o) => o,
         None => {
@@ -543,16 +577,16 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
         let _ = press(s, &op, Value::Null);
     }
     let mut steps: Vec<(&str, Value)> = vec![];
-    for id in ids(&st, "cue").into_iter().filter(|i| is_sample(i)) {
+    for id in ids(&st, "cue").into_iter().filter(|i| gone(i)) {
         steps.push(("cue_remove", json!({"id": id})));
     }
-    for id in ids(&st, "overlay").into_iter().filter(|i| is_sample(i)) {
+    for id in ids(&st, "overlay").into_iter().filter(|i| gone(i)) {
         steps.push(("overlay_delete", json!({"id": id})));
     }
-    for id in ids(&st, "channel").into_iter().filter(|i| is_sample(i)) {
+    for id in ids(&st, "channel").into_iter().filter(|i| gone(i)) {
         steps.push(("channel_remove", json!({"id": id})));
     }
-    for id in ids(&st, "media_item").into_iter().filter(|i| is_sample(i)) {
+    for id in ids(&st, "media_item").into_iter().filter(|i| gone(i)) {
         steps.push(("media_remove", json!({"id": id})));
     }
     for l in items(&st, "layout") {
@@ -561,7 +595,7 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
         let ours = l["name"]
             .as_str()
             .and_then(|n| n.strip_prefix("Sample "))
-            .is_some_and(is_sample);
+            .is_some_and(gone);
         if l["custom"] == true && ours {
             // a layout in use by a scene is released with the scene below
             if let Some(id) = l["id"].as_str() {
@@ -570,7 +604,7 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
         }
     }
     let scenes = ids(&st, "scene");
-    for id in scenes.iter().filter(|i| is_sample(i)) {
+    for id in scenes.iter().filter(|i| gone(i)) {
         steps.push(("source_remove", json!({"id": id})));
     }
     let mut failed = vec![];
@@ -592,14 +626,17 @@ pub fn clear(s: &StudioState) -> Result<(), String> {
         "demo-desk",
         "demo-title-card",
         "demo-slide",
-    ] {
+    ]
+    .into_iter()
+    .filter(|i| gone(i))
+    {
         let _ = press(s, "source_remove", json!({"id": id}));
     }
     // A clip's file is listed in the pool only once no clip plays it: with the sample clip and its
     // scene gone, the sample file shows there, and it goes too.
     for id in ids(&state(s)?, "media_item")
         .into_iter()
-        .filter(|i| is_sample(i))
+        .filter(|i| gone(i))
     {
         if let Err(e) = press(s, "media_remove", json!({"id": id})) {
             failed.push(format!("media_remove: {e}"));
@@ -665,6 +702,44 @@ mod tests {
         ));
         assert!(has_own_setup(&s(&["wide", "my-camera"]), &[]));
         assert!(has_own_setup(&[], &s(&["lobby-cam"])));
+    }
+
+    /// Scene 1 with the person's webcam in a layout slot (still one layer) is theirs: loading the
+    /// samples leaves it.
+    #[test]
+    fn a_scene_1_with_a_layout_of_the_persons_stays_when_the_samples_load() {
+        let s = StudioState::new(crate::HostConfig {
+            starter_rig: false,
+            ..crate::HostConfig::default()
+        });
+        let st = handle(&s, &json!({"op": "state"}));
+        if st["state"]["preview"]["video"].is_null() {
+            eprintln!("skipped: no graphics adapter on this machine");
+            return;
+        }
+        assert!(ids(&state(&s).unwrap(), "scene").contains(&"scene-1".to_string()));
+        press(
+            &s,
+            "source_add",
+            json!({"id": "webcam", "name": "Webcam", "scene": false, "kind": {"type": "phone", "peer": "webcam"}}),
+        )
+        .unwrap();
+        press(
+            &s,
+            "layout_assign",
+            json!({"scene": "scene-1", "slot": "s0", "source": "webcam"}),
+        )
+        .unwrap();
+        load(&s, &pack(), &BTreeSet::new()).unwrap();
+        let after = state(&s).unwrap();
+        assert!(
+            ids(&after, "scene").contains(&"scene-1".to_string()),
+            "{:?}",
+            ids(&after, "scene")
+        );
+        assert!(items(&after, "scene_layout")
+            .iter()
+            .any(|u| u["scene"] == "scene-1"));
     }
 
     #[test]

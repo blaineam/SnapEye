@@ -18,15 +18,23 @@ use crate::project::Project;
 use crate::rundown::{CueAction, Rundown};
 use crate::scene::{Layer, Scene, Source, SourceKind};
 
-/// The prefix every sample id starts with.
+/// The prefix every sample id starts with. Not every id with it is a sample: a person's own clip
+/// `demo-reel.mp4` or title "Demo night" gets one too (ids are made from file and typed names).
 pub const PREFIX: &str = "demo-";
 
 /// The engine's own holding scenes (never samples, never the person's).
 const BUILTIN_SCENES: [&str; 2] = ["pause-card", "audio-only"];
 
+/// The pack's clips (the engine names a clip's own scene "c-" and the clip's id).
+const PACK_CLIPS: [&str; 1] = ["demo-clip"];
+
+/// Whether an id is one the sample pack gives: one of its own ids, a cue `demo-cue-1` to
+/// `demo-cue-7`, or a pack clip's own scene. Any other id is the person's, whatever it starts with.
 pub fn is_sample(id: &str) -> bool {
-    // the engine names a clip's own scene "c-" and the clip's id
-    id.starts_with(PREFIX) || id.strip_prefix("c-").is_some_and(|r| r.starts_with(PREFIX))
+    if let Some(clip) = id.strip_prefix("c-") {
+        return PACK_CLIPS.contains(&clip);
+    }
+    pack_name(id).is_some()
 }
 
 /// The pack's own name for each of its ids (design/demo-studio/demo-studio.json; a test holds the
@@ -76,14 +84,14 @@ fn pack_name(id: &str) -> Option<&'static str> {
     if let Some(n) = id
         .strip_prefix("demo-cue-")
         .and_then(|n| n.parse::<usize>().ok())
+        .filter(|n| id == format!("demo-cue-{n}"))
     {
         return PACK_CUES.get(n.wrapping_sub(1)).copied();
     }
     PACK_NAMES.iter().find(|(i, _)| *i == id).map(|(_, n)| *n)
 }
 
-/// A sample the person gave a name of their own. An id the pack does not know cannot be told, and
-/// counts as not renamed.
+/// A sample the person gave a name of their own (only asked of ids [`is_sample`] knows).
 fn renamed(id: &str, name: &str) -> bool {
     pack_name(id).is_some_and(|n| n != name)
 }
@@ -628,6 +636,13 @@ mod tests {
             .map(|c| c["name"].as_str().unwrap())
             .collect();
         assert_eq!(cues, PACK_CUES);
+        let clips: Vec<&str> = pack["media"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(clips, PACK_CLIPS);
         for (id, fields) in PACK_FIELDS {
             let g = pack["graphics"]
                 .as_array()
@@ -745,6 +760,81 @@ mod tests {
         ] {
             assert!(done.kept.iter().any(|k| k == id), "{id} in {:?}", done.kept);
         }
+    }
+
+    /// Ids are made from what the person typed or the file they imported, so their own things can
+    /// start with `demo-` too. Only the ids the pack gives are samples.
+    #[test]
+    fn a_persons_own_demo_named_things_are_never_samples() {
+        let (mut p, mut mixer) = leaked();
+        // their clip demo-reel.mp4, its own scene, and a cue that plays it
+        p.media.push(
+            serde_json::from_value(json!({"id": "demo-reel", "name": "demo-reel",
+                "path": "/Movies/demo-reel.mp4", "duration_us": 5_000_000}))
+            .unwrap(),
+        );
+        p.sources.push(Source {
+            id: "demo-reel".into(),
+            name: "demo-reel".into(),
+            kind: serde_json::from_value(json!({"type": "media", "path": "/Movies/demo-reel.mp4"}))
+                .unwrap(),
+        });
+        p.scenes
+            .push(scene("c-demo-reel", "demo-reel", &["demo-reel"]));
+        p.rundown.cues.push(Cue {
+            id: "demo-day".into(),
+            name: "Demo day".into(),
+            actions: vec![
+                CueAction::Scene {
+                    scene: "c-demo-reel".into(),
+                    transition: None,
+                },
+                CueAction::Media {
+                    clip: "demo-reel".into(),
+                    command: crate::media::MediaCommand::Play,
+                },
+            ],
+            timer_us: None,
+        });
+        // their title "Demo night" and a channel they called "Demo mic" (bound to nothing yet)
+        p.overlays.push(
+            crate::overlay::Overlay::from_preset("banner-top", "demo-night", "Demo night").unwrap(),
+        );
+        mixer.push(
+            json!({"id": "demo-mic", "name": "Demo mic", "input": null, "demo": null, "gain": 0.0}),
+        );
+        assert!(!is_sample("demo-reel") && !is_sample("c-demo-reel") && !is_sample("demo-night"));
+        assert!(!is_sample("demo-mic") && !is_sample("demo-cue-8") && !is_sample("demo-cue-01"));
+        assert!(is_sample("demo-cue-7") && is_sample("c-demo-clip") && is_sample("demo-mic-host"));
+        let done = strip_unchosen(&mut p, &mut mixer);
+        assert_eq!(p.problems(), Vec::<String>::new());
+        for id in [
+            "demo-reel",
+            "c-demo-reel",
+            "demo-night",
+            "demo-mic",
+            "demo-day",
+        ] {
+            assert!(!done.removed.iter().any(|r| r == id), "{id} removed");
+        }
+        assert!(p.media.iter().any(|m| m.id == "demo-reel"));
+        assert!(p.sources.iter().any(|s| s.id == "demo-reel"));
+        assert!(p.scene("c-demo-reel").is_some());
+        assert!(p.overlays.iter().any(|o| o.id == "demo-night"));
+        assert!(mixer.iter().any(|c| c["id"] == "demo-mic"));
+        let cue = p.rundown.cues.iter().find(|c| c.id == "demo-day").unwrap();
+        assert_eq!(cue.actions.len(), 2, "its steps to their own clip stay");
+        // the samples still went
+        assert!(p.scene("demo-single").is_none());
+        assert!(!mixer.iter().any(|c| c["id"] == "demo-mic-host"));
+        // and a set-up that holds only the person's demo-named things holds no samples
+        let mut mine = Project::new("Mine");
+        mine.media = p.media.clone();
+        mine.overlays = p.overlays.clone();
+        assert!(!holds_samples(
+            &mine,
+            &[json!({"id": "demo-mic", "name": "Demo mic"})]
+        ));
     }
 
     #[test]

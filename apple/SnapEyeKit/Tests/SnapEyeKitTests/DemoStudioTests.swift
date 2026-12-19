@@ -41,6 +41,18 @@ final class DemoStudioTests: XCTestCase {
         XCTAssertEqual(sets["gain:demo-music"], -20)
     }
 
+    /// Only the ids the pack gives are samples: a person's own clip demo-reel.mp4, title "Demo night" or channel "Demo mic" are theirs.
+    func testOnlyThePacksOwnIdsAreSamples() throws {
+        let m = try DemoStudioManifest.load(from: Self.pack)
+        let pack = Set(m.cameras.map(\.id) + m.graphics.map(\.id) + m.media.map(\.id) + m.mixer.map(\.id) + m.scenes.map(\.id))
+        XCTAssertEqual(pack, DemoStudioManifest.packIDs, "the list here and the pack agree")
+        XCTAssertEqual(m.rundown?.count, 7)
+        for id in ["demo-cue-1", "demo-cue-7", "c-demo-clip", "demo-mic-host"] { XCTAssertTrue(DemoStudioManifest.isSample(id), id) }
+        for id in ["demo-reel", "c-demo-reel", "demo-night", "demo-mic", "demo-cue-8", "demo-cue-01", "my-cam"] { XCTAssertFalse(DemoStudioManifest.isSample(id), id) }
+        XCTAssertFalse(DemoStudioPlan.hasOwnSetup(sceneIDs: ["scene-1", "demo-two-up"], sourceIDs: []))
+        XCTAssertTrue(DemoStudioPlan.hasOwnSetup(sceneIDs: ["scene-1", "c-demo-reel"], sourceIDs: []), "a clip of their own is their own set-up")
+    }
+
     func testClearRemovesOnlySamples() {
         let steps = DemoStudioPlan.clearSteps(sceneIDs: ["demo-two-up", "wide"], overlayIDs: ["demo-lower-third", "mine"], cueIDs: ["demo-cue-1", "c9"], channelIDs: ["demo-mic-host", "mic1"], mediaIDs: ["demo-clip", "x"], sourceIDs: ["demo-host", "cam"])
         var ids: [String] = []

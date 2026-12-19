@@ -54,11 +54,44 @@ final class SamplesNotChosenMacTests: XCTestCase {
         XCTAssertEqual(items(h2, "channel").first?["name"] as? String, "Host mic")
         let loader2 = DemoStudioLoader(host: h2, folder: DemoStudioLoaderTests.pack, defaults: defaults)
         XCTAssertFalse(loader2.resumeIfRestored(), "there is nothing to feed pictures to")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Studio projects/last-session.before-samples-cleanup.backup").path), "what the session was is kept beside it")
+        // what the session was is a project of its own, one tap away, that opens with its samples
+        let list = (items(h2, "projects").first?["list"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(list.compactMap { $0["id"] as? String }, ["last-session-with-samples"], "\(list)")
+        let was = try String(contentsOf: dir.appendingPathComponent("Studio projects/last-session-with-samples.json"), encoding: .utf8)
+        XCTAssertTrue(was.contains("demo-mic-host") && was.contains(#""samples":"chosen""#))
         // asked for, the samples come back; removing them takes out exactly them
         XCTAssertTrue(press(h2, "project_samples", ["on": true]))
         XCTAssertEqual(items(h2, "projects").first?["samples"] as? String, "chosen")
         XCTAssertTrue(press(h2, "project_samples", ["on": false]))
         XCTAssertEqual(ids(h2, "channel"), ["host-mic"]); XCTAssertTrue(ids(h2, "scene").contains("my-cam"))
+    }
+
+    /// Choosing the samples where some are still in (a session where the person made a sample their own) is written down and
+    /// adds what is missing, leaving what is there as it is.
+    func testChoosingTheSamplesWhereSomeAreInIsKept() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("snapeye-samples-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = "snapeye.samples.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        let h = StudioHost(recordingsDirectory: dir, keysFile: dir.appendingPathComponent("studio-keys.json"))
+        let loader = DemoStudioLoader(host: h, folder: DemoStudioLoaderTests.pack, defaults: defaults)
+        try XCTSkipUnless(loader.available, "the sample studio is not in the app bundle")
+        XCTAssertTrue(loader.load(), "\(loader.lastRefusals)"); loader.stop()
+        let refusedFirst = Set(loader.lastRefusals)     // (a clip this machine cannot read is refused both times)
+        // what is left of them after an older build: no word that they were chosen, the music channel gone, the host mic turned down
+        try Data(#"{"first_run_done":true}"#.utf8).write(to: dir.appendingPathComponent("Studio projects/settings.json"))
+        XCTAssertTrue(press(h, "channel_remove", ["id": "demo-music"]))
+        _ = h.dispatch(["op": "set_option", "id": "gain:demo-mic-host", "value": -30])
+        XCTAssertNil(items(h, "projects").first?["samples"] as? String)
+        let scenes = ids(h, "scene")
+        let again = DemoStudioLoader(host: h, folder: DemoStudioLoaderTests.pack, defaults: defaults)
+        XCTAssertTrue(again.load(), "\(again.lastRefusals)"); again.stop()
+        XCTAssertTrue(Set(again.lastRefusals).isSubset(of: refusedFirst), "nothing that is there is added twice: \(again.lastRefusals)")
+        XCTAssertEqual(items(h, "projects").first?["samples"] as? String, "chosen", "the choice is written down")
+        XCTAssertTrue(ids(h, "channel").contains("demo-music"), "what was missing is back")
+        XCTAssertEqual(ids(h, "scene").filter { $0 != "demo-music" }.sorted(), scenes.sorted(), "no scene twice")
+        let gain = ((h.dispatch(["op": "state"])?["state"] as? [String: Any])?["options"] as? [[String: Any]])?.first { $0["id"] as? String == "gain:demo-mic-host" }?["value"] as? Double
+        XCTAssertEqual(gain, -30, "and what was there is as it was")
     }
 }

@@ -126,7 +126,7 @@ final class StudioController: ObservableObject {
         return DemoStudioLoader(host: host)
     }()
     private var demoLoaded = false
-    func clearSamples() { demo.clear(); Task { await model.refresh() } }
+    func clearSamples() { demo.clear(); demoLoaded = false; Task { await model.refresh() } }
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
     static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
@@ -272,7 +272,8 @@ final class StudioController: ObservableObject {
     /// The first-run choice "Load the sample project", and what a UI test or capture asking for the samples does at start.
     func loadSamples() {
         for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
-        if demoLoaded { demo.startFeeding() } else if demo.load() { demoLoaded = true }
+        // always through load(): it writes the choice down and adds what is missing, even where some samples are already in
+        if demo.load() { demoLoaded = true } else if demoLoaded { demo.startFeeding() }
         Task { await model.refresh() }
     }
 

@@ -33,6 +33,32 @@ final class AudioInputsTests: XCTestCase {
         XCTAssertEqual(AddChannelSheet.channelID(for: "!!!", existing: []), "channel")
     }
 
+    /// The engine takes a channel id of 1 to 32 of a-z, 0-9, - and _ (studio-audio-rt `valid_id`). Input names come from the
+    /// system in the person's language and can be long, so every one of them must still make an id the engine takes.
+    func testEveryInputNameMakesAnIdTheEngineTakes() {
+        func valid(_ id: String) -> Bool {
+            !id.isEmpty && id.count <= 32 && id.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_" }
+        }
+        let names = ["USB Interface, Eingänge 1 und 2", "USB Interface, entrée 3", "iPhoneのマイク", "Micrófono del iPhone", "아이폰 마이크",
+                     "iPhone 麦克风", "Straße Mikrofon", "🎙️", String(repeating: "A", count: 40), "USB Audio Interface With A Very Long Name, input 12"]
+        for name in names {
+            let id = AddChannelSheet.channelID(for: name, existing: [])
+            XCTAssertTrue(valid(id), "\(name) -> \(id)")
+            // and the second one from the same name, with its number, still fits
+            let again = AddChannelSheet.channelID(for: name, existing: [id])
+            XCTAssertTrue(valid(again), "\(name) again -> \(again)")
+            XCTAssertNotEqual(again, id)
+        }
+        XCTAssertEqual(AddChannelSheet.channelID(for: "Micrófono del iPhone", existing: []), "microfono-del-iphone")
+        XCTAssertEqual(AddChannelSheet.channelID(for: "USB Interface, entrée 3", existing: []), "usb-interface-entree-3")
+        XCTAssertEqual(AddChannelSheet.channelID(for: String(repeating: "a", count: 40), existing: [String(repeating: "a", count: 32)]),
+                       String(repeating: "a", count: 30) + "-2")
+        // every localised pattern of a numbered input, filled in as the sheet does
+        for (i, n) in ["Mikrofon, Eingang 1", "Micro, entrée 2", "Micrófono, entrada 3", "マイク、入力 4", "마이크, 입력 5", "麦克风，输入 6"].enumerated() {
+            XCTAssertTrue(valid(AddChannelSheet.channelID(for: n, existing: [])), "pattern \(i): \(n)")
+        }
+    }
+
     /// Adding a channel asks for nothing: each connected input is one choice, and the channel takes the input's own name.
     @MainActor func testAChannelIsNamedAfterItsInputWithNothingTyped() async {
         let devices = [AudioInputDevice(id: "builtin", name: "iPhone Microphone", channels: 1),

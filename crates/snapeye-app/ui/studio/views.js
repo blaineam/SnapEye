@@ -128,7 +128,12 @@ function chromaPanel(s, L, si) {
     <div><div class="muted small">View</div><div class="seg" role="radiogroup" aria-label="Key view">${[["result", "Result"], ["before", "Before"], ["matte", "Matte only"], ["split", "Before | After"]].map(([v, l]) => `<button role="radio" aria-checked="${view === v}" data-ckview="${v}">${l}</button>`).join("")}</div></div></div>`;
 }
 
-export const isSample = (id) => /^(c-)?demo-/.test(id);
+/* The ids the sample pack gives (design/demo-studio; the engine's studio-core samples.rs holds the same list). Not every id that
+   starts "demo-" is a sample: a person's own clip demo-reel.mp4 or title "Demo night" gets one too. */
+const SAMPLE_IDS = new Set(["demo-wide", "demo-host", "demo-guest", "demo-desk", "demo-lower-third", "demo-name-strap", "demo-logo-bug",
+  "demo-title-card", "demo-slide", "demo-clip", "demo-mic-host", "demo-mic-guest", "demo-music", "demo-clip-sound", "demo-single",
+  "demo-wide-s", "demo-two-up", "demo-pip", "demo-screen", "demo-clip-s", "demo-title", "c-demo-clip"]);
+export const isSample = (id) => SAMPLE_IDS.has(id) || /^demo-cue-[1-7]$/.test(id);
 
 /* Scenes the engine keeps out of the strip until they are used (Paused, Audio only), and the holding card's settings. */
 function moreScenes(s) {

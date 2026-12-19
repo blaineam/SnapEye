@@ -59,30 +59,41 @@ final class DemoStudioLoader {
         return Set(items.compactMap { $0["id"] as? String })
     }
 
-    /// Build the production in the engine. `existing` are the ids already in the show: nothing with one of those is touched.
+    /// Build the production in the engine: the person asked for the samples (or a capture or test names them). Nothing that is
+    /// already there is touched. A set-up that still holds some samples (a reopened session, or one where the person made a
+    /// sample their own) gets the rest added, so the choice is never lost; one of the person's own with no sample in it gets none.
     @discardableResult func load() -> Bool {
         guard let m = manifest else { return false }
         loadPictures(m)
         lastRefusals = []
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         func ids(_ k: String) -> [String] { items.filter { $0["kind"] as? String == k }.compactMap { $0["id"] as? String } }
-        if resumeIfRestored() { return true }
-        if DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
+        let there = Set(items.compactMap { $0["id"] as? String }.filter(DemoStudioManifest.isSample))
+        let restored = (ids("scene") + ids("source")).contains(where: DemoStudioManifest.isSample)
+        if !restored && DemoStudioPlan.hasOwnSetup(sceneIDs: ids("scene"), sourceIDs: ids("source")) { return false }
         // The person asked for the samples: the engine writes that down, so the session keeps them at the next launch (a
         // session that holds samples nobody chose is opened without them).
         _ = host.dispatch(["op": "press", "id": "project_samples", "arg": ["on": true]])
-        let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand)
-        for step in steps { run(step) }
-        dropStarterPlaceholders()
-
-        if let st = m.start {          // the opening state: the program scene on air, the next one in preview
-            _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
-            for overlay in m.overlays_on?[st.program] ?? [] { _ = press("overlay_show", ["id": overlay]) }
+        let steps = DemoStudioPlan.steps(m, folder: folder, skipping: removedByHand.union(there))
+        for step in steps {
+            // A picture source is not listed as an item, so a reopened session may still have it: a second add is refused, harmlessly.
+            if restored, case .press("source_add", let a) = step, a["scene"] == .bool(false) {
+                _ = host.dispatch(["op": "press", "id": "source_add", "arg": a.mapValues(\.any)]); continue
+            }
+            run(step)
+        }
+        if !restored {
+            dropStarterPlaceholders()
+            if let st = m.start {          // the opening state: the program scene on air, the next one in preview
+                _ = press("preview:" + st.program, [:]); _ = press("cut", [:]); _ = press("preview:" + st.preview, [:])
+                for overlay in m.overlays_on?[st.program] ?? [] { _ = press("overlay_show", ["id": overlay]) }
+            }
         }
         for s in m.scenes { if let first = s.layers.first { scenePicture[s.id] = first.source } }
         // Only what the engine lists as items can later be found missing: picture sources are never listed, and must not
         // be mistaken for samples the person deleted.
-        defaults.set(Array(Set(steps.compactMap(DemoStudioPlan.addedID)).intersection(presentIDs())), forKey: Self.addedKey)
+        let now = presentIDs()
+        defaults.set(Array(added.intersection(now).union(Set(steps.compactMap(DemoStudioPlan.addedID)).intersection(now))), forKey: Self.addedKey)
         defaults.set(true, forKey: Self.loadedKey)
         startFeeding()
         return true
@@ -108,7 +119,9 @@ final class DemoStudioLoader {
         // the blank studio's empty scene, only as the engine made it: one the person renamed or put something in stays
         let items = ((host.dispatch(["op": "state"])?["state"] as? [String: Any])?["items"] as? [[String: Any]]) ?? []
         let named = items.contains { $0["kind"] as? String == "scene" && $0["id"] as? String == "scene-1" && $0["name"] as? String == "Scene 1" }
-        if named && items.filter({ $0["kind"] as? String == "layer" && $0["scene"] as? String == "scene-1" }).count <= 1 {
+        // (a layout the person gave it, with a camera of theirs in a slot, is something put in too)
+        let laidOut = items.contains { $0["kind"] as? String == "scene_layout" && $0["scene"] as? String == "scene-1" }
+        if named && !laidOut && items.filter({ $0["kind"] as? String == "layer" && $0["scene"] as? String == "scene-1" }).count <= 1 {
             _ = host.dispatch(["op": "press", "id": "source_remove", "arg": ["id": "scene-1"]])
         }
         for cue in ["welcome", "message", "close"] { _ = host.dispatch(["op": "press", "id": "cue_remove", "arg": ["id": cue]]) }

@@ -327,6 +327,13 @@ pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Resu
     }
     let pack = demo::Pack::load(&demo_dir()?)?;
     if demo::loaded(&state) {
+        // The person asked for them where some are already in (a session where they made a sample
+        // their own): the rest is added, nothing there is touched.
+        if action == "load" {
+            for problem in demo::load_missing(&state, &pack)? {
+                crate::app::log_line(&format!("studio samples: {problem}"));
+            }
+        }
         // a saved project brings its sample sources back without their pictures
         demo::refresh_pictures(&state, &pack);
         return Ok(true);
