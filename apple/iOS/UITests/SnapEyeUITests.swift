@@ -27,6 +27,12 @@ final class SnapEyeUITests: XCTestCase {
         app.launch()
     }
 
+    /// Camera layout tests and the gallery turn the device; every later test expects it upright.
+    override func tearDown() {
+        if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     /// On any failed assertion, print the element tree and every accessibility id found, so a CI log says what exists.
     override func record(_ issue: XCTIssue) {
         // The system's priority-inversion notes are not failures, and reading the whole tree while the app is busy can itself fail
@@ -51,8 +57,20 @@ final class SnapEyeUITests: XCTestCase {
             return
         }
         let byLabel = NSPredicate(format: "label == %@", name)
+        // On the camera screen the screens are its word strip (the tab bar is not drawn there): tap the word.
+        let word = app.buttons["mode-" + name.lowercased()]
+        _ = app.buttons.matching(byLabel).firstMatch.waitForExistence(timeout: 5)   // the strip's word or the tab bar's button
+        if word.exists, word.isHittable {
+            word.tap()
+            if name != "Camera" {
+                XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: word)], timeout: 8), .completed, "left the camera screen for \(name)")
+            }
+            return
+        }
         for _ in 0..<6 {
-            let button = app.buttons.matching(byLabel).firstMatch
+            // The first hittable one: under the camera screen the tab bar's own buttons are covered.
+            let all = app.buttons.matching(byLabel)
+            let button = all.allElementsBoundByIndex.first { $0.isHittable } ?? all.firstMatch
             if button.waitForExistence(timeout: 2), button.isHittable {
                 // A tap on a slow runner can be lost (the page stayed on Camera): tap again until the tab reports it is selected.
                 for _ in 0..<3 {
@@ -152,7 +170,10 @@ final class SnapEyeUITests: XCTestCase {
         tryIt.tap()
         XCTAssertTrue(app.descendants(matching: .any)["try-camera-picture"].waitForExistence(timeout: 20), "the local picture")
         XCTAssertTrue(app.descendants(matching: .any)["try-camera-badge"].exists, "labelled as a sample")
-        XCTAssertTrue(app.buttons["try-camera-flip"].exists && app.switches["try-camera-mic"].exists, "the real controls")
+        XCTAssertTrue(app.buttons["try-camera-flip"].exists, "Flip camera, as the review path says")
+        XCTAssertFalse(app.switches["try-camera-mic"].exists, "no microphone switch: Try opens no microphone, so a switch would change nothing")
+        let badge = app.descendants(matching: .any)["try-camera-badge"]
+        XCTAssertTrue(badge.isHittable, "the sample label is on screen, not covered")
         app.buttons["try-camera-back"].tap()
         XCTAssertTrue(app.buttons["scan-camera"].waitForExistence(timeout: 5), "one tap back to the pairing card")
     }
@@ -411,8 +432,8 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["More"].exists, "nothing hides behind More")
         for name in ["Camera", "Remote", "Capture", "Studio"] {
             let byLabel = NSPredicate(format: "label == %@", name)
-            let tab = app.buttons.matching(byLabel).firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 5) && tab.isHittable, "\(name) is one tap away")
+            XCTAssertTrue(app.buttons.matching(byLabel).firstMatch.waitForExistence(timeout: 5), "\(name) is there")
+            XCTAssertTrue(app.buttons.matching(byLabel).allElementsBoundByIndex.contains { $0.isHittable }, "\(name) is one tap away")
         }
     }
 

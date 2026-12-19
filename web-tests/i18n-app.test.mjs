@@ -172,7 +172,7 @@ await step("host makes an offer", async () => {
   await step("camera page, no code", async () => {
     await grab(page);
     await page.fill("#pair-code", "nonsense"); await page.click("#pair-use"); await grab(page);
-    await page.click("#scan"); await page.waitForTimeout(500); await grab(page); await page.click("#scan"); await grab(page);
+    await page.click("#scan"); await page.waitForTimeout(500); await grab(page); await page.click("#scan-stop"); await grab(page);
   });
   await page.context().close();
   const p2 = await open(initWith(), "camera/" + audit + "#o=" + encodeURIComponent(offer), { wait: "#start" });

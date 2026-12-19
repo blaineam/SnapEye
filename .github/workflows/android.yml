@@ -76,6 +76,8 @@ jobs:
           retention-days: 14
 
   # The real WebRTC stack, the MediaCodec pipeline, the gallery and the app itself on an emulator.
+  # CameraGalleryTest photographs the camera screen in both orientations into the uploaded screens folder,
+  # which is pulled on a red run too.
   # What no free CI can do is the system's screen-capture consent dialog; that stays a manual check
   # (design/RELEASING-ANDROID.md lists it), and everything behind it is tested above.
   emulator:
@@ -141,7 +143,7 @@ jobs:
           disable-animations: true
           working-directory: android
           script: |
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest ${HOST_CONTROL:+-Pandroid.testInstrumentationRunnerArguments.studioControl=$HOST_CONTROL} || { mkdir -p build/screens; adb logcat -d -b crash > build/screens/crash.txt; adb logcat -d -t 3000 > build/screens/logcat.txt; cat build/screens/crash.txt; exit 1; }
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest ${HOST_CONTROL:+-Pandroid.testInstrumentationRunnerArguments.studioControl=$HOST_CONTROL} || { mkdir -p build/screens; adb pull /sdcard/Download/snapeye-store/. build/screens || true; adb logcat -d -b crash > build/screens/crash.txt; adb logcat -d -t 3000 > build/screens/logcat.txt; cat build/screens/crash.txt; exit 1; }
             mkdir -p build/screens && adb pull /sdcard/Download/snapeye-store/. build/screens || true
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

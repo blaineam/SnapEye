@@ -57,7 +57,7 @@ class UprightObserver(private val inner: CapturerObserver, private val context: 
     override fun onCapturerStopped() = inner.onCapturerStopped()
 
     override fun onFrameCaptured(frame: VideoFrame) {
-        val r = uprightRotation(frame.rotation, display(), turn.surfaceDegrees, front)
+        val r = uprightRotation(frame.rotation, display(), physicalOverride?.invoke() ?: turn.surfaceDegrees, front)
         if (r == frame.rotation) { inner.onFrameCaptured(frame); return }
         frame.buffer.retain()
         val turned = VideoFrame(frame.buffer, r, frame.timestampNs)
@@ -66,4 +66,9 @@ class UprightObserver(private val inner: CapturerObserver, private val context: 
     }
 
     fun stop() = listener.disable()
+
+    companion object {
+        /** Tests only: the phone's turn in Surface degrees, in place of the sensor's (an emulator's sensor never turns when its screen does). */
+        @Volatile var physicalOverride: (() -> Int?)? = null
+    }
 }

@@ -33,17 +33,24 @@ class CameraPreviewTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("start-camera").performClick()
             compose.waitUntil(20_000) { compose.onAllNodes(hasTestTag("camera-preview")).fetchSemanticsNodes().isNotEmpty() }
+            // The picture fills the window and panels float over parts of it, so look at a grid of points and
+            // count the red ones; any panel or control covers only some of them.
             var seen = 0
+            var red = 0
             val end = System.currentTimeMillis() + 20_000
             while (System.currentTimeMillis() < end) {
-                val centre = compose.onNodeWithTag("camera-preview").fetchSemanticsNode().boundsInWindow.center
+                val b = compose.onNodeWithTag("camera-preview").fetchSemanticsNode().boundsInWindow
                 val screen = inst.uiAutomation.takeScreenshot()
-                seen = screen.getPixel(centre.x.toInt(), centre.y.toInt())
-                if (Color.red(seen) > 150 && Color.green(seen) < 90) break
+                red = 0
+                for (row in 1..5) for (col in 1..5) {
+                    seen = screen.getPixel((b.left + b.width * col / 6).toInt().coerceIn(0, screen.width - 1), (b.top + b.height * row / 6).toInt().coerceIn(0, screen.height - 1))
+                    if (Color.red(seen) > 150 && Color.green(seen) < 90) red++
+                }
+                if (red >= 3) break
                 Thread.sleep(500)
             }
             compose.onNodeWithTag("stop-camera").performClick()
-            assertTrue("the preview's middle is #" + Integer.toHexString(seen), Color.red(seen) > 150 && Color.green(seen) < 90)
+            assertTrue("$red of 25 points of the preview are red (last #" + Integer.toHexString(seen) + ")", red >= 3)
         }
     }
 }

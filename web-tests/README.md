@@ -8,7 +8,7 @@ Tests for `docs/app` (the installable browser client). Run from this folder afte
 | `npm run e2e` | Screenshot with crop and save, recording with webcam overlay, microphone and a separate camera file, phone as camera over WebRTC, and the unsupported-browser state. |
 | `npm run pwa` | Manifest fields and icons, Chromium's installability check, the service worker, offline after the first visit (`setOffline` plus a server that hangs up), and a clean update (old cache removed). |
 | `npm run a11y` | axe-core (pinned) in light and dark on idle, review, recording, phone flow, unsupported, the About dialog, phone Settings and the phone camera page; keyboard-only flow, focus order and ring, focus kept in the stage, dialog focus, reduced motion. |
-| `npm run mobile` | Tab bar, both panels, no sideways scroll, tap-target sizes at 390, 320 and 768 px; the phone camera page. |
+| `npm run mobile` | Tab bar, both panels, no sideways scroll, tap-target sizes at 390, 320 and 768 px; the phone camera page. Then `camera-layout.mjs`: the camera page at 375x667, 667x375, 390x844, 844x390, 820x1180 and 1180x820 in every state the engine can reach (no code, ready, scanning, the code to copy, streaming): the page never scrolls, the picture is the whole window, the controls sit on one edge (bottom when tall, right when wide), are at least 44 px and meet neither each other nor a panel; Microphone, Fit and Switch camera work. It photographs each state into `out/<browser>/gallery/camera-<state>-<W>x<H>.png` (in the `web-<browser>` artifact). |
 | `npm run visual` | Screenshot comparison with tolerant diffing against `baselines/<browser>/`. |
 
 Choose the engine with `BROWSER=chromium|firefox|webkit` (default chromium). CI runs all three.

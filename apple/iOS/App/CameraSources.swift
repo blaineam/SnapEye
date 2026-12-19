@@ -106,10 +106,7 @@ final class CaptureCameraSource: NSObject, PictureSource, AVCaptureVideoDataOutp
     }
 
     /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
-    static func quarterTurns(_ degrees: Double) -> Int {
-        let n = Int((degrees / 90).rounded()) % 4
-        return (n < 0 ? n + 4 : n) * 90
-    }
+    static func quarterTurns(_ degrees: Double) -> Int { CameraUpright.quarterTurns(degrees) }
 }
 
 enum PixelConvert {

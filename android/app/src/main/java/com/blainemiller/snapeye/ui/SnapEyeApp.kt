@@ -46,8 +46,8 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
     var playing by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var welcome by rememberSaveable { mutableStateOf(!Onboarding.seen(context)) }
-    // As on iPhone: the studio surfaces (the remote, the player, about) are always dark; the rest follows the system.
-    val dark = isSystemInDarkTheme() || tab == Tab.Remote || tab == Tab.About || (tab == Tab.Capture && playing)
+    // As on iPhone: the studio surfaces (the camera, the remote, the player, about) are always dark; the rest follows the system.
+    val dark = isSystemInDarkTheme() || tab == Tab.Camera || tab == Tab.Remote || tab == Tab.About || (tab == Tab.Capture && playing)
     val view = LocalView.current
     SideEffect {
         // The status and navigation bar symbols must contrast with what is drawn behind them.
@@ -58,8 +58,10 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
         if (welcome) Welcome { Onboarding.markSeen(context); welcome = false }
         val wantRecord by CaptureRequests.record.collectAsState()
         LaunchedEffect(wantRecord) { if (wantRecord) tab = Tab.Capture }
+        // The camera is a full-window viewfinder with its own word strip for the four screens
+        // (design/CAMERA-SCREEN.md 9.1), so the navigation bar is not drawn there; every other tab keeps it.
         Scaffold(bottomBar = {
-            NavigationBar {
+            if (tab != Tab.Camera) NavigationBar {
                 for (t in Tab.entries) NavigationBarItem(
                     selected = tab == t, onClick = { tab = t },
                     icon = { Icon(t.icon, null) }, label = { Text(stringResource(t.label)) },
@@ -67,9 +69,9 @@ fun SnapEyeApp(remote: RemoteModel, start: Tab = Tab.Camera) {
                 )
             }
         }) { pad ->
-            Box(Modifier.padding(pad)) {
+            Box(if (tab == Tab.Camera) Modifier else Modifier.padding(pad)) {
                 when (tab) {
-                    Tab.Camera -> CameraScreen(scan = { r, c -> QrScanner(r, c) })
+                    Tab.Camera -> CameraScreen(onTab = { tab = it }, scan = { r, c -> QrScanner(r, c) })
                     Tab.Remote -> RemoteScreen(remote, scan = { r, c -> QrScanner(r, c) })
                     Tab.Capture -> CaptureScreen(onPlaying = { playing = it })
                     Tab.About -> AboutScreen()
