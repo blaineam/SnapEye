@@ -207,6 +207,10 @@ final class RecordingThumbs: @unchecked Sendable {
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 256, height: 256)
+            // Any nearby frame will do (cheap), but never one from outside the tile's own slot: times are slot middles, so
+            // the first one is half a slot.
+            let slack = CMTime(seconds: times.first ?? 0, preferredTimescale: 600)
+            generator.requestedTimeToleranceBefore = slack; generator.requestedTimeToleranceAfter = slack
             for (i, t) in times.enumerated() {
                 if Task.isCancelled { generator.cancelAllCGImageGeneration(); return }
                 let path = dir?.appendingPathComponent("strip-\(count)-\(i).jpg")

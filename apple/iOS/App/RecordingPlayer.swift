@@ -107,8 +107,8 @@ final class RecordingViewerModel: ObservableObject {
         async let made = RecordingThumbs.shared.poster(for: url, priority: .userInitiated)
         var playable = await becomesReady(item, within: 5)
         if !playable, !closed, problem == nil, item.status == .unknown, let silent = await Self.pictureOnly(asset) {
-            // The player has not started (seen where no sound output can be opened: the picture then waits for the sound for
-            // ever). The picture alone needs no sound output, and a recording is looked at far more than it is listened to.
+            // A safeguard: the player has not started within 5 s. The picture alone needs no sound output, and a recording
+            // is looked at far more than it is listened to. (Not seen to trigger in CI; the diary line says when it does.)
             ViewerDiary.note("the player was not ready after 5 s (\(Self.state(of: item, in: player))); showing the picture without its sound")
             item = silent
             watch(item)
@@ -553,21 +553,22 @@ struct RecordingPlayer: View {
     private var timeText: String { RecordingViewer.clock(model.position) + " / " + RecordingViewer.clock(model.duration) }
 
     var body: some View {
-        GeometryReader { geo in
-            let window = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
-                                height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-            let layout = RecordingViewer.layout(
-                window: window,
-                safeArea: RecordingViewer.Insets(top: geo.safeAreaInsets.top, leading: geo.safeAreaInsets.leading, bottom: geo.safeAreaInsets.bottom, trailing: geo.safeAreaInsets.trailing),
-                labelWidths: Self.tools.map { ViewerType.width($0, size: 11 * scale, weight: .medium) },
-                timeWidth: timeWidth)
-            ZStack {
-                Color.black.ignoresSafeArea()
-                picture
+        ZStack {
+            Color.black.ignoresSafeArea()
+            // The video is laid out over the whole window, outside the safe area the chrome keeps to.
+            picture
+            GeometryReader { geo in
+                let window = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                                    height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
+                let layout = RecordingViewer.layout(
+                    window: window,
+                    safeArea: RecordingViewer.Insets(top: geo.safeAreaInsets.top, leading: geo.safeAreaInsets.leading, bottom: geo.safeAreaInsets.bottom, trailing: geo.safeAreaInsets.trailing),
+                    labelWidths: Self.tools.map { ViewerType.width($0, size: 11 * scale, weight: .medium) },
+                    timeWidth: timeWidth)
                 chrome(layout)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .onChange(of: tileCount(layout), initial: true) { _, count in model.wantTiles(count) }
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .onChange(of: tileCount(layout), initial: true) { _, count in model.wantTiles(count) }
         }
         .studioDark()
         .preferredColorScheme(.dark)
@@ -598,8 +599,11 @@ struct RecordingPlayer: View {
         if let problem = model.problem {
             unplayable(problem)
         } else {
-            // The tap belongs to the black behind the video, which reaches every edge; the video layer takes no touches.
-            ZStack { Color.black; PlayerSurface(player: model.player).allowsHitTesting(false) }
+            // The tap belongs to the black behind the video, which reaches every edge; the video layer takes no touches. The
+            // reader that ignores the safe area makes the whole window this view's own frame, not only where it is drawn.
+            GeometryReader { _ in
+                ZStack { Color.black; PlayerSurface(player: model.player).allowsHitTesting(false) }
+            }
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { model.toggleChrome() } }
