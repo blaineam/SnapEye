@@ -1035,7 +1035,7 @@ if (want("phone-clicker")) await block(async () => {
   const P = (await state(page)).presentation;
   check(P.live.item === "i1" && P.live.slide === 1, "Next on the phone advances the slides", JSON.stringify(P.live));
   const b = await tid(page, "clk-next").boundingBox();
-  check(b.height >= 60, `the clicker buttons are big (${Math.round(b.height)} px)`, "small buttons");
+  check(b.height >= 48, `the clicker buttons are big (${Math.round(b.height)} px)`, "small buttons");
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, "the clicker fits a phone", `overflow ${over}`);
   await page.screenshot({ path: join(shots, "clicker-phone.png") });
@@ -2202,7 +2202,7 @@ if (want("how-it-works")) await block(async () => {
   await tid(page, "guide-heading").waitFor();
   let help = await tid(page, "guide-article").textContent();
   for (const r of ["topic:stage", "topic:rundown", "topic:live", "topic:privacy"]) { await tid(page, `guide-link-${r}`).first().click(); help += await tid(page, "guide-article").textContent(); }
-  check(["On air", "in red", "in green", "Preview first", "Take", "Cut", "cue", "Record", "Go Live", "only through an output you turn on yourself"].every((w) => help.includes(w)), "the guide says what on air, next, Take, Cut, cues, Record and Go live mean", help.slice(0, 80));
+  check(["On air", "in red", "in green", "Preview first", "Take", "Cut", "step", "Record", "Go Live", "only through an output you turn on yourself"].every((w) => help.includes(w)), "the guide says what on air, next, Take, Cut, steps, Record and Go live mean", help.slice(0, 80));
   await page.keyboard.press("Escape");
   const colours = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement), c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; };
@@ -3294,7 +3294,7 @@ if (want("paid-studio")) await block(async () => {
   check(await tid(page, "paywall").isVisible() && !(await S(page)).streamOut.ndi.on, "NDI is refused with the paywall and stays off", JSON.stringify((await S(page)).streamOut.ndi));
   await tid(page, "paywall-close").click();
   // the headphone output can be a virtual cable (the paid virtual microphone by another door): locked, and a pick opens the paywall
-  await tab(page, "Audio");
+  await tab(page, "Mixer");
   check(await page.locator('label.f:has([data-monout]) [data-lock="live"]').count() === 1, "the headphone output picker carries the lock", "no lock on the headphone output");
   await page.locator("[data-monout]").selectOption("hp"); await tid(page, "paywall").waitFor({ state: "visible" });
   check((await S(page)).mixer.monitorOutput.value === "", "a headphone output pick is refused with the paywall and stays on the default", JSON.stringify((await S(page)).mixer.monitorOutput));

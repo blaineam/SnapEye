@@ -36,6 +36,8 @@ final class StudioHostTests: XCTestCase {
     }
 
     func testProgramPictureComesOutOfTheEngine() throws {
+        // The view size is a process-wide setting the Studio window's model changes (1920x1080); this test is about the default copy.
+        snapeye_studio_set_view_size(0, 0)
         let host = StudioHost(recordingsDirectory: nil, keysFile: nil)
         var f: (width: Int, height: Int, rgba: Data)?
         for _ in 0..<100 where f == nil { f = host.frame(); if f == nil { Thread.sleep(forTimeInterval: 0.05) } }

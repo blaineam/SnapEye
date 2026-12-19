@@ -15,10 +15,11 @@ pub const NAMES: [&str; 3] = ["layouts", "titles", "static"];
 /// The largest a slim poll of a new project is allowed to be. A test holds the engine to it.
 pub const SLIM_STATE_MAX_BYTES: usize = 16 * 1024;
 
-const TITLE_KINDS: [&str; 4] = [
+const TITLE_KINDS: [&str; 5] = [
     "design_preset",
     "design_font",
     "design_anim",
+    "design_layer_kind",
     "overlay_preset",
 ];
 /// Fields that are the same until someone changes a setting, on items there is one of:

@@ -1325,7 +1325,7 @@ A slim state has one `{"kind":"catalog","name":N,"rev":R}` item per catalog. Fet
 | name | `catalog` | how to put it back |
 |---|---|---|
 | `layouts` | `{layout id: tiles}` | set `tiles` on each `layout` item |
-| `titles` | `{"items":[...], "gallery":[...]}` | append `items` (design_preset, design_font, design_anim, overlay_preset); put `gallery` before the `titles` item's own `gallery` |
+| `titles` | `{"items":[...], "gallery":[...]}` | append `items` (design_preset, design_font, design_anim, design_layer_kind, overlay_preset); put `gallery` before the `titles` item's own `gallery` |
 | `static` | `{"stream_presets":[...], "plugin_catalog":item, "kind.field":value}` | `stream_presets` is the `stream` item's `presets`; append `plugin_catalog`; `kind.field` sets `field` on the item of that kind |
 
 `studio_core::catalog::expand` is the reference implementation: after it, the state has the full

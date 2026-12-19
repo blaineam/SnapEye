@@ -163,6 +163,8 @@ button.step-main { cursor: pointer; } button.step-main:hover { background: var(-
 .rd-empty { display: grid; gap: var(--s1); justify-items: start; } .rd-empty p { margin: 0; } .rd-empty > b { font-size: 16px; } .rd-empty .btn.quiet { margin-left: -15px; }   /* its words line up with the text above */
 .rd-first { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s0); } .rd-first .btn { min-height: 40px; }
 .rd-examples { display: grid; gap: var(--s1); margin-top: var(--s1); justify-self: stretch; } .rd-examples .row { flex-wrap: wrap; }
+/* on a phone the panel is short: the title, then the one button, then the explanation, so the button is in reach without scrolling */
+@media (max-width: 760px) { .rd-empty > b { order: -2; } .rd-empty > .rd-first { order: -1; } }
 .nextchip.end { display: inline-flex; align-items: center; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--muted); font-size: 14px; font-weight: 600; }
 /* a phone: Previous keeps to one word; no drag (it would fight the panel's own scrolling); arrows at touch size */
 @media (max-width: 700px) {
@@ -577,8 +579,8 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 .fx-ruler { position: relative; display: block; height: 36px; background: linear-gradient(var(--text), var(--text)) 50% 50% / 2px 18px no-repeat, repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px calc((100% - 1px) / 18)) 3px 50% / calc(100% - 6px) 10px no-repeat; }
 .fx-ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: none; }
 .fx-ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
-.fx-ruler input::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 32px; margin-top: 2px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
-.fx-ruler input::-moz-range-track { background: transparent; } .fx-ruler input::-moz-range-thumb { width: 6px; height: 32px; border: 0; border-radius: 3px; background: var(--accent); }
+.fx-ruler input::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 32px; margin-top: 2px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.fx-ruler input::-moz-range-track { background: transparent; } .fx-ruler input::-moz-range-thumb { width: 6px; height: 32px; border: 0; border-radius: 999px; background: var(--accent); }
 .fx-ruler input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
 .fx-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-height: 36px; }
 .fx-used { min-width: 0; flex: 1 1 auto; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -599,7 +601,7 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 /* On a phone (or a short window) the Picture view is a whole-screen sheet, like the iPhone app's:
    the panel's own close button is its Done. Banners show above it. */
 @media (max-width: 760px), (max-height: 480px) {
-  body.fx-open .panel, body.fx-open .studio > .panel { position: fixed; inset: 0; width: auto; min-width: 0; max-width: none; border: 0; border-radius: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body.fx-open .panel, body.fx-open .studio > .panel { position: fixed; inset: 0; width: auto; min-width: 0; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body.fx-open .panel .panel-body { padding: var(--s2); }
   body.fx-open .fx.card { padding: 0; border: 0; background: none; }
   body.fx-open #notices { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 31; padding: 0; }
@@ -686,11 +688,12 @@ body.preview-mode .picbox:has(.pgmwrap.editing) .pvwwrap { display: none; }
   /* the strip and the docked row start where the picture does (they were centred on a centred picture) */
   body .livestage .sourcestrip, body .livestage .dock, body.panel-open .livestage .sourcestrip, body.panel-open .livestage .dock { margin-left: 0; }
   /* Preview first, no panel: the Take row is a column beside the picture (the room a panel takes when one is open) */
-  body.preview-mode:not(.panel-open) .livestage.docked { width: 100%; }
-  body.preview-mode:not(.panel-open) .livestage .picbox { display: grid; grid-template-columns: min(calc((100cqh - 104px) * 16 / 9), calc(100% - 150px)) minmax(0, 1fr); column-gap: var(--s1); align-items: start; }
-  body.preview-mode:not(.panel-open) .livestage .picbox > .pgmwrap { grid-column: 1; grid-row: 1; }
-  body.preview-mode:not(.panel-open) .livestage .picbox > .dock { grid-column: 2; grid-row: 1; margin: 0; flex-direction: column; align-items: stretch; width: auto; }
-  body.preview-mode:not(.panel-open) .livestage .picbox > .sourcestrip { grid-column: 1 / -1; grid-row: 2; width: auto; }
+  /* the row under the picture (the Next chip; with Preview first, Take and Cut) is a column beside it: the picture keeps its height */
+  body:not(.panel-open) .livestage.docked { width: 100%; }
+  body:not(.panel-open) .livestage .picbox { display: grid; grid-template-columns: min(calc((100cqh - 104px) * 16 / 9), calc(100% - 150px)) minmax(0, 1fr); column-gap: var(--s1); align-items: start; }
+  body:not(.panel-open) .livestage .picbox > .pgmwrap { grid-column: 1; grid-row: 1; }
+  body:not(.panel-open) .livestage .picbox > .dock { grid-column: 2; grid-row: 1; margin: 0; flex-direction: column; align-items: stretch; width: auto; }
+  body:not(.panel-open) .livestage .picbox > .sourcestrip { grid-column: 1 / -1; grid-row: 2; width: auto; }
   body.preview-mode:not(.panel-open) .livestage .floatctl, body.preview-mode:not(.panel-open) .livestage .takewith, body.preview-mode:not(.panel-open) .livestage .takewith .seg { flex-wrap: wrap; justify-content: center; }
   /* with a panel open the docked row is one line that scrolls, the next-cue chip in it */
   body.panel-open .livestage .dock { flex-wrap: nowrap; overflow-x: auto; }
