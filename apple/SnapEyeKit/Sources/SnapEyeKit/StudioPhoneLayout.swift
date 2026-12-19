@@ -265,6 +265,8 @@ extension StudioView {
                     }
                     .frame(width: f.panel.width, height: panelH)
                     .animation(phoneMotion, value: panelH)
+                    // Until its content has been measured (the first open) the panel would be header-high for a frame: not shown yet.
+                    .opacity(phonePanelContent > 0 ? 1 : 0)
                     .offset(x: f.panel.minX, y: f.panel.minY)
                     .transition(reduceMotion ? .opacity : .offset(x: 16).combined(with: .opacity))
                     .accessibilityAction(.escape) { panel = nil }

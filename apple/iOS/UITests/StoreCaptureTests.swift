@@ -127,13 +127,14 @@ final class StoreCaptureTests: XCTestCase {
         try picture("studio", wait: 12)      // pictures, thumbnails and meters have settled
         app.buttons["studio-rail-audio"].tap()
         try picture("audio", wait: 4)
-        // A fresh start for the titles: the sheet's close button has a translated label, so it is not looked for.
+        // A fresh start for the titles: the panel's close button has a translated label, so it is not looked for.
         launch("studio")
         XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
         Thread.sleep(forTimeInterval: 3)
         app.buttons["studio-rail-titles"].tap()
         let use = app.buttons["studio-title-use-lower-third-bar"]
         XCTAssertTrue(use.waitForExistence(timeout: 30))
+        reveal(use)      // a phone's panel is as tall as its content, at most the room under the picture: the rest scrolls
         use.tap()
         XCTAssertTrue(app.descendants(matching: .any)["studio-title-preview"].waitForExistence(timeout: 30))
         try picture("titles", wait: 6)
@@ -153,11 +154,17 @@ final class StoreCaptureTests: XCTestCase {
         tryIt.tap()
         XCTAssertTrue(app.buttons["studio-strip-demo-two-up"].waitForExistence(timeout: 90))
         // The remote picture should not look like the Studio one: another scene is put on air from the phone, and on an iPad
-        // the titles are open beside it (a phone's panels are sheets that would hide the "nothing is connected" header).
+        // the titles are open beside it (a phone's panel would lie over the strip and the controls this picture shows).
         Thread.sleep(forTimeInterval: 4)
         app.buttons["studio-strip-demo-screen"].tap()
         if UIDevice.current.userInterfaceIdiom == .pad { app.buttons["studio-rail-titles"].tap() }
         try picture("remote-control", wait: 10)
+    }
+
+    /// A control in a phone panel's scrolling body may sit below the panel's clip: scroll the body up until it can be tapped.
+    private func reveal(_ e: XCUIElement) {
+        var tries = 0
+        while !e.isHittable && tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
     }
 
     func testStudioWithACamera() throws {
@@ -165,6 +172,7 @@ final class StoreCaptureTests: XCTestCase {
         app.buttons["studio-rail-scenes"].tap()
         let cam = app.switches["studio-camera-cam-test"]
         XCTAssertTrue(cam.waitForExistence(timeout: 15))
+        reveal(cam)
         cam.tap()
         let close = app.buttons.matching(NSPredicate(format: "identifier == 'studio-panel-close' OR label == 'Close panel' OR label == 'Done'")).firstMatch
         if close.exists { close.tap() }

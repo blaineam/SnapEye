@@ -540,11 +540,38 @@ body.preview-mode .picbox:has(.pgmwrap.editing) .pvwwrap { display: none; }
 /* On its side (wider than 760): the picture at the start of the stage, and the panel in the room beside
    it, 248 to 340 px, so it lies over the stage's empty side and not over the picture. */
 @media (min-width: 761px) and (max-height: 500px) and (orientation: landscape) {
-  .studio { container-type: size; --panelw: clamp(248px, calc(100cqw - var(--railw) - 3 * var(--s1) - (100cqh - 2 * var(--s1) - 130px) * 16 / 9), 340px); }
+  /* The room for the picture is the height: a slim top bar, a one-line scene strip (94: tiles 96 wide), and the rest is the picture. */
+  .studio { container-type: size; --panelw: clamp(248px, calc(100cqw - var(--railw) - 3 * var(--s1) - (100cqh - 2 * var(--s1) - 104px) * 16 / 9), 340px); }
+  .top { min-height: 34px; margin-top: 4px; padding-block: 2px; } .top .btn { min-height: 30px; }
+  .scenewrap { flex-basis: 96px; }
+  .sourcestrip .scene .nm { min-height: 0; -webkit-line-clamp: 1; line-clamp: 1; white-space: nowrap; display: block; }
+  .livestage { width: min(100%, max(120px, calc((100cqh - 104px) * 16 / 9))); }
+  .livestage.docked { width: min(100%, max(120px, calc((100cqh - 152px) * 16 / 9))); }
+  body.preview-mode .livestage.docked { width: min(100%, max(120px, calc((100cqh - 170px) * 16 / 9))); }
   #stage:has(> .livestage) { justify-items: start; }
   .livestage, .livestage.docked { margin: 0; }
   /* the strip and the docked row start where the picture does (they were centred on a centred picture) */
   body .livestage .sourcestrip, body .livestage .dock, body.panel-open .livestage .sourcestrip, body.panel-open .livestage .dock { margin-left: 0; }
+  /* Preview first, no panel: the Take row is a column beside the picture (the room a panel takes when one is open) */
+  body.preview-mode:not(.panel-open) .livestage.docked { width: 100%; }
+  body.preview-mode:not(.panel-open) .livestage .picbox { display: grid; grid-template-columns: min(calc((100cqh - 104px) * 16 / 9), calc(100% - 150px)) minmax(0, 1fr); column-gap: var(--s1); align-items: start; }
+  body.preview-mode:not(.panel-open) .livestage .picbox > .pgmwrap { grid-column: 1; grid-row: 1; }
+  body.preview-mode:not(.panel-open) .livestage .picbox > .dock { grid-column: 2; grid-row: 1; margin: 0; flex-direction: column; align-items: stretch; width: auto; }
+  body.preview-mode:not(.panel-open) .livestage .picbox > .sourcestrip { grid-column: 1 / -1; grid-row: 2; width: auto; }
+  body.preview-mode:not(.panel-open) .livestage .floatctl, body.preview-mode:not(.panel-open) .livestage .takewith, body.preview-mode:not(.panel-open) .livestage .takewith .seg { flex-wrap: wrap; justify-content: center; }
+  /* with a panel open the docked row is one line that scrolls, the next-cue chip in it */
+  body.panel-open .livestage .dock { flex-wrap: nowrap; overflow-x: auto; }
+  body.panel-open .livestage .dock > * { flex: 0 0 auto; width: auto; }
+  /* the rail: two columns of icons, all nine in the height */
+  :root { --railw: 112px; }
+  .rail { display: grid; grid-template-columns: repeat(2, 44px); grid-auto-rows: 44px; gap: 2px; justify-content: center; align-content: start; padding: 6px; }
+  .railbtn { width: 44px; min-height: 44px; padding: 0; } .raillabel { display: none; } .railtip { display: none; }
+}
+/* the Slides clicker in a panel on a phone: the two pictures side by side, Back and Next in reach without scrolling */
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .panel .clicker .grid.cols2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s1); }
+  .panel .clicker .btn.big { min-height: 48px; font-size: 16px; }
+  .panel .panel-body { padding: var(--s2); }
 }
 /* a picture's chip in a panel (Slides' "On screen", the clicker form) sits on its picture, not on the panel's header */
 .panel .mon-wrap, .clicker .grid > div { position: relative; }
