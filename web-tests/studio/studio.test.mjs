@@ -3272,7 +3272,7 @@ if (want("paid-studio")) await block(async () => {
   check(await page.locator("[data-lock]").count() === 0 && await tid(page, "free-preview").isHidden(), "before the app speaks there are no locks and no Free preview mark", "locks drawn too early");
   await page.context().close();
   // the free preview
-  page = await open("&stream=1&plan=free");
+  page = await open("&stream=1&plan=free&inputs=1");
   check(await tid(page, "free-preview").isVisible(), "the free preview is marked in the header", "no mark");
   check(await tid(page, "rec-top").getAttribute("data-locked") === "recording" && await tid(page, "golive-bar").getAttribute("data-locked") === "live", "Record and Go live are drawn locked, not hidden", "not locked");
   check(await tid(page, "rec-top").isEnabled() && await tid(page, "golive-bar").isEnabled(), "and stay enabled, so pressing one explains", "disabled");
