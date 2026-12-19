@@ -290,6 +290,8 @@ export function createFakeEngine(opts = {}) {
       case "stream_start": return "live";
       case "stream_ndi": return arg?.on !== false ? "live" : null;
       case "vcam_on": case "vmic_on": case "monitor_on": return arg !== false ? "live" : null;
+      // a chosen headphone output can be a virtual cable (the paid virtual microphone by another door); the default is free
+      case "mixer_monitor_output": return arg?.id ? "live" : null;
       case "pres_output": return arg?.on === true || arg?.output?.on === true ? "live" : null;
       default: return null;
     }

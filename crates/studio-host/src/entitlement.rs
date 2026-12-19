@@ -153,6 +153,14 @@ pub fn gate(id: &str, arg: &Value, recording_started: bool) -> Option<Feature> {
         // Slides to a display, a cast device or a browser go to an audience, so they are an
         // output; the slide rail and the preview inside the app are not.
         "pres_output" => (arg["on"].as_bool() == Some(true)).then_some(Feature::Live),
+        // The monitor's sound output (`set_option`, not a press; `arg` is the output's id). Choosing
+        // an output other than the system default can send the program's sound to a virtual cable
+        // that other apps hear as a microphone, which is the paid virtual microphone by another
+        // door. Going back to the default ("") is never refused.
+        "monitor_output" => arg
+            .as_str()
+            .is_some_and(|v| !v.is_empty())
+            .then_some(Feature::Live),
         _ => None,
     }
 }
@@ -355,6 +363,16 @@ mod tests {
         );
         assert_eq!(gate("vmic_on", &json!(true), false), Some(Feature::Live));
         assert_eq!(gate("monitor_on", &json!(true), false), Some(Feature::Live));
+        assert_eq!(
+            gate("monitor_output", &json!("usb"), false),
+            Some(Feature::Live),
+            "a chosen monitor output can be a virtual cable"
+        );
+        assert_eq!(
+            gate("monitor_output", &json!(""), false),
+            None,
+            "the default is free"
+        );
         assert_eq!(
             gate("monitor_on", &none, false),
             Some(Feature::Live),

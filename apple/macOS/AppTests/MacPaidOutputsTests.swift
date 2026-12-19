@@ -47,6 +47,25 @@ final class MacPaidOutputsTests: XCTestCase {
         XCTAssertNil(host(nil).refusal("vmic_on", true))
     }
 
+    /// The monitor's sound output can be a virtual cable (a microphone by another door), so choosing one is the same paid step
+    /// as the virtual microphone; the system default is always free.
+    func testChoosingTheMonitorsOutputAsksTheSameGate() async throws {
+        let h = StudioHost(recordingsDirectory: nil, keysFile: nil, monitor: MonitorPlayer())
+        XCTAssertTrue(h.setEntitlement("null"))
+        let model = StudioModel(transport: h)
+        _ = h.dispatch(["op": "press", "id": "output_devices", "arg": ["devices": [["id": "cable", "name": "Virtual cable"]]]])
+        XCTAssertEqual(h.refusal("monitor_output", "cable")?.feature, "live")
+        XCTAssertNil(h.refusal("monitor_output", ""), "the default is never refused")
+        let refused = h.dispatch(["op": "set_option", "id": "monitor_output", "value": "cable"])
+        XCTAssertEqual(refused?["code"] as? String, "paid_feature")
+        await model.refresh()
+        XCTAssertEqual(model.state.option("monitor_output")?.text ?? "", "", "a refused choice leaves the default")
+        XCTAssertTrue(h.setEntitlement(lifetime))
+        _ = h.dispatch(["op": "set_option", "id": "monitor_output", "value": "cable"])
+        await model.refresh()
+        XCTAssertEqual(model.state.option("monitor_output")?.text, "cable")
+    }
+
     func testAnExpiredPlanIsRefusedAsExpiredSoThePaywallOffersToRenew() {
         let h = host(#"{"plan":"active","expires_at":1,"source":"test"}"#)
         XCTAssertEqual(h.refusal("monitor_on", true)?.plan, "expired")

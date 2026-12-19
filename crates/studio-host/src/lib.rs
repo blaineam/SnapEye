@@ -3290,6 +3290,15 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
             }
         }
     }
+    // The one option that is gated: where the monitor's sound goes (see `entitlement::gate`).
+    if request["op"] == "set_option" && request["id"] == "monitor_output" {
+        if let Some(no) = state
+            .entitlements
+            .refuse("monitor_output", &request["value"], false)
+        {
+            return no;
+        }
+    }
     let now = running.start.elapsed().as_micros() as u64;
     let began = Instant::now();
     let answer = dispatch(&mut running.surface, now, request);
@@ -3805,6 +3814,48 @@ mod tests {
             &json!({"op": "set_option", "id": "monitor_output", "value": "hp"}),
         );
         assert_eq!(r["ok"], true, "{r}");
+        s.stop();
+    }
+
+    #[test]
+    fn choosing_the_monitors_output_needs_the_plan_but_the_default_never_does() {
+        let _turn = heavy();
+        let s = StudioState::new(HostConfig {
+            on_monitor: Some(Arc::new(|_, _| {})),
+            ..HostConfig::default()
+        });
+        handle(&s, &json!({"op": "state"}));
+        handle(
+            &s,
+            &json!({"op": "press", "id": "output_devices", "arg": {"devices": [{"id": "cable", "name": "Virtual cable"}]}}),
+        );
+        let pick = |s: &StudioState, v: &str| {
+            handle(
+                s,
+                &json!({"op": "set_option", "id": "monitor_output", "value": v}),
+            )
+        };
+        // An app that has not spoken about the plan is not gated.
+        assert_eq!(pick(&s, "cable")["ok"], true);
+        // Free: a chosen output (a virtual cable is a microphone by another door) is refused, the default is not.
+        s.set_entitlement(None);
+        let r = pick(&s, "cable");
+        assert!(r["code"] == "paid_feature" && r["feature"] == "live", "{r}");
+        assert_eq!(
+            pick(&s, "")["ok"],
+            true,
+            "back to the default is never refused"
+        );
+        // The app's own gate (the FFI refusal) gives the same answer.
+        assert!(s.refuse_start("monitor_output", &json!("cable")).is_some());
+        assert!(s.refuse_start("monitor_output", &json!("")).is_none());
+        // Paid: allowed.
+        s.set_entitlement(Some(entitlement::Grant {
+            trial: false,
+            expires_at: None,
+            source: "test".into(),
+        }));
+        assert_eq!(pick(&s, "cable")["ok"], true);
         s.stop();
     }
 

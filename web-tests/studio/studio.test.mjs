@@ -2947,6 +2947,12 @@ if (want("paid-studio")) await block(async () => {
   await page.locator("[data-ndi-on]").click(); await tid(page, "paywall").waitFor({ state: "visible" });
   check(await tid(page, "paywall").isVisible() && !(await S(page)).streamOut.ndi.on, "NDI is refused with the paywall and stays off", JSON.stringify((await S(page)).streamOut.ndi));
   await tid(page, "paywall-close").click();
+  // the headphone output can be a virtual cable (the paid virtual microphone by another door): locked, and a pick opens the paywall
+  await tab(page, "Audio");
+  check(await page.locator('label.f:has([data-monout]) [data-lock="live"]').count() === 1, "the headphone output picker carries the lock", "no lock on the headphone output");
+  await page.locator("[data-monout]").selectOption("hp"); await tid(page, "paywall").waitFor({ state: "visible" });
+  check((await S(page)).mixer.monitorOutput.value === "", "a headphone output pick is refused with the paywall and stays on the default", JSON.stringify((await S(page)).mixer.monitorOutput));
+  await tid(page, "paywall-close").click();
   // free things stay free: saving a project, switching scenes
   await tab(page, "Projects"); await page.locator("[data-pname]").fill("Free project"); await page.locator("[data-psave]").click();
   await page.waitForFunction(() => window.studioTest.engine.state().projects?.list.length === 1);
