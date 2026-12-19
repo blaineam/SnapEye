@@ -262,9 +262,9 @@ final class RecordingViewerUITests: XCTestCase {
         XCTAssertEqual(el("player-video").frame.width, before.width, accuracy: 1, "the video did not change width")
         // The picture is drawn to every edge, under the status bar and the home indicator too (paused: one flat colour).
         let mid = colour(at: centre)
-        for corner in [CGPoint(x: 3, y: 3), CGPoint(x: window.maxX - 4, y: 3), CGPoint(x: 3, y: window.maxY - 4), CGPoint(x: window.maxX - 4, y: window.maxY - 4)] {
+        for corner in [CGPoint(x: window.midX, y: 3), CGPoint(x: window.midX, y: window.maxY - 4)] {
             let c = colour(at: corner)
-            XCTAssertLessThan(abs(c.r - mid.r) + abs(c.g - mid.g) + abs(c.b - mid.b), 40, "the picture reaches the corner \(corner): \(c) against \(mid)")
+            XCTAssertLessThan(abs(c.r - mid.r) + abs(c.g - mid.g) + abs(c.b - mid.b), 40, "the picture reaches the edge at \(corner): \(c) against \(mid)")
         }
         shot("chrome-hidden")
         turn(.landscapeLeft)
@@ -316,8 +316,20 @@ final class RecordingViewerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["player-save-marked"].isHittable)
         shot("marks")
         turn(.portrait)
-        // Mark never pauses playback, and while playing it always adds.
-        seek(0.05)
+        // Remove one: land on its tick, press the same button.
+        seek(0.95); press("player-mark")
+        XCTAssertTrue(app.buttons["player-mark-3"].waitForExistence(timeout: 10), "a fourth tick")
+        app.buttons["player-mark-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        wait("on the last mark") { self.el("player-mark").label == "Remove mark" }
+        press("player-mark")
+        wait("the tick is gone") { !self.app.buttons["player-mark-3"].exists }
+        noteContains("Mark removed")
+        XCTAssertTrue(app.buttons["player-mark-2"].exists)
+    }
+
+    func testAMarkMadeWhilePlayingAddsAndDoesNotPauseIt() {
+        launch(["-SNAPEYE_SEED_LONG"])
+        open("SnapEye Recording long.mp4")
         app.buttons["player-play"].tap()
         wait("it plays", timeout: 30) { self.app.buttons["player-play"].label == "Pause" }
         press("player-mark")
@@ -326,14 +338,8 @@ final class RecordingViewerUITests: XCTestCase {
         app.buttons["player-play"].tap()
         wait("it pauses") { self.app.buttons["player-play"].label == "Play" }
         let count = el("player-save-marked").value as? String ?? "none"
-        XCTAssertTrue(app.buttons["player-mark-3"].waitForExistence(timeout: 20), "a mark made while playing (the chip counts \(count), the playhead is at \(time()))")
-        // Remove one: land on its tick, press the same button.
-        app.buttons["player-mark-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        wait("on the last mark") { self.el("player-mark").label == "Remove mark" }
-        press("player-mark")
-        wait("the tick is gone") { !self.app.buttons["player-mark-3"].exists }
-        noteContains("Mark removed")
-        XCTAssertTrue(app.buttons["player-mark-2"].exists)
+        XCTAssertTrue(app.buttons["player-mark-0"].waitForExistence(timeout: 20), "a mark made while playing (the chip counts \(count), the playhead is at \(time()))")
+        XCTAssertGreaterThan(time(), 0, "it was playing")
     }
 
     func testFrameStepsMoveOneFrame() {

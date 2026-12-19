@@ -79,6 +79,10 @@ final class CaptureModel: ObservableObject {
         if args.contains("-SNAPEYE_SEED_TALL"), let f = absent("SnapEye Recording tall.mp4") {
             _ = try? TestClip.make(seconds: 6, at: f, width: 180, height: 390, colours: TestClip.darkLead)
         }
+        // Two minutes, so a slow test machine cannot play a clip to its end before a button is pressed.
+        if args.contains("-SNAPEYE_SEED_LONG"), let f = absent("SnapEye Recording long.mp4") {
+            _ = try? TestClip.make(seconds: 120, at: f, fps: 10, tone: false)
+        }
         // A file that is not a video at all.
         if args.contains("-SNAPEYE_SEED_BROKEN"), let f = absent("SnapEye Recording broken.mp4") { try? Data(repeating: 0, count: 64).write(to: f) }
     }
