@@ -148,7 +148,13 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         guard let fmt = best else { throw LinkError.noCamera }
         let fps = Int(min(30, fmt.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 30))
         let level = ProcessInfo.processInfo.isiOSAppOnMac || dev.deviceType == .external || dev.position == .unspecified
-        let (interface, flat) = await MainActor.run { (CameraUpright.Interface.current, !UIDevice.current.orientation.isValidInterfaceOrientation) }
+        // Flat means the device itself says face up or face down. Before device orientation notifications run it reads "unknown",
+        // and that is not flat: the coordinator has its own motion data then, so it is trusted.
+        let (interface, flat) = await MainActor.run { () -> (CameraUpright.Interface, Bool) in
+            if !level { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }   // ended by the stamp's stop()
+            let o = UIDevice.current.orientation
+            return (CameraUpright.Interface.current, o == .faceUp || o == .faceDown)
+        }
         let fallback = CameraUpright.angle(interface: interface, position: dev.position == .front ? .front : .back, mount: level ? .level : .phone)
         stamp.use(device: dev, fallback: fallback, level: level, deviceIsFlat: flat)
         try await cap.startCapture(with: dev, format: fmt, fps: fps)
@@ -240,7 +246,7 @@ final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendabl
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var observation: NSKeyValueObservation?
     private var orientationWatch: NSObjectProtocol?
-    private var trusted = false
+    private var trusted = false   // guarded by `lock`: it is written from the coordinator's queue and the main queue
 
     init(target: RTCVideoSource) { self.target = target }
 
@@ -250,16 +256,16 @@ final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendabl
         guard !level else { return }
         let c = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         coordinator = c
-        trusted = !deviceIsFlat
-        if trusted { set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture))) }
+        lock.lock(); trusted = !deviceIsFlat; lock.unlock()
+        if !deviceIsFlat { set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture))) }
         observation = c.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] c, _ in
-            self?.trusted = true
+            self?.trust()
             self?.set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture)))
         }
         // Lifted from flat into the way the coordinator already guessed: it reports no change, so take its angle now.
         orientationWatch = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, !self.trusted, UIDevice.current.orientation.isValidInterfaceOrientation, let c = self.coordinator else { return }
-            self.trusted = true
+            guard let self, !self.isTrusted, UIDevice.current.orientation.isValidInterfaceOrientation, let c = self.coordinator else { return }
+            self.trust()
             self.set(CameraUpright.quarterTurns(Double(c.videoRotationAngleForHorizonLevelCapture)))
         }
     }
@@ -267,8 +273,12 @@ final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendabl
     func stop() {
         observation?.invalidate(); observation = nil; coordinator = nil
         if let orientationWatch { NotificationCenter.default.removeObserver(orientationWatch) }
+        if orientationWatch != nil { DispatchQueue.main.async { UIDevice.current.endGeneratingDeviceOrientationNotifications() } }
         orientationWatch = nil
     }
+
+    private var isTrusted: Bool { lock.lock(); defer { lock.unlock() }; return trusted }
+    private func trust() { lock.lock(); trusted = true; lock.unlock() }
 
     private func set(_ d: Int) { lock.lock(); degrees = d; lock.unlock() }
 

@@ -9,7 +9,23 @@ struct RootView: View {
     /// its state lives in `env.camera`, so a stream runs on while another screen is open. On a Mac the sidebar is beside the
     /// picture, so the camera screen is an ordinary tab there.
     private var cameraOnTop: Bool { env.tab == .camera && !onMac }
+    /// UI tests only (`-SNAPEYE_UITEST -SNAPEYE_WINDOW 375x667`): the app is laid out in a window of this size in the middle of the screen, so
+    /// the smallest phones, and an iPad window shrunk by Split View or Stage Manager, are checked on the simulators there are.
+    static let testWindow: CGSize? = {
+        let a = ProcessInfo.processInfo.arguments
+        guard a.contains("-SNAPEYE_UITEST"), let i = a.firstIndex(of: "-SNAPEYE_WINDOW"), i + 1 < a.count else { return nil }
+        let p = a[i + 1].split(separator: "x").compactMap { Double($0) }
+        return p.count == 2 ? CGSize(width: p[0], height: p[1]) : nil
+    }()
+
     var body: some View {
+        if let size = Self.testWindow {
+            screens.frame(width: size.width, height: size.height).clipped()
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.ignoresSafeArea())
+        } else { screens }
+    }
+
+    var screens: some View {
         ZStack {
             tabs
                 .accessibilityHidden(cameraOnTop)
@@ -20,6 +36,9 @@ struct RootView: View {
             }
         }
         .overlay { CameraDimLayer(camera: env.camera) }
+        // One dark app: the camera, Studio and About are dark, so Remote and Capture are too (going from the camera to them is a change of
+        // mode, not of look).
+        .preferredColorScheme(.dark)
         .onChange(of: env.tab) { _, t in if t != .camera { env.camera.screen(visible: false) } }
     }
 

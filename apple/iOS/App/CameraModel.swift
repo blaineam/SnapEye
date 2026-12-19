@@ -180,7 +180,9 @@ final class CameraModel: ObservableObject {
         if !v, mode == .scanning { mode = .start }
         updateIdleTimer()
     }
-    func scene(active a: Bool) { active = a; updateIdleTimer() }
+    /// Leaving the app (or an interruption) wakes the screen: the saved brightness comes back and the dark layer is gone, so the
+    /// person never returns to a dark screen the system may already have restored.
+    func scene(active a: Bool) { active = a; if !a { dim = false }; updateIdleTimer() }
 
     /// Auto-lock would end the picture: held off while the camera is on and the app is in front.
     func updateIdleTimer() {

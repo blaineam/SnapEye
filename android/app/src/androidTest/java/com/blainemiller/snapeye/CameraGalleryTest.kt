@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.blainemiller.snapeye.camera.PhoneCameraService
+import com.blainemiller.snapeye.camera.UprightObserver
 import com.blainemiller.snapeye.ui.Onboarding
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,6 +61,7 @@ class CameraGalleryTest {
         PhoneCameraService.stop(context)
         PhoneCameraService.capturerOverride = null
         inst.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        UprightObserver.physicalOverride = null
     }
 
     /** Sky over ground, a horizon, and a white arrow pointing up in the upper third. */
@@ -79,6 +81,9 @@ class CameraGalleryTest {
     private fun box(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
 
     private fun turn(landscape: Boolean) {
+        // The emulator turns its screen but not its motion sensor, so the phone would read as held upright while its screen lies
+        // on its side. A real phone turns both: say so, so the pictures show what a person holding it sees (upright).
+        UprightObserver.physicalOverride = { if (landscape) 90 else 0 }
         inst.uiAutomation.setRotation(if (landscape) UiAutomation.ROTATION_FREEZE_90 else UiAutomation.ROTATION_FREEZE_0)
         // The activity is made anew; wait until the new screen stands the new way.
         compose.waitUntil(20_000) {
@@ -175,6 +180,16 @@ class CameraGalleryTest {
                 turn(false)
                 assertTrue("still sending after a turn", exists("sending"))
                 check("live", false, scenario); save("live", false)
+                // Fit (the whole picture, as the computer gets it) and Dim (the whole window dark), each photographed and undone.
+                compose.onNodeWithTag("camera-fit").performClick()
+                Thread.sleep(800)
+                check("live-fit", false, scenario); save("live-fit", false)
+                compose.onNodeWithTag("camera-fit").performClick()
+                compose.onNodeWithTag("camera-dim").performClick()
+                compose.waitUntil(10_000) { exists("dim-overlay") }
+                save("dim", false)
+                compose.onNodeWithTag("dim-overlay").performClick()
+                compose.waitUntil(10_000) { !exists("dim-overlay") }
                 compose.onNodeWithTag("stop-camera").performClick()
                 compose.waitUntil(20_000) { exists("start-camera") }
             }

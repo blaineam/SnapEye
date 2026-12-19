@@ -3,13 +3,23 @@ import XCTest
 /// The camera screen built as a camera (design/CAMERA-SCREEN.md 10.2 and 10.3): the picture fills the window, one fixed edge holds
 /// the controls, nothing scrolls, in portrait and landscape on iPhone and iPad. The simulator has no camera: these prove the
 /// layout and the flows; which way up a real picture is rests on the kit's CameraUprightTests.
+/// A window smaller than the screen (`-SNAPEYE_WINDOW`), for the tests of the smallest phones: nil is the whole screen.
+var uiWindowSize: CGSize?
+
 extension SnapEyeUITests {
     func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
+
+    /// The window the app is laid out in: the whole screen, or the smaller one asked for, in the middle of it.
+    func appWindow() -> CGRect {
+        let full = app.windows.firstMatch.frame
+        guard let s = uiWindowSize else { return full }
+        return CGRect(x: full.midX - s.width / 2, y: full.midY - s.height / 2, width: s.width, height: s.height)
+    }
 
     /// A fresh start of the app with extra launch arguments (the environment set up in `setUp` is kept).
     func relaunch(_ extra: [String] = []) {
         app.terminate()
-        app.launchArguments = ["-SNAPEYE_UITEST"] + extra
+        app.launchArguments = ["-SNAPEYE_UITEST"] + extra + (uiWindowSize.map { ["-SNAPEYE_WINDOW", "\(Int($0.width))x\(Int($0.height))"] } ?? [])
         app.launch()
     }
 
@@ -44,9 +54,9 @@ extension SnapEyeUITests {
     /// The checks of design/CAMERA-SCREEN.md 10.2 for one state.
     /// `picture`: the id the picture has in this state (`camera-preview`, `try-camera-picture` or `demo-picture`).
     func assertCameraLayout(_ state: String, picture pictureID: String, round: String, sides: [String], panel: Bool, file: StaticString = #filePath, line: UInt = #line) {
-        let w = app.windows.firstMatch.frame
+        let w = appWindow()
         let landscape = w.width > w.height
-        let what = "\(state), \(landscape ? "landscape" : "portrait")"
+        let what = "\(state), \(landscape ? "landscape" : "portrait")\(uiWindowSize.map { " in a \(Int($0.width))x\(Int($0.height)) window" } ?? "")"
         // 1. Nothing scrolls.
         XCTAssertEqual(app.scrollViews.count, 0, "\(what): no scroll view", file: file, line: line)
         XCTAssertEqual(app.tables.count + app.collectionViews.count, 0, "\(what): no list", file: file, line: line)
@@ -146,6 +156,17 @@ extension SnapEyeUITests {
             let w = app.windows.firstMatch.frame
             XCTAssertLessThan(element("scan-camera").frame.midX, w.midX, "home indicator on the left: the controls are on the left")
         }
+    }
+
+    /// The smallest phones, on whichever simulator there is: a 375x667 window upright and a 667x375 one on its side (every state, every
+    /// check of the layout), photographed into the gallery.
+    func testSmallPhoneWindow() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "phone windows only")
+        defer { uiWindowSize = nil }
+        uiWindowSize = CGSize(width: 375, height: 667)
+        try cameraLayout(.portrait)
+        uiWindowSize = CGSize(width: 667, height: 375)
+        try cameraLayout(.landscapeLeft)
     }
 
     /// The strip takes the camera to another screen, the tab bar brings it back; a drag along the strip moves one word.
@@ -322,7 +343,75 @@ extension SnapEyeUITests {
             turn(o)
             XCTAssertTrue(app.buttons["try-camera"].waitForExistence(timeout: 15))
             try shot("camera-start-de")
+
+            // Large text (Dynamic Type, an accessibility size): the first screen and Try must still hold together.
+            relaunch(demo + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+            turn(o)
+            XCTAssertTrue(app.buttons["try-camera"].waitForExistence(timeout: 15))
+            try shot("camera-start-bigtext")
+            app.buttons["try-camera"].tap()
+            XCTAssertTrue(element("try-camera-badge").waitForExistence(timeout: 20))
+            try shot("camera-try-bigtext")
         }
+        relaunch()
+    }
+
+    /// The smallest phones (375x667 upright, 667x375 on its side), laid out in a window of that size on whichever simulator there is:
+    /// the first screen, Try, the code to send back and streaming, as `<iphone>-small-<name>-<portrait|landscape>.png`.
+    func testGalleryOfTheSmallestPhone() throws {
+        let path = (ProcessInfo.processInfo.environment["SNAPEYE_GALLERY"] ?? "").trimmingCharacters(in: .whitespaces)
+        try XCTSkipIf(path.isEmpty, "no gallery asked for (SNAPEYE_GALLERY is not set)")
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "phone windows only")
+        let dir = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { uiWindowSize = nil }
+        let demo = ["-SNAPEYE_DEMO", "-SNAPEYE_TAB", "camera"]
+        for (o, size) in [(UIDeviceOrientation.portrait, CGSize(width: 375, height: 667)), (.landscapeLeft, CGSize(width: 667, height: 375))] {
+            let way = o.isLandscape ? "landscape" : "portrait"
+            uiWindowSize = size
+            func shot(_ name: String) throws {
+                Thread.sleep(forTimeInterval: 1.2)
+                var image = XCUIScreen.main.screenshot().image
+                if o.isLandscape, image.size.width < image.size.height || image.imageOrientation != .up {
+                    let upright = CGSize(width: max(image.size.width, image.size.height), height: min(image.size.width, image.size.height))
+                    let format = UIGraphicsImageRendererFormat(); format.scale = image.scale
+                    let source = image
+                    image = UIGraphicsImageRenderer(size: upright, format: format).image { ctx in
+                        if source.size.width > source.size.height { source.draw(in: CGRect(origin: .zero, size: upright)) }
+                        else {
+                            ctx.cgContext.translateBy(x: 0, y: upright.height); ctx.cgContext.rotate(by: -.pi / 2)
+                            source.draw(in: CGRect(x: 0, y: 0, width: upright.height, height: upright.width))
+                        }
+                    }
+                }
+                let file = "iphone-small-\(name)-\(way)"
+                try image.pngData()!.write(to: dir.appendingPathComponent(file + ".png"))
+                let a = XCTAttachment(image: image); a.name = file; a.lifetime = .keepAlways; add(a)
+            }
+            turn(o)
+            relaunch(demo)
+            turn(o)
+            XCTAssertTrue(app.buttons["try-camera"].waitForExistence(timeout: 15))
+            try shot("camera-start")
+            app.buttons["try-camera"].tap()
+            XCTAssertTrue(element("try-camera-badge").waitForExistence(timeout: 20))
+            try shot("camera-try")
+            app.buttons["try-camera-back"].tap()
+
+            relaunch(demo + ["-SNAPEYE_CAMERA_CONNECT_AFTER", "8"])
+            turn(o)
+            try startWithTheOfferLink()
+            XCTAssertTrue(app.staticTexts["answer-code"].waitForExistence(timeout: 5))
+            try shot("camera-pairing")
+            XCTAssertTrue(waitStreaming(25))
+            try shot("camera-live")
+
+            relaunch(demo + ["-AppleLanguages", "(de)", "-AppleLocale", "de"])
+            turn(o)
+            XCTAssertTrue(app.buttons["try-camera"].waitForExistence(timeout: 15))
+            try shot("camera-start-de")
+        }
+        uiWindowSize = nil
         relaunch()
     }
 }

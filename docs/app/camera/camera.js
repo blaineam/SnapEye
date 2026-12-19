@@ -5,8 +5,24 @@ import { friendlyError, setNote } from "../lib.js";
 const $ = (id) => document.getElementById(id);
 const say = (m, phase) => {
   setNote($("note"), m);
-  if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", review: "Waiting", connected: "Connected", unsupported: "Unavailable" }[phase]; }
+  if (phase) { $("pill").dataset.phase = phase; $("pill-text").textContent = { idle: "Not started", ready: "Ready", scanning: "Scanning", review: "Waiting", connected: "Connected", unsupported: "Unavailable" }[phase]; }
+  requestAnimationFrame(fitPanels);
 };
+
+// A panel never clips a line and never scrolls: the least important lines are dropped, one at a time, until the rest fits
+// (index.html: .drop-*). Run again whenever the window, the panel or the note above it changes.
+const DROPS = { intro: ["drop-open", "drop-foot", "drop-title", "drop-sub"], answer: ["drop-qr", "drop-detail"] };
+function fitPanels() {
+  for (const [id, steps] of Object.entries(DROPS)) {
+    const p = document.getElementById(id);
+    if (!p || p.hidden) continue;
+    p.classList.remove(...steps);
+    for (const step of steps) { if (p.scrollHeight <= p.clientHeight + 1) break; p.classList.add(step); }
+  }
+}
+if (window.ResizeObserver) new ResizeObserver(fitPanels).observe(document.querySelector(".free"));
+addEventListener("resize", fitPanels);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPanels);
 const fromHash = () => decodeURIComponent((location.hash.match(/[#&]o=([^&]+)/) || [])[1] || "");
 let offerCode = fromHash();
 
@@ -40,10 +56,13 @@ function ready() {
   $("pair").hidden = !!offerCode || !canCamera || !!link;
   $("intro").hidden = !!link;
   if (!link) show(offerCode && canCamera ? "ready" : "idle");
+  // The panel and the round control say what to do; the pill says where things stand. No third line repeating them.
   if (!canCamera) say("This browser can't use the camera here.", "unsupported");
-  else if (!offerCode && !link) say("Paste the code from SnapEye on your computer, or scan it.", "idle");
-  else if (!link) say("Ready. Start the camera.", "idle");
+  else if (!link) say("", offerCode ? "ready" : "idle");
+  usePrimary();
 }
+// "Use this code" is the loud button only once the field holds a code; until then the round Start is the one that waits.
+function usePrimary() { $("pair-use").classList.toggle("primary", !!codeFrom($("pair-code").value)); }
 ready();
 
 const videoWant = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } });
@@ -73,7 +92,7 @@ $("pair-use").onclick = () => {
   if (!c) return say("That doesn't look like a SnapEye code. Copy the whole code from SnapEye on your computer.");
   offerCode = c; ready();
 };
-$("pair-code").addEventListener("input", () => { const c = codeFrom($("pair-code").value); if (c && c.length > 100) { offerCode = c; ready(); } });
+$("pair-code").addEventListener("input", () => { const c = codeFrom($("pair-code").value); usePrimary(); if (c && c.length > 100) { offerCode = c; ready(); } });
 addEventListener("hashchange", () => { const c = fromHash(); if (c) { offerCode = c; ready(); } });
 
 const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("could not load " + src)); document.head.appendChild(s); });
@@ -97,14 +116,19 @@ async function scanLoop(video) {
   }
   return "";
 }
-function stopScan() { scanning = null; body.classList.remove("scanning"); const v = $("scan-view"); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; v.hidden = true; $("scan").textContent = "Scan it with the camera"; }
+function stopScan() {
+  const was = scanning; scanning = null; body.classList.remove("scanning"); $("scan-stop").hidden = true;
+  const v = $("scan-view"); if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); v.srcObject = null; v.hidden = true;
+  if (was) ready();   // the pill and the first screen come back as they were
+}
+$("scan-stop").onclick = stopScan;
 $("scan").onclick = async () => {
   if (scanning) return stopScan();
   try {
     const v = $("scan-view");
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
     v.hidden = false; await v.play().catch(() => {});
-    scanning = true; body.classList.add("scanning"); $("scan").textContent = "Stop scanning"; say("Point the camera at the code on your computer.");
+    scanning = true; body.classList.add("scanning"); $("scan-stop").hidden = false; say("Point the camera at the code on your computer.", "scanning");
     const c = await scanLoop(v);
     stopScan();
     if (c) { offerCode = c; ready(); }
@@ -127,6 +151,7 @@ async function drawQr(text) {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + quiet) * px, (y + quiet) * px, px, px);
     cv.hidden = false;
   } catch { cv.hidden = true; }
+  fitPanels();
 }
 
 function reset(message) {
@@ -154,11 +179,12 @@ $("start").onclick = async () => {
     $("flip").hidden = false; $("stop").hidden = false; $("mic").hidden = false; $("fit").hidden = false;
     $("start").hidden = true; $("pair").hidden = true; $("intro").hidden = true;
     show("live");
+    fitPanels();
     $("stop").focus({ preventScroll: true });
     say("Camera on. Paste the code into SnapEye on your computer.", "review");
     link.pc.onconnectionstatechange = () => {
       const s = link.pc.connectionState;
-      if (s === "connected") { say("Your computer is receiving the camera.", "connected"); $("answer").hidden = true; show("connected"); }
+      if (s === "connected") { say("", "connected"); $("answer").hidden = true; show("connected"); }   // the pill says it
       else if (s === "failed") reset("Couldn't connect. Both devices must be on the same network.");
       else if (s === "disconnected") say("Disconnected. Waiting to see if it comes back.");
       else if (s === "closed") say("Disconnected.");

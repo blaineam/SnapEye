@@ -2,7 +2,7 @@
 
 The phone and tablet camera screen, rebuilt as a camera: the picture fills the window the right way up, one fixed edge holds the round control, nothing scrolls. This is the build spec for iPhone, iPad, the iPhone app on a Mac, Android and the browser camera page. The look follows `design/STUDIO-POLISH.md` (dark, teal accent, StudioTheme tokens, Studio button styles).
 
-Status: design only, written against main 7dcc9400. Nothing here has been built or run.
+Status: built on every platform (main 7dcc9400 and after) and reviewed twice; section 15 lists what the second review changed.
 
 ## 0. What the owner asked for, and the answer
 
@@ -235,7 +235,7 @@ In the viewfinder, not in a sheet. The panel hides. The existing `QRScanner` is 
 - `try-camera` asks for the camera if needed (the prompt App Review expects), hides the panel and shows the full-window picture (`try-camera-picture`, inside `camera-preview`).
 - It opens what it opens today: the local camera only. No link, no data or metadata output, no microphone.
 - On screen: the badge pill "Sample: not sent anywhere" (`try-camera-badge`); Flip (`try-camera-flip`, label "Flip camera"); Fit; the round control "Back to pairing" (`try-camera-back`); the strip; About.
-- A one-line glass hint chip at the bottom of the free area carries the existing sentence "A paired computer receives this picture and your sound, and can put it on the program."
+- A one-line glass hint chip at the bottom of the free area carries "Pair a computer and it receives this picture and your sound, and can put it on the program." (reworded in the review round: the old sentence said a computer receives the picture while the pill said it is sent nowhere)
 - Denied or no camera: the stand-in picture fills the window and the chip carries "Allow the camera in Settings to see yourself here." or "This device has no camera, so a sample picture is shown." (existing strings).
 - Review path, unchanged in words: Camera, Try without a computer, allow Camera, Flip camera, Back to pairing.
 
@@ -483,3 +483,15 @@ Each can be reversed in one place; the reason is why it was chosen.
 12. **The first-screen sentence is shortened** to one that still says the picture and sound go only to the paired computer.
 13. **The browser page gets the layout and controls but no Try mode and no strip:** it has no other screens, and pairing must stay impossible without a code.
 14. **The UI-test fake link stops connecting by itself** unless told to, so the answer panel (which now leaves on connect) can be tested and photographed.
+
+## 15. Review round (second review of the built screen)
+
+What the review found and what was done, by platform. Everything here is checked only in CI and its galleries; nothing was run on a device.
+
+**Browser page.** (a) Panels no longer clip: `camera.js` drops the least important lines of a panel one at a time until it fits (open link, keep-open line, title, privacy line; QR code, then step 2's detail), and a test asserts a panel's content is as tall as its box at every size. (b) The code box is exactly two whole lines, with the whole code in Copy, Share and the QR code, like the apps. (c) One status: the pill says where things stand (Not started, Ready, Scanning, Waiting, Connected); the line that repeated the panel, and the second "connected" line, are gone. (d) "Use this code" is the loud button only once the field holds a code, so Start is not a second primary. (e) Scanning has no panel: the round control becomes "Stop scanning" where Start was, and the pill says Scanning. (f) The control edge is five equal places with every circle on one line and every caption under its circle; landscape rows are 68 px (62 px in a window under 430 px high) so no caption touches the circle below. (g) The Connected chip is dark glass so it reads on a bright picture. New states photographed: German, light colour scheme (the page stays dark), refused camera, browser without the link feature, mic muted, Fit in landscape.
+
+**iPhone and iPad.** (a) The sent frames' flat-device test now reads face up or face down only (an unknown reading is not flat) and the device-orientation notifications are switched on first; the stamp's `trusted` flag is under its lock. (b) In Try and scan the side controls sit either side of the round control, so the row is balanced; a line of air sits between the hint and the row. (c) The privacy line and Try stay on the first screen while typing unless the window is under 330 pt high (a phone on its side with the keyboard up). (d) While the keyboard is up the control edge fades out and cannot be tapped, so no glow shows through the keyboard. (e) The shade behind the edge is eased and wider, so no band is visible. (f) Leaving the app wakes a dimmed screen. (g) Remote and Capture are dark like the rest of the app (one dark app; the accent gradient of those two screens is still the older indigo-to-teal and is the open design question). (h) The Try hint says "Pair a computer and it receives this picture and your sound..." since Try sends nothing. (i) A UI test lays the app out in a 375x667 and a 667x375 window (`-SNAPEYE_WINDOW`, tests only) for the smallest phones, on the simulators there are.
+
+**Android.** Try's round control is neutral (not the red of a recording) and its "Connect to a computer" chip sits where a panel would, not on the row of controls; the status pill has side margins. The emulator turns its screen but not its motion sensor, so a gallery picture taken with the screen on its side looked sideways: the test now says the phone is turned with its screen (`UprightObserver.physicalOverride`, tests only), as a real phone is. Fit and Dim are photographed.
+
+**Judged not defects.** The info button is at the leading top in landscape and the trailing top in portrait so it never sits above the control column. An Android panel in a 320 dp high landscape window drops its title, as designed (the privacy line stays). The Android and iPhone answer code is shown cut in the middle or at the end; Copy, Share and the QR code carry it whole.

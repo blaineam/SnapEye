@@ -13,6 +13,9 @@ struct CameraScreen: View {
     var strip = true
     @State private var interface: CameraUpright.Interface = .portrait
     @FocusState private var fieldFocused: Bool
+    /// The on-screen keyboard is up. The controls behind it fade out while the person types (the keyboard would show them through
+    /// as a coloured glow); they come back the moment the field lets go.
+    @State private var keyboardUp = false
     @AppStorage("camera.fit") private var fit = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -54,7 +57,14 @@ struct CameraScreen: View {
         .onDisappear { model.screen(visible: false) }
         .onChange(of: phase) { _, p in model.scene(active: p == .active) }
         .onChange(of: model.mode) { _, _ in model.updateIdleTimer() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { n in
+            keyboardUp = ((n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0) > 150
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
+
+    /// Typing with the keyboard up: the control edge steps aside (it is under the keyboard, or beside it, and not what the person is using).
+    private var typing: Bool { fieldFocused && keyboardUp }
 
     // MARK: The picture
 
@@ -99,13 +109,17 @@ struct CameraScreen: View {
 
     /// Black gradients under the top row and the control edge, so captions read on any picture. Decorative.
     @ViewBuilder func scrims(_ edge: CameraLayout.Edge) -> some View {
-        let deep = Color.black.opacity(0.55)
+        // Eased, so no edge of the shade can be seen on a bright picture: the shade grows slowly, then settles.
+        let fadeIn: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .black.opacity(0.12), location: 0.35),
+                                       .init(color: .black.opacity(0.35), location: 0.7), .init(color: .black.opacity(0.55), location: 1)]
+        let fadeOut: [Gradient.Stop] = [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.35), location: 0.3),
+                                        .init(color: .black.opacity(0.12), location: 0.65), .init(color: .clear, location: 1)]
         ZStack {
-            VStack { LinearGradient(colors: [deep, .clear], startPoint: .top, endPoint: .bottom).frame(height: 96); Spacer(minLength: 0) }
+            VStack { LinearGradient(stops: fadeOut, startPoint: .top, endPoint: .bottom).frame(height: 110); Spacer(minLength: 0) }
             switch edge {
-            case .bottom: VStack { Spacer(minLength: 0); LinearGradient(colors: [.clear, deep], startPoint: .top, endPoint: .bottom).frame(height: 160) }
-            case .right: HStack { Spacer(minLength: 0); LinearGradient(colors: [.clear, deep], startPoint: .leading, endPoint: .trailing).frame(width: 160) }
-            case .left: HStack { LinearGradient(colors: [deep, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 160); Spacer(minLength: 0) }
+            case .bottom: VStack { Spacer(minLength: 0); LinearGradient(stops: fadeIn, startPoint: .top, endPoint: .bottom).frame(height: 200) }
+            case .right: HStack { Spacer(minLength: 0); LinearGradient(stops: fadeIn, startPoint: .leading, endPoint: .trailing).frame(width: 280) }
+            case .left: HStack { LinearGradient(stops: fadeOut, startPoint: .leading, endPoint: .trailing).frame(width: 280); Spacer(minLength: 0) }
             }
         }
         .ignoresSafeArea()
@@ -122,19 +136,19 @@ struct CameraScreen: View {
                 VStack(spacing: 0) {
                     topRow(aboutLeading: false)
                     freeArea
-                    controlRow.frame(height: 100)
-                    if strip { ModeStrip(selection: $env.tab, vertical: false).frame(height: 44) }
+                    controlRow.frame(height: 100).edgeAside(typing)
+                    if strip { ModeStrip(selection: $env.tab, vertical: false).frame(height: 44).edgeAside(typing) }
                 }
             case .right:
                 HStack(spacing: StudioTheme.s1) {
                     VStack(spacing: 0) { topRow(aboutLeading: true); freeArea }
-                    controlColumn
-                    if strip { ModeStrip(selection: $env.tab, vertical: true) }
+                    controlColumn.edgeAside(typing)
+                    if strip { ModeStrip(selection: $env.tab, vertical: true).edgeAside(typing) }
                 }
             case .left:
                 HStack(spacing: StudioTheme.s1) {
-                    if strip { ModeStrip(selection: $env.tab, vertical: true) }
-                    controlColumn
+                    if strip { ModeStrip(selection: $env.tab, vertical: true).edgeAside(typing) }
+                    controlColumn.edgeAside(typing)
                     VStack(spacing: 0) { topRow(aboutLeading: false); freeArea }
                 }
             }
@@ -200,6 +214,7 @@ struct CameraScreen: View {
                 if let note = note {
                     VStack { Spacer(minLength: 0); HintChip(text: note) }
                         .frame(maxWidth: .infinity)
+                        .padding(.bottom, StudioTheme.s15)   // a line of air between the note and the round control
                 }
             }
         }
@@ -210,7 +225,7 @@ struct CameraScreen: View {
         guard model.mode == .trying else { return nil }
         if model.local.denied { return tr("Allow the camera in Settings to see yourself here.") }
         if !model.local.available { return tr("This device has no camera, so a sample picture is shown.") }
-        return tr("A paired computer receives this picture and your sound, and can put it on the program.")
+        return tr("Pair a computer and it receives this picture and your sound, and can put it on the program.")
     }
 
     @ViewBuilder func panel(in size: CGSize) -> some View {
@@ -231,8 +246,11 @@ struct CameraScreen: View {
         // Long translations on a short window: the title goes first, then the helper; the field, its button and Try never do.
         let roomy = size.height >= 250
         let tight = size.height < 200
+        // With the keyboard up on a short window (a phone on its side) the field must stay above it, so the title, the helper and Try
+        // step aside; anywhere with room (an iPad, a phone upright) nothing is hidden, the privacy line and Try included.
+        let showAll = !fieldFocused || size.height >= 330
         return CameraPanel {
-            if !fieldFocused && model.refused == nil {
+            if showAll && model.refused == nil {
                 if roomy {
                     Text(onMac ? LocalizedStringKey("Use this Mac as a camera")
                          : UIDevice.current.userInterfaceIdiom == .pad ? LocalizedStringKey("Use this iPad as a camera") : LocalizedStringKey("Use this phone as a camera"))
@@ -273,7 +291,7 @@ struct CameraScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("camera-error")
             }
-            if !fieldFocused {
+            if showAll {
                 Button { fieldFocused = false; model.startTrying() } label: {
                     Label("Try without a computer", systemImage: "play.rectangle")
                 }
@@ -342,24 +360,35 @@ struct CameraScreen: View {
     }
 
     /// A slot keeps its place when its control is absent, so nothing moves between states.
-    func slot<V: View>(_ v: V, round: Bool = false) -> some View {
-        ZStack { v }.frame(width: round ? RoundControl.width : SideControl.width, height: round ? 100 : 62)
+    func slot<V: View>(_ v: V, round: Bool = false, height: CGFloat = 62) -> some View {
+        ZStack { v }.frame(width: round ? RoundControl.width : SideControl.width, height: round ? 100 : height)
     }
 
-    /// Bottom edge, leading to trailing: Dim, Microphone, round control, Fit, Flip.
+    /// Bottom edge, leading to trailing. Streaming: Dim, Microphone, round control, Fit, Flip. Try and scan have fewer controls, so
+    /// they sit either side of the round control (Fit, round control, Flip) and the row stays balanced.
     var controlRow: some View {
         HStack(spacing: 6) {
-            slot(dimControl); slot(micControl); slot(round, round: true); slot(fitControl); slot(flipControl)
+            if model.mode == .session {
+                slot(dimControl); slot(micControl); slot(round, round: true); slot(fitControl); slot(flipControl)
+            } else {
+                slot(EmptyView()); slot(fitControl); slot(round, round: true); slot(flipControl); slot(EmptyView())
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-controls")
     }
 
-    /// A side edge, top to bottom: Flip, Fit, round control, Microphone, Dim.
+    /// A side edge, top to bottom: Flip, Fit, round control, Microphone, Dim (streaming); in try and scan, Flip and Fit either side
+    /// of the round control.
     var controlColumn: some View {
-        VStack(spacing: 4) {
-            slot(flipControl); slot(fitControl); slot(round, round: true).frame(height: 96); slot(micControl); slot(dimControl)
+        // 4 x 60 + 96 + 4 x 2 = 344 pt: the five places fit a 375 pt window (the smallest phone on its side) with its edge padding.
+        VStack(spacing: 2) {
+            if model.mode == .session {
+                slot(flipControl, height: 60); slot(fitControl, height: 60); slot(round, round: true).frame(height: 96); slot(micControl, height: 60); slot(dimControl, height: 60)
+            } else {
+                slot(EmptyView(), height: 60); slot(flipControl, height: 60); slot(round, round: true).frame(height: 96); slot(fitControl, height: 60); slot(EmptyView(), height: 60)
+            }
         }
         .frame(width: RoundControl.width)
         .frame(maxHeight: .infinity)
@@ -369,6 +398,12 @@ struct CameraScreen: View {
 }
 
 private extension View {
+    /// Out of sight, out of reach and out of VoiceOver's way while the person types.
+    func edgeAside(_ aside: Bool) -> some View {
+        opacity(aside ? 0 : 1).allowsHitTesting(!aside).accessibilityHidden(aside)
+            .animation(.easeInOut(duration: 0.15), value: aside)
+    }
+
     /// The picture as one accessibility element the size of the window.
     func pictureElement(_ id: String) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)

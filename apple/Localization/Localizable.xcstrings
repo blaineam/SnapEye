@@ -27287,6 +27287,64 @@
         }
       }
     },
+    "Pair a computer and it receives this picture and your sound, and can put it on the program.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppelst du einen Computer, erhält er dieses Bild und deinen Ton und kann es ins Programm schalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair a computer and it receives this picture and your sound, and can put it on the program."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vinculas un ordenador, recibe esta imagen y tu sonido, y puede ponerla en el programa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois un ordinateur associé, il reçoit cette image et votre son, et peut les mettre à l'antenne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con un computer abbinato, riceve questa immagine e il tuo audio e può metterli in onda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンピュータをペアリングすると、この映像と音声が届き、番組に出せます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컴퓨터를 페어링하면 이 화면과 소리를 받아 프로그램에 올릴 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao parear um computador, ele recebe esta imagem e o seu som e pode colocá-los no programa."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对电脑后，它会收到这个画面和你的声音，并可将其放到节目中。"
+          }
+        }
+      }
+    },
     "Pair a phone": {
       "extractionState": "manual",
       "localizations": {

@@ -52,6 +52,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cameraswitch
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FitScreen
@@ -343,7 +344,7 @@ private fun Frame(
         val pairs = CameraLayout.sideInPairs(maxHeight.value)
         // The keyboard covers the bottom of the window: the panel's free area ends above it, the controls stay put.
         val keyboard = with(density) { (WindowInsets.ime.getBottom(density) - WindowInsets.systemBars.getBottom(density)).coerceAtLeast(0).toDp() }
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(end = if (alongBottom) 0.dp else extent).height(44.dp), contentAlignment = Alignment.Center) { pill() }
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(end = if (alongBottom) 0.dp else extent).padding(horizontal = 8.dp).height(44.dp), contentAlignment = Alignment.Center) { pill() }
         if (alongBottom) {
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("camera-controls"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.widthIn(max = 420.dp).fillMaxWidth().height(ControlRowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -434,7 +435,7 @@ private fun Live(
     Frame(
         edge, onTab,
         pill = { LivePill(phase, previewOnly) },
-        round = { RoundControl(live = true) { PhoneCameraService.stop(context) } },
+        round = { RoundControl(live = true, neutral = previewOnly) { PhoneCameraService.stop(context) } },
         flip = { SideControl(Icons.Outlined.Cameraswitch, stringResource(R.string.camera_flip), stringResource(R.string.camera_switch), "flip") { l.switchCamera() } },
         fit = { SideToggle(Icons.Outlined.FitScreen, stringResource(R.string.camera_fit), stringResource(R.string.camera_fit_desc), "camera-fit", fit, onFit) },
         mic = if (previewOnly) null else ({
@@ -456,7 +457,8 @@ private fun Live(
                 !waiting -> Unit
                 c != null -> AnswerPanel(c, height, Modifier.align(Alignment.TopCenter))
                 connectOpen -> ConnectPanel(l, height, Modifier.align(Alignment.TopCenter)) { scanning = true }
-                else -> Chip(Icons.Outlined.Link, stringResource(R.string.camera_connect_show), "show-connect", Modifier.align(Alignment.BottomCenter)) { l.openConnect() }
+                // Where a panel would be, not on the row of controls: nothing crowds the round control.
+                else -> Chip(Icons.Outlined.Link, stringResource(R.string.camera_connect_show), "show-connect", Modifier.align(Alignment.TopCenter)) { l.openConnect() }
             }
         }
     }
@@ -580,9 +582,12 @@ private fun Pill(text: String, tag: String, dot: Color?, background: Color = Cam
     }
 }
 
-/** The one loud control: teal starts the camera, red stops it. Its caption is its name. */
+/**
+ * The one loud control: teal starts the camera, red stops it. Its caption is its name. [neutral]: a preview that sends
+ * nothing (try mode) is left with a quiet control, not the red of a recording.
+ */
 @Composable
-private fun RoundControl(live: Boolean, onClick: () -> Unit) {
+private fun RoundControl(live: Boolean, neutral: Boolean = false, onClick: () -> Unit) {
     val caption = stringResource(if (live) R.string.notif_stop else R.string.camera_start)
     val name = stringResource(if (live) R.string.camera_off else R.string.camera_start)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -592,7 +597,10 @@ private fun RoundControl(live: Boolean, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(72.dp).border(4.dp, Color.White, CircleShape))
-            if (live) Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Cam.Live))
+            if (live && neutral) Box(Modifier.size(58.dp).clip(CircleShape).background(Cam.Surface), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Close, null, tint = Cam.Text, modifier = Modifier.size(26.dp))
+            }
+            else if (live) Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Cam.Live))
             else Box(Modifier.size(58.dp).clip(CircleShape).background(Cam.Accent), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Videocam, null, tint = Cam.OnAccent, modifier = Modifier.size(28.dp))
             }
