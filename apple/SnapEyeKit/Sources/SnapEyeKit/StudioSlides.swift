@@ -52,6 +52,13 @@ struct SlidesPanel: View {
         Toggle("Black", isOn: Binding(get: { model.blanked }, set: { _ in model.toggleBlank() })).fixedSize()
             .disabled(!model.presenting).accessibilityIdentifier("studio-slides-black")
     }
+    /// Black as a button that stays pressed while the screen is black: a switch with its word is too wide for the upright phone's
+    /// one row of Stop, Black, Back and Next.
+    private var blackButton: some View {
+        Toggle("Black", isOn: Binding(get: { model.blanked }, set: { _ in model.toggleBlank() }))
+            .toggleStyle(StudioPressedToggleStyle()).fixedSize()
+            .disabled(!model.presenting).accessibilityIdentifier("studio-slides-black")
+    }
     private var stopButton: some View {
         Button("Stop") { chosen = false; model.stop() }.buttonStyle(StudioButtonStyle(.quiet)).disabled(!onScreen).accessibilityIdentifier("studio-slides-stop")
     }
@@ -92,7 +99,8 @@ struct SlidesPanel: View {
                 HStack(spacing: StudioTheme.s1) { stopButton; blackSwitch; Spacer(minLength: 0); position }
             } else {
                 // Thumbnails 56 high on phones narrower than 400 pt, 72 otherwise, the position beside them; then Stop, Black,
-                // Back and Next on one row, or Back and Next above Stop and Black where a language does not fit one.
+                // Back and Next on one row (the smallest phone too: the panel rests in about 220 pt there), or Back and Next
+                // above Stop and Black where a language does not fit one.
                 let h: CGFloat = width > 0 && width < 350 ? 56 : 72
                 HStack(alignment: .top, spacing: StudioTheme.s1) {
                     thumb(model.index, chip: tr("On screen"), tone: StudioTheme.liveText, width: (h * 16 / 9).rounded(), dim: !onScreen || model.blanked)
@@ -100,10 +108,10 @@ struct SlidesPanel: View {
                     position.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: StudioTheme.s1) { stopButton; blackSwitch; backButton; nextButton }
+                    HStack(spacing: StudioTheme.s0) { stopButton; blackButton; Spacer(minLength: 0); backButton; nextButton }
                     VStack(spacing: StudioTheme.s1) {
                         HStack(spacing: StudioTheme.s1) { backButton; nextButton }
-                        HStack(spacing: StudioTheme.s1) { stopButton; blackSwitch; Spacer(minLength: 0) }
+                        HStack(spacing: StudioTheme.s1) { stopButton; blackButton; Spacer(minLength: 0) }
                     }
                 }
             }
@@ -156,5 +164,15 @@ struct SlidesPanel: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-slides")
+    }
+}
+
+/// A switch drawn as a Studio button that stays selected while it is on (Black on the upright phone). VoiceOver hears a toggle,
+/// selected while on.
+struct StudioPressedToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: { configuration.label }
+            .buttonStyle(StudioButtonStyle(.secondary, selected: configuration.isOn))
+            .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : .isToggle)
     }
 }

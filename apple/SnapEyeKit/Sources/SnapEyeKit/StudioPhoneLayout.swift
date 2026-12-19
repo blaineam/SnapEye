@@ -142,8 +142,11 @@ extension StudioStage {
     /// as tall as the room above the controls and the strip allows; the panel is beside it, from top to bottom, 248 to 340 wide;
     /// with too little room beside the picture (the 667 x 375 class) the picture alone gives way. The controls and the strip run
     /// under the picture from the leading edge to the panel (or to the rail with no panel), the strip on the bottom edge.
-    public static func landscape(content: CGSize, panelOpen: Bool, controlsRows: Int, panels: Int = StudioPanel.allCases.count) -> StudioLandscapeFrames {
+    /// `panelMinWidth`: a panel whose content needs more than 248 (up to 340) gets it, and the picture gives way the same way.
+    public static func landscape(content: CGSize, panelOpen: Bool, controlsRows: Int, panels: Int = StudioPanel.allCases.count,
+                                 panelMinWidth: CGFloat = 0) -> StudioLandscapeFrames {
         let g = StudioTheme.s1
+        let least = min(max(landscapePanelWidth.lowerBound, panelMinWidth.rounded(.up)), landscapePanelWidth.upperBound)
         let rows = max(1, controlsRows)
         let rail = CGRect(x: content.width - landscapeRailWidth, y: 0, width: landscapeRailWidth,
                           height: min(content.height, landscapeRailHeight(rows: landscapeRailRows(panels: panels))))
@@ -152,11 +155,11 @@ extension StudioStage {
         var picH = max(0, content.height - stripHeight - rowsH - 2 * g)
         var picW = (picH * 16 / 9).rounded()
         if picW > stageW { picW = stageW; picH = (picW * 9 / 16).rounded() }
-        if panelOpen && stageW - picW - g < landscapePanelWidth.lowerBound {
-            picW = max(0, stageW - g - landscapePanelWidth.lowerBound)
+        if panelOpen && stageW - picW - g < least {
+            picW = max(0, stageW - g - least)
             picH = (picW * 9 / 16).rounded()
         }
-        let panelW = min(max(stageW - picW - g, landscapePanelWidth.lowerBound), landscapePanelWidth.upperBound)
+        let panelW = min(max(stageW - picW - g, least), landscapePanelWidth.upperBound)
         let panel = CGRect(x: stageW - panelW, y: 0, width: panelW, height: content.height)
         let barsW = panelOpen ? max(0, panel.minX - g) : stageW
         let strip = CGRect(x: 0, y: content.height - stripHeight, width: barsW, height: stripHeight)
@@ -168,9 +171,10 @@ extension StudioStage {
     }
 
     /// One row, or two where the bars are too narrow for Record's symbol, Go Live, Cut and Take side by side (Preview first on).
-    public static func landscapeControlsRows(content: CGSize, panelOpen: Bool, previewMode: Bool, panels: Int = StudioPanel.allCases.count) -> Int {
+    public static func landscapeControlsRows(content: CGSize, panelOpen: Bool, previewMode: Bool, panels: Int = StudioPanel.allCases.count,
+                                             panelMinWidth: CGFloat = 0) -> Int {
         guard previewMode else { return 1 }
-        let one = landscape(content: content, panelOpen: panelOpen, controlsRows: 1, panels: panels)
+        let one = landscape(content: content, panelOpen: panelOpen, controlsRows: 1, panels: panels, panelMinWidth: panelMinWidth)
         return one.controls.width < landscapeOneRowWidth ? 2 : 1
     }
 }
@@ -233,6 +237,7 @@ extension StudioView {
         // The keyboard's top: this layer follows the keyboard, the stage under it does not.
         .overlay { GeometryReader { g in Color.clear.onChange(of: g.size.height, initial: true) { _, h in phoneVisibleHeight = h } }.allowsHitTesting(false) }
         .onPreferenceChange(StudioPanelContentHeight.self) { h in phonePanelContent = h }
+        .onChange(of: panel) { old, new in if old != new { phonePanelMinWidth = 0 } }
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
 
@@ -240,8 +245,9 @@ extension StudioView {
         let g = StudioTheme.s1
         let content = CGSize(width: max(0, size.width - 2 * g), height: max(0, size.height - 2 * g))
         let panels = visiblePanels.count
-        let rows = StudioStage.landscapeControlsRows(content: content, panelOpen: panel != nil, previewMode: previewMode, panels: panels)
-        let f = StudioStage.landscape(content: content, panelOpen: panel != nil, controlsRows: rows, panels: panels)
+        let least = panel == nil ? 0 : phonePanelMinWidth
+        let rows = StudioStage.landscapeControlsRows(content: content, panelOpen: panel != nil, previewMode: previewMode, panels: panels, panelMinWidth: least)
+        let f = StudioStage.landscape(content: content, panelOpen: panel != nil, controlsRows: rows, panels: panels, panelMinWidth: least)
         // A short panel (Slides) is its content's height from the top; with the keyboard up it ends 8 above the keyboard.
         let visible = phoneVisibleHeight > 0 ? phoneVisibleHeight - 2 * g : content.height
         let panelH = min(f.panel.height, StudioStage.phonePanelHeader + phonePanelContent, max(StudioStage.phonePanelHeader, visible))
@@ -252,6 +258,11 @@ extension StudioView {
             place(landscapeStrip, f.strip)
             if let p = panel {
                 panelView(p, phone: StudioPhonePanelControl(canExpand: false, expanded: false, height: panelH, setExpanded: { _ in }, close: { panel = nil }))
+                    // Content wider than the panel (fixed-size buttons in a row) would spill over the picture: the panel takes
+                    // that width instead, kept until another panel opens.
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                        if w > f.panel.width + 0.5 { phonePanelMinWidth = max(phonePanelMinWidth, w) }
+                    }
                     .frame(width: f.panel.width, height: panelH)
                     .animation(phoneMotion, value: panelH)
                     .offset(x: f.panel.minX, y: f.panel.minY)

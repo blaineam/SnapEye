@@ -83,6 +83,8 @@ public struct StudioView: View {
     @State var phonePanelExpanded = false
     @State var phoneCovered: Set<String> = []
     @State var phoneVisibleHeight: CGFloat = 0
+    /// On its side: the open panel's least width, where its content is wider than 248 (a title's row of buttons); 0 otherwise.
+    @State var phonePanelMinWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = []) {

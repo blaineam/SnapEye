@@ -86,6 +86,15 @@ final class StudioPhonePanelTests: XCTestCase {
         XCTAssertTrue(e.exists && e.isHittable, "\(what) is in reach", file: file, line: line)
     }
 
+    /// Nothing of the Studio lies under the app's Studio/Slides row (RootView's StudioHub inset), where it would be hidden and
+    /// take no tap. (XCUITest calls an element under that row hittable, so its frame is compared.)
+    func assertBelowHubRow(_ e: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("studio-pane").firstMatch
+        guard row.exists, row.frame.height > 0 else { return }
+        XCTAssertTrue(e.exists, "\(what) exists", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(e.frame.minY, row.frame.maxY - 1, "\(what) \(e.frame) is below the Studio/Slides row \(row.frame)", file: file, line: line)
+    }
+
     func assertBarsWhole(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
         let rec = app.buttons["studio-record"].frame, live = app.buttons["studio-go-live"].frame
         hittable(app.buttons["studio-record"], "\(what): Record", file: file, line: line)
@@ -102,6 +111,8 @@ final class StudioPhonePanelTests: XCTestCase {
     func testUprightEveryPanelRestsUnderTheProgram() throws {
         try XCTSkipUnless(isPhone, "phones only")
         launch()
+        assertBelowHubRow(app.switches["studio-preview-mode"], "the top bar's Preview first")
+        assertBelowHubRow(program, "the program picture")
         let before = program.frame
         var heights: [String] = []
         for id in visiblePanels {
@@ -136,7 +147,7 @@ final class StudioPhonePanelTests: XCTestCase {
         XCTAssertLessThanOrEqual(p.frame.maxY - slides.frame.maxY, 16 + 2, "the panel \(p.frame) is no taller than its content \(slides.frame)")
         for c in ["studio-slides-next", "studio-slides-back", "studio-slides-black", "studio-slides-stop"] { XCTAssertTrue(element(c).exists, c) }
         for c in ["studio-slides-next", "studio-slides-back"] { hittable(app.buttons[c], c) }
-        let black = app.switches["studio-slides-black"]
+        let black = element("studio-slides-black").firstMatch   // a pressed-style toggle button upright
         XCTAssertTrue(black.exists && black.frame.maxY <= p.frame.maxY && black.frame.minY >= p.frame.minY, "Black is in view without scrolling")
         let stop = app.buttons["studio-slides-stop"]
         XCTAssertTrue(stop.exists && stop.frame.maxY <= p.frame.maxY && stop.frame.minY >= p.frame.minY, "Stop is in view without scrolling")
@@ -151,9 +162,9 @@ final class StudioPhonePanelTests: XCTestCase {
         app.buttons["studio-slides-next"].tap(); expect(2, "Next again")
         shot("portrait-slides-after-next")
         if black.isEnabled {
-            black.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            black.tap()
             shot("portrait-slides-black")
-            black.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            black.tap()
         } else {
             print("PANELNOTE \(device): Black is off while no second screen shows the slides; picture taken with it unavailable")
             shot("portrait-slides-black-unavailable")
@@ -251,6 +262,9 @@ final class StudioPhonePanelTests: XCTestCase {
     /// The landscape rules for the Studio as it stands (no panel, or `id` open).
     func assertLandscape(_ what: String, panel id: String?, file: StaticString = #filePath, line: UInt = #line) {
         hittable(program, "\(what): the program picture", file: file, line: line)
+        assertBelowHubRow(program, "\(what): the program picture", file: file, line: line)
+        assertBelowHubRow(element("studio-goto").firstMatch, "\(what): the Studio menu", file: file, line: line)
+        assertBelowHubRow(app.buttons["studio-how-open"], "\(what): Help", file: file, line: line)
         if let id {
             XCTAssertFalse(panel(id).frame.intersects(program.frame), "\(what): the panel \(panel(id).frame) is beside the program \(program.frame)", file: file, line: line)
         }

@@ -156,4 +156,19 @@ final class StudioPhonePanelTests: XCTestCase {
             XCTAssertGreaterThan(f.next.width, 100, "\(name): big enough to see")
         }
     }
+
+    /// A panel whose content needs more than 248 (a title's Edit, Show and "..." row) gets that width, never more than 340, and
+    /// the picture gives way rather than lie under it.
+    func testLandscapeAWiderPanelTakesItsWidthFromThePicture() {
+        for (name, content) in Self.landscapeContents {
+            for least: CGFloat in [283, 400] {
+                let f = StudioStage.landscape(content: content, panelOpen: true, controlsRows: 1, panelMinWidth: least)
+                XCTAssertGreaterThanOrEqual(f.panel.width, min(least, 340) - 0.5, "\(name) \(least): the panel is wide enough")
+                XCTAssertLessThanOrEqual(f.panel.width, 340.5, "\(name) \(least): and no wider than 340")
+                XCTAssertLessThanOrEqual(f.picture.maxX + 8, f.panel.minX + 0.5, "\(name) \(least): the picture is beside it")
+                XCTAssertLessThanOrEqual(f.panel.maxX + 8, f.rail.minX + 0.5, "\(name) \(least): left of the rail")
+                XCTAssertEqual(f.picture.width / f.picture.height, 16.0 / 9.0, accuracy: 0.05, "\(name) \(least): still 16:9")
+            }
+        }
+    }
 }
