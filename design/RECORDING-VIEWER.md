@@ -14,7 +14,7 @@ Files in scope:
 | Android | `ui/PlayerScreen.kt` (rewritten), new `ui/ViewerParts.kt`, `ui/CaptureScreen.kt` (the Capture tab's), new `capture/Viewer.kt` (the maths), `capture/Library.kt`, `capture/Edits.kt`, `res/values*/strings.xml` |
 | Strings | new `apple/Localization/fragments/ios-recording-viewer.json`; nine Android `strings.xml` |
 | Tests | new `apple/iOS/UITests/RecordingViewerUITests.swift`, new `apple/SnapEyeKit/Tests/SnapEyeKitTests/RecordingViewerTests.swift`, new `android/app/src/test/.../capture/ViewerTest.kt`, new `android/app/src/androidTest/.../RecordingViewerTest.kt`; the existing recording tests follow (section 12) |
-| CI | `.github/workflows/apple.yml` (one env line, one upload step). `android.yml` is unchanged |
+| CI | `.github/workflows/apple.yml` (one env line, one upload step). `android.yml`: one line, so the pictures are kept when a test fails too |
 
 Not touched: the camera screen and its files on either platform, `RootView.swift`, `SnapEyeApp.kt`, store
 pictures, release workflows.
@@ -81,7 +81,24 @@ pinch or double-tap zoom in this version (decision D8).
 iOS presentation is unchanged: `fullScreenCover` from `CaptureScreen`. Android: `CaptureScreen` shows
 `PlayerScreen` inside a full-screen `Dialog` (`usePlatformDefaultWidth = false`, `decorFitsSystemWindows =
 false`, black scrim), so the app's tab bar is covered and `SnapEyeApp.kt` is not edited. `PlayerScreen`
-itself stays a plain composable that fills its parent, so tests can still host it directly. The open
+itself stays a plain composable that fills its parent, so tests can still host it directly.
+
+Android as built (`ViewerDialog` in `ui/ViewerParts.kt`), found on the CI emulators:
+
+- From Android 15 the dialog's window is the whole screen: the picture runs under the system's bars, the
+  chrome keeps inside the safe area, and the bars are hidden with the chrome.
+- Before Android 15 a Compose dialog's content can be no larger than the app's area between the system's
+  bars. There the window is that area (`decorFitsSystemWindows = true`), everything behind it is black (dim
+  amount 1, so the strips under the bars are black too), and the bars stay when the chrome is hidden:
+  hiding them would enlarge the area and move the picture.
+- The black around the picture is painted after the `VideoView`, and the `VideoView` is clipped to its own
+  frame. On older systems the video view wipes what was painted before it, to let its picture through, and
+  unclipped it wiped the whole window: the app behind the viewer showed through.
+- A key frame's time is rounded up to a millisecond (`Edits.keyFrame`), so a copy asked to begin there
+  begins on that key frame and not on the one before.
+- Filmstrip tiles are exact frames when a tile stands for less than 5 s, and the nearest key frame otherwise.
+
+The open
 recording (its uri string) and the viewer's position, marks, mode and trim range are `rememberSaveable`, so
 rotating keeps the viewer open where it was.
 
