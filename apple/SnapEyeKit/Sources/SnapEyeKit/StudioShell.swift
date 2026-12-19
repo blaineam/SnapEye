@@ -212,7 +212,7 @@ extension StudioView {
     /// panel shrinks); the layer the panel is placed in does not, so the panel can rest above the keyboard.
     var compactShell: some View {
         ZStack {
-            GeometryReader { geo in compactColumn(tall: geo.size.height > geo.size.width * 1.4) }
+            GeometryReader { geo in compactColumn(tall: geo.size.height > geo.size.width * 1.3) }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .overlayPreferenceValue(StudioPhoneAnchors.self) { anchors in phonePanelLayer(anchors) }
