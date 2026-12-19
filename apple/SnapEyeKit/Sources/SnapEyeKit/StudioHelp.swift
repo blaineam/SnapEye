@@ -109,6 +109,8 @@ public struct StudioGuideTerm: Decodable, Equatable, Sendable {
     public var term: String
     public var text: String
     public var topic: String?
+    /// `supportNote` where the entry talks about the plan: the app's own optional-support sentence goes under it.
+    public var insert: String?
 }
 
 public struct StudioGuideTrouble: Decodable, Equatable, Sendable, Identifiable {

@@ -40,6 +40,9 @@
      {
       "text": "Tout peut être préparé et répété gratuitement. Enregistrer et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans ; la rubrique sur les forfaits en donne la liste.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -315,6 +318,7 @@
      "title": "Se faire aider pour basculer",
      "steps": [
       "Dans le panneau [[Scènes]], choisissez l’onglet [[Réalisateur auto]], activez [[Réalisateur auto]] et réglez [[Rythme]] entre calme et vif.",
+      "Pour le régler sans passer en direct, appuyez sur [[Rejouer un enregistrement passé]] sous [[Mode test]]. Il montre où [[Réalisateur auto]] aurait coupé avec votre réglage de [[Rythme]], et rien ne part à l’antenne.",
       "Elle est conçue pour couper vers la personne qui parle, garde chaque plan au moins quelques secondes et se met en retrait un moment quand vous basculez à la main. Aujourd’hui, elle ne suit que les micros et les scènes d’un studio monté de façon standard : répétez donc d’abord avec vos propres caméras. Si elle ne suit pas, laissez-la désactivée et basculez à la main."
      ]
     },
@@ -533,7 +537,8 @@
       "Collez votre texte, un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Charger ces diapositives]].",
       "Activez [[Faire avancer les diapositives au fil des paroles]]. La première fois, autorisez le micro si on vous le demande.",
       "Parlez. La carte montre la diapositive où elle pense que vous êtes, la ligne en cours et son degré de certitude. Passez à [[Prompteur]] pour voir la ligne en très grand.",
-      "Appuyez sur [[Un en arrière]] ou [[Diapositive suivante]] à tout moment pour reprendre la main. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensibilité]] règle la facilité avec laquelle elle avance."
+      "Appuyez sur [[Un en arrière]] ou [[Diapositive suivante]] à tout moment pour reprendre la main. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensibilité]] règle la facilité avec laquelle elle avance.",
+      "Quand elle avance d’elle-même, un avis s’affiche un court moment. Appuyez-y sur [[Annuler]] si elle a bougé alors qu’elle ne le devait pas. La carte indique pourquoi elle a bougé en dernier."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "Une voie dont le périphérique a été débranché le signale, et reprend le périphérique quand il revient.",
     "Un téléphone associé et un clip avec du son reçoivent automatiquement leurs propres voies. Elles ont un niveau, une coupure, un panoramique et un solo, mais pas de nettoyage, et elles disparaissent avec leur source.",
     "Le projet d’exemple apporte des voix et une musique d’exemple pour que les indicateurs bougent sans que rien soit branché.",
-    "Studio ne baisse pas automatiquement la musique quand quelqu’un parle. Réglez le niveau de la musique à la main."
+    "La musique peut baisser d’elle-même pendant que quelqu’un parle : dans la carte [[Nettoyage à réglage automatique]], choisissez la voie de la musique sous [[Entrée]] et cochez [[Ducking automatique]]. Elle remonte quand la personne s’arrête de parler."
    ],
    "tryThis": [
     "Chargez le projet d’exemple, ouvrez [[Audio]] et coupez chaque voie tour à tour pour apprendre quel indicateur correspond à quel son. Mettez ensuite un casque et appuyez sur [[Solo]] sur une voie coupée : vous l’entendez, le public ne l’entendrait pas."
@@ -830,6 +835,7 @@
     {
      "title": "Utiliser le conducteur fourni par un projet",
      "steps": [
+      "Pour vous entraîner, choisissez [[Charger le projet d'exemple]] quand Studio vous demande pour la première fois comment commencer : il apporte un cue pour chacune de ses scènes d’exemple.",
       "Ouvrez le panneau [[Conducteur]]. Un projet, ou un conducteur que vous chargez depuis l’onglet [[Enregistré]], apporte ses cues avec lui.",
       "Vous pouvez changer la scène d’un cue sur sa ligne à tout moment.",
       "L’ajout, le renommage, le déplacement et la suppression de cues ne sont pas disponibles dans cette version."
@@ -871,7 +877,7 @@
     "La carte Suivre la parole fait avancer des diapositives, pas des cues."
    ],
    "tryThis": [
-    "Ouvrez un projet qui contient des cues et déroulez le tout avec le seul bouton [[Cue suivant]]."
+    "Chargez le projet d’exemple, ouvrez le panneau [[Conducteur]] et déroulez le tout avec le seul bouton [[Cue suivant]]."
    ],
    "related": [
     "stage",
@@ -1306,7 +1312,7 @@
      "text": "Font aussi partie du passage en direct : la vidéo réseau, la caméra et le micro virtuels, et les diapositives envoyées vers un autre écran.",
      "paid": true
     },
-    "Studio fait aussi partie de l’offre d’abonnement plus large. Si vous l’avez déjà, Studio est débloqué avec elle.",
+    "Studio fait aussi partie des abonnements Miller Suite et Miller Ultimate. Si vous avez déjà l’un des deux, Studio est débloqué avec lui.",
     "L’arrêt n’est jamais refusé. Vous pouvez toujours arrêter un enregistrement, mettre fin à une diffusion ou désactiver une sortie.",
     "Rien de ce que vous avez créé ne vous est jamais retiré. Les enregistrements et les projets restent à vous, quoi qu’il arrive au forfait.",
     "Si un abonnement arrive à son terme, tout continue de fonctionner sept jours de plus avant que l’enregistrement et le direct soient de nouveau verrouillés. Un enregistrement ou une diffusion déjà en cours n’est jamais coupé.",
@@ -1974,12 +1980,14 @@
   {
    "term": "[[Aperçu gratuit]]",
    "text": "Studio sans forfait. Vous pouvez tout configurer et tout essayer ; démarrer un enregistrement, passer en direct et utiliser les autres sorties en direct sont verrouillés.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Forfait Studio",
    "text": "Ce qui débloque l’enregistrement et le direct. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Association",

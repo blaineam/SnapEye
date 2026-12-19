@@ -40,6 +40,9 @@
      {
       "text": "Einrichten und proben kannst du alles kostenlos. Aufnehmen und live gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Zum Live-Gehen gehören auch die Ausgänge, die die Show an andere Apps und Bildschirme schicken; das Thema zu den Tarifen zählt sie auf.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -315,6 +318,7 @@
      "title": "Hilfe beim Umschalten bekommen",
      "steps": [
       "Wähle im Bereich [[Szenen]] den Tab [[Auto-Regie]], schalte [[Auto-Regie]] ein und stell [[Tempo]] zwischen ruhig und lebhaft ein.",
+      "Um ihn einzustellen, ohne live zu gehen, drücke unter [[Testmodus]] auf [[Frühere Aufnahme abspielen]]. Es zeigt, wo [[Auto-Regie]] bei deiner Einstellung von [[Tempo]] geschnitten hätte, und nichts geht auf Sendung.",
       "Sie ist dafür gebaut, auf die Person zu schneiden, die gerade spricht, hält jede Einstellung mindestens ein paar Sekunden und tritt eine Weile zurück, wenn du von Hand umschaltest. Derzeit folgt sie nur den Mikrofonen und Szenen eines Studios, das auf die Standardweise eingerichtet ist. Probe sie also zuerst mit deinen eigenen Kameras. Folgt sie nicht, lass sie aus und schalte von Hand um."
      ]
     },
@@ -533,7 +537,8 @@
       "Füge deinen Text ein, einen Block pro Folie, mit einer Leerzeile zwischen den Folien. Drücke [[Diese Folien laden]].",
       "Schalte [[Folien weiterschalten, während gesprochen wird]] ein. Erlaube beim ersten Mal das Mikrofon, wenn du gefragt wirst.",
       "Sprich. Die Karte zeigt die Folie, bei der sie dich vermutet, die aktuelle Zeile und wie sicher sie ist. Wechsle zu [[Teleprompter]], um die Zeile sehr groß zu sehen.",
-      "Drücke jederzeit [[Eine zurück]] oder [[Nächste Folie]], um zu übernehmen. Die Funktion pausiert und macht dann dort weiter, wo du sie hingesetzt hast. [[Empfindlichkeit]] legt fest, wie bereitwillig sie weitergeht."
+      "Drücke jederzeit [[Eine zurück]] oder [[Nächste Folie]], um zu übernehmen. Die Funktion pausiert und macht dann dort weiter, wo du sie hingesetzt hast. [[Empfindlichkeit]] legt fest, wie bereitwillig sie weitergeht.",
+      "Wenn sie von selbst weitergeht, erscheint kurz ein Hinweis. Drücke dort [[Rückgängig]], falls sie nicht hätte weitergehen sollen. Die Karte sagt, warum sie zuletzt weitergegangen ist."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "Ein Kanal, dessen Gerät abgezogen wurde, zeigt das an und übernimmt das Gerät wieder, wenn es zurückkommt.",
     "Ein gekoppeltes Telefon und ein Clip mit Ton bekommen automatisch eigene Kanäle. Sie haben Pegel, Stummschaltung, Panorama und Solo, aber keine Bereinigung, und sie verschwinden, wenn ihre Quelle verschwindet.",
     "Das Beispielprojekt bringt Beispielstimmen und Beispielmusik mit, sodass sich die Anzeigen bewegen, ohne dass etwas angeschlossen ist.",
-    "Studio senkt Musik nicht automatisch ab, wenn jemand spricht. Stell den Pegel der Musik von Hand ein."
+    "Musik kann sich selbst absenken, während jemand spricht: Wähle in der Karte [[Selbstabstimmende Bereinigung]] unter [[Zuspielung]] den Kanal der Musik und setze ein Häkchen bei [[Auto-Ducking]]. Sobald das Sprechen aufhört, kommt die Musik wieder hoch."
    ],
    "tryThis": [
     "Lade das Beispielprojekt, öffne [[Audio]] und schalte nacheinander jeden Kanal stumm, um zu lernen, welche Anzeige zu welchem Klang gehört. Setz dann Kopfhörer auf und drücke an einem stummgeschalteten Kanal [[Solo]]: Du hörst ihn, das Publikum würde ihn nicht hören."
@@ -830,6 +835,7 @@
     {
      "title": "Den Ablauf nutzen, den ein Projekt mitbringt",
      "steps": [
+      "Zum Üben wähle [[Beispielprojekt laden]], wenn Studio zum ersten Mal fragt, wie du anfangen willst: Es bringt für jede seiner Beispielszenen einen Cue mit.",
       "Öffne den Bereich [[Ablaufplan]]. Ein Projekt oder ein Ablauf, den du aus dem Tab [[Gespeichert]] lädst, bringt seine Cues mit.",
       "Die Szene eines Cues kannst du in seiner Zeile jederzeit ändern.",
       "Cues hinzuzufügen, umzubenennen, zu verschieben und zu entfernen ist in dieser Version nicht möglich."
@@ -871,7 +877,7 @@
     "Die Karte „Sprache folgen“ bewegt Folien, keine Cues."
    ],
    "tryThis": [
-    "Öffne ein Projekt, das Cues hat, und fahre das Ganze nur mit [[Nächster Cue]]."
+    "Lade das Beispielprojekt, öffne den Bereich [[Ablaufplan]] und fahre das Ganze nur mit [[Nächster Cue]]."
    ],
    "related": [
     "stage",
@@ -1306,7 +1312,7 @@
      "text": "Gehört ebenfalls zum Live-Gehen: Netzwerkvideo, die virtuelle Kamera und das virtuelle Mikrofon sowie Folien, die an einen anderen Bildschirm gesendet werden.",
      "paid": true
     },
-    "Studio ist auch Teil des größeren Abo-Pakets. Wenn du das bereits hast, ist Studio damit freigeschaltet.",
+    "Studio ist auch Teil der Abos Miller Suite und Miller Ultimate. Wenn du eines davon bereits hast, ist Studio damit freigeschaltet.",
     "Das Stoppen wird nie verweigert. Du kannst immer eine Aufnahme stoppen, einen Stream beenden oder einen Ausgang ausschalten.",
     "Nichts, was du gemacht hast, wird dir je weggenommen. Aufnahmen und Projekte bleiben deine, was auch immer mit dem Tarif passiert.",
     "Läuft ein Abo aus, funktioniert alles noch sieben weitere Tage, bevor Aufnehmen und Live-Gehen wieder gesperrt werden. Eine Aufnahme oder ein Stream, der bereits läuft, wird nie abgebrochen.",
@@ -1974,12 +1980,14 @@
   {
    "term": "[[Gratis-Vorschau]]",
    "text": "Studio ohne Tarif. Du kannst alles einrichten und ausprobieren; eine Aufnahme zu starten, live zu gehen und die anderen Live-Ausgänge sind gesperrt.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Studio-Tarif",
    "text": "Das, was Aufnehmen und Live-Gehen freischaltet. Zum Live-Gehen gehören die Ausgänge, die die Show an andere Apps und Bildschirme senden.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Kopplung",

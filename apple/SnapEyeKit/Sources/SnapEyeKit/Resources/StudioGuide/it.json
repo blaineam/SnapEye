@@ -40,6 +40,9 @@
      {
       "text": "Tutto si può preparare e provare gratis. Registrare e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. La diretta comprende le uscite che mandano lo show ad altre app e ad altri schermi; l’argomento sui piani le elenca.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -592,6 +595,7 @@
       "Attiva [[Avanza le diapositive man mano che vengono pronunciate le parole]]. La prima volta, consenti il microfono e il riconoscimento vocale se viene chiesto.",
       "Parla. Il riquadro mostra il blocco in cui pensa che ti trovi, la riga attuale a caratteri grandi e quanto è sicuro.",
       "Premi [[Indietro di uno]] o [[Diapositiva successiva]] in qualsiasi momento per correggerlo. Si ferma un attimo, poi riprende da dove l’hai messo. [[Sensibilità]] imposta con quanta facilità avanza.",
+      "La scheda dice perché si è spostata l’ultima volta. Se si è spostata quando non doveva, tocca [[Annulla l’ultimo passaggio]]; il pulsante resta visibile per poco dopo ogni spostamento.",
       "Le diapositive di una presentazione che hai aperto si muovono con [[Successiva]] nel pannello [[Diapositive]]. Segui il parlato non le muove."
      ]
     }
@@ -735,7 +739,7 @@
       "mac"
      ]
     },
-    "Studio non abbassa automaticamente la musica quando qualcuno parla. Imposta a mano il livello della musica."
+    "Il mixer di questo dispositivo non ha un interruttore che abbassi la musica quando qualcuno parla. Imposta a mano il livello della musica."
    ],
    "tryThis": [
     "Carica il progetto di esempio, apri [[Audio]] e metti in muto ogni canale a turno per imparare quale indicatore appartiene a quale suono. Poi indossa le cuffie e premi [[Solo]] su un canale in muto: tu lo senti, il pubblico non lo sentirebbe."
@@ -1109,6 +1113,17 @@
    ],
    "how": [
     {
+     "title": "Apparire come videocamera nella tua app per videochiamate",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "In [[Altre uscite]], attiva [[Fotocamera virtuale]].",
+      "Nell’altra app, scegli la videocamera SnapEye."
+     ]
+    },
+    {
      "title": "Inviare l’audio del programma come microfono",
      "only": [
       "mac"
@@ -1117,7 +1132,8 @@
       "In [[Altre uscite]], attiva [[Microfono virtuale]].",
       "Sotto [[Invia il suo audio a]], scegli il dispositivo audio da usare.",
       "Nell’altra app, scegli quel dispositivo come microfono. Ora sente tutto il tuo mix."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Mostrare su un altro schermo ciò che sta uscendo",
@@ -1127,7 +1143,8 @@
      "steps": [
       "In [[Altre uscite]], attiva [[Finestra del monitor del programma]].",
       "Sotto [[Mostra su]], lasciala come finestra oppure scegli uno schermo da riempire."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Offrire l’immagine ad altre app della tua rete",
@@ -1164,7 +1181,7 @@
      ]
     },
     {
-     "text": "Il video di rete richiede un piano Studio.",
+     "text": "La videocamera virtuale, il microfono virtuale, la finestra di monitor del programma e il video di rete fanno parte dell’andare in diretta e richiedono un piano Studio. Disattivarne uno qualsiasi non viene mai rifiutato.",
      "only": [
       "mac"
      ],
@@ -1201,7 +1218,8 @@
      "text": "Attiva [[Finestra del monitor del programma]], trascinala su un secondo schermo se ne hai uno, e cambia scena. Quello è il tuo schermo di controllo.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Modifica un titolo qualsiasi, apri [[Posizione]] e guarda i suoi interruttori [[Appare su]]. Decidi su quali uscite deve stare.",
@@ -1576,13 +1594,13 @@
      "paid": true
     },
     {
-     "text": "Fa parte dell’andare in diretta anche: inviare l’immagine ad altre app della tua rete.",
+     "text": "Fanno parte dell’andare in diretta anche: la videocamera virtuale e il microfono virtuale, la finestra di monitor del programma e l’invio dell’immagine ad altre app della tua rete.",
      "only": [
       "mac"
      ],
      "paid": true
     },
-    "Studio fa parte anche del pacchetto di abbonamento più ampio. Se lo hai già, Studio è sbloccato con quello.",
+    "Studio fa parte anche degli abbonamenti Miller Suite e Miller Ultimate. Se ne hai già uno, Studio è sbloccato con quello.",
     "L’arresto non viene mai rifiutato. Puoi sempre fermare una registrazione, chiudere uno stream o disattivare un’uscita.",
     "Nulla di ciò che hai creato ti viene mai tolto. Registrazioni e progetti restano tuoi qualunque cosa succeda al piano.",
     "Se un abbonamento scade, tutto continua a funzionare per altri sette giorni prima che registrare e andare in diretta tornino bloccati. Una registrazione o uno stream già in corso non viene mai interrotto.",
@@ -1677,6 +1695,60 @@
   }
  ],
  "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Un programma di una sola persona con un solo telefono",
+   "situation": "Fai da solo un breve aggiornamento, con un telefono su un treppiede. Vuoi che sembri pianificato: tu davanti alla camera, un breve video di ciò di cui parli, il tuo nome sullo schermo e un audio chiaro anche in una stanza rumorosa.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Appoggia il telefono all’altezza degli occhi e attiva la sua camera sotto [[Aggiungi una videocamera]], nel pannello [[Scene]]. Una camera basta: la seconda immagine sarà un video.",
+    "Nel pannello [[Media]] tocca [[Da File]] o [[Da Foto]], scegli un breve video di ciò di cui parlerai e tocca [[Aggiungi allo show]] su di esso, così ottiene un riquadro.",
+    "Nel pannello [[Audio]], aggiungi un canale per il tuo microfono e dagli il tuo nome. Attiva [[Pulisci questo microfono]], poi premi [[Impara la stanza]] e parla normalmente per dieci secondi.",
+    "Nel pannello [[Titoli]], aggiungi una sottopancia con il nome, scrivi il tuo nome e che cosa fai, e imposta [[Tempo in onda]] su circa sei secondi, così se ne va da sola.",
+    "Attiva [[Prima l’anteprima]]. Ora toccare un riquadro lo sceglie soltanto come prossimo."
+   ],
+   "show": [
+    "Premi [[Registra]] con la tua camera in onda. Saluta e di’ di che cosa parla l’aggiornamento.",
+    "Mostra una volta la sottopancia con il tuo nome. Si nasconde da sola.",
+    "Tocca il riquadro del video, controllalo nell’immagine [[Successiva]], poi premi [[In onda]]. Il video parte appena appare. Parlaci sopra, oppure lascia andare il suo audio.",
+    "Tocca il riquadro della tua camera e premi [[In onda]] per tornare a te per la chiusura.",
+    "Premi [[Interrompi registrazione]]."
+   ],
+   "why": [
+    {
+     "feature": "Una camera, due immagini",
+     "topic": "media",
+     "text": "Un video girato prima fa il lavoro di una seconda camera, così un telefono e una persona possono comunque fare un programma con immagini che cambiano."
+    },
+    {
+     "feature": "[[Prima l’anteprima]]",
+     "topic": "stage",
+     "text": "Vedi il video nell’immagine [[Successiva]] prima di chiunque altro, così la clip sbagliata non va mai in onda."
+    },
+    {
+     "feature": "Pulizia per il microfono di un telefono",
+     "topic": "audio",
+     "text": "Il microfono di un telefono in una stanza con un ventilatore o con il traffico è il punto debole abituale. Imparare la stanza una volta sola rende la voce più chiara per tutta la registrazione."
+    },
+    {
+     "feature": "Un nome che si nasconde da solo",
+     "topic": "titles",
+     "text": "Il tuo nome è sullo schermo quando le persone ti conoscono, e dopo non resta nulla sullo schermo."
+    }
+   ]
+  },
   {
    "id": "interview",
    "title": "Un’intervista a due con una seconda angolazione",
@@ -2452,12 +2524,14 @@
   {
    "term": "[[Anteprima gratuita]]",
    "text": "Studio senza un piano. Puoi configurare e provare tutto; avviare una registrazione, andare in diretta e le altre uscite in diretta sono bloccati.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Piano Studio",
    "text": "Ciò che sblocca la registrazione e la diretta. Andare in diretta comprende le uscite che inviano lo show ad altre app e ad altri schermi.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Abbinamento",

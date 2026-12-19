@@ -40,6 +40,9 @@
      {
       "text": "Todo se puede preparar y ensayar gratis. Grabar y salir en directo son las partes de pago de Studio y necesitan un plan Studio. Salir en directo incluye las salidas que envían el programa a otras apps y pantallas; el tema sobre los planes las enumera.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -315,6 +318,7 @@
      "title": "Recibir ayuda para cambiar",
      "steps": [
       "En el panel [[Escenas]], elige la pestaña [[Autodirector]], activa [[Autodirector]] y ajusta [[Ritmo]] entre tranquilo y animado.",
+      "Para ajustarlo sin salir en directo, pulsa [[Reproducir una grabación pasada]] en [[Modo de prueba]]. Muestra dónde habría cortado [[Autodirector]] con tu ajuste de [[Ritmo]], y nada sale al aire.",
       "Está pensado para cortar a quien esté hablando, mantiene cada plano al menos unos segundos y se aparta un rato cuando cambias a mano. Hoy solo sigue los micrófonos y las escenas de un estudio montado de la forma estándar, así que ensáyalo primero con tus propias cámaras. Si no las sigue, déjalo apagado y cambia a mano."
      ]
     },
@@ -533,7 +537,8 @@
       "Pega tu texto, un bloque por diapositiva, con una línea vacía entre diapositivas. Pulsa [[Cargar estas diapositivas]].",
       "Activa [[Avanzar las diapositivas a medida que se dicen las palabras]]. La primera vez, permite el micrófono si te lo pide.",
       "Habla. La tarjeta muestra la diapositiva en la que cree que estás, la línea actual y lo segura que está. Cambia a [[Teleprompter]] para ver la línea muy grande.",
-      "Pulsa [[Atrás una]] o [[Siguiente diapositiva]] en cualquier momento para tomar el control. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensibilidad]] ajusta con qué facilidad avanza."
+      "Pulsa [[Atrás una]] o [[Siguiente diapositiva]] en cualquier momento para tomar el control. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensibilidad]] ajusta con qué facilidad avanza.",
+      "Cuando avanza sola, aparece un aviso durante un rato. Pulsa [[Deshacer]] ahí si se movió cuando no debía. La tarjeta dice por qué se movió la última vez."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "Un canal cuyo dispositivo se ha desconectado lo indica, y vuelve a usar el dispositivo cuando regresa.",
     "Un teléfono vinculado y un clip con sonido reciben canales propios automáticamente. Tienen nivel, silencio, panorama y solo, pero no limpieza, y desaparecen cuando desaparece su fuente.",
     "El proyecto de ejemplo trae voces y música de muestra para que los medidores se muevan sin nada conectado.",
-    "Studio no baja la música automáticamente cuando alguien habla. Ajusta a mano el nivel de la música."
+    "La música puede bajar sola mientras alguien habla: en la tarjeta [[Limpieza con ajuste automático]], elige el canal de la música en [[Entrada]] y marca [[Ducking automático]]. Vuelve a subir cuando la persona deja de hablar."
    ],
    "tryThis": [
     "Carga el proyecto de ejemplo, abre [[Audio]] y silencia cada canal por turno para aprender qué medidor corresponde a qué sonido. Después ponte auriculares y pulsa [[Solo]] en un canal silenciado: tú lo oyes, el público no lo oiría."
@@ -830,6 +835,7 @@
     {
      "title": "Usar la escaleta que trae un proyecto",
      "steps": [
+      "Para practicar, elige [[Cargar el proyecto de ejemplo]] cuando Studio te pregunte por primera vez cómo empezar: trae un cue por cada una de sus escenas de ejemplo.",
       "Abre el panel [[Escaleta]]. Un proyecto, o una escaleta que cargues desde la pestaña [[Guardado]], trae sus cues consigo.",
       "Puedes cambiar la escena de un cue en su fila en cualquier momento.",
       "Añadir, renombrar, mover y quitar cues no está disponible en esta versión."
@@ -871,7 +877,7 @@
     "La tarjeta Seguir la voz mueve diapositivas, no cues."
    ],
    "tryThis": [
-    "Abre un proyecto que tenga cues y lleva todo el programa solo con [[Siguiente cue]]."
+    "Carga el proyecto de ejemplo, abre el panel [[Escaleta]] y lleva todo el programa solo con [[Siguiente cue]]."
    ],
    "related": [
     "stage",
@@ -1306,7 +1312,7 @@
      "text": "También forman parte de salir en directo: el vídeo en red, la cámara y el micrófono virtuales, y las diapositivas enviadas a otra pantalla.",
      "paid": true
     },
-    "Studio también forma parte del paquete de suscripción más amplio. Si ya lo tienes, Studio queda desbloqueado con él.",
+    "Studio también forma parte de las suscripciones Miller Suite y Miller Ultimate. Si ya tienes una de ellas, Studio queda desbloqueado con ella.",
     "Detener nunca se rechaza. Siempre puedes detener una grabación, terminar una emisión o desactivar una salida.",
     "Nada de lo que has hecho se te quita nunca. Las grabaciones y los proyectos siguen siendo tuyos pase lo que pase con el plan.",
     "Si una suscripción se acaba, todo sigue funcionando siete días más antes de que grabar y salir en directo vuelvan a bloquearse. Una grabación o una emisión que ya está en marcha nunca se corta.",
@@ -1974,12 +1980,14 @@
   {
    "term": "[[Vista previa gratis]]",
    "text": "Studio sin plan. Puedes configurarlo y probarlo todo; empezar una grabación, salir en directo y las demás salidas en directo están bloqueados.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Plan Studio",
    "text": "Lo que desbloquea grabar y salir en directo. Salir en directo incluye las salidas que envían el programa a otras apps y pantallas.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Vinculación",

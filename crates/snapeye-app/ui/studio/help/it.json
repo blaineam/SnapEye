@@ -40,6 +40,9 @@
      {
       "text": "Tutto si può preparare e provare gratis. Registrare e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. La diretta comprende le uscite che mandano lo show ad altre app e ad altri schermi; l’argomento sui piani le elenca.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -315,6 +318,7 @@
      "title": "Farsi aiutare nei cambi",
      "steps": [
       "Nel pannello [[Scene]], scegli la scheda [[Regia automatica]], attiva [[Regia automatica]] e imposta [[Ritmo]] tra calmo e vivace.",
+      "Per regolarlo senza andare in diretta, premi [[Riproduci una registrazione passata]] sotto [[Modalità di prova]]. Mostra dove [[Regia automatica]] avrebbe tagliato con la tua impostazione di [[Ritmo]], e nulla va in onda.",
       "È pensata per tagliare su chi sta parlando, tiene ogni inquadratura almeno qualche secondo e si fa da parte per un po’ quando cambi a mano. Oggi segue solo i microfoni e le scene di uno studio allestito nel modo standard, quindi provala prima con le tue videocamere. Se non segue, lasciala spenta e cambia a mano."
      ]
     },
@@ -533,7 +537,8 @@
       "Incolla il tuo testo, un blocco per diapositiva, con una riga vuota tra le diapositive. Premi [[Carica queste diapositive]].",
       "Attiva [[Avanza le diapositive man mano che si parla]]. La prima volta, consenti il microfono se viene chiesto.",
       "Parla. Il riquadro mostra la diapositiva in cui pensa che ti trovi, la riga attuale e quanto è sicuro. Passa a [[Teleprompter]] per vedere la riga molto grande.",
-      "Premi [[Indietro di uno]] o [[Diapositiva successiva]] in qualsiasi momento per prendere il comando. Si ferma un attimo, poi riprende da dove l’hai messo. [[Sensibilità]] imposta con quanta facilità avanza."
+      "Premi [[Indietro di uno]] o [[Diapositiva successiva]] in qualsiasi momento per prendere il comando. Si ferma un attimo, poi riprende da dove l’hai messo. [[Sensibilità]] imposta con quanta facilità avanza.",
+      "Quando avanza da sola, compare per poco un avviso. Premi lì [[Annulla]] se si è spostata quando non doveva. La scheda dice perché si è spostata l’ultima volta."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "Un canale il cui dispositivo è stato scollegato lo segnala, e riprende il dispositivo quando torna.",
     "Un telefono abbinato e una clip con audio ricevono automaticamente canali propri. Hanno livello, muto, pan e solo, ma non la pulizia, e spariscono quando sparisce la loro sorgente.",
     "Il progetto di esempio porta voci e musica di esempio, così gli indicatori si muovono senza nulla di collegato.",
-    "Studio non abbassa automaticamente la musica quando qualcuno parla. Imposta a mano il livello della musica."
+    "La musica può abbassarsi da sola mentre qualcuno parla: nella scheda [[Pulizia ad autoregolazione]], scegli il canale della musica sotto [[Ingresso]] e spunta [[Ducking automatico]]. Risale quando la persona smette di parlare."
    ],
    "tryThis": [
     "Carica il progetto di esempio, apri [[Audio]] e metti in muto ogni canale a turno per imparare quale indicatore appartiene a quale suono. Poi indossa le cuffie e premi [[Solo]] su un canale in muto: tu lo senti, il pubblico non lo sentirebbe."
@@ -830,6 +835,7 @@
     {
      "title": "Usare la scaletta che porta un progetto",
      "steps": [
+      "Per fare pratica, scegli [[Carica il progetto di esempio]] quando Studio ti chiede per la prima volta come iniziare: porta un cue per ciascuna delle sue scene di esempio.",
       "Apri il pannello [[Scaletta]]. Un progetto, o una scaletta che carichi dalla scheda [[Salvato]], porta con sé i propri cue.",
       "Puoi cambiare la scena di un cue sulla sua riga in qualsiasi momento.",
       "Aggiungere, rinominare, spostare e rimuovere i cue non è possibile in questa versione."
@@ -871,7 +877,7 @@
     "Il riquadro Segui il parlato muove le diapositive, non i cue."
    ],
    "tryThis": [
-    "Apri un progetto che ha dei cue e fai andare tutto con il solo [[Cue successivo]]."
+    "Carica il progetto di esempio, apri il pannello [[Scaletta]] e fai andare tutto con il solo [[Cue successivo]]."
    ],
    "related": [
     "stage",
@@ -1306,7 +1312,7 @@
      "text": "Fanno parte dell’andare in diretta anche: il video di rete, la videocamera e il microfono virtuali, e le diapositive inviate a un altro schermo.",
      "paid": true
     },
-    "Studio fa parte anche del pacchetto di abbonamento più ampio. Se lo hai già, Studio è sbloccato con quello.",
+    "Studio fa parte anche degli abbonamenti Miller Suite e Miller Ultimate. Se ne hai già uno, Studio è sbloccato con quello.",
     "L’arresto non viene mai rifiutato. Puoi sempre fermare una registrazione, chiudere uno stream o disattivare un’uscita.",
     "Nulla di ciò che hai creato ti viene mai tolto. Registrazioni e progetti restano tuoi qualunque cosa succeda al piano.",
     "Se un abbonamento scade, tutto continua a funzionare per altri sette giorni prima che registrare e andare in diretta tornino bloccati. Una registrazione o uno stream già in corso non viene mai interrotto.",
@@ -1974,12 +1980,14 @@
   {
    "term": "[[Anteprima gratuita]]",
    "text": "Studio senza un piano. Puoi configurare e provare tutto; avviare una registrazione, andare in diretta e le altre uscite in diretta sono bloccati.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Piano Studio",
    "text": "Ciò che sblocca la registrazione e la diretta. Andare in diretta comprende le uscite che inviano lo show ad altre app e ad altri schermi.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Abbinamento",

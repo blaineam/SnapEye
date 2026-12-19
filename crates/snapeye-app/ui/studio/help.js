@@ -104,7 +104,7 @@ export function page(guide, route, env = {}) {
       + chips(e.uses, C(L.topics));
   } else if (kind === "glossary") {
     title = L.glossary;
-    out = head(L.glossary) + `<dl class="gglossary">${guide.glossary.map((g, i) => `<div class="gterm" id="g-g${i}" tabindex="-1"><dt>${C(g.term)}</dt><dd>${C(g.text, "p")}${more(g.topic)}</dd></div>`).join("")}</dl>`;
+    out = head(L.glossary) + `<dl class="gglossary">${guide.glossary.map((g, i) => `<div class="gterm" id="g-g${i}" tabindex="-1"><dt>${C(g.term)}</dt><dd>${C(g.text, "p")}${g.insert ? insert(g.insert) : ""}${more(g.topic)}</dd></div>`).join("")}</dl>`;
   } else if (kind === "trouble") {
     title = L.troubleshooting;
     out = head(L.troubleshooting) + guide.troubleshooting.map((x) => `<details class="gtrouble" id="g-${h(x.id)}" data-testid="guide-trouble-${h(x.id)}"${anchor === x.id ? " open" : ""}><summary>${C(x.question)}</summary><h4>${C(L.cause)}</h4>${C(x.cause, "p")}<h4>${C(L.fix)}</h4>${steps(x.fix)}${more(x.topic)}</details>`).join("");
@@ -127,7 +127,16 @@ export function nav(guide, route) {
 }
 
 // ---- search: every topic, task, example, word and problem; all words of the question must be there
-const fold = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
+// Marks that sit on a letter are dropped so "camara" finds "cámara"; the NFC at the end puts Korean syllables back together,
+// so a word never matches half a syllable.
+const fold = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC").toLocaleLowerCase();
+/** `text` folded, and for every folded character where it began in `text` (one more at the end). */
+function foldMap(text) {
+  let folded = "", at = 0; const map = [];
+  for (const ch of text) { const f = fold(ch); for (let k = 0; k < f.length; k++) map.push(at); folded += f; at += ch.length; }
+  map.push(at);
+  return [folded, map];
+}
 const join = (items) => (items ?? []).map((it) => plain(textOf(it))).join(" ");
 /** Everything that can be found, built once per guide. */
 export function entries(guide) {
@@ -136,7 +145,7 @@ export function entries(guide) {
   const s = guide.start;
   add("start", L.start, s.title, s.summary + " " + s.sections.map((x) => x.title + " " + join(x.body) + " " + join(x.steps)).join(" "), 2);
   for (const t of guide.topics) {
-    add("topic:" + t.id, L.topics, t.title, [t.summary, join(t.why), join(t.goodToKnow), join(t.tryThis)].join(" "), 4);
+    add("topic:" + t.id, L.topics, t.title, [t.summary, join(t.why), join(t.goodToKnow), join(t.tryThis)].join(" "), 40);
     (t.how ?? []).forEach((task, i) => add(`topic:${t.id}#t${i}`, t.title, task.title, join(task.steps), 3));
   }
   for (const e of guide.examples) add("example:" + e.id, L.examples, e.title, [e.situation, join(e.setup), join(e.show), (e.why ?? []).map((w) => w.feature + " " + w.text).join(" ")].join(" "), 2);
@@ -155,14 +164,21 @@ export function search(list, q) {
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 40).map((x) => x.e);
 }
-const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A piece of the entry's text around the first word found, with every place a word was found marked (accents ignored, as in the search). */
 function snippet(e, q) {
-  const words = q.trim().split(/\s+/).filter(Boolean), low = e.text.toLocaleLowerCase();
-  let at = -1; for (const w of words) { at = low.indexOf(w.toLocaleLowerCase()); if (at >= 0) break; }
-  const from = Math.max(0, at - 50), cut = e.text.slice(from, from + 150);
-  const shown = (from > 0 ? "…" : "") + cut + (from + 150 < e.text.length ? "…" : "");
-  if (!words.length) return h(shown);
-  return shown.split(new RegExp(`(${words.map(rx).join("|")})`, "gi")).map((part, i) => (i % 2 ? `<mark>${h(part)}</mark>` : h(part))).join("");
+  const words = fold(q).split(/\s+/).filter(Boolean), [ft, map] = foldMap(e.text);
+  let at = -1; for (const w of words) { at = ft.indexOf(w); if (at >= 0) break; }
+  const from = Math.max(0, (at >= 0 ? map[at] : 0) - 50), to = Math.min(e.text.length, from + 150);
+  const ranges = [];
+  for (const w of words) for (let i = ft.indexOf(w); i >= 0; i = ft.indexOf(w, i + w.length)) ranges.push([map[i], map[i + w.length]]);
+  ranges.sort((a, b) => a[0] - b[0]);
+  let out = (from > 0 ? "…" : ""), pos = from;
+  for (const [a, b] of ranges) {
+    const x = Math.max(a, pos), y = Math.min(b, to);
+    if (y <= x) continue;
+    out += h(e.text.slice(pos, x)) + `<mark>${h(e.text.slice(x, y))}</mark>`; pos = y;
+  }
+  return out + h(e.text.slice(pos, to)) + (to < e.text.length ? "…" : "");
 }
 /** The search results as HTML. */
 export function results(guide, list, q) {

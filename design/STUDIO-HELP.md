@@ -290,14 +290,14 @@ So a control in the guide can never be called anything but what the app calls it
    applies to every string, and so do its translations (the lists are in `scripts/help_check.py`).
 3. No other company's product or site name: "a streaming service", "your video-call app", "another app on your network".
 4. Apple lines never name another platform; web lines never name an Apple device or an Apple-only feature.
-5. Paid things carry `paid`. No prices. The wider bundle is mentioned once, in `plans`, without its name.
+5. Paid things carry `paid`. No prices. The two subscriptions that include Studio are named once, in `plans`, as the app names them. Wherever the plan is talked about the app's own optional-support sentence is there: in the text (`insert`) or drawn by the reader.
 6. Privacy claims stay at what the code does: nothing is sent to us; picture and sound leave the device only through
    an output the person turns on.
 7. Never claim a translation was reviewed by a native speaker.
 8. Only what a person can do in the app today goes in. Left out on purpose because no screen offers them or the engine
    refuses them: browser guests, a live screen or window as a source, a still picture as a source, a browser remote,
-   building a scene from chosen sources on Apple, building cues on the web, auto-ducking, titles set from a cue,
-   moment marks in Studio recordings, reloading the samples after first run, turning on the Mac's virtual camera.
+   building a scene from chosen sources on Apple, building cues on the web, auto-ducking on Apple, titles set from a cue,
+   moment marks in Studio recordings, reloading the samples after first run.
 9. Where another team's work is not merged yet (phone panels, the Effects rebuild, the shared multi-camera session, the
    camera screen, the recording viewer), describe the purpose and the gesture with labels that survive both designs.
 10. No yellow, gold or amber, in words or in how the guide is drawn: dark, with the one teal accent.
@@ -327,7 +327,7 @@ So a control in the guide can never be called anything but what the app calls it
 - A text is empty, or a sentence of five words or more is still word for word the English one.
 - A forbidden word: the list in `design/forbidden-words.txt` (in every language's file) and its translations for
   that language; colour words the brand does not use; a claim of native-speaker review.
-- Another product's or site's name, the bundle's name, or anything that reads as a price, in any language.
+- Another product's or site's name, or anything that reads as a price, in any language.
 - A platform name on the wrong side: other platforms in a line Apple devices show, Apple names in a line the web shows.
 - A `[[control name]]` that is not a string of the interface on a side its line is shown on, or has no translation
   there in some language; a translated line whose markers are not exactly the English line's; unbalanced brackets;
@@ -340,20 +340,23 @@ So a control in the guide can never be called anything but what the app calls it
 - A new feature gets: a task in its topic, a line in "Good to know" for its limits, a glossary entry if it brings a
   new word, and a troubleshooting entry if it can refuse.
 - A change to English text is made in all nine files in the same commit, then `help_check.py` and `help_build.py`.
-- Size: the English file is about 18,600 words in all. That is on purpose (the owner asked for depth); the
+- Size: the English file is about 19,200 words in all. That is on purpose (the owner asked for depth); the
   navigation, not the length, is what keeps it usable.
 
 ## Open decisions and claims not yet checked on a device
 
 For the owner:
 
-- **Mac virtual microphone, second displays and the program monitor window carry no paid label**, because the Mac
-  code has no plan check on them today; the web's virtual camera and network video are gated and are labelled. If
-  the Mac should gate them, the code changes first and the guide follows.
-- **The wider bundle** is one sentence in `plans` that does not name it (the name is on the forbidden list for
-  strings, and the Apple app has no sentence about it to reuse). Say if it should be named.
+- **The Mac's virtual camera, virtual microphone and program monitor window are labelled as needing a Studio plan**,
+  on the owner's decision of 2026-12-18 ("those should all be paid", recorded in `design/studio-paid.md`). The code
+  that gates them is on the `mac-paid-outputs` branch, not on main yet: re-check the labels after it merges (the
+  guide says "Turning any of them off is never refused", which that branch implements).
+- **The two subscriptions** (Miller Suite and Miller Ultimate) are named in `plans`, from `StudioPlan.swift` and the
+  web's plan tab. The Apple app has no screen of its own that names them (the Suite screens sell them), so say if the
+  guide should stop naming them.
 - **Building cues on the web Studio** has no working screen (the page's rundown editor does not reach the engine).
-  The guide gives the web the task "use the rundown a project brings" and keeps building cues Apple only. The
+  The guide gives the web the task "use the rundown a project brings" (with the sample project, which brings a cue for each
+  sample scene, as the way to get one) and keeps building cues Apple only. The
   `solo-rundown` example is Apple only for the same reason.
 - The named streaming services in the destination picker are app strings, not guide text; the guide says "your
   streaming service".

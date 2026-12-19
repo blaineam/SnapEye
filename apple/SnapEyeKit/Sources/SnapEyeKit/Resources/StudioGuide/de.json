@@ -40,6 +40,9 @@
      {
       "text": "Einrichten und proben kannst du alles kostenlos. Aufnehmen und live gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Zum Live-Gehen gehören auch die Ausgänge, die die Show an andere Apps und Bildschirme schicken; das Thema zu den Tarifen zählt sie auf.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -592,6 +595,7 @@
       "Schalte [[Folien weiterschalten, während gesprochen wird]] ein. Erlaube beim ersten Mal Mikrofon und Spracherkennung, wenn du gefragt wirst.",
       "Sprich. Die Karte zeigt den Block, bei dem sie dich vermutet, die aktuelle Zeile in großer Schrift und wie sicher sie ist.",
       "Drücke jederzeit [[Eine zurück]] oder [[Nächste Folie]], um sie zu korrigieren. Sie pausiert und macht dann dort weiter, wo du sie hingesetzt hast. [[Empfindlichkeit]] legt fest, wie bereitwillig sie weitergeht.",
+      "Die Karte sagt, warum sie zuletzt weitergegangen ist. Ist sie weitergegangen, obwohl sie es nicht sollte, tippe auf [[Letzten Schritt rückgängig]]; die Schaltfläche erscheint nach jedem Schritt für kurze Zeit.",
       "Die Folien eines geöffneten Foliensatzes bewegst du mit [[Weiter]] im Bereich [[Folien]]. „Sprache folgen“ bewegt sie nicht."
      ]
     }
@@ -735,7 +739,7 @@
       "mac"
      ]
     },
-    "Studio senkt Musik nicht automatisch ab, wenn jemand spricht. Stell den Pegel der Musik von Hand ein."
+    "Der Mixer auf diesem Gerät hat keinen Schalter, der die Musik absenkt, wenn jemand spricht. Stell den Pegel der Musik von Hand ein."
    ],
    "tryThis": [
     "Lade das Beispielprojekt, öffne [[Audio]] und schalte nacheinander jeden Kanal stumm, um zu lernen, welche Anzeige zu welchem Klang gehört. Setz dann Kopfhörer auf und drücke an einem stummgeschalteten Kanal [[Solo]]: Du hörst ihn, das Publikum würde ihn nicht hören."
@@ -1109,6 +1113,17 @@
    ],
    "how": [
     {
+     "title": "In deiner Videoanruf-App als Kamera erscheinen",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "Schalte unter [[Weitere Ausgänge]] die Option [[Virtuelle Kamera]] ein.",
+      "Wähle in der anderen App die SnapEye-Kamera."
+     ]
+    },
+    {
      "title": "Den Programmton als Mikrofon senden",
      "only": [
       "mac"
@@ -1117,7 +1132,8 @@
       "Schalte unter [[Weitere Ausgänge]] die Option [[Virtuelles Mikrofon]] ein.",
       "Wähle unter [[Ton senden an]] das Audiogerät, das verwendet werden soll.",
       "Wähle in der anderen App dieses Gerät als Mikrofon. Sie hört jetzt deinen gesamten Mix."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Auf einem anderen Bildschirm zeigen, was hinausgeht",
@@ -1127,7 +1143,8 @@
      "steps": [
       "Schalte unter [[Weitere Ausgänge]] die Option [[Programm-Monitorfenster]] ein.",
       "Lass es unter [[Anzeigen auf]] als Fenster, oder wähle einen Bildschirm, den es füllen soll."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Das Bild anderen Apps in deinem Netzwerk anbieten",
@@ -1164,7 +1181,7 @@
      ]
     },
     {
-     "text": "Netzwerkvideo braucht einen Studio-Tarif.",
+     "text": "Die virtuelle Kamera, das virtuelle Mikrofon, das Programm-Monitor-Fenster und Netzwerkvideo gehören zum Live-Gehen und brauchen einen Studio-Tarif. Das Ausschalten wird bei keinem davon je verweigert.",
      "only": [
       "mac"
      ],
@@ -1201,7 +1218,8 @@
      "text": "Schalte [[Programm-Monitorfenster]] ein, zieh es auf einen zweiten Bildschirm, falls du einen hast, und schalte zwischen Szenen um. Das ist dein Kontrollbildschirm.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Bearbeite einen beliebigen Titel, öffne [[Position]] und sieh dir die Schalter unter [[Erscheint auf]] an. Entscheide, auf welche Ausgänge er gehört.",
@@ -1576,13 +1594,13 @@
      "paid": true
     },
     {
-     "text": "Gehört ebenfalls zum Live-Gehen: das Bild an andere Apps in deinem Netzwerk senden.",
+     "text": "Gehört ebenfalls zum Live-Gehen: die virtuelle Kamera und das virtuelle Mikrofon, das Programm-Monitor-Fenster und das Senden des Bilds an andere Apps in deinem Netzwerk.",
      "only": [
       "mac"
      ],
      "paid": true
     },
-    "Studio ist auch Teil des größeren Abo-Pakets. Wenn du das bereits hast, ist Studio damit freigeschaltet.",
+    "Studio ist auch Teil der Abos Miller Suite und Miller Ultimate. Wenn du eines davon bereits hast, ist Studio damit freigeschaltet.",
     "Das Stoppen wird nie verweigert. Du kannst immer eine Aufnahme stoppen, einen Stream beenden oder einen Ausgang ausschalten.",
     "Nichts, was du gemacht hast, wird dir je weggenommen. Aufnahmen und Projekte bleiben deine, was auch immer mit dem Tarif passiert.",
     "Läuft ein Abo aus, funktioniert alles noch sieben weitere Tage, bevor Aufnehmen und Live-Gehen wieder gesperrt werden. Eine Aufnahme oder ein Stream, der bereits läuft, wird nie abgebrochen.",
@@ -1677,6 +1695,60 @@
   }
  ],
  "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Eine Ein-Personen-Show mit nur einem Telefon",
+   "situation": "Du machst allein ein kurzes Update, mit einem Telefon auf einem Stativ. Es soll geplant aussehen: du vor der Kamera, ein kurzes Video von dem, worüber du sprichst, dein Name im Bild und klarer Ton selbst in einem lauten Raum.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Stelle das Telefon auf Augenhöhe auf und schalte unter [[Kamera hinzufügen]] im Bereich [[Szenen]] seine Kamera ein. Eine Kamera genügt: Das zweite Bild wird ein Video.",
+    "Tippe im Bereich [[Medien]] auf [[Aus Dateien]] oder [[Aus Fotos]], wähle ein kurzes Video von dem, worüber du sprichst, und tippe darauf auf [[Zur Show hinzufügen]], damit es eine Kachel bekommt.",
+    "Füge im Bereich [[Audio]] einen Kanal für dein Mikrofon hinzu und benenne ihn nach dir. Schalte [[Dieses Mikrofon bereinigen]] ein, drücke dann [[Raum lernen]] und sprich zehn Sekunden lang ganz normal.",
+    "Füge im Bereich [[Titel]] eine Namenseinblendung hinzu, tippe deinen Namen und was du machst ein und stelle [[Zeit auf Sendung]] auf etwa sechs Sekunden, damit sie von selbst verschwindet.",
+    "Schalte [[Erst Vorschau]] ein. Ein Tipp auf eine Kachel wählt sie jetzt nur als Nächstes aus."
+   ],
+   "show": [
+    "Drücke [[Aufnehmen]], während deine Kamera auf Sendung ist. Sag Hallo und worum es im Update geht.",
+    "Zeige deine Namenseinblendung einmal. Sie verschwindet von selbst.",
+    "Tippe auf die Kachel des Videos, prüfe es im Bild [[Weiter]] und drücke dann [[Übernehmen]]. Das Video startet, sobald es erscheint. Sprich darüber oder lass seinen eigenen Ton laufen.",
+    "Tippe auf die Kachel deiner Kamera und drücke [[Übernehmen]], um zum Schluss wieder zu dir zurückzukehren.",
+    "Drücke [[Aufnahme beenden]]."
+   ],
+   "why": [
+    {
+     "feature": "Eine Kamera, zwei Bilder",
+     "topic": "media",
+     "text": "Ein Video, das du früher gedreht hast, übernimmt die Aufgabe einer zweiten Kamera, sodass ein Telefon und eine Person trotzdem eine Show mit wechselnden Bildern machen können."
+    },
+    {
+     "feature": "[[Erst Vorschau]]",
+     "topic": "stage",
+     "text": "Du siehst das Video im Bild [[Weiter]], bevor es sonst jemand sieht, sodass nie der falsche Clip auf Sendung geht."
+    },
+    {
+     "feature": "Bereinigung für ein Telefonmikrofon",
+     "topic": "audio",
+     "text": "Das Mikrofon eines Telefons in einem Raum mit Ventilator oder Verkehr ist die übliche Schwachstelle. Wenn es den Raum einmal gelernt hat, klingt die Stimme in der ganzen Aufnahme klarer."
+    },
+    {
+     "feature": "Ein Name, der sich selbst ausblendet",
+     "topic": "titles",
+     "text": "Dein Name ist im Bild, wenn die Leute dich kennenlernen, und danach bleibt nichts auf dem Bildschirm stehen."
+    }
+   ]
+  },
   {
    "id": "interview",
    "title": "Ein Interview zu zweit mit zweiter Perspektive",
@@ -2452,12 +2524,14 @@
   {
    "term": "[[Gratis-Vorschau]]",
    "text": "Studio ohne Tarif. Du kannst alles einrichten und ausprobieren; eine Aufnahme zu starten, live zu gehen und die anderen Live-Ausgänge sind gesperrt.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Studio-Tarif",
    "text": "Das, was Aufnehmen und Live-Gehen freischaltet. Zum Live-Gehen gehören die Ausgänge, die die Show an andere Apps und Bildschirme senden.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Kopplung",

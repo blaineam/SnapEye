@@ -53,6 +53,9 @@
      {
       "text": "Todo se puede preparar y ensayar gratis. Grabar y salir en directo son las partes de pago de Studio y necesitan un plan Studio. Salir en directo incluye las salidas que envían el programa a otras apps y pantallas; el tema sobre los planes las enumera.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -667,6 +670,12 @@
         "web"
        ]
       },
+      {
+       "text": "Para ajustarlo sin salir en directo, pulsa [[Replay a past recording]] en [[Test mode]]. Muestra dónde habría cortado [[Auto-director]] con tu ajuste de [[Pace]], y nada sale al aire.",
+       "only": [
+        "web"
+       ]
+      },
       "Está pensado para cortar a quien esté hablando, mantiene cada plano al menos unos segundos y se aparta un rato cuando cambias a mano. Hoy solo sigue los micrófonos y las escenas de un estudio montado de la forma estándar, así que ensáyalo primero con tus propias cámaras. Si no las sigue, déjalo apagado y cambia a mano."
      ]
     },
@@ -1032,7 +1041,8 @@
       "Pega tu texto, un bloque por diapositiva, con una línea vacía entre diapositivas. Pulsa [[Load these slides]].",
       "Activa [[Advance slides as the words are spoken]]. La primera vez, permite el micrófono si te lo pide.",
       "Habla. La tarjeta muestra la diapositiva en la que cree que estás, la línea actual y lo segura que está. Cambia a [[Teleprompter]] para ver la línea muy grande.",
-      "Pulsa [[Back one]] o [[Next slide]] en cualquier momento para tomar el control. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensitivity]] ajusta con qué facilidad avanza."
+      "Pulsa [[Back one]] o [[Next slide]] en cualquier momento para tomar el control. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensitivity]] ajusta con qué facilidad avanza.",
+      "Cuando avanza sola, aparece un aviso durante un rato. Pulsa [[Undo]] ahí si se movió cuando no debía. La tarjeta dice por qué se movió la última vez."
      ],
      "only": [
       "web"
@@ -1050,6 +1060,7 @@
       "Activa [[Advance slides as the words are spoken]]. La primera vez, permite el micrófono y el reconocimiento de voz si te lo pide.",
       "Habla. La tarjeta muestra el bloque en el que cree que estás, la línea actual en letra grande y lo segura que está.",
       "Pulsa [[Back one]] o [[Next slide]] en cualquier momento para corregirla. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensitivity]] ajusta con qué facilidad avanza.",
+      "La tarjeta dice por qué se movió la última vez. Si se movió cuando no debía, pulsa [[Undo the last move]]; el botón aparece un rato después de cada movimiento.",
       "Las diapositivas de una presentación que hayas abierto se pasan con [[Next]] en el panel [[Slides]]. Seguir la voz no las mueve."
      ]
     }
@@ -1327,7 +1338,18 @@
       "mac"
      ]
     },
-    "Studio no baja la música automáticamente cuando alguien habla. Ajusta a mano el nivel de la música."
+    {
+     "text": "El mezclador de este dispositivo no tiene ningún interruptor que baje la música cuando alguien habla. Ajusta a mano el nivel de la música.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "La música puede bajar sola mientras alguien habla: en la tarjeta [[Self-tuning clean-up]], elige el canal de la música en [[Feed]] y marca [[Auto-ducking]]. Vuelve a subir cuando la persona deja de hablar.",
+     "only": [
+      "web"
+     ]
+    }
    ],
    "tryThis": [
     "Carga el proyecto de ejemplo, abre [[Audio]] y silencia cada canal por turno para aprender qué medidor corresponde a qué sonido. Después ponte auriculares y pulsa [[Solo]] en un canal silenciado: tú lo oyes, el público no lo oiría."
@@ -1652,6 +1674,7 @@
       "web"
      ],
      "steps": [
+      "Para practicar, elige [[Load the sample project]] cuando Studio te pregunte por primera vez cómo empezar: trae un cue por cada una de sus escenas de ejemplo.",
       "Abre el panel [[Rundown]]. Un proyecto, o una escaleta que cargues desde la pestaña [[Saved]], trae sus cues consigo.",
       "Puedes cambiar la escena de un cue en su fila en cualquier momento.",
       "Añadir, renombrar, mover y quitar cues no está disponible en esta versión."
@@ -1758,7 +1781,7 @@
      ]
     },
     {
-     "text": "Abre un proyecto que tenga cues y lleva todo el programa solo con [[Next cue]].",
+     "text": "Carga el proyecto de ejemplo, abre el panel [[Rundown]] y lleva todo el programa solo con [[Next cue]].",
      "only": [
       "web"
      ]
@@ -2096,6 +2119,17 @@
      ]
     },
     {
+     "title": "Aparecer como cámara en tu app de videollamadas",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "En [[Other outputs]], activa [[Virtual camera]].",
+      "En la otra app, elige la cámara SnapEye."
+     ]
+    },
+    {
      "title": "Enviar el sonido del programa como micrófono",
      "only": [
       "mac"
@@ -2104,7 +2138,8 @@
       "En [[Other outputs]], activa [[Virtual microphone]].",
       "En [[Send its sound to]], elige el dispositivo de sonido que se va a usar.",
       "En la otra app, elige ese dispositivo como micrófono. Ahora oye toda tu mezcla."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Enviar el sonido del programa como micrófono",
@@ -2126,7 +2161,8 @@
      "steps": [
       "En [[Other outputs]], activa [[Program monitor window]].",
       "En [[Show on]], déjalo como ventana o elige una pantalla para llenarla."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Ofrecer la imagen a otras apps de tu red",
@@ -2181,7 +2217,7 @@
      "paid": true
     },
     {
-     "text": "El vídeo en red requiere un plan Studio.",
+     "text": "La cámara virtual, el micrófono virtual, la ventana de monitor del programa y el vídeo en red forman parte de salir en directo y requieren un plan Studio. Desactivar cualquiera de ellos nunca se rechaza.",
      "only": [
       "mac"
      ],
@@ -2219,7 +2255,8 @@
      "text": "Activa [[Program monitor window]], arrástrala a una segunda pantalla si tienes una, y cambia de escena. Esa es tu pantalla de confianza.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Edita cualquier título, abre [[Position]] y mira sus interruptores de [[Shows on]]. Decide en qué salidas debe estar.",
@@ -2721,13 +2758,13 @@
      "paid": true
     },
     {
-     "text": "También forma parte de salir en directo: enviar la imagen a otras apps de tu red.",
+     "text": "También forman parte de salir en directo: la cámara virtual y el micrófono virtual, la ventana de monitor del programa y el envío de la imagen a otras apps de tu red.",
      "only": [
       "mac"
      ],
      "paid": true
     },
-    "Studio también forma parte del paquete de suscripción más amplio. Si ya lo tienes, Studio queda desbloqueado con él.",
+    "Studio también forma parte de las suscripciones Miller Suite y Miller Ultimate. Si ya tienes una de ellas, Studio queda desbloqueado con ella.",
     "Detener nunca se rechaza. Siempre puedes detener una grabación, terminar una emisión o desactivar una salida.",
     "Nada de lo que has hecho se te quita nunca. Las grabaciones y los proyectos siguen siendo tuyos pase lo que pase con el plan.",
     "Si una suscripción se acaba, todo sigue funcionando siete días más antes de que grabar y salir en directo vuelvan a bloquearse. Una grabación o una emisión que ya está en marcha nunca se corta.",
@@ -2854,6 +2891,59 @@
   }
  ],
  "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Un programa de una sola persona con un solo teléfono",
+   "situation": "Haces solo una actualización breve, con un teléfono en un trípode. Quieres que parezca planificada: tú ante la cámara, un vídeo corto de lo que cuentas, tu nombre en pantalla y un sonido claro incluso en una sala ruidosa.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "touch"
+   ],
+   "paid": true,
+   "setup": [
+    "Coloca el teléfono a la altura de los ojos y activa su cámara en [[Add a camera]], en el panel [[Scenes]]. Una cámara basta: la segunda imagen será un vídeo.",
+    "En el panel [[Media]] toca [[From Files]] o [[From Photos]], elige un vídeo corto de lo que vas a contar y toca [[Add to show]] en él para que tenga su miniatura.",
+    "En el panel [[Audio]], añade un canal para tu micrófono y ponle tu nombre. Activa [[Clean up this microphone]], pulsa [[Learn the room]] y habla con normalidad durante diez segundos.",
+    "En el panel [[Titles]], añade un rótulo de nombre, escribe tu nombre y a qué te dedicas, y ajusta [[Time on air]] a unos seis segundos para que se vaya sola.",
+    "Activa [[Preview first]]. Ahora tocar una miniatura solo la elige como siguiente."
+   ],
+   "show": [
+    "Pulsa [[Record]] con tu cámara en el aire. Saluda y di de qué trata la actualización.",
+    "Muestra tu rótulo de nombre una vez. Se oculta sola.",
+    "Toca la miniatura del vídeo, compruébalo en la imagen [[Next]] y pulsa [[Take]]. El vídeo empieza en cuanto aparece. Habla por encima o deja que suene su propio sonido.",
+    "Toca la miniatura de tu cámara y pulsa [[Take]] para volver a ti en el cierre.",
+    "Pulsa [[Stop recording]]."
+   ],
+   "why": [
+    {
+     "feature": "Una cámara, dos imágenes",
+     "topic": "media",
+     "text": "Un vídeo que grabaste antes hace el trabajo de una segunda cámara, así que un teléfono y una persona pueden hacer un programa con imágenes que cambian."
+    },
+    {
+     "feature": "[[Preview first]]",
+     "topic": "stage",
+     "text": "Ves el vídeo en la imagen [[Next]] antes que nadie, así que nunca sale al aire el clip equivocado."
+    },
+    {
+     "feature": "Limpieza para un micrófono de teléfono",
+     "topic": "audio",
+     "text": "El micrófono de un teléfono en una sala con ventilador o tráfico suele ser el punto débil. Aprender la sala una vez hace la voz más clara en toda la grabación."
+    },
+    {
+     "feature": "Un nombre que se oculta solo",
+     "topic": "titles",
+     "text": "Tu nombre está en pantalla cuando la gente te conoce, y después no se queda nada en pantalla."
+    }
+   ]
+  },
   {
    "id": "interview",
    "title": "Una entrevista de dos personas con un segundo ángulo",
@@ -3833,12 +3923,14 @@
   {
    "term": "[[Free preview]]",
    "text": "Studio sin plan. Puedes configurarlo y probarlo todo; empezar una grabación, salir en directo y las demás salidas en directo están bloqueados.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Plan Studio",
    "text": "Lo que desbloquea grabar y salir en directo. Salir en directo incluye las salidas que envían el programa a otras apps y pantallas.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Vinculación",

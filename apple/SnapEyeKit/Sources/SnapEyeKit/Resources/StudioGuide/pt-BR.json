@@ -40,6 +40,9 @@
      {
       "text": "Tudo pode ser preparado e ensaiado de graça. Gravar e entrar ao vivo são as partes pagas do Studio e precisam de um plano Studio. Entrar ao vivo inclui as saídas que enviam o programa para outros apps e outras telas; o tópico sobre os planos traz a lista.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -592,6 +595,7 @@
       "Ative [[Avançar os slides conforme as palavras são ditas]]. Na primeira vez, permita o microfone e o reconhecimento de fala se for pedido.",
       "Fale. O cartão mostra o bloco em que ele acha que você está, a linha atual em letras grandes e o grau de certeza.",
       "Pressione [[Voltar um]] ou [[Próximo slide]] a qualquer momento para corrigir. A função pausa e depois continua de onde você a colocou. [[Sensibilidade]] define com que facilidade ela avança.",
+      "O cartão diz por que se moveu da última vez. Se ele se moveu quando não devia, toque em [[Desfazer a última mudança]]; o botão aparece por pouco tempo depois de cada movimento.",
       "Os slides de uma apresentação que você abriu são passados com [[Próximo]] no painel [[Slides]]. Seguir a fala não os move."
      ]
     }
@@ -735,7 +739,7 @@
       "mac"
      ]
     },
-    "O Studio não abaixa a música automaticamente quando alguém fala. Ajuste o nível da música à mão."
+    "O mixer deste dispositivo não tem um botão que abaixa a música quando alguém fala. Ajuste o nível da música à mão."
    ],
    "tryThis": [
     "Carregue o projeto de exemplo, abra [[Áudio]] e silencie cada canal por vez para aprender qual medidor pertence a qual som. Depois coloque fones de ouvido e pressione [[Solo]] em um canal silenciado: você o ouve, o público não ouviria."
@@ -1109,6 +1113,17 @@
    ],
    "how": [
     {
+     "title": "Aparecer como câmera no seu app de videochamada",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "Em [[Outras saídas]], ative [[Câmera virtual]].",
+      "No outro app, escolha a câmera SnapEye."
+     ]
+    },
+    {
      "title": "Enviar o som do programa como microfone",
      "only": [
       "mac"
@@ -1117,7 +1132,8 @@
       "Em [[Outras saídas]], ative [[Microfone virtual]].",
       "Em [[Enviar o som para]], escolha o dispositivo de som a usar.",
       "No outro app, escolha esse dispositivo como microfone. Agora ele ouve a sua mixagem inteira."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Mostrar em outra tela o que está saindo",
@@ -1127,7 +1143,8 @@
      "steps": [
       "Em [[Outras saídas]], ative [[Janela do monitor do programa]].",
       "Em [[Mostrar em]], mantenha como janela ou escolha uma tela para ocupar."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Oferecer a imagem a outros apps da sua rede",
@@ -1164,7 +1181,7 @@
      ]
     },
     {
-     "text": "O vídeo em rede exige um plano Studio.",
+     "text": "A câmera virtual, o microfone virtual, a janela do monitor do programa e o vídeo em rede fazem parte de entrar ao vivo e exigem um plano Studio. Desativar qualquer um deles nunca é recusado.",
      "only": [
       "mac"
      ],
@@ -1201,7 +1218,8 @@
      "text": "Ative [[Janela do monitor do programa]], arraste-a para uma segunda tela se tiver uma, e troque de cena. Essa é a sua tela de conferência.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Edite qualquer título, abra [[Posição]] e veja as chaves de [[Aparece em]]. Decida em quais saídas ele deve estar.",
@@ -1576,13 +1594,13 @@
      "paid": true
     },
     {
-     "text": "Também faz parte de entrar ao vivo: enviar a imagem para outros apps da sua rede.",
+     "text": "Também fazem parte de entrar ao vivo: a câmera virtual e o microfone virtual, a janela do monitor do programa e o envio da imagem para outros apps da sua rede.",
      "only": [
       "mac"
      ],
      "paid": true
     },
-    "O Studio também faz parte do pacote de assinatura mais amplo. Se você já o tem, o Studio é liberado com ele.",
+    "O Studio também faz parte das assinaturas Miller Suite e Miller Ultimate. Se você já tem uma delas, o Studio é liberado com ela.",
     "Parar nunca é recusado. Você sempre pode parar uma gravação, encerrar uma transmissão ou desativar uma saída.",
     "Nada do que você fez é tirado de você. Gravações e projetos continuam seus, aconteça o que acontecer com o plano.",
     "Se uma assinatura acabar, tudo continua funcionando por mais sete dias antes que gravar e entrar ao vivo voltem a ficar bloqueados. Uma gravação ou transmissão que já está em andamento nunca é cortada.",
@@ -1677,6 +1695,60 @@
   }
  ],
  "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Um programa de uma pessoa só, com um único celular",
+   "situation": "Você faz sozinho uma atualização curta, com um celular em um tripé. Quer que pareça planejada: você diante da câmera, um vídeo curto do que está explicando, seu nome na tela e um som claro mesmo em um ambiente barulhento.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Apoie o celular na altura dos olhos e ative a câmera dele em [[Adicionar uma câmera]], no painel [[Cenas]]. Uma câmera basta: a segunda imagem será um vídeo.",
+    "No painel [[Mídia]], toque em [[De Arquivos]] ou [[De Fotos]], escolha um vídeo curto do que vai explicar e toque em [[Adicionar ao show]] nele para que ganhe uma miniatura.",
+    "No painel [[Áudio]], adicione um canal para o seu microfone e dê a ele o seu nome. Ative [[Limpar este microfone]], depois pressione [[Aprender a sala]] e fale normalmente por dez segundos.",
+    "No painel [[Títulos]], adicione uma tarja de nome, digite seu nome e o que você faz e defina [[Tempo no ar]] para cerca de seis segundos, para que ela saia sozinha.",
+    "Ative [[Prévia primeiro]]. Agora tocar em uma miniatura só a escolhe como próxima."
+   ],
+   "show": [
+    "Pressione [[Gravar]] com a sua câmera no ar. Diga olá e sobre o que é a atualização.",
+    "Mostre sua tarja de nome uma vez. Ela se esconde sozinha.",
+    "Toque na miniatura do vídeo, confira-o na imagem [[Próximo]] e pressione [[Ao ar]]. O vídeo começa assim que aparece. Fale por cima dele ou deixe tocar o som dele.",
+    "Toque na miniatura da sua câmera e pressione [[Ao ar]] para voltar a você no encerramento.",
+    "Pressione [[Parar gravação]]."
+   ],
+   "why": [
+    {
+     "feature": "Uma câmera, duas imagens",
+     "topic": "media",
+     "text": "Um vídeo gravado antes faz o trabalho de uma segunda câmera, então um celular e uma pessoa ainda conseguem fazer um programa com imagens que mudam."
+    },
+    {
+     "feature": "[[Prévia primeiro]]",
+     "topic": "stage",
+     "text": "Você vê o vídeo na imagem [[Próximo]] antes de qualquer pessoa, então o clipe errado nunca vai ao ar."
+    },
+    {
+     "feature": "Limpeza para o microfone de um celular",
+     "topic": "audio",
+     "text": "O microfone de um celular em um ambiente com ventilador ou trânsito é o ponto fraco de sempre. Aprender o ambiente uma vez deixa a voz mais clara durante toda a gravação."
+    },
+    {
+     "feature": "Um nome que se esconde sozinho",
+     "topic": "titles",
+     "text": "Seu nome está na tela quando as pessoas o conhecem, e depois nada fica na tela."
+    }
+   ]
+  },
   {
    "id": "interview",
    "title": "Uma entrevista a dois com um segundo ângulo",
@@ -2452,12 +2524,14 @@
   {
    "term": "[[Prévia gratuita]]",
    "text": "O Studio sem um plano. Você pode configurar e experimentar tudo; iniciar uma gravação, entrar ao vivo e as outras saídas ao vivo ficam bloqueados.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Plano Studio",
    "text": "O que libera gravar e entrar ao vivo. Entrar ao vivo inclui as saídas que enviam o programa para outros apps e outras telas.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Pareamento",

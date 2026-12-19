@@ -40,6 +40,9 @@
      {
       "text": "Everything can be set up and rehearsed for free. Recording and going live are the paid parts of Studio and need a Studio plan. Going live includes the outputs that send the show to other apps and screens; the Plans topic lists them.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -187,7 +190,7 @@
       "Under [[Add a camera]], pick the [[Kind of camera]].",
       "For a camera plugged into this computer, choose [[USB camera]]. Leave [[Camera (leave empty for the first one)]] empty to use the first one found, or type its name. Then press [[Add camera]].",
       "For a camera on your network, choose [[Network camera (test first)]]. Press [[Look on the network]] and [[Use]] one that was found, or type its [[Address]], and its [[User]] and [[Password]] if it needs them. Press [[Test the connection]], then [[Add camera]].",
-      "A camera that can move may need [[PTZ camera (VISCA over IP)]] or [[ONVIF camera]] instead. If one kind is not recognised, try the other."
+      "A camera that can move may need [[PTZ camera (VISCA over IP)]] or [[ONVIF camera]] instead. If one kind is not recognized, try the other."
      ]
     },
     {
@@ -315,6 +318,7 @@
      "title": "Get help with switching",
      "steps": [
       "In the [[Scenes]] panel, choose the tab [[Auto-director]], turn on [[Auto-director]] and set [[Pace]] between calm and lively.",
+      "To tune it without going live, press [[Replay a past recording]] under [[Test mode]]. It shows where [[Auto-director]] would have cut at your [[Pace]] setting, and nothing goes to air.",
       "It is built to cut to whoever is speaking, holds each shot for at least a few seconds, and steps aside for a while when you switch by hand. Today it only follows the microphones and scenes of a studio set up the standard way, so rehearse it with your own cameras first. If it does not follow, leave it off and switch by hand."
      ]
     },
@@ -330,8 +334,8 @@
     {
      "title": "Remove a green or blue screen",
      "steps": [
-      "In the tab [[Scenes]], select the layer of the camera that faces the coloured screen.",
-      "Open [[Remove a screen colour]] and press [[Green]] or [[Blue]], or press [[Pick from the picture]] and click the screen colour.",
+      "In the tab [[Scenes]], select the layer of the camera that faces the colored screen.",
+      "Open [[Remove a screen colour]] and press [[Green]] or [[Blue]], or press [[Pick from the picture]] and click the screen color.",
       "Raise [[Tolerance]] until the screen is gone and [[Softness]] until the edge of the person looks natural.",
       "[[Draw garbage matte]] cuts away the parts of the picture outside the screen, such as a light stand at the edge.",
       "Put a layer with your background under the camera. Light the screen evenly: a keyer cannot repair a screen with shadows on it."
@@ -403,7 +407,7 @@
      "title": "Change the look",
      "steps": [
       "In the editor choose [[Look]].",
-      "For a banner, ticker, countdown or simple strap: set the text colour, the background colour and the text size.",
+      "For a banner, ticker, countdown or simple strap: set the text color, the background color and the text size.",
       "For a designed title: pick one of its layers, such as the name or the background, and style that layer. You can also drag the layer on the preview and pull its grip to resize it.",
       "In [[Layers]] you can add text, a box, a line or a picture, for example your logo beside a name."
      ]
@@ -533,7 +537,8 @@
       "Paste your text, one block per slide, with an empty line between slides. Press [[Load these slides]].",
       "Turn on [[Advance slides as the words are spoken]]. The first time, allow the microphone if asked.",
       "Speak. The card shows the slide it thinks you are on, the current line and how sure it is. Switch to [[Teleprompter]] to see the line very large.",
-      "Press [[Back one]] or [[Next slide]] at any time to take over. It pauses, then carries on from where you put it. [[Sensitivity]] sets how readily it moves."
+      "Press [[Back one]] or [[Next slide]] at any time to take over. It pauses, then carries on from where you put it. [[Sensitivity]] sets how readily it moves.",
+      "After it moves on its own, a notice appears for a short while. Press [[Undo]] there if it moved when it should not have. The card says why it last moved."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "A channel whose device has been unplugged says so, and picks the device up again when it comes back.",
     "A paired phone and a clip with sound get channels of their own automatically. They have a level, mute, pan and solo, but no clean-up, and they leave when their source leaves.",
     "The sample project brings sample voices and sample music so the meters move with nothing plugged in.",
-    "Studio does not lower music automatically when someone speaks. Set the music's level by hand."
+    "Music can lower itself while someone speaks: in the card [[Self-tuning clean-up]], choose the music's channel under [[Feed]] and tick [[Auto-ducking]]. It comes back up when the person stops speaking."
    ],
    "tryThis": [
     "Load the sample project, open [[Audio]], and mute each channel in turn to learn which meter belongs to which sound. Then put on headphones and press [[Solo]] on a muted channel: you hear it, the audience would not."
@@ -715,7 +720,7 @@
    "summary": "Turn what is said into words on the picture, made on this computer.",
    "why": [
     "Many people watch with the sound off, and some cannot hear it at all. Captions let both follow the show. They also help when a speaker has a strong accent or a room has an echo: the words are there to check against.",
-    "Studio makes the captions itself, on this computer, as the words are spoken. Nothing is sent anywhere to be recognised, so there is no account to set up and nothing to pay for."
+    "Studio makes the captions itself, on this computer, as the words are spoken. Nothing is sent anywhere to be recognized, so there is no account to set up and nothing to pay for."
    ],
    "how": [
     {
@@ -830,6 +835,7 @@
     {
      "title": "Use the rundown a project brings",
      "steps": [
+      "To practice, choose [[Load the sample project]] when Studio first asks how to begin: it brings a cue for each of its sample scenes.",
       "Open the [[Rundown]] panel. A project, or a rundown you load from the tab [[Saved]], brings its cues with it.",
       "You can change the scene of a cue on its row at any time.",
       "Adding, renaming, moving and removing cues is not available in this version."
@@ -871,7 +877,7 @@
     "The Follow speech card moves slides, not cues."
    ],
    "tryThis": [
-    "Open a project that has cues and run the whole thing with nothing but [[Next cue]]."
+    "Load the sample project, open the [[Rundown]] panel and run the whole thing with nothing but [[Next cue]]."
    ],
    "related": [
     "stage",
@@ -1123,7 +1129,7 @@
     "A remote runs the show but cannot set up the computer. Anything that names a file or folder, adds a camera or device, touches destinations and stream keys, or opens and saves projects answers that it is set up on the computer.",
     "The remote works from the SnapEye app only, not from a web browser.",
     "If nobody answers within a minute, the answer is no.",
-    "[[Deny]] refuses a phone you do not recognise. If SnapEye warns that someone tried a code that had already been used, look at the list of phones and remove any you do not know.",
+    "[[Deny]] refuses a phone you do not recognize. If SnapEye warns that someone tried a code that had already been used, look at the list of phones and remove any you do not know.",
     "[[Copy link]] copies the pairing link, for when scanning is not practical.",
     "Recording and going live from the remote use the computer's plan."
    ],
@@ -1155,7 +1161,7 @@
      "title": "Start with the samples, or blank",
      "steps": [
       "The first time Studio opens it asks how to begin.",
-      "[[Load the sample project]] fills the studio with scenes, titles and sounds to practise on.",
+      "[[Load the sample project]] fills the studio with scenes, titles and sounds to practice on.",
       "[[Start a blank studio]] gives you an empty studio of your own."
      ]
     },
@@ -1260,7 +1266,7 @@
     "settings"
    ],
    "why": [
-    "You should know a tool suits you before you pay for it. So everything it takes to build and rehearse a show is free, with nothing hidden and nothing greyed out: cameras, scenes and layouts, titles, slides, the rundown, the mixer, projects, even setting up your streaming destinations.",
+    "You should know a tool suits you before you pay for it. So everything it takes to build and rehearse a show is free, with nothing hidden and nothing grayed out: cameras, scenes and layouts, titles, slides, the rundown, the mixer, projects, even setting up your streaming destinations.",
     "The plan covers the moment the show leaves the studio: starting a recording and going live. Controls that need it carry a small lock, and the top bar reads [[Free preview]] until you have one."
    ],
    "how": [
@@ -1285,14 +1291,14 @@
      "title": "Bring back a plan you already have",
      "steps": [
       "Open the plan and press [[Restore purchases]].",
-      "If you have a licence key or a sign-in code, enter it in [[Licence key or sign-in code]]."
+      "If you have a license key or a sign-in code, enter it in [[Licence key or sign-in code]]."
      ]
     },
     {
      "title": "Change or cancel a plan",
      "steps": [
       "Open the [[Settings]] panel, choose the tab [[Plan]] and press [[Manage]].",
-      "Cancelling stops the next renewal. What you have paid for keeps working until its end date."
+      "Canceling stops the next renewal. What you have paid for keeps working until its end date."
      ]
     }
    ],
@@ -1306,7 +1312,7 @@
      "text": "Also part of going live: network video, the virtual camera and microphone, and slides sent to another screen.",
      "paid": true
     },
-    "Studio is also part of the wider subscription bundle. If you already have that, Studio is unlocked with it.",
+    "Studio is also part of the Miller Suite and Miller Ultimate subscriptions. If you already have one of them, Studio is unlocked with it.",
     "Stopping is never refused. You can always stop a recording, end a stream or turn an output off.",
     "Nothing you made is ever taken away. Recordings and projects stay yours whatever happens to the plan.",
     "If a subscription runs out, everything keeps working for seven more days before recording and going live lock again. A recording or stream that is already running is never cut.",
@@ -1362,8 +1368,8 @@
     "The phone remote is off until you turn it on. It is encrypted, each device must be allowed at the computer, and each can be removed on its own.",
     "A paired remote cannot read files, stream keys or folder names on the computer.",
     "The feedback links in [[Settings]], tab [[Support]], open a web page in your browser. Nothing is sent unless you write it there.",
-    "If you have a plan, SnapEye checks the licence with the licensing service. That check carries the licence, never your show.",
-    "Spoken words become live captions on this computer. Nothing is sent anywhere to be recognised."
+    "If you have a plan, SnapEye checks the license with the licensing service. That check carries the license, never your show.",
+    "Spoken words become live captions on this computer. Nothing is sent anywhere to be recognized."
    ],
    "tryThis": [
     "Open the [[Outputs]] panel and read down it. Every way your picture can leave this device is on that one page, and each has a switch."
@@ -1380,7 +1386,7 @@
   {
    "id": "interview",
    "title": "A two-person interview with a second angle",
-   "situation": "You host a conversation with one guest at a table. You want it to look like a programme: both people together, each person alone when they speak, their names on screen, and the chance to fix the cutting afterwards.",
+   "situation": "You host a conversation with one guest at a table. You want it to look like a program: both people together, each person alone when they speak, their names on screen, and the chance to fix the cutting afterwards.",
    "uses": [
     "sources",
     "phone-camera",
@@ -1968,18 +1974,20 @@
   },
   {
    "term": "Sample",
-   "text": "A ready-made scene, title or sound to practise with. Samples are marked as samples and can be cleared in one action.",
+   "text": "A ready-made scene, title or sound to practice with. Samples are marked as samples and can be cleared in one action.",
    "topic": "projects"
   },
   {
    "term": "[[Free preview]]",
    "text": "Studio without a plan. You can set up and try everything; starting a recording, going live and the other live outputs are locked.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Studio plan",
    "text": "What unlocks recording and going live. Going live includes the outputs that send the show to other apps and screens.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Pairing",
@@ -2104,7 +2112,7 @@
    "fix": [
     "Check that the words are loaded and the switch is on.",
     "Raise [[Sensitivity]] if it waits too long; lower it if it jumps early.",
-    "Give each slide words that are different from its neighbours'.",
+    "Give each slide words that are different from its neighbors'.",
     "Speak towards the microphone. Loud music under the voice makes it much harder to follow.",
     "Press [[Next slide]] or [[Back one]] whenever you need to. It carries on from there."
    ],
@@ -2136,7 +2144,7 @@
    "cause": "A pairing code works once. A second try with the same code is either you scanning twice or somebody else trying to get in, and SnapEye refuses it either way.",
    "fix": [
     "Open the phone remote in SnapEye's settings and read the list of phones.",
-    "Press [[Remove]] beside any phone you do not recognise.",
+    "Press [[Remove]] beside any phone you do not recognize.",
     "If you are not sure, press [[Reset pairing]]. Every phone then has to pair again, with you at the computer to allow it."
    ]
   }

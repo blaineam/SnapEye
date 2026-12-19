@@ -40,6 +40,9 @@
      {
       "text": "Tout peut être préparé et répété gratuitement. Enregistrer et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans ; la rubrique sur les forfaits en donne la liste.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -592,6 +595,7 @@
       "Activez [[Faire avancer les diapositives au fil des paroles]]. La première fois, autorisez le micro et la reconnaissance vocale si on vous le demande.",
       "Parlez. La carte montre le bloc où elle pense que vous êtes, la ligne en cours en gros caractères et son degré de certitude.",
       "Appuyez sur [[Un en arrière]] ou [[Diapositive suivante]] à tout moment pour la corriger. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensibilité]] règle la facilité avec laquelle elle avance.",
+      "La carte indique pourquoi elle a bougé en dernier. Si elle a bougé alors qu’elle ne le devait pas, touchez [[Annuler le dernier changement]] ; le bouton s’affiche un court moment après chaque déplacement.",
       "Les diapositives d’un diaporama que vous avez ouvert avancent avec [[Suivant]] dans le panneau [[Diapositives]]. Suivre la parole ne les fait pas avancer."
      ]
     }
@@ -735,7 +739,7 @@
       "mac"
      ]
     },
-    "Studio ne baisse pas automatiquement la musique quand quelqu’un parle. Réglez le niveau de la musique à la main."
+    "Le mixeur de cet appareil n’a pas de commutateur qui baisse la musique quand quelqu’un parle. Réglez le niveau de la musique à la main."
    ],
    "tryThis": [
     "Chargez le projet d’exemple, ouvrez [[Audio]] et coupez chaque voie tour à tour pour apprendre quel indicateur correspond à quel son. Mettez ensuite un casque et appuyez sur [[Solo]] sur une voie coupée : vous l’entendez, le public ne l’entendrait pas."
@@ -1109,6 +1113,17 @@
    ],
    "how": [
     {
+     "title": "Apparaître comme caméra dans votre app d’appel vidéo",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "Dans [[Autres sorties]], activez [[Caméra virtuelle]].",
+      "Dans l’autre app, choisissez la caméra SnapEye."
+     ]
+    },
+    {
      "title": "Envoyer le son du programme comme micro",
      "only": [
       "mac"
@@ -1117,7 +1132,8 @@
       "Dans [[Autres sorties]], activez [[Micro virtuel]].",
       "Sous [[Envoyer son audio vers]], choisissez le périphérique audio à utiliser.",
       "Dans l’autre app, choisissez ce périphérique comme micro. Elle entend maintenant tout votre mixage."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Montrer sur un autre écran ce qui part à l’antenne",
@@ -1127,7 +1143,8 @@
      "steps": [
       "Dans [[Autres sorties]], activez [[Fenêtre du moniteur du programme]].",
       "Sous [[Afficher sur]], gardez-la en fenêtre ou choisissez un écran à remplir."
-     ]
+     ],
+     "paid": true
     },
     {
      "title": "Proposer l’image à d’autres apps de votre réseau",
@@ -1164,7 +1181,7 @@
      ]
     },
     {
-     "text": "La vidéo réseau demande un forfait Studio.",
+     "text": "La caméra virtuelle, le micro virtuel, la fenêtre de moniteur du programme et la vidéo réseau font partie du passage en direct et demandent un forfait Studio. Désactiver l’un d’eux n’est jamais refusé.",
      "only": [
       "mac"
      ],
@@ -1201,7 +1218,8 @@
      "text": "Activez [[Fenêtre du moniteur du programme]], faites-la glisser sur un second écran si vous en avez un, et changez de scène. C’est votre écran de contrôle.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Modifiez n’importe quel titre, ouvrez [[Position]] et regardez ses interrupteurs [[S'affiche sur]]. Décidez sur quelles sorties il a sa place.",
@@ -1576,13 +1594,13 @@
      "paid": true
     },
     {
-     "text": "Fait aussi partie du passage en direct : l’envoi de l’image à d’autres apps de votre réseau.",
+     "text": "Font aussi partie du passage en direct : la caméra virtuelle et le micro virtuel, la fenêtre de moniteur du programme et l’envoi de l’image à d’autres apps de votre réseau.",
      "only": [
       "mac"
      ],
      "paid": true
     },
-    "Studio fait aussi partie de l’offre d’abonnement plus large. Si vous l’avez déjà, Studio est débloqué avec elle.",
+    "Studio fait aussi partie des abonnements Miller Suite et Miller Ultimate. Si vous avez déjà l’un des deux, Studio est débloqué avec lui.",
     "L’arrêt n’est jamais refusé. Vous pouvez toujours arrêter un enregistrement, mettre fin à une diffusion ou désactiver une sortie.",
     "Rien de ce que vous avez créé ne vous est jamais retiré. Les enregistrements et les projets restent à vous, quoi qu’il arrive au forfait.",
     "Si un abonnement arrive à son terme, tout continue de fonctionner sept jours de plus avant que l’enregistrement et le direct soient de nouveau verrouillés. Un enregistrement ou une diffusion déjà en cours n’est jamais coupé.",
@@ -1677,6 +1695,60 @@
   }
  ],
  "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Une émission en solo avec un seul téléphone",
+   "situation": "Vous faites seul une courte mise à jour, avec un téléphone sur un trépied. Vous voulez qu’elle ait l’air préparée : vous face caméra, une courte vidéo de ce dont vous parlez, votre nom à l’écran et un son clair même dans une pièce bruyante.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Placez le téléphone à hauteur d’yeux et activez sa caméra sous [[Ajouter une caméra]], dans le panneau [[Scènes]]. Une seule caméra suffit : la deuxième image sera une vidéo.",
+    "Dans le panneau [[Médias]], touchez [[Depuis Fichiers]] ou [[Depuis Photos]], choisissez une courte vidéo de ce dont vous allez parler et touchez [[Ajouter à l’émission]] dessus pour qu’elle ait sa vignette.",
+    "Dans le panneau [[Audio]], ajoutez une voie pour votre micro et nommez-la d’après vous. Activez [[Nettoyer ce micro]], puis appuyez sur [[Analyser la pièce]] et parlez normalement pendant dix secondes.",
+    "Dans le panneau [[Titres]], ajoutez un bandeau de nom, saisissez votre nom et ce que vous faites, et réglez [[Durée à l’antenne]] sur six secondes environ pour qu’il disparaisse tout seul.",
+    "Activez [[Aperçu d’abord]]. Désormais, toucher une vignette ne fait que la choisir comme suivante."
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]] avec votre caméra à l’antenne. Dites bonjour et de quoi parle cette mise à jour.",
+    "Affichez une fois votre bandeau de nom. Il se masque tout seul.",
+    "Touchez la vignette de la vidéo, vérifiez-la dans l’image [[Suivant]], puis appuyez sur [[Prendre]]. La vidéo démarre dès qu’elle apparaît. Parlez par-dessus, ou laissez jouer son propre son.",
+    "Touchez la vignette de votre caméra et appuyez sur [[Prendre]] pour revenir à vous pour la conclusion.",
+    "Appuyez sur [[Arrêter l'enregistrement]]."
+   ],
+   "why": [
+    {
+     "feature": "Une caméra, deux images",
+     "topic": "media",
+     "text": "Une vidéo tournée plus tôt fait le travail d’une deuxième caméra : un téléphone et une personne suffisent pour une émission où l’image change."
+    },
+    {
+     "feature": "[[Aperçu d’abord]]",
+     "topic": "stage",
+     "text": "Vous voyez la vidéo dans l’image [[Suivant]] avant tout le monde : le mauvais clip ne part jamais à l’antenne."
+    },
+    {
+     "feature": "Nettoyage pour un micro de téléphone",
+     "topic": "audio",
+     "text": "Le micro d’un téléphone dans une pièce avec un ventilateur ou de la circulation est le point faible habituel. Apprendre la pièce une fois rend la voix plus claire sur tout l’enregistrement."
+    },
+    {
+     "feature": "Un nom qui se masque tout seul",
+     "topic": "titles",
+     "text": "Votre nom est à l’écran quand les gens font votre connaissance, puis plus rien ne reste à l’écran."
+    }
+   ]
+  },
   {
    "id": "interview",
    "title": "Une interview à deux avec un second angle",
@@ -2452,12 +2524,14 @@
   {
    "term": "[[Aperçu gratuit]]",
    "text": "Studio sans forfait. Vous pouvez tout configurer et tout essayer ; démarrer un enregistrement, passer en direct et utiliser les autres sorties en direct sont verrouillés.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Forfait Studio",
    "text": "Ce qui débloque l’enregistrement et le direct. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Association",

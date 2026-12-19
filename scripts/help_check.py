@@ -51,9 +51,10 @@ NOT_ON_APPLE = word("Windows", "Linux", "Android")
 NOT_ON_WEB = word("iPhone", "iPad", "Mac", "macOS", "iOS", "Apple", "AirPlay", "App Store", "Windows", "Linux", "Android")
 NOT_ON_WEB_EN = [r"\bFiles app\b", r"\bPhotos\b", r"\bCommand\b"]
 NOT_ON_APPLE_EN = [r"\bweb Studio\b"]
-# Never, in any language: other products and sites, the bundle's name, prices.
+# Never, in any language: other products and sites, prices. (The two subscriptions that include Studio are the app's
+# own and are named in the Plans topic, as the app names them.)
 NEVER = word("NDI", "OBS", "Zoom", "YouTube", "Twitch", "Facebook", "PowerPoint", "Keynote", "ProPresenter",
-             "Miller Suite", "Kick", "Restream", "Teams", "Skype", "FaceTime", "Final Cut", "Premiere") + [
+             "Kick", "Restream", "Teams", "Skype", "FaceTime", "Final Cut", "Premiere") + [
     r"[$€£¥₩]\s?\d", r"\d\s?(?:[$€£¥₩]|USD|EUR|GBP|JPY|KRW|CNY|BRL|円|원|元|euros?\b|dollars?\b|Euro\b|dólares\b|reais\b)", r"R\$\s?\d",
 ]
 # Per language: the words of design/forbidden-words.txt, the colours the brand does not use, and the claim of

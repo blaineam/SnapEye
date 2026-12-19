@@ -111,6 +111,17 @@ final class StudioHelpTests: XCTestCase {
         }
     }
 
+    func testTheOnePhoneExampleIsForPhonesAndTabletsAndTheGlossaryCarriesTheSupportNote() throws {
+        for language in Self.languages {
+            let all = try guide(language)
+            XCTAssertNotNil(all.shown(on: .iphone).example("solo-phone"), "\(language): an iPhone has a show it can run alone")
+            XCTAssertNotNil(all.shown(on: .ipad).example("solo-phone"), "\(language)")
+            XCTAssertNil(all.shown(on: .mac).example("solo-phone"), "\(language): a Mac has its own examples")
+            XCTAssertEqual(all.glossary.filter { $0.insert == "supportNote" }.count, 2, "\(language): where the plan is explained in the glossary, so is the optional support")
+            XCTAssertTrue(all.hasSupportNote(.start), "\(language): Start here carries the support note beside the plan statement")
+        }
+    }
+
     func testAnIPhoneHasNoKeyboardTopicAndTheMacReadsItsKeysFromStudio() throws {
         let all = try guide("en")
         let phone = all.shown(on: .iphone), pad = all.shown(on: .ipad), mac = all.shown(on: .mac)

@@ -40,6 +40,9 @@
      {
       "text": "Tudo pode ser preparado e ensaiado de graça. Gravar e entrar ao vivo são as partes pagas do Studio e precisam de um plano Studio. Entrar ao vivo inclui as saídas que enviam o programa para outros apps e outras telas; o tópico sobre os planos traz a lista.",
       "paid": true
+     },
+     {
+      "insert": "supportNote"
      }
     ]
    },
@@ -315,6 +318,7 @@
      "title": "Receber ajuda para trocar",
      "steps": [
       "No painel [[Cenas]], escolha a aba [[Diretor automático]], ative [[Diretor automático]] e ajuste [[Ritmo]] entre calmo e animado.",
+      "Para ajustá-lo sem entrar ao vivo, pressione [[Reproduzir uma gravação anterior]] em [[Modo de teste]]. Ele mostra onde [[Diretor automático]] teria cortado com o seu ajuste de [[Ritmo]], e nada vai ao ar.",
       "Ele foi feito para cortar para quem está falando, mantém cada tomada por pelo menos alguns segundos e sai de cena por um tempo quando você troca à mão. Hoje ele só acompanha os microfones e as cenas de um estúdio montado do jeito padrão, então ensaie antes com as suas próprias câmeras. Se ele não acompanhar, deixe-o desligado e troque à mão."
      ]
     },
@@ -533,7 +537,8 @@
       "Cole o seu texto, um bloco por slide, com uma linha vazia entre os slides. Pressione [[Carregar estes slides]].",
       "Ative [[Avançar os slides conforme as palavras são ditas]]. Na primeira vez, permita o microfone se for pedido.",
       "Fale. O cartão mostra o slide em que ele acha que você está, a linha atual e o grau de certeza. Mude para [[Teleprompter]] para ver a linha bem grande.",
-      "Pressione [[Voltar um]] ou [[Próximo slide]] a qualquer momento para assumir. A função pausa e depois continua de onde você a colocou. [[Sensibilidade]] define com que facilidade ela avança."
+      "Pressione [[Voltar um]] ou [[Próximo slide]] a qualquer momento para assumir. A função pausa e depois continua de onde você a colocou. [[Sensibilidade]] define com que facilidade ela avança.",
+      "Quando avança sozinho, um aviso aparece por pouco tempo. Pressione [[Desfazer]] ali se ele se moveu quando não devia. O cartão diz por que se moveu da última vez."
      ]
     }
    ],
@@ -645,7 +650,7 @@
     "Um canal cujo dispositivo foi desconectado informa isso, e retoma o dispositivo quando ele volta.",
     "Um telefone pareado e um clipe com som ganham canais próprios automaticamente. Eles têm nível, silenciamento, pan e solo, mas não têm limpeza, e saem quando a fonte deles sai.",
     "O projeto de exemplo traz vozes e música de amostra para que os medidores se mexam sem nada conectado.",
-    "O Studio não abaixa a música automaticamente quando alguém fala. Ajuste o nível da música à mão."
+    "A música pode baixar sozinha enquanto alguém fala: no cartão [[Limpeza com ajuste automático]], escolha o canal da música em [[Entrada]] e marque [[Ducking automático]]. Ela volta a subir quando a pessoa para de falar."
    ],
    "tryThis": [
     "Carregue o projeto de exemplo, abra [[Áudio]] e silencie cada canal por vez para aprender qual medidor pertence a qual som. Depois coloque fones de ouvido e pressione [[Solo]] em um canal silenciado: você o ouve, o público não ouviria."
@@ -830,6 +835,7 @@
     {
      "title": "Usar o roteiro que um projeto traz",
      "steps": [
+      "Para praticar, escolha [[Carregar o projeto de exemplo]] quando o Studio perguntar pela primeira vez como começar: ele traz um cue para cada uma de suas cenas de exemplo.",
       "Abra o painel [[Espelho]]. Um projeto, ou um roteiro que você carrega na aba [[Salvo]], traz os cues junto.",
       "Você pode mudar a cena de um cue na linha dele a qualquer momento.",
       "Adicionar, renomear, mover e remover cues não está disponível nesta versão."
@@ -871,7 +877,7 @@
     "O cartão Seguir a fala move slides, não cues."
    ],
    "tryThis": [
-    "Abra um projeto que tenha cues e conduza tudo só com [[Próximo cue]]."
+    "Carregue o projeto de exemplo, abra o painel [[Espelho]] e conduza tudo só com [[Próximo cue]]."
    ],
    "related": [
     "stage",
@@ -1306,7 +1312,7 @@
      "text": "Também fazem parte de entrar ao vivo: o vídeo em rede, a câmera e o microfone virtuais, e os slides enviados para outra tela.",
      "paid": true
     },
-    "O Studio também faz parte do pacote de assinatura mais amplo. Se você já o tem, o Studio é liberado com ele.",
+    "O Studio também faz parte das assinaturas Miller Suite e Miller Ultimate. Se você já tem uma delas, o Studio é liberado com ela.",
     "Parar nunca é recusado. Você sempre pode parar uma gravação, encerrar uma transmissão ou desativar uma saída.",
     "Nada do que você fez é tirado de você. Gravações e projetos continuam seus, aconteça o que acontecer com o plano.",
     "Se uma assinatura acabar, tudo continua funcionando por mais sete dias antes que gravar e entrar ao vivo voltem a ficar bloqueados. Uma gravação ou transmissão que já está em andamento nunca é cortada.",
@@ -1974,12 +1980,14 @@
   {
    "term": "[[Prévia grátis]]",
    "text": "O Studio sem um plano. Você pode configurar e experimentar tudo; iniciar uma gravação, entrar ao vivo e as outras saídas ao vivo ficam bloqueados.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Plano Studio",
    "text": "O que libera gravar e entrar ao vivo. Entrar ao vivo inclui as saídas que enviam o programa para outros apps e outras telas.",
-   "topic": "plans"
+   "topic": "plans",
+   "insert": "supportNote"
   },
   {
    "term": "Pareamento",

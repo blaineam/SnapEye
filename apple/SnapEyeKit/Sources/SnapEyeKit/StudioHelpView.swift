@@ -144,6 +144,7 @@ enum StudioGuideIcons {
         case "music": return "music.note"
         case "town-hall": return "building.columns"
         case "solo-rundown": return "list.number"
+        case "solo-phone": return "iphone"
         default: return "lightbulb"
         }
     }
@@ -569,6 +570,7 @@ struct StudioGuidePage: View {
                         Text(StudioGuideText.plain(term.term)).font(StudioGuideType.strong).foregroundStyle(StudioTheme.text)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         StudioGuideType.rich(term.text, color: StudioTheme.muted).fixedSize(horizontal: false, vertical: true)
+                        if term.insert == "supportNote" { supportNote }
                         if let id = term.topic, let title = guide.title(ofTopic: id) {
                             Button { open(place(forTopic: id)) } label: {
                                 HStack(spacing: StudioTheme.s0) {

@@ -3018,6 +3018,7 @@ if (want("help")) await block(async () => {
   check(await tid(phone, "guide-nav").isVisible() && await phone.locator("#help").getAttribute("data-route") === "home", "Back returns to the list", "not the list");
   await phone.locator("#guide-search").fill("clean-up");
   check(await tid(phone, "guide-results").isVisible(), "search shows its results on a phone", "no results shown");
+  check(await phone.locator(".gresult").first().getAttribute("data-go") === "topic:audio", "a topic whose title holds the word comes before a glossary entry of that word", `first result ${await phone.locator(".gresult").first().getAttribute("data-go")}`);
   await phone.screenshot({ path: join(shots, "help-phone-search.png") });
   await phone.locator("#guide-search").focus(); await phone.keyboard.press("Escape");
   check(await phone.locator("#help[open]").count() === 1 && (await phone.locator("#guide-search").inputValue()) === "" && await tid(phone, "guide-results").count() === 0, "Escape in a search that holds words clears the search first", "the guide closed or the search stayed");
