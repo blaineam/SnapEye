@@ -2,8 +2,11 @@
 //! few frames a second, made from the newest source pictures with a strided box sample (a few
 //! thousand pixel reads each, no GPU round trip, no copy of the big picture). A scene's thumbnail
 //! is what it would put on the program: its layout's tiles (or its plain layers) in drawing
-//! order, fitted as the compositor fits them, with crops, mirroring, opacity and tile borders;
-//! rotation, keys, titles and overlays are left out (it is a strip, not a monitor).
+//! order, fitted as the compositor fits them, with crops, mirroring, opacity and tile borders.
+//! A source's own orientation (`source_orient`: crop, mirror, turn) is applied as the compositor
+//! applies it, except that a turn goes to the nearest quarter: a fine straightening angle is
+//! invisible at strip size. A layer's own rotation, keys, titles and overlays are left out (it is a
+//! strip, not a monitor).
 
 use std::collections::BTreeMap;
 
@@ -11,7 +14,7 @@ use studio_core::layout::TileLayer;
 use studio_core::project::Project;
 use studio_core::time::Micros;
 
-use crate::compositor::fit;
+use crate::compositor::{fit, merge_crop};
 use crate::frame::Frame;
 use crate::program::shown_whole;
 
@@ -136,6 +139,12 @@ impl Thumbnails {
             if let Some(t) = small.get(id.as_str()) {
                 self.newest.insert(id.clone(), t.clone());
                 made.push(id.clone());
+                // Also under its own key: a scene made with `source_add {scene: true}` has the same id as its source, and
+                // its thumbnail (made below) replaces the bare id. `source:<id>` stays the raw, unturned, uncropped
+                // picture, the backdrop the Effects panel draws its crop box on.
+                let key = source_key(id);
+                self.newest.insert(key.clone(), t.clone());
+                made.push(key);
             }
         }
         let canvas = &project.canvas;
@@ -145,17 +154,44 @@ impl Thumbnails {
                 .max(1),
         );
         let whole: Vec<String> = shown_whole(project).collect();
+        // Each source stood up once as its orientation says, for every scene that shows it.
+        let mut turned: BTreeMap<&str, Frame> = BTreeMap::new();
+        for (id, src) in &small {
+            if let Some(o) = project.orientations.get(*id) {
+                if quarter(o.turn_deg) != 0 {
+                    turned.insert(id, oriented(src, o));
+                }
+            }
+        }
         for (id, tiles) in &scenes {
             let mut px = [0u8, 0, 0, 255].repeat(tw as usize * th as usize);
             for tile in tiles.iter().filter(|t| t.layer.visible) {
-                if let Some(src) = small.get(tile.layer.source.as_str()) {
-                    place(
-                        &mut px,
-                        (tw, th),
-                        src,
-                        tile,
-                        whole.contains(&tile.layer.source),
-                    );
+                let source = tile.layer.source.as_str();
+                let Some(src) = small.get(source) else {
+                    continue;
+                };
+                let whole = whole.contains(&tile.layer.source);
+                match (project.orientations.get(source), turned.get(source)) {
+                    // Turned: already cropped, mirrored and turned; the layer's own crop is not used (as the compositor).
+                    (_, Some(t)) => {
+                        let mut tile = tile.clone();
+                        tile.layer.transform.crop = Default::default();
+                        place(&mut px, (tw, th), t, &tile, whole);
+                    }
+                    (Some(o), None) => {
+                        let mut tile = tile.clone();
+                        let c = tile.layer.transform.crop;
+                        let m = merge_crop(o.crop, [c.left, c.top, c.right, c.bottom]);
+                        tile.layer.transform.crop = studio_core::scene::Crop {
+                            left: m[0],
+                            top: m[1],
+                            right: m[2],
+                            bottom: m[3],
+                        };
+                        tile.layer.transform.mirror ^= o.mirror;
+                        place(&mut px, (tw, th), src, &tile, whole);
+                    }
+                    (None, None) => place(&mut px, (tw, th), src, tile, whole),
                 }
             }
             self.newest
@@ -164,6 +200,48 @@ impl Thumbnails {
         }
         made
     }
+}
+
+/// A clockwise turn to the nearest quarter: 0, 90, 180 or 270.
+pub fn quarter(turn_deg: f32) -> u32 {
+    ((turn_deg.rem_euclid(360.0) / 90.0).round() as u32 % 4) * 90
+}
+
+/// A small source picture stood up as `o` says: cropped (fractions of its own sides), mirrored,
+/// then turned clockwise to the nearest quarter.
+pub fn oriented(src: &Frame, o: &studio_core::scene::Orientation) -> Frame {
+    let (sw, sh) = (src.width as f32, src.height as f32);
+    let c = o.crop;
+    let x0 = (c.left.clamp(0.0, 0.9) * sw) as u32;
+    let y0 = (c.top.clamp(0.0, 0.9) * sh) as u32;
+    let w = (((1.0 - c.left - c.right).clamp(0.1, 1.0) * sw).round() as u32)
+        .clamp(1, src.width - x0.min(src.width - 1));
+    let h = (((1.0 - c.top - c.bottom).clamp(0.1, 1.0) * sh).round() as u32)
+        .clamp(1, src.height - y0.min(src.height - 1));
+    let q = quarter(o.turn_deg);
+    let (ow, oh) = if q == 90 || q == 270 { (h, w) } else { (w, h) };
+    let mut out = vec![0u8; ow as usize * oh as usize * 4];
+    for y in 0..oh {
+        for x in 0..ow {
+            // Where this output pixel comes from in the cropped (and mirrored) picture.
+            let (cx, cy) = match q {
+                90 => (y, h - 1 - x),
+                180 => (w - 1 - x, h - 1 - y),
+                270 => (w - 1 - y, x),
+                _ => (x, y),
+            };
+            let cx = if o.mirror { w - 1 - cx } else { cx };
+            let si = (((y0 + cy) * src.width + x0 + cx) * 4) as usize;
+            let di = ((y * ow + x) * 4) as usize;
+            out[di..di + 4].copy_from_slice(&src.rgba[si..si + 4]);
+        }
+    }
+    Frame::new(ow, oh, out, src.pts)
+}
+
+/// The key a source's own thumbnail is also kept under (`source:<id>`), apart from a scene of the same id.
+pub fn source_key(id: &str) -> String {
+    format!("source:{id}")
 }
 
 /// Draw one tile into the scene thumbnail: its rectangle, its fit, crop and mirror, its opacity

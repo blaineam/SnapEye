@@ -1652,19 +1652,7 @@ impl Surface for Studio {
             }));
         }
         items.extend(self.title_items());
-        for s in &self.project.sources {
-            let o = self
-                .project
-                .orientations
-                .get(&s.id)
-                .copied()
-                .unwrap_or_default();
-            items.push(json!({
-                "kind": "source_orient", "id": s.id, "name": s.name,
-                "turn_deg": o.turn_deg, "mirror": o.mirror,
-                "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
-            }));
-        }
+        items.extend(self.source_orient_items());
         for g in &self.guests {
             let live = self.guest_live(&g.id);
             let scene = self.guest_scene(&g.id);
@@ -4255,6 +4243,76 @@ impl Studio {
         out.sources.sort();
         out.scenes.sort();
         (!out.sources.is_empty() || !out.scenes.is_empty()).then_some(out)
+    }
+
+    /// One `source_orient` item per project source: how it is turned, mirrored and cropped, its kind, the scenes that show
+    /// it, whether it is on air or next, and whether the Effects panel offers it (`adjustable`, decided here once so the
+    /// shells cannot disagree: a picture source that is in a scene, or that is not a scene's leftover placeholder).
+    fn source_orient_items(&self) -> Vec<Value> {
+        const PICTURES: [&str; 7] = [
+            "camera", "phone", "ndi", "screen", "window", "image", "media",
+        ];
+        let p = &self.project;
+        // The sources each scene draws (visible layers or layout tiles), in project order.
+        let shown: Vec<(&crate::scene::Scene, Vec<Id>)> = p
+            .scenes
+            .iter()
+            .map(|sc| {
+                let ids = self
+                    .scene_tiles_unmarked(&sc.id, self.last_now)
+                    .into_iter()
+                    .filter(|t| t.layer.visible)
+                    .map(|t| t.layer.source)
+                    .collect();
+                (sc, ids)
+            })
+            .collect();
+        let in_scene = |scene: Option<&Id>, source: &str| {
+            scene.is_some_and(|id| {
+                shown
+                    .iter()
+                    .any(|(sc, ids)| &sc.id == id && ids.iter().any(|i| i == source))
+            })
+        };
+        p.sources
+            .iter()
+            .map(|s| {
+                let o = p.orientations.get(&s.id).copied().unwrap_or_default();
+                let kind = serde_json::to_value(&s.kind)
+                    .ok()
+                    .and_then(|v| v["type"].as_str().map(String::from))
+                    .unwrap_or_default();
+                let scenes: Vec<Value> = shown
+                    .iter()
+                    .filter(|(_, ids)| ids.iter().any(|i| i == &s.id))
+                    .map(|(sc, _)| json!({"id": sc.id, "name": sc.name}))
+                    .collect();
+                let placeholder = scenes.is_empty() && p.scene(&s.id).is_some();
+                let adjustable = PICTURES.contains(&kind.as_str()) && !placeholder;
+                let mut item = json!({
+                    "kind": "source_orient", "id": s.id, "name": s.name,
+                    "turn_deg": o.turn_deg, "mirror": o.mirror,
+                    "crop": {"left": o.crop.left, "top": o.crop.top, "right": o.crop.right, "bottom": o.crop.bottom},
+                    "adjustable": adjustable,
+                });
+                // Every slim poll carries these items and its byte budget is tight (slim_state): a source that cannot be
+                // framed says only that, and `scenes`, `on_air` and `next` are left out when empty or false. Clients read
+                // a missing one as empty or false.
+                if adjustable {
+                    item["source_kind"] = json!(kind);
+                    if !scenes.is_empty() {
+                        item["scenes"] = Value::Array(scenes);
+                    }
+                    if in_scene(self.program.as_ref(), &s.id) {
+                        item["on_air"] = json!(true);
+                    }
+                    if in_scene(self.preview.as_ref(), &s.id) {
+                        item["next"] = json!(true);
+                    }
+                }
+                item
+            })
+            .collect()
     }
 
     /// The host made a new picture for `id`: its version goes up (shells compare the versions in

@@ -17,3 +17,8 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
   through `StudioCameraRig`). Took the deletion; nothing else referenced the old class. The rig keeps its own
   `quarterTurns` for the upright angle of each frame, same result as `CameraUpright.quarterTurns`.
 - `CHANGELOG.md`, catalog: kept every line; catalog regenerated.
+
+## studio-effects
+- `.github/workflows/apple.yml`: both lanes append a gallery upload after the UI-test log upload (camera screen gallery;
+  Effects panel gallery with its collect step). Kept both steps, each with its own `retention-days: 14`.
+- `CHANGELOG.md`, catalog: kept every line; catalog regenerated.

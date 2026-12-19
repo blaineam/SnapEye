@@ -59,6 +59,25 @@ export const TRANSITIONS = [["cut", "Cut"], ["fade", "Fade"], ["dip", "Dip to bl
 
 const FAKE_QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#fff"/><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h1v1H4zM6 6h1v1H6z" fill="#000"/></svg>';
 
+// What the engine adds to each source_orient item: the scenes that show the source, whether it is on
+// air or next, and whether Effects may frame it (a picture source, and not a scene's leftover placeholder).
+const FRAMEABLE = ["camera", "phone", "ndi", "screen", "window", "image", "media"];
+function orientItems(o) {
+  const shows = (sc, id) => !!sc && sc.layers.some((l) => l.source === id && l.visible !== false);
+  const sceneOf = (id) => o.scenes.find((x) => x.id === id);
+  return o.pictures.map((p) => {
+    const scenes = o.scenes.filter((sc) => !sc.hidden && shows(sc, p.id)).map((sc) => ({ id: sc.id, name: sc.name }));
+    return { ...p, scenes, onAir: shows(sceneOf(o.program), p.id), next: shows(sceneOf(o.preview), p.id), adjustable: FRAMEABLE.includes(p.kind) && !(scenes.length === 0 && o.scenes.some((x) => x.id === p.id)) };
+  });
+}
+/** A source's own picture for the fake engine (`thumbnail source:<id>`): its colour with a lopsided
+ *  card on it (a sun at the top left, a big F), so a turn or a mirror is plain to see. */
+export function sourcePicture(id) {
+  const src = SRC.find((x) => x.id === id); if (!src) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${src.color}"/><stop offset="1" stop-color="#10131c"/></linearGradient></defs><rect width="160" height="90" fill="url(#g)"/><circle cx="26" cy="20" r="9" fill="#fff" fill-opacity=".85"/><path d="M0 74 Q30 58 62 70 T120 66 T160 62 V90 H0z" fill="#0b0e16" fill-opacity=".75"/><path d="M92 20h36v9H102v11h22v8H102v22H92z" fill="#fff"/></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
 export function createFakeEngine(opts = {}) {
   let now = 0, seq = 0;
   const subs = new Set();
@@ -247,7 +266,11 @@ export function createFakeEngine(opts = {}) {
     if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
     s.mixer.listenProgram = false; s.mixer.monitorOutput = { value: "", choices: [["", ""], ["hp", "Headphones"], ["usb", "USB headset"]] }; }
   s.projects = opts.noprojects ? null : { list: [], current: null, launch: "last", firstRun: !!opts.firstrun, hasLast: false };
-  s.pictures = s.sources.filter((x) => x.kind === "camera" || x.kind === "phone" || x.kind === "screen").map((x) => ({ id: x.id, name: x.name, turn: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }));
+  // One per source, as the engine's source_orient items: the real sources, plus the engine's own holding
+  // card, a scene's leftover placeholder (same id as the scene "wide", in no scene) and a text source,
+  // none of which the Effects panel may offer (the engine's `adjustable`, design/STUDIO-EFFECTS.md 2.1).
+  s.pictures = [...s.sources, { id: "pause_card", name: "Paused", kind: "generated" }, { id: "wide", name: "Wide", kind: "phone" }, { id: "name-text", name: "Name caption", kind: "text" }]
+    .map((x) => ({ id: x.id, name: x.name, kind: x.kind, turn: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }));
   s.library = { rundowns: [], shows: [], presets: [] };
   s.overlays = { items: [], presets: [{ id: "lower-third", name: "Lower third", kind: "lower_third" }, { id: "social-handle", name: "Social handle", kind: "social" }, { id: "comment", name: "Comment", kind: "comment" }, { id: "banner-top", name: "Banner", kind: "banner" }, { id: "ticker-bottom", name: "News ticker", kind: "ticker" }, { id: "countdown-corner", name: "Countdown", kind: "countdown" }, { id: "countdown-centre", name: "Countdown, centre", kind: "countdown" }, { id: "image-corner", name: "Image or animation", kind: "image" }] };
   s.designer = opts.designer ? { designs: [], layerKinds: [{ id: "text", label: "Text", layer: { type: "text", text: "New text", family: "Inter", size: 0.3, color: "#ffffff", rect: { x: 0.1, y: 0.25, w: 0.8, h: 0.5 } } }, { id: "box", label: "Box", layer: { type: "shape", shape: "rect", fill: { kind: "solid", color: "#0e142ecc" }, rect: { x: 0.1, y: 0.25, w: 0.8, h: 0.5 } } }, { id: "circle", label: "Circle", layer: { type: "shape", shape: "circle", fill: { kind: "solid", color: "#1eaaaa" }, rect: { x: 0.1, y: 0.25, w: 0.3, h: 0.5 } } }, { id: "line", label: "Line", layer: { type: "shape", shape: "line", fill: { kind: "solid", color: "#ffffff" }, rect: { x: 0.1, y: 0.5, w: 0.8, h: 0.02 } } }, { id: "image", label: "Picture", layer: { type: "image", path: "", fit: "contain", rect: { x: 0.1, y: 0.25, w: 0.3, h: 0.5 } } }], safe: { current: "off", options: [{ id: "off", inset_pct: 0 }, { id: "action", inset_pct: 3.5 }, { id: "title", inset_pct: 5 }] },
@@ -271,7 +294,7 @@ export function createFakeEngine(opts = {}) {
     }
   };
   const api = {
-    state: () => JSON.parse(JSON.stringify(s)),
+    state: () => { const o = JSON.parse(JSON.stringify(s)); o.pictures = orientItems(o); return o; },
     /** Test hook: what the embedding app hands the engine (a grant, or null for none). */
     setGrant(g) { s.plan = g ? planFor(g.plan, g.source ?? "licence", g.expires_at ?? null) : planFor("free"); subs.forEach((f) => f()); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },

@@ -235,6 +235,8 @@ extension StudioView {
                     panelBody(p)
                 }
                 .background(StudioTheme.surface)
+                // The Effects sheet covers the picture and its message bar: a refusal is shown on the sheet itself.
+                .overlay(alignment: .top) { if p == .effects, let m = model.message { messageBar(m).padding(.top, -stageTop + StudioTheme.s1) } }
                 .navigationTitle(p.title)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -463,13 +465,26 @@ extension StudioView {
     }
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
+        if p == .effects {
+            // The Effects panel lays itself out to the room it has (portrait column or landscape two columns) and never scrolls
+            // for the core task: tiles, stage and tools stay in view (design/STUDIO-EFFECTS.md 5).
+            EffectsPanel(model: model, openScenes: { panel = .scenes })
+                .id(p)
+                .toggleStyle(.switch).tint(StudioTheme.accent)
+                .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+        } else {
+            scrollingPanelBody(p)
+        }
+    }
+
+    @ViewBuilder func scrollingPanelBody(_ p: StudioPanel) -> some View {
         ScrollView {
             VStack(spacing: StudioTheme.s2) {
                 switch p {
                 case .scenes: cameraCard; scenes
                 case .titles: titles
                 case .audio: mixer
-                case .effects: PictureCard(model: model)
+                case .effects: EmptyView()
                 case .media: mediaCard
                 case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides) }
                 case .rundown: cues; followSpeech

@@ -9,16 +9,6 @@
   "pt-BR": "Cortar",
   "zh-Hans": "裁剪"
  },
- "Drag the edges to crop the picture as the camera sends it.": {
-  "de": "Ziehe an den Kanten, um das Bild so zuzuschneiden, wie die Kamera es sendet.",
-  "es": "Arrastra los bordes para recortar la imagen tal como la envía la cámara.",
-  "fr": "Faites glisser les bords pour recadrer l'image telle que la caméra l'envoie.",
-  "it": "Trascina i bordi per ritagliare l'immagine come la invia la camera.",
-  "ja": "端をドラッグして、カメラから届いたままの映像をクロップします。",
-  "ko": "가장자리를 끌어 카메라가 보내는 그대로의 화면을 자릅니다.",
-  "pt-BR": "Arraste as bordas para cortar a imagem como a câmera a envia.",
-  "zh-Hans": "拖动边缘，按摄像机发送的原始画面进行裁剪。"
- },
  "Crop left edge": {
   "de": "Linke Kante zuschneiden",
   "es": "Recortar borde izquierdo",

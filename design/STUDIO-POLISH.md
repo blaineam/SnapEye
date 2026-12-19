@@ -326,6 +326,12 @@ spec; re-find by identifier.
 
 ---
 
+### 3.4 Effects stage
+
+The Effects panel is one tool, not a card of sliders: source tiles chosen by picture, a stage with the source's raw picture and
+the crop box on it (the picture is the control), and a short tools column. Landscape is its own two-column layout. Full spec:
+`design/STUDIO-EFFECTS.md`.
+
 ## 4. Quiet-down list
 
 Every button that loses weight, and what it becomes. Tiers are those of 1.2.

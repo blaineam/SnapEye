@@ -1,0 +1,202 @@
+{
+  "Original": {
+    "de": "Original",
+    "es": "Original",
+    "fr": "Original",
+    "it": "Originale",
+    "ja": "元の映像",
+    "ko": "원본",
+    "pt-BR": "Original",
+    "zh-Hans": "原始画面"
+  },
+  "Straighten": {
+    "de": "Gerade richten",
+    "es": "Enderezar",
+    "fr": "Redresser",
+    "it": "Raddrizza",
+    "ja": "水平補正",
+    "ko": "수평 맞추기",
+    "pt-BR": "Endireitar",
+    "zh-Hans": "校正水平"
+  },
+  "On air: changes land when you let go": {
+    "de": "Auf Sendung: Änderungen gelten beim Loslassen",
+    "es": "Al aire: los cambios se aplican al soltar",
+    "fr": "À l'antenne : les changements s'appliquent quand vous relâchez",
+    "it": "In onda: le modifiche si applicano quando rilasci",
+    "ja": "オンエア中：指を離すと反映されます",
+    "ko": "온에어: 손을 떼면 변경이 적용됩니다",
+    "pt-BR": "No ar: as mudanças valem quando você solta",
+    "zh-Hans": "直播中：松开后生效"
+  },
+  "Keeps %@ wide, %@ high": {
+    "de": "Behält %@ der Breite, %@ der Höhe",
+    "es": "Conserva %@ de ancho, %@ de alto",
+    "fr": "Garde %@ en largeur, %@ en hauteur",
+    "it": "Mantiene %@ in larghezza, %@ in altezza",
+    "ja": "幅 %@・高さ %@ を残します",
+    "ko": "가로 %@, 세로 %@ 유지",
+    "pt-BR": "Mantém %@ da largura, %@ da altura",
+    "zh-Hans": "保留宽度 %@、高度 %@"
+  },
+  "Used in %@": {
+    "de": "Verwendet in %@",
+    "es": "Se usa en %@",
+    "fr": "Utilisée dans %@",
+    "it": "Usata in %@",
+    "ja": "使用中のシーン：%@",
+    "ko": "사용 중: %@",
+    "pt-BR": "Usada em %@",
+    "zh-Hans": "用于 %@"
+  },
+  "%@ and %@ more": {
+    "de": "%@ und %@ weitere",
+    "es": "%@ y %@ más",
+    "fr": "%@ et %@ autres",
+    "it": "%@ e altre %@",
+    "ja": "%@ ほか %@ 件",
+    "ko": "%@ 외 %@개",
+    "pt-BR": "%@ e mais %@",
+    "zh-Hans": "%@ 等另外 %@ 个"
+  },
+  "Not in any scene yet": {
+    "de": "Noch in keiner Szene",
+    "es": "Aún no está en ninguna escena",
+    "fr": "Dans aucune scène pour l'instant",
+    "it": "Non ancora in nessuna scena",
+    "ja": "まだどのシーンにもありません",
+    "ko": "아직 어떤 장면에도 없음",
+    "pt-BR": "Ainda não está em nenhuma cena",
+    "zh-Hans": "尚未用于任何场景"
+  },
+  "Open Scenes": {
+    "de": "Szenen öffnen",
+    "es": "Abrir escenas",
+    "fr": "Ouvrir les scènes",
+    "it": "Apri scene",
+    "ja": "シーンを開く",
+    "ko": "장면 열기",
+    "pt-BR": "Abrir cenas",
+    "zh-Hans": "打开场景"
+  },
+  "%@ is no longer available.": {
+    "de": "%@ ist nicht mehr verfügbar.",
+    "es": "%@ ya no está disponible.",
+    "fr": "%@ n'est plus disponible.",
+    "it": "%@ non è più disponibile.",
+    "ja": "%@ は使用できなくなりました。",
+    "ko": "%@을(를) 더 이상 사용할 수 없습니다.",
+    "pt-BR": "%@ não está mais disponível.",
+    "zh-Hans": "%@ 已不可用。"
+  },
+  "No picture from this source yet": {
+    "de": "Noch kein Bild von dieser Quelle",
+    "es": "Aún no hay imagen de esta fuente",
+    "fr": "Aucune image de cette source pour l'instant",
+    "it": "Ancora nessuna immagine da questa sorgente",
+    "ja": "このソースの映像はまだありません",
+    "ko": "이 소스의 화면이 아직 없습니다",
+    "pt-BR": "Ainda sem imagem desta fonte",
+    "zh-Hans": "此来源尚无画面"
+  },
+  "Picture of %@": {
+    "de": "Bild von %@",
+    "es": "Imagen de %@",
+    "fr": "Image de %@",
+    "it": "Immagine di %@",
+    "ja": "%@ の映像",
+    "ko": "%@의 화면",
+    "pt-BR": "Imagem de %@",
+    "zh-Hans": "%@ 的画面"
+  },
+  "Crop left edge": {
+    "de": "Linken Rand zuschneiden",
+    "es": "Recortar borde izquierdo",
+    "fr": "Rogner le bord gauche",
+    "it": "Ritaglia bordo sinistro",
+    "ja": "左端を切り抜き",
+    "ko": "왼쪽 가장자리 자르기",
+    "pt-BR": "Cortar borda esquerda",
+    "zh-Hans": "裁剪左边缘"
+  },
+  "Crop top edge": {
+    "de": "Oberen Rand zuschneiden",
+    "es": "Recortar borde superior",
+    "fr": "Rogner le bord supérieur",
+    "it": "Ritaglia bordo superiore",
+    "ja": "上端を切り抜き",
+    "ko": "위쪽 가장자리 자르기",
+    "pt-BR": "Cortar borda superior",
+    "zh-Hans": "裁剪上边缘"
+  },
+  "Crop right edge": {
+    "de": "Rechten Rand zuschneiden",
+    "es": "Recortar borde derecho",
+    "fr": "Rogner le bord droit",
+    "it": "Ritaglia bordo destro",
+    "ja": "右端を切り抜き",
+    "ko": "오른쪽 가장자리 자르기",
+    "pt-BR": "Cortar borda direita",
+    "zh-Hans": "裁剪右边缘"
+  },
+  "Crop bottom edge": {
+    "de": "Unteren Rand zuschneiden",
+    "es": "Recortar borde inferior",
+    "fr": "Rogner le bord inférieur",
+    "it": "Ritaglia bordo inferiore",
+    "ja": "下端を切り抜き",
+    "ko": "아래쪽 가장자리 자르기",
+    "pt-BR": "Cortar borda inferior",
+    "zh-Hans": "裁剪下边缘"
+  },
+  "%@ percent": {
+    "de": "%@ Prozent",
+    "es": "%@ por ciento",
+    "fr": "%@ pour cent",
+    "it": "%@ percento",
+    "ja": "%@ パーセント",
+    "ko": "%@퍼센트",
+    "pt-BR": "%@ por cento",
+    "zh-Hans": "百分之 %@"
+  },
+  "%@ degrees": {
+    "de": "%@ Grad",
+    "es": "%@ grados",
+    "fr": "%@ degrés",
+    "it": "%@ gradi",
+    "ja": "%@ 度",
+    "ko": "%@도",
+    "pt-BR": "%@ graus",
+    "zh-Hans": "%@ 度"
+  },
+  "next": {
+    "de": "als Nächstes",
+    "es": "siguiente",
+    "fr": "suivante",
+    "it": "successiva",
+    "ja": "次",
+    "ko": "다음",
+    "pt-BR": "próxima",
+    "zh-Hans": "下一个"
+  },
+  "adjusted": {
+    "de": "angepasst",
+    "es": "ajustada",
+    "fr": "ajustée",
+    "it": "regolata",
+    "ja": "調整済み",
+    "ko": "조정됨",
+    "pt-BR": "ajustada",
+    "zh-Hans": "已调整"
+  },
+  "no picture yet": {
+    "de": "noch kein Bild",
+    "es": "aún sin imagen",
+    "fr": "pas encore d'image",
+    "it": "ancora nessuna immagine",
+    "ja": "映像なし",
+    "ko": "화면 없음",
+    "pt-BR": "ainda sem imagem",
+    "zh-Hans": "尚无画面"
+  }
+}

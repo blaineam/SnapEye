@@ -43,7 +43,7 @@ final class StudioHost: @unchecked Sendable {
     /// The newest small picture of a scene asked for with `thumbnails_watch`, nil when there is none yet.
     func thumbnail(_ id: String) -> (width: Int, height: Int, rgba: Data)? {
         var w: UInt32 = 0, h: UInt32 = 0
-        var buf = [UInt8](repeating: 0, count: 320 * 320 * 4)
+        var buf = [UInt8](repeating: 0, count: 640 * 640 * 4)
         lock.lock(); defer { lock.unlock() }
         guard snapeye_studio_thumbnail(handle, id, &w, &h, &buf, UInt(buf.count)) == 1, w > 0, h > 0 else { return nil }
         return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))

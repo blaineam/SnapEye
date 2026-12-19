@@ -806,7 +806,7 @@ final class SnapEyeUITests: XCTestCase {
         }
         right.tap()
         XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
-        flip(app.switches["studio-picture-mirror"])
+        app.buttons["studio-picture-mirror"].tap()
         XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
         let reset = app.buttons["studio-picture-reset"]
         reset.tap()

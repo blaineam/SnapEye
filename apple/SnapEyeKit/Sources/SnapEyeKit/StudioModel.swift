@@ -171,6 +171,35 @@ public final class StudioModel: ObservableObject {
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    // MARK: source pictures for the Effects panel (design/STUDIO-EFFECTS.md 6)
+
+    /// The source the Effects panel was last on: an operator's pick holds while the panel is closed and opened again.
+    public var effectsSource: String?
+
+    /// Ask the engine for raw pictures of these sources (`thumbnails_watch` under the client `effects`, its own request, so the
+    /// strip's is untouched). Renew it every few seconds while the panel is open.
+    public func watchSourcePictures(_ ids: [String], maxW: Int = 480, fps: Int = 5) async {
+        let transport = client.transport
+        let ids = Array(ids.prefix(16))
+        await Task.detached { StudioPictureRequests.watchThumbnails(transport, client: "effects", sources: ids, maxW: maxW, fps: fps) }.value
+    }
+    public func unwatchSourcePictures() async {
+        let transport = client.transport
+        await Task.detached { StudioPictureRequests.unwatchThumbnails(transport, client: "effects") }.value
+    }
+    /// The newest raw picture of a source (`source:<id>`, not turned, mirrored or cropped), or nil when there is none yet. An
+    /// older engine has no `source:` key: then the bare id, which is the source's own picture unless a scene has its id.
+    public func sourcePicture(_ id: String, width: Int) async -> CGImage? {
+        let transport = client.transport
+        return await Task.detached {
+            StudioPictureRequests.thumbnail(transport, id: "source:" + id, width: width) ?? StudioPictureRequests.thumbnail(transport, id: id, width: width)
+        }.value
+    }
+    /// The version of a thumbnail (it goes up each time the engine makes a new one), from the `thumbnails` state item.
+    public func pictureVersion(_ key: String) -> Int {
+        Int(state.items("thumbnails").first?.raw["versions"]?[key]?.double ?? -1)
+    }
+
     // MARK: the edit canvas (design/STUDIO-POLISH.md 2.2)
 
     /// An editor opened on this title or overlay. Nothing goes on air: the canvas only shows what it would look like.

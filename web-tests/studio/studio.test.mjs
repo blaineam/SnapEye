@@ -1142,9 +1142,11 @@ if (want("the-page-against-the-real-wire-format")) await block(async () => {
   for (let i = 0; i < 50 && !mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1"); i++) await page.waitForTimeout(100);
   check(mock.presses.some((p) => p.id === "mute:mic1") && mock.presses.some((p) => p.op === "set_option" && p.id === "gain:mic1" && p.value === -5.5), "wire format: mute and fader send mute:<channel> and set_option gain:<channel>", JSON.stringify(mock.presses.slice(-3)));
   await tab(page, "Picture");
-  await tid(page, "picture-right").click(); await page.locator("[data-pcrop=left]").fill("25"); await page.locator("[data-pcrop=left]").press("Tab");
-  check(await until(() => mock.presses.some((p) => p.id === "source_orient" && p.arg.source === "wide" && p.arg.turn_by === 90) && mock.presses.some((p) => p.id === "source_orient" && p.arg.crop?.left === 0.25)), "wire format: Rotate right and a crop send source_orient for the source", JSON.stringify(mock.presses.slice(-3)));
-  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.turn === "90" && document.querySelector('[data-testid="picture-preview"]').dataset.crop === "25,0,0,0");
+  await page.locator('[data-chandle="left"]').focus(); for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowRight");
+  await until(() => mock.presses.some((p) => p.id === "source_orient" && p.arg.crop?.left === 0.2));
+  await tid(page, "picture-right").click();
+  check(await until(() => mock.presses.some((p) => p.id === "source_orient" && p.arg.source === "wide" && p.arg.turn_by === 90) && mock.presses.some((p) => p.id === "source_orient" && p.arg.crop?.left === 0.2)), "wire format: Rotate right and a crop send source_orient for the source", JSON.stringify(mock.presses.slice(-3)));
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.turn === "90" && document.querySelector('[data-testid="picture-preview"]').dataset.crop === "20,0,0,0");
   check(true, "wire format: the Picture preview follows the engine's source_orient item", "");
   await tab(page, "Switcher");
   await page.keyboard.press("Alt+4"); // Titles is hidden on the remote: this lands on Auto-director
@@ -1862,44 +1864,201 @@ if (want("mixer-inputs-listen")) await block(async () => {
   await page.context().close();
 });
 
-// ---- picture: rotate, mirror and crop a source, with a live preview
+// An element's box once it is drawn (a redraw may replace it just as it is asked for).
+const boxOf = async (page, sel) => { for (let i = 0; i < 40; i++) { const b = await page.locator(sel).first().boundingBox().catch(() => null); if (b) return b; await page.waitForTimeout(50); } throw new Error(`${sel} never drawn`); };
+
+// ---- Effects › Picture (design/STUDIO-EFFECTS.md): the shared maths against the vectors the Swift kit also reads
+if (want("picture-maths")) await block(async () => {
+  const M = await import(new URL("../../crates/snapeye-app/ui/studio/picture-maths.js", import.meta.url));
+  const V = JSON.parse(await readFile(join(here, "picture-vectors.json"), "utf8"));
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const box = (a, b) => M.SIDES.every((k) => near(a[k], b[k]));
+  const bad = [];
+  for (const v of V.splitTurn) { const r = M.splitTurn(v.deg); if (r.quarter !== v.quarter || !near(r.fine, v.fine)) bad.push(`splitTurn ${v.deg}`); if (!near(M.joinTurn(r.quarter, r.fine), ((v.deg % 360) + 360) % 360)) bad.push(`round trip ${v.deg}`); }
+  for (const v of V.joinTurn) if (!near(M.joinTurn(v.quarter, v.fine), v.turn)) bad.push(`joinTurn ${v.quarter} ${v.fine}`);
+  for (const v of V.clamped) if (!box(M.clamped(v.box), v.out)) bad.push(`clamped ${JSON.stringify(v.box)}`);
+  for (const v of V.moved) if (!box(M.moved(v.box, v.handle, { dx: v.dx, dy: v.dy }), v.out)) bad.push(`moved ${v.handle} ${JSON.stringify(v.box)}`);
+  for (const v of V.toSource) { const r = M.toSource(v.dxView, v.dyView, v.turn, v.mirror, v.shown); if (!near(r.dx, v.dx) || !near(r.dy, v.dy)) bad.push(`toSource: ${v.name}`); }
+  for (const v of V.seenSide) { if (M.seenSide(v.side, v.quarter, v.mirror) !== v.seen) bad.push(`seenSide ${v.side} ${v.quarter} ${v.mirror}`); if (M.sourceSide(v.seen, v.quarter, v.mirror) !== v.side) bad.push(`sourceSide ${v.seen} ${v.quarter} ${v.mirror}`); }
+  for (const v of V.seenCorner) if (M.seenCorner(v.corner, v.quarter, v.mirror) !== v.seen) bad.push(`seenCorner ${v.corner} ${v.quarter} ${v.mirror}`);
+  for (const v of V.fit) { const r = M.fit(v.aspect, v.turn, v.stage, v.inset); if (!near(r.w, v.w) || !near(r.h, v.h)) bad.push(`fit ${v.aspect} ${v.turn}`); }
+  for (const v of V.defaultSource) if (M.defaultSource(v.items) !== v.id) bad.push(`defaultSource: ${v.name}`);
+  for (const v of V.keptPercent) { const r = M.keptPercent(v.box); if (r.w !== v.w || r.h !== v.h) bad.push(`keptPercent ${JSON.stringify(v.box)}`); }
+  for (const v of V.summary) if (M.summary(v.item) !== v.text) bad.push(`summary ${v.text}`);
+  check(!bad.length, "the framing maths gives every shared vector (split and join of a turn, clamp, handle moves, drags at any turn and mirror, handles named as seen, fit, default source, summary)", bad.join("; "));
+  const tv = V.toSource.find((v) => v.name.startsWith("after Rotate right"));
+  check(tv.dx > 0 && tv.dy === 0, "after Rotate right, dragging the top edge down trims the source's left", JSON.stringify(tv));
+  // the fit: the turned picture's bounding box is inside the stage, less the inset, at each quarter and at 45
+  const inside = [0, 90, 180, 270, 45].every((t) => { const f = M.fit(16 / 9, t, { w: 360, h: 202.5 }, 14), a = (t * Math.PI) / 180, W = f.w * Math.abs(Math.cos(a)) + f.h * Math.abs(Math.sin(a)), H = f.w * Math.abs(Math.sin(a)) + f.h * Math.abs(Math.cos(a)); return W <= 332 + 1e-6 && H <= 174.5 + 1e-6; });
+  check(inside, "the turned picture always fits the stage with room for the handles", "a fit spills over");
+});
+
+// ---- Effects › Picture: rotate, mirror, straighten and crop a source right on its picture
 if (want("picture-section")) await block(async () => {
+  const outDir = process.env.STUDIO_SHOTS || shots;
   const page = await open(); await tab(page, "Picture");
-  const P = () => page.evaluate(() => window.studioTest.engine.state().pictures[0]);
+  const P = (id = "cam1") => page.evaluate((i) => window.studioTest.engine.state().pictures.find((p) => p.id === i), id);
   const pv = () => tid(page, "picture-preview");
+  const settle = () => page.waitForTimeout(320);   // the turn animates for 0.2 s
+  check(await page.locator('[data-picsrc="cam1"][aria-checked="true"]').count() === 1, "the panel opens on the source that is picked next", await page.locator('[data-picsrc][aria-checked="true"]').getAttribute("data-picsrc"));
+  check(await tid(page, "picture-reset").isDisabled(), "Reset is off while the source is as it arrives", "Reset enabled at defaults");
+  check(await tid(page, "picture").locator("select, input[type=number]").count() === 0, "no drop-down and no number fields: the picture is the control", "old controls still there");
+  await page.screenshot({ path: join(outDir, "picture-panel.png") });
   await tid(page, "picture-right").click();
-  check((await P()).turn === 90 && await pv().getAttribute("data-turn") === "90", "Rotate right turns the source a quarter and the preview follows", JSON.stringify(await P()));
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.turn === "90");
+  check((await P()).turn === 90, "Rotate right turns the source a quarter and the stage follows", JSON.stringify(await P()));
   await tid(page, "picture-left").click(); await tid(page, "picture-left").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].turn === 270);
   check((await P()).turn === 270, "Rotate left turns it back the other way", JSON.stringify(await P()));
   await page.locator("[data-pangle]").fill("30"); await page.locator("[data-pangle]").dispatchEvent("change");
-  check((await P()).turn === 30, "a free angle can be set", JSON.stringify(await P()));
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].turn === 300);
+  check((await tid(page, "picture-straighten-value").textContent()) === "+30°", "Straighten adds a fine angle to the quarter turn (270 + 30 = 300) and says +30°", await tid(page, "picture-straighten-value").textContent());
+  await tid(page, "picture-right").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].turn === 30);
+  check((await tid(page, "picture-straighten-value").textContent()) === "+30°", "a quarter turn keeps the fine angle, so the dial and the buttons agree", await tid(page, "picture-straighten-value").textContent());
+  await page.locator("[data-pangle]").fill("0.5"); await page.locator("[data-pangle]").dispatchEvent("change");
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].turn === 0);
+  check(true, "the dial snaps to level within a degree", "");
   await tid(page, "picture-mirror").click();
-  check((await P()).mirror === true && await pv().getAttribute("data-mirror") === "true", "Mirror flips it and the preview shows it", JSON.stringify(await P()));
-  await page.locator('[data-pcrop="left"]').fill("20"); await page.locator('[data-pcrop="left"]').press("Tab");
-  await page.locator('[data-pcrop="top"]').fill("10"); await page.locator('[data-pcrop="top"]').press("Tab");
-  const c = (await P()).crop;
-  check(c.left === 0.2 && c.top === 0.1 && await pv().getAttribute("data-crop") === "20,10,0,0", "crop sides can be set and the preview shows what is kept", JSON.stringify(c));
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-mirror"]')?.getAttribute("aria-pressed") === "true");
+  check((await P()).mirror === true && await pv().getAttribute("data-mirror") === "true", "Mirror is a button that flips the source and shows it is on", JSON.stringify(await P()));
   await tid(page, "picture-reset").click();
-  await tid(page, "crop-stage").scrollIntoViewIfNeeded();
-  const cb = await tid(page, "crop-stage").boundingBox(), hl = await page.locator('[data-chandle="left"]').boundingBox(), hb = await page.locator('[data-chandle="bottom"]').boundingBox();
-  await page.mouse.move(hl.x + hl.width / 2, hl.y + hl.height / 2); await page.mouse.down(); await page.mouse.move(hl.x + hl.width / 2 + cb.width * 0.25, hl.y + hl.height / 2, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-reset"]')?.disabled === true);
+  const z = await P(); check(z.turn === 0 && !z.mirror, "Reset puts it back and switches itself off", JSON.stringify(z));
+  await settle();
+  // drags on the picture: an edge, a corner, the whole box
+  const fr = await tid(page, "crop-stage").boundingBox();
+  const centre = async (sel) => { const b = await boxOf(page, sel); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // a drag, then the last of its presses (they go at most ten a second) before anything is read
+  const dragBy = async (sel, dx, dy) => { const [x, y] = await centre(sel); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(450); };
+  check(await tid(page, "picture-hint").isVisible() && !(await tid(page, "picture-readout").isVisible()), "nothing cropped yet: the stage says how to crop", "");
+  await dragBy('[data-chandle="left"]', fr.width * 0.25, 0);
   await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.2);
   const dl = (await P()).crop.left;
-  check(dl > 0.22 && dl < 0.28, "dragging the left edge handle crops that side", JSON.stringify(await P()));
-  await tid(page, "crop-stage").scrollIntoViewIfNeeded();
-  const hb2 = await page.locator('[data-chandle="bottom"]').boundingBox();
-  await page.mouse.move(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2); await page.mouse.down(); await page.mouse.move(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2 - cb.height * 0.3, { steps: 5 }); await page.mouse.up();
-  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.bottom > 0.2);
-  const cr = (await P()).crop;
-  check(cr.bottom > 0.25 && cr.bottom < 0.35 && await pv().getAttribute("data-crop") === `${Math.round(cr.left * 100)},0,0,${Math.round(cr.bottom * 100)}`, "dragging the bottom handle crops the bottom and the preview follows", JSON.stringify(cr));
-  await page.locator('[data-chandle="right"]').focus(); await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.right > 0);
-  check((await P()).crop.right === 0.01, "an edge can also be moved with the arrow keys", JSON.stringify(await P()));
-  await page.screenshot({ path: join(process.env.STUDIO_SHOTS || shots, "picture-panel.png") });
+  check(dl > 0.22 && dl < 0.28, "dragging the left edge crops that side", JSON.stringify(await P()));
+  check(!(await tid(page, "picture-hint").isVisible()), "once cropped the hint gives way to the readout", "");
+  check(await tid(page, "picture-readout").isVisible() && /Keeps 7\d% wide, 100% high/.test(await tid(page, "picture-readout").textContent()), "the stage says how much is kept", await tid(page, "picture-readout").textContent());
+  await dragBy('[data-ccorner="br"]', -fr.width * 0.1, -fr.height * 0.2);
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.bottom > 0.1);
+  const c2 = (await P()).crop;
+  check(c2.right > 0.07 && c2.right < 0.13 && c2.bottom > 0.16 && c2.bottom < 0.24 && Math.abs(c2.left - dl) < 0.005, "a corner moves its two sides at once", JSON.stringify(c2));
+  const [kx, ky] = await centre('[data-testid="crop-keep"]');
+  await page.mouse.move(kx, ky); await page.mouse.down(); await page.mouse.move(kx - fr.width * 0.1, ky, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(450);
+  await page.waitForFunction((l) => window.studioTest.engine.state().pictures[0].crop.left < l - 0.05, dl);
+  const c3 = (await P()).crop;
+  check(Math.abs((c3.left + c3.right) - (c2.left + c2.right)) < 0.005 && c3.left < c2.left, "dragging inside the box moves it and keeps its size", JSON.stringify(c3));
+  await page.locator('[data-chandle="top"]').focus(); await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.top > 0);
+  check((await P()).crop.top === 0.01, "an edge also moves with the arrow keys", JSON.stringify(await P()));
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.top > 0.01);
+  check((await P()).crop.top === 0.06, "and by five with Shift", JSON.stringify(await P()));
+  await tid(page, "picture-reset").click(); await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left === 0);
+  // turned: the handle on top is the source's left, and moves with the finger
+  await tid(page, "picture-right").click(); await settle();
+  check(await page.locator('[data-chandle="top"][data-side="left"]').count() === 1, "after Rotate right the source's left edge is named as seen: top", await page.locator("[data-chandle]").evaluateAll((l) => l.map((e) => e.dataset.side + "=" + e.dataset.chandle).join()));
+  const fr2 = await tid(page, "crop-stage").boundingBox();
+  await dragBy('[data-chandle="top"]', 0, fr2.height * 0.2);
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.1);
+  const t2 = (await P()).crop;
+  check(t2.left > 0.15 && t2.left < 0.25 && t2.top === 0 && t2.bottom === 0, "after Rotate right, dragging the top edge down trims the source's left: what is on top", JSON.stringify(t2));
+  await page.waitForTimeout(1100);   // let the draft lapse, so the shot is the engine's own state
+  await page.screenshot({ path: join(outDir, "picture-panel-cropped-turned.png") });
+  // Original: compare with the picture as it arrives; it sends nothing
+  const before = await page.evaluate(() => window.studioTest.engine.pressed.length);
+  await tid(page, "picture-original").click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.original === "true");
+  check(await tid(page, "picture-original").getAttribute("aria-pressed") === "true" && await page.locator("[data-chandle]").count() === 0 && (await tid(page, "picture-badge").textContent()).includes("Original"), "Original shows the picture as it arrives, without handles, and says so", "Original not shown");
+  check(await page.evaluate(() => window.studioTest.engine.pressed.length) === before, "Original sends nothing to the engine", "Original pressed something");
+  check((await tid(page, "picture-summary").textContent()).includes("turned 90"), "the summary (for screen readers) still tells the engine's state", await tid(page, "picture-summary").textContent());
+  await page.screenshot({ path: join(outDir, "picture-panel-original.png") });
+  await tid(page, "picture-original").click();
   await tid(page, "picture-reset").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].turn === 0);
   const r = await P();
-  check(r.turn === 0 && !r.mirror && r.crop.left === 0 && r.crop.top === 0, "Reset puts the picture back as the camera sends it", JSON.stringify(r));
+  check(r.turn === 0 && !r.mirror && r.crop.left === 0 && r.crop.top === 0, "Reset puts the picture back as the source sends it", JSON.stringify(r));
   await page.context().close();
+});
+
+// ---- Effects › Picture: which sources are offered, and how the panel behaves around them
+if (want("picture-sources")) await block(async () => {
+  const outDir = process.env.STUDIO_SHOTS || shots;
+  const page = await open(); await tab(page, "Picture");
+  const ids = await page.locator("[data-picsrc]").evaluateAll((l) => l.map((e) => e.dataset.picsrc));
+  check(ids.join() === "cam1,cam2,cam3,slides,bed", "only sources worth framing are offered: not the holding card, a scene's placeholder or a text source", ids.join());
+  check(await page.locator("[data-picsrc] img[src]").count() === ids.length && await page.locator("[data-testid=picture-preview] img.fx-pic[src]").count() === 1, "every tile and the stage show the source's own picture", "a tile without a picture");
+  check(await page.locator('#subtabs [data-tab="picture"]').count() === 1 && (await page.evaluate(() => window.studioTest.engine.watched)).join() === "cam1,cam2,cam3,slides,bed", "the panel asks for the raw pictures of the offered sources, the chosen one first", JSON.stringify(await page.evaluate(() => window.studioTest.engine.watched)));
+  check((await tid(page, "picture-badge").textContent()).includes("Next") && (await tid(page, "picture-used").textContent()).includes("Close-up"), "the stage says the source is next and the footer where it is used", await tid(page, "picture-used").textContent());
+  // on air: a drag lands once, on release; off air it follows the drag
+  const count = () => page.evaluate(() => window.studioTest.engine.pressed.filter(([id]) => id === "source_orient").length);
+  const drag = async () => { const b = await boxOf(page, '[data-chandle="right"]'), f = await boxOf(page, '[data-testid="crop-stage"]'); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 6; i++) { await page.mouse.move(x - (f.width * 0.2 * i) / 6, y); await page.waitForTimeout(60); } await page.mouse.up(); await page.waitForTimeout(400); };
+  let n0 = await count(); await drag(); const off = (await count()) - n0;
+  check(off > 1, `off air, the crop follows the drag (${off} presses)`, `off air: ${off} presses`);
+  await tid(page, "picture-source-cam2").click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.source === "cam2");
+  check((await tid(page, "picture-badge").textContent()).includes("On air: changes land when you let go"), "a source on air says when a change lands", await tid(page, "picture-badge").textContent());
+  n0 = await count(); await drag(); const on = (await count()) - n0;
+  check(on === 1, "on air, a drag is sent once, on release", `on air: ${on} presses`);
+  await page.waitForTimeout(1100);
+  await page.screenshot({ path: join(outDir, "picture-panel-onair.png") });
+  // arrow keys move along the tiles
+  await tid(page, "picture-source-cam2").focus(); await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => document.querySelector('[data-testid="picture-preview"]')?.dataset.source === "cam3");
+  check(true, "the arrow keys choose the next tile", "");
+  // the chosen source goes away: the choice falls back and the stage says so
+  await page.evaluate(() => { const e = window.studioTest.engine, base = e.state; e.state = () => { const s = base(); s.pictures = s.pictures.filter((p) => p.id !== "cam3"); return s; }; window.studioTest.render(); });
+  await page.waitForSelector('[data-testid="picture-gone"]');
+  check((await tid(page, "picture-gone").textContent()).includes("Camera 3 (side) is no longer available.") && await page.locator('[data-picsrc="cam1"][aria-checked="true"]').count() === 1, "a source that goes away is said so and the panel falls back to the next one", await tid(page, "picture-gone").textContent());
+  await page.context().close();
+  // with nothing picked next the panel opens on the source on air
+  const p2 = await open();
+  await p2.evaluate(() => { const e = window.studioTest.engine, base = e.state; e.state = () => { const s = base(); s.pictures.forEach((p) => { p.next = false; }); return s; }; });
+  await tab(p2, "Picture");
+  check(await p2.locator('[data-picsrc="cam2"][aria-checked="true"]').count() === 1, "with nothing next, it opens on the source on air", await p2.locator('[data-picsrc][aria-checked="true"]').getAttribute("data-picsrc"));
+  // nothing to frame: one sentence and a way to Scenes
+  await p2.evaluate(() => { const e = window.studioTest.engine, base = e.state; e.state = () => { const s = base(); s.pictures.forEach((p) => { p.adjustable = false; }); return s; }; window.studioTest.render(); });
+  await p2.waitForSelector('[data-testid="picture-none"]');
+  check(await tid(p2, "picture-open-scenes").isVisible() && await p2.locator("[data-picsrc]").count() === 0, "with nothing to frame, it says so and offers Scenes", "no empty state");
+  await p2.screenshot({ path: join(outDir, "picture-panel-empty.png") });
+  await tid(p2, "picture-open-scenes").click();
+  check(await p2.evaluate(() => window.studioTest.panel()) === "scenes", "Open Scenes opens the Scenes panel", await p2.evaluate(() => window.studioTest.panel()));
+  await p2.context().close();
+});
+
+// ---- Effects › Picture on a phone, upright and sideways: every control in view, nothing scrolls
+if (want("picture-phone")) await block(async () => {
+  const outDir = process.env.STUDIO_SHOTS || shots;
+  for (const [w, h, shot, query] of [[375, 667, "picture-panel-phone.png", ""], [667, 375, "picture-panel-phone-landscape.png", ""], [667, 375, null, "&remote=1"], [900, 800, null, ""]]) {
+    const page = await open(query, { viewport: { width: w, height: h } }); await tab(page, "Picture");
+    await page.waitForTimeout(300);
+    const what = `${w}x${h}${query ? " (phone remote)" : ""}`;
+    const boxes = {};
+    for (const id of ["picture-sources", "picture-preview", "picture-left", "picture-right", "picture-mirror", "picture-original", "picture-straighten", "picture-reset"]) boxes[id] = await tid(page, id).boundingBox();
+    boxes.close = await page.locator("#panel-close").boundingBox();
+    const out = Object.entries(boxes).filter(([, b]) => !b || b.x < -1 || b.y < -1 || b.x + b.width > w + 1 || b.y + b.height > h + 1).map(([k]) => k);
+    check(!out.length, `${what}: the tiles, the stage, the four tools, Straighten, Reset and Close are all in view`, `${what}: out of view: ${out.join()} ${JSON.stringify(boxes)}`);
+    const sc = await page.locator("#main").evaluate((m) => [m.scrollHeight, m.clientHeight]);
+    check(sc[0] <= sc[1] + 1, `${what}: the panel does not scroll`, `${what}: scrolls ${sc[0]} > ${sc[1]}`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(over <= 0, `${what}: no sideways scrolling`, `${what}: overflow ${over}`);
+    const st = boxes["picture-preview"], tl = boxes["picture-left"];
+    if (w > h && h < 480) check(st.x + st.width <= tl.x + 1 && st.height >= 160, `${what}: sideways, the stage is on the left (${Math.round(st.width)}x${Math.round(st.height)}) and the tools on the right`, `${what}: stage ${JSON.stringify(st)} tools ${JSON.stringify(tl)}`);
+    else check(st.y + st.height <= tl.y + 1 && st.height >= 160, `${what}: upright, the stage (${Math.round(st.width)}x${Math.round(st.height)}) is above the tools`, `${what}: stage ${JSON.stringify(st)} tools ${JSON.stringify(tl)}`);
+    if (w <= 760 || h <= 480) {
+      // a drag works here too, and the readout floats over the stage
+      const b = await boxOf(page, '[data-chandle="left"]'), f = await boxOf(page, '[data-testid="crop-stage"]');
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + f.width * 0.2, b.y + b.height / 2, { steps: 5 }); await page.mouse.up();
+      await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.1);
+      await page.waitForTimeout(1100);
+      check(await tid(page, "picture-readout").isVisible(), `${what}: a drag on the picture crops it`, "no crop");
+      const sc2 = await page.locator("#main").evaluate((m) => [m.scrollHeight, m.clientHeight]);
+      check(sc2[0] <= sc2[1] + 1, `${what}: still no scrolling with a crop set`, `${what}: scrolls ${sc2[0]} > ${sc2[1]}`);
+    }
+    if (shot) await page.screenshot({ path: join(outDir, shot) });
+    await page.locator("#panel-close").click();
+    check(!(await page.locator("#panel").isVisible()), `${what}: Close leaves the picture`, "panel still open");
+    await page.context().close();
+  }
 });
 
 // ---- scenes can be deleted, even the one on air

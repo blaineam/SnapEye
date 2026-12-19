@@ -1,13 +1,32 @@
 import Foundation
 import CoreGraphics
+import ImageIO
 
 /// A pretend engine for previews, screenshots and tests of the Studio views: neutral names (design/STUDIO-UX.md "Words"),
 /// every panel has something to show. It answers the same JSON protocol, so the views cannot tell the difference.
 public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
     public var live = false, recording = false
+    /// Off: no source can be framed (the Effects panel's empty state).
+    public var effectsSources = true
+    /// How each source is turned, mirrored and cropped, as `source_orient` presses left it.
+    private var orient: [String: (turn: Double, mirror: Bool, crop: [String: Double])] = [:]
+    private let lock = NSLock()
     public init() {}
 
+    /// The pretend sources: what the Effects panel offers (cameras, a phone, a screen) and what it must not (the engine's own
+    /// pictures, a scene's placeholder, words). id, name, kind, the scene that shows it, adjustable, test-picture tint.
+    static let sources: [(id: String, name: String, kind: String, scene: String?, adjustable: Bool, tint: Int)] = [
+        ("wide", "Wide camera", "camera", "wide", true, 0), ("cam1", "Camera 1", "camera", "cam1", true, 1),
+        ("closeup", "Close-up camera", "camera", "closeup", true, 2), ("guest", "Guest phone", "phone", "guest", true, 3),
+        ("slides", "Screen", "screen", "slides", true, 4),
+        ("pause_card", "Paused", "generated", nil, false, 0), ("visualizer", "Audio only", "generated", nil, false, 0),
+        ("two-up", "Two-up", "phone", nil, false, 0), ("words", "Words", "text", nil, false, 0),
+    ]
+
     public func send(_ request: String) -> String? {
+        let req = (try? JSONSerialization.jsonObject(with: Data(request.utf8))) as? [String: Any] ?? [:]
+        if req["op"] as? String == "thumbnail" { return thumbnailReply(req) }
+        if req["op"] as? String == "press", req["id"] as? String == "source_orient", let a = req["arg"] as? [String: Any] { orientPress(a) }
         let controls: [[String: Any]] = [
                 ["id": "take", "label": "Take", "active": false, "primary": true, "disabled": false],
                 ["id": "cut", "label": "Cut", "active": false, "primary": false, "disabled": false],
@@ -24,7 +43,7 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
         options.append(["id": "monitor:mic1", "label": "Monitor", "type": "range", "value": 1, "min": 0, "max": 1] as [String: Any])
         options.append(["id": "gain:mic2", "label": label2 + " level (dB)", "type": "range", "value": -3, "min": -60, "max": 12] as [String: Any])
         var items: [[String: Any]] = scenes
-        items += channels; items += cues; items += clips; items += titleItems
+        items += channels; items += cues; items += clips; items += titleItems; items += orientItems
         let tail: [[String: Any]] = [stream, bug, ["kind": "plugin_catalog", "id": "plugin_catalog", "plugins": [["id": "au:warm-eq", "name": "Warm EQ", "vendor": "Sample", "format": "AU"]]]]
         items += tail
         let state: [String: Any] = ["title": tr("Weekly show"), "status": tr(live ? "Live" : "Ready"), "live": live, "controls": controls, "options": options, "items": items,
@@ -37,6 +56,55 @@ public final class StudioDemoTransport: StudioTransport, @unchecked Sendable {
          ("guest", tr("Guest"), false, false), ("slides", tr("Slides"), false, false)]
             .map { ["kind": "scene", "id": $0.0, "name": $0.1, "program": $0.2, "preview": $0.3] }
     }
+    /// One `source_orient` item per pretend source, as the engine sends it.
+    var orientItems: [[String: Any]] {
+        lock.lock(); defer { lock.unlock() }
+        let names = Dictionary(uniqueKeysWithValues: scenes.map { ($0["id"] as! String, $0["name"] as! String) })
+        var out: [[String: Any]] = Self.sources.map { s in
+            let o = orient[s.id] ?? (0, false, [:])
+            let used: [[String: Any]] = s.scene.map { [["id": $0, "name": names[$0] ?? $0]] } ?? []
+            return ["kind": "source_orient", "id": s.id, "name": tr(s.name), "turn_deg": o.turn, "mirror": o.mirror,
+                    "crop": ["left": o.crop["left"] ?? 0, "top": o.crop["top"] ?? 0, "right": o.crop["right"] ?? 0, "bottom": o.crop["bottom"] ?? 0],
+                    "source_kind": s.kind, "scenes": used, "on_air": s.scene == "wide", "next": s.scene == "cam1",
+                    "adjustable": s.adjustable && effectsSources]
+        }
+        out.append(["kind": "thumbnails", "sources": Self.sources.map(\.id), "scenes": [String](), "max_w": 480, "fps": 5,
+                    "versions": Dictionary(uniqueKeysWithValues: Self.sources.map { ("source:" + $0.id, 1) })])
+        return out
+    }
+
+    private func orientPress(_ a: [String: Any]) {
+        guard let id = a["source"] as? String else { return }
+        lock.lock(); defer { lock.unlock() }
+        var o = orient[id] ?? (0, false, [:])
+        func num(_ v: Any?) -> Double? { (v as? Double) ?? (v as? Int).map(Double.init) ?? (v as? NSNumber)?.doubleValue }
+        if a["reset"] as? Bool == true { orient[id] = nil; return }
+        if let by = num(a["turn_by"]) { o.turn = EffectsMaths.wrap(o.turn + by) }
+        if let to = num(a["turn_deg"]) { o.turn = EffectsMaths.wrap(to) }
+        if let m = a["mirror"] as? String, m == "toggle" { o.mirror.toggle() } else if let m = a["mirror"] as? Bool { o.mirror = m }
+        if let c = a["crop"] as? [String: Any] { for (k, v) in c { if let n = num(v) { o.crop[k] = min(0.9, max(0, n)) } } }
+        orient[id] = o
+    }
+
+    /// The raw picture of a pretend source (`source:<id>` or its bare id), as the engine's `thumbnail` answers it.
+    private func thumbnailReply(_ req: [String: Any]) -> String? {
+        let key = (req["id"] as? String ?? "").replacingOccurrences(of: "source:", with: "")
+        let w = (req["w"] as? Int) ?? 320
+        var uri: Any = NSNull()
+        if let s = Self.sources.first(where: { $0.id == key && $0.adjustable }), effectsSources,
+           let img = Self.testPicture(s.tint, size: CGSize(width: w, height: w * 9 / 16)), let png = Self.png(img) {
+            uri = "data:image/png;base64," + png.base64EncodedString()
+        }
+        return String(data: try! JSONSerialization.data(withJSONObject: ["ok": true, "thumbnail": uri]), encoding: .utf8)
+    }
+
+    static func png(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, nil)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
+    }
+
     var channels: [[String: Any]] {
         [["kind": "channel", "id": "mic1", "name": tr("Camera 1 mic"), "mute": false, "peak_db": -18.0, "hold_db": -12.0, "gain_db": 0.0,
           "slots": [["slot": 0, "name": "Warm EQ", "bypass": false], ["slot": 1, "name": "Compressor", "bypass": true]]],

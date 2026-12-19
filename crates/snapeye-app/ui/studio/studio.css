@@ -464,17 +464,100 @@ body.preview-mode .pgmwrap > .mon { border-color: var(--rec); }
 #firstrun { max-width: min(520px, 92vw); }
 #help { max-width: min(640px, 92vw); max-height: 86vh; overflow: auto; }
 
-.pic-stage { position: relative; aspect-ratio: 16 / 9; max-width: 420px; background: var(--surface-2); border-radius: var(--r-sm); overflow: hidden; display: grid; place-items: center; }
-.pic-frame { width: 60%; aspect-ratio: 16 / 9; }
-.pic-card { width: 100%; height: 100%; position: relative; display: grid; place-items: center; color: #fff; }
-.pic-card b { font-size: 3.2rem; line-height: 1; } .pic-card i { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-size: .7rem; font-style: normal; opacity: .85; }
+/* Effects › Picture (design/STUDIO-EFFECTS.md): source tiles, the stage with the crop box on the
+   source's own picture, the tools. One column; two (stage left, tools right) when the panel is at least
+   640 px wide or the window is landscape and short, as on a phone held sideways. Nothing scrolls. */
+.fx { container-type: inline-size; }
+.fx-grid { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr); grid-template-areas: "src" "stage" "tools" "str" "foot"; }
+.fx-sources { grid-area: src; display: flex; gap: var(--s1); overflow-x: auto; overflow-y: hidden; padding: 2px 2px 4px; scrollbar-width: thin; }
+.fx-tile { flex: 0 0 auto; width: var(--tilew, 96px); appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--text); cursor: pointer; display: grid; gap: 3px; text-align: left; border-radius: var(--r-sm); }
+.fx-thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-sm); background: var(--mon); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; color: var(--muted); }
+.fx-thumb > .ic { width: 22px; height: 22px; } .fx-thumb.has-pic > .ic { display: none; }
+.fx-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .fx-thumb img:not([src]) { display: none; }
+.fx-tile[aria-checked="true"] .fx-thumb { box-shadow: inset 0 0 0 2px var(--accent); } .fx-tile[aria-checked="true"] .fx-thumb img { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: var(--r-xs); }
+.fx-tile .nm { font-size: 12px; font-weight: 600; line-height: 1.25; padding: 1px 5px; border-radius: var(--r-xs); text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 2.5em; }   /* two lines before a name is ever cut */
+.fx-tile[aria-checked="true"] .nm { background: var(--accent-soft); color: var(--accent-2); }
+.fx-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.fx-tally { position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.3; color: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); white-space: nowrap; }
+.fx-tally.live, .fx-dot.live { background: var(--live); } .fx-tally.next, .fx-dot.next { background: var(--ok); }
+.fx-adj { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--r-xs); background: var(--glass); color: #fff; } .fx-adj .ic { width: 12px; height: 12px; }
 
-.crop-stage { position: relative; aspect-ratio: 16 / 9; max-width: 420px; border-radius: var(--r-sm); overflow: hidden; touch-action: none; }
-.crop-src { position: absolute; inset: 0; opacity: .45; }
-.crop-keep { position: absolute; left: var(--cl); top: var(--ct); right: var(--cr); bottom: var(--cb); border: 2px solid #fff; box-shadow: 0 0 0 999px rgba(0,0,0,.45); }
-.crop-h { position: absolute; background: #fff; border-radius: var(--r-xs); box-shadow: 0 0 0 1px #0007; touch-action: none; }
-.crop-left, .crop-right { top: calc(50% - 18px); width: 10px; height: 36px; cursor: ew-resize; } .crop-left { left: 0; } .crop-right { right: 0; }
-.crop-top, .crop-bottom { left: calc(50% - 18px); height: 10px; width: 36px; cursor: ns-resize; } .crop-top { top: 0; } .crop-bottom { bottom: 0; }
+.fx-stage { grid-area: stage; position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 160px; background: var(--mon); border-radius: var(--r-sm); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fx-frame { position: absolute; left: 50%; top: 50%; width: 84%; aspect-ratio: 16 / 9; transform-origin: 50% 50%; transition: transform .2s var(--ease); }
+.fx-frame.still { transition: none; }
+.fx-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; } .fx-pic:not([src]) { visibility: hidden; }
+.fx-nopic { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; text-align: center; color: var(--muted); font-size: 13px; background: var(--surface-2); border: 1px dashed var(--line); }
+.fx-nopic[hidden] { display: none; } .fx-nopic .ic { width: 26px; height: 26px; }
+.fx-shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx-shade i { position: absolute; left: var(--cl); top: var(--ct); right: var(--cr); bottom: var(--cb); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); }
+.fx .crop-keep { position: absolute; left: var(--cl); top: var(--ct); right: var(--cr); bottom: var(--cb); border: 2px solid var(--accent); touch-action: none; }
+.fx .crop-keep.cropped { cursor: move; }
+.fx-stage.dragging .crop-keep { background-image: linear-gradient(90deg, transparent calc(33.333% - .5px), rgba(255, 255, 255, .45) calc(33.333% - .5px) calc(33.333% + .5px), transparent calc(33.333% + .5px) calc(66.666% - .5px), rgba(255, 255, 255, .45) calc(66.666% - .5px) calc(66.666% + .5px), transparent calc(66.666% + .5px)), linear-gradient(180deg, transparent calc(33.333% - .5px), rgba(255, 255, 255, .45) calc(33.333% - .5px) calc(33.333% + .5px), transparent calc(33.333% + .5px) calc(66.666% - .5px), rgba(255, 255, 255, .45) calc(66.666% - .5px) calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
+/* 44 px hit areas; corners above edges. Edges carry a white pill, corners a white L. */
+.fx-h { position: absolute; width: 44px; height: 44px; touch-action: none; z-index: 1; }
+.fx-h:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -10px; border-radius: var(--r-sm); }
+.fx-e::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fff; border-radius: var(--r-xs); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); transform: translate(-50%, -50%); }
+.fx-left, .fx-right { top: calc(50% - 22px); cursor: ew-resize; } .fx-left { left: -23px; } .fx-right { right: -23px; }
+.fx-top, .fx-bottom { left: calc(50% - 22px); cursor: ns-resize; } .fx-top { top: -23px; } .fx-bottom { bottom: -23px; }
+.fx-left::after, .fx-right::after { width: 4px; height: 28px; } .fx-top::after, .fx-bottom::after { width: 28px; height: 4px; }
+.crop-keep:not(.cropped) .fx-left::after, .crop-keep:not(.cropped) .fx-right::after { width: 5px; height: 36px; } .crop-keep:not(.cropped) .fx-top::after, .crop-keep:not(.cropped) .fx-bottom::after { width: 36px; height: 5px; }   /* nothing cropped yet: the handles say so */
+.crop-keep:not(.cropped) .fx-c::after { width: 24px; height: 24px; border-width: 0; }
+.crop-keep:not(.cropped) .fx-tl::after, .crop-keep:not(.cropped) .fx-tr::after { border-top-width: 5px; } .crop-keep:not(.cropped) .fx-bl::after, .crop-keep:not(.cropped) .fx-br::after { border-bottom-width: 5px; }
+.crop-keep:not(.cropped) .fx-tl::after, .crop-keep:not(.cropped) .fx-bl::after { border-left-width: 5px; } .crop-keep:not(.cropped) .fx-tr::after, .crop-keep:not(.cropped) .fx-br::after { border-right-width: 5px; }
+.fx-c { z-index: 2; } .fx-c::after { content: ""; position: absolute; width: 18px; height: 18px; border: 0 solid #fff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .6)); }
+.fx-tl { left: -23px; top: -23px; cursor: nwse-resize; } .fx-tl::after { left: 21px; top: 21px; border-left-width: 3px; border-top-width: 3px; }
+.fx-tr { right: -23px; top: -23px; cursor: nesw-resize; } .fx-tr::after { right: 21px; top: 21px; border-right-width: 3px; border-top-width: 3px; }
+.fx-bl { left: -23px; bottom: -23px; cursor: nesw-resize; } .fx-bl::after { left: 21px; bottom: 21px; border-left-width: 3px; border-bottom-width: 3px; }
+.fx-br { right: -23px; bottom: -23px; cursor: nwse-resize; } .fx-br::after { right: 21px; bottom: 21px; border-right-width: 3px; border-bottom-width: 3px; }
+.fx-badge, .fx-readout, .fx-hint, .fx-gone { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; pointer-events: none; max-width: calc(100% - 16px); }
+.fx-badge { top: 8px; left: 8px; } .fx-badge.onair { white-space: normal; }
+.fx-readout { bottom: 8px; left: 8px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }   /* left, clear of the bottom edge's handle */ .fx-readout[hidden] { display: none; }
+.fx-hint { bottom: 8px; left: 8px; font-size: 11px; white-space: nowrap; } .fx-hint[hidden] { display: none; }
+.fx-gone { top: 40px; left: 8px; }
+
+.fx-tools { grid-area: tools; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s1); }
+.fx-tools .btn { flex-direction: column; gap: 3px; min-height: 52px; padding: 4px 2px; border-radius: var(--r-sm); font-size: 11px; line-height: 1.15; text-align: center; white-space: nowrap; min-width: 0; } .fx-tools .btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* one line each, so the row is even */
+.fx-tools .btn .ic { width: 20px; height: 20px; }
+.fx-str { grid-area: str; display: grid; grid-template-columns: auto minmax(0, 1fr) 3.6em; align-items: center; gap: var(--s2); min-height: 44px; }
+.fx-str label { font-size: 13px; font-weight: 600; }
+.fx-val { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+/* the dial: a ruler, a tick every 5 degrees and a heavier one at 0 (the needle is 6 px, so the ticks start 3 px in) */
+.fx-ruler { position: relative; display: block; height: 36px; background: linear-gradient(var(--text), var(--text)) 50% 50% / 2px 18px no-repeat, repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px calc((100% - 1px) / 18)) 3px 50% / calc(100% - 6px) 10px no-repeat; }
+.fx-ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: none; }
+.fx-ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.fx-ruler input::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 32px; margin-top: 2px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.fx-ruler input::-moz-range-track { background: transparent; } .fx-ruler input::-moz-range-thumb { width: 6px; height: 32px; border: 0; border-radius: 3px; background: var(--accent); }
+.fx-ruler input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.fx-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-height: 36px; }
+.fx-used { min-width: 0; flex: 1 1 auto; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-foot .btn { flex: none; }
+.fx-empty { display: grid; justify-items: center; gap: var(--s2); padding: var(--s4) var(--s2); text-align: center; color: var(--muted); } .fx-empty > .ic { width: 32px; height: 32px; } .fx-empty p { margin: 0; }
+@container (min-width: 640px) {
+  .fx-grid { grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto auto auto auto; grid-template-areas: "stage src" "stage tools" "stage str" "stage foot"; align-items: start; column-gap: var(--s3); }
+  .fx-stage { align-self: center; }
+  .fx-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fx-tools .btn { flex-direction: row; min-height: 44px; font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .fx-grid { grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto auto auto auto; grid-template-areas: "stage src" "stage tools" "stage str" "stage foot"; align-items: start; column-gap: var(--s2); row-gap: var(--s1); }
+  .fx-stage { align-self: center; }
+  .fx-sources { --tilew: 72px; }
+  .fx-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fx-tools .btn { flex-direction: row; min-height: 44px; font-size: 13px; }
+  .fx-str { min-height: 40px; } .fx-foot { min-height: 36px; }
+}
+/* On a phone (or a short window) the Picture view is a whole-screen sheet, like the iPhone app's:
+   the panel's own close button is its Done. Banners show above it. */
+@media (max-width: 760px), (max-height: 480px) {
+  body.fx-open .panel, body.fx-open .studio > .panel { position: fixed; inset: 0; width: auto; min-width: 0; max-width: none; border: 0; border-radius: 0; z-index: 30; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body.fx-open .panel .panel-body { padding: var(--s2); }
+  body.fx-open .fx.card { padding: 0; border: 0; background: none; }
+  body.fx-open #notices { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 31; padding: 0; }
+}
+@media (max-width: 760px) and (orientation: portrait) { .fx-sources { --tilew: 88px; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  body.fx-open .panel-head { height: 40px; } body.fx-open .subtabs { padding-top: 4px; } body.fx-open .subtabs .tab { min-height: 32px; }
+  body.fx-open .panel .panel-body { padding: var(--s1) var(--s2); }
+}
 
 .dbig { width: 100%; max-width: 640px; border-radius: var(--r-sm); background: var(--surface-2); aspect-ratio: 16 / 9; object-fit: contain; display: block; margin-bottom: 8px; }
 .dpreset[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,0 +1,1121 @@
+{
+ "about": "Shared test vectors for the Effects maths: crates/snapeye-app/ui/studio/picture-maths.js and apple/SnapEyeKit/Sources/SnapEyeKit/StudioEffectsMaths.swift must both give these (design/STUDIO-EFFECTS.md section 3). Angles in degrees clockwise; boxes are fractions cut from each side of the source before mirror and turn. Compare numbers within 1e-6.",
+ "splitTurn": [
+  {
+   "deg": 0,
+   "quarter": 0,
+   "fine": 0
+  },
+  {
+   "deg": 44.5,
+   "quarter": 0,
+   "fine": 44.5
+  },
+  {
+   "deg": 45,
+   "quarter": 0,
+   "fine": 45
+  },
+  {
+   "deg": 45.5,
+   "quarter": 90,
+   "fine": -44.5
+  },
+  {
+   "deg": 90,
+   "quarter": 90,
+   "fine": 0
+  },
+  {
+   "deg": 134.5,
+   "quarter": 90,
+   "fine": 44.5
+  },
+  {
+   "deg": 180,
+   "quarter": 180,
+   "fine": 0
+  },
+  {
+   "deg": 268,
+   "quarter": 270,
+   "fine": -2
+  },
+  {
+   "deg": 315,
+   "quarter": 270,
+   "fine": 45
+  },
+  {
+   "deg": 359.5,
+   "quarter": 0,
+   "fine": -0.5
+  },
+  {
+   "deg": -90,
+   "quarter": 270,
+   "fine": 0
+  },
+  {
+   "deg": 450,
+   "quarter": 90,
+   "fine": 0
+  }
+ ],
+ "joinTurn": [
+  {
+   "quarter": 0,
+   "fine": 0,
+   "turn": 0
+  },
+  {
+   "quarter": 270,
+   "fine": 30,
+   "turn": 300
+  },
+  {
+   "quarter": 0,
+   "fine": -0.5,
+   "turn": 359.5
+  },
+  {
+   "quarter": 90,
+   "fine": 45,
+   "turn": 135
+  },
+  {
+   "quarter": 0,
+   "fine": -45,
+   "turn": 315
+  },
+  {
+   "quarter": 180,
+   "fine": -12.5,
+   "turn": 167.5
+  }
+ ],
+ "clamped": [
+  {
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "out": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "box": {
+    "left": -0.1,
+    "top": 1.2,
+    "right": 0.3,
+    "bottom": 0
+   },
+   "out": {
+    "left": 0,
+    "top": 0.9,
+    "right": 0.3,
+    "bottom": 0
+   }
+  },
+  {
+   "box": {
+    "left": 0.5,
+    "top": 0.2,
+    "right": 0.5,
+    "bottom": 0.8
+   },
+   "out": {
+    "left": 0.5,
+    "top": 0.2,
+    "right": 0.4,
+    "bottom": 0.7
+   }
+  },
+  {
+   "box": {
+    "left": 0.9,
+    "top": 0.9,
+    "right": 0.9,
+    "bottom": 0.9
+   },
+   "out": {
+    "left": 0.9,
+    "top": 0.9,
+    "right": 0,
+    "bottom": 0
+   }
+  }
+ ],
+ "moved": [
+  {
+   "handle": "left",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0.25,
+   "dy": 0,
+   "out": {
+    "left": 0.25,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "left",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0.5,
+    "bottom": 0
+   },
+   "dx": 0.6,
+   "dy": 0,
+   "out": {
+    "left": 0.4,
+    "top": 0,
+    "right": 0.5,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "left",
+   "box": {
+    "left": 0.2,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": -0.5,
+   "dy": 0,
+   "out": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "right",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": -0.3,
+   "dy": 0,
+   "out": {
+    "left": 0,
+    "top": 0,
+    "right": 0.3,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "right",
+   "box": {
+    "left": 0.6,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": -0.6,
+   "dy": 0,
+   "out": {
+    "left": 0.6,
+    "top": 0,
+    "right": 0.3,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "top",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0,
+   "dy": 0.1,
+   "out": {
+    "left": 0,
+    "top": 0.1,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "bottom",
+   "box": {
+    "left": 0,
+    "top": 0.7,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0,
+   "dy": -0.5,
+   "out": {
+    "left": 0,
+    "top": 0.7,
+    "right": 0,
+    "bottom": 0.2
+   }
+  },
+  {
+   "handle": "tl",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0.1,
+   "dy": 0.2,
+   "out": {
+    "left": 0.1,
+    "top": 0.2,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "tr",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": -0.1,
+   "dy": 0.2,
+   "out": {
+    "left": 0,
+    "top": 0.2,
+    "right": 0.1,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "bl",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0.1,
+   "dy": -0.2,
+   "out": {
+    "left": 0.1,
+    "top": 0,
+    "right": 0,
+    "bottom": 0.2
+   }
+  },
+  {
+   "handle": "br",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": -0.1,
+   "dy": -0.2,
+   "out": {
+    "left": 0,
+    "top": 0,
+    "right": 0.1,
+    "bottom": 0.2
+   }
+  },
+  {
+   "handle": "box",
+   "box": {
+    "left": 0.2,
+    "top": 0.1,
+    "right": 0.2,
+    "bottom": 0.1
+   },
+   "dx": 0.1,
+   "dy": -0.05,
+   "out": {
+    "left": 0.3,
+    "top": 0.05,
+    "right": 0.1,
+    "bottom": 0.15
+   }
+  },
+  {
+   "handle": "box",
+   "box": {
+    "left": 0.2,
+    "top": 0.1,
+    "right": 0.2,
+    "bottom": 0.1
+   },
+   "dx": 0.5,
+   "dy": 0.5,
+   "out": {
+    "left": 0.4,
+    "top": 0.2,
+    "right": 0,
+    "bottom": 0
+   }
+  },
+  {
+   "handle": "box",
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "dx": 0.3,
+   "dy": 0.3,
+   "out": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   }
+  }
+ ],
+ "toSource": [
+  {
+   "name": "no turn: a drag to the right moves right",
+   "dxView": 100,
+   "dyView": 0,
+   "turn": 0,
+   "mirror": false,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": 0.5,
+   "dy": 0
+  },
+  {
+   "name": "after Rotate right, the top edge drag changes source left",
+   "dxView": 0,
+   "dyView": 50,
+   "turn": 90,
+   "mirror": false,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": 0.25,
+   "dy": 0
+  },
+  {
+   "name": "turned 180: right on screen is left on the source",
+   "dxView": 40,
+   "dyView": 0,
+   "turn": 180,
+   "mirror": false,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": -0.2,
+   "dy": 0
+  },
+  {
+   "name": "turned 270: down on screen is right-to-left on the source",
+   "dxView": 0,
+   "dyView": 50,
+   "turn": 270,
+   "mirror": false,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": -0.25,
+   "dy": 0
+  },
+  {
+   "name": "mirrored: right on screen is left on the source",
+   "dxView": 100,
+   "dyView": 0,
+   "turn": 0,
+   "mirror": true,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": -0.5,
+   "dy": 0
+  },
+  {
+   "name": "mirrored and turned 90",
+   "dxView": 0,
+   "dyView": 50,
+   "turn": 90,
+   "mirror": true,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": -0.25,
+   "dy": 0
+  },
+  {
+   "name": "turned 45",
+   "dxView": 100,
+   "dyView": 0,
+   "turn": 45,
+   "mirror": false,
+   "shown": {
+    "w": 200,
+    "h": 100
+   },
+   "dx": 0.353553,
+   "dy": -0.707107
+  }
+ ],
+ "seenSide": [
+  {
+   "side": "left",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "left"
+  },
+  {
+   "side": "top",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "top"
+  },
+  {
+   "side": "right",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "right"
+  },
+  {
+   "side": "bottom",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "bottom"
+  },
+  {
+   "side": "left",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "right"
+  },
+  {
+   "side": "top",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "top"
+  },
+  {
+   "side": "right",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "left"
+  },
+  {
+   "side": "bottom",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "bottom"
+  },
+  {
+   "side": "left",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "top"
+  },
+  {
+   "side": "top",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "right"
+  },
+  {
+   "side": "right",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "bottom"
+  },
+  {
+   "side": "bottom",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "left"
+  },
+  {
+   "side": "left",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "bottom"
+  },
+  {
+   "side": "top",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "right"
+  },
+  {
+   "side": "right",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "top"
+  },
+  {
+   "side": "bottom",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "left"
+  },
+  {
+   "side": "left",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "right"
+  },
+  {
+   "side": "top",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "bottom"
+  },
+  {
+   "side": "right",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "left"
+  },
+  {
+   "side": "bottom",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "top"
+  },
+  {
+   "side": "left",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "left"
+  },
+  {
+   "side": "top",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "bottom"
+  },
+  {
+   "side": "right",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "right"
+  },
+  {
+   "side": "bottom",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "top"
+  },
+  {
+   "side": "left",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "bottom"
+  },
+  {
+   "side": "top",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "left"
+  },
+  {
+   "side": "right",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "top"
+  },
+  {
+   "side": "bottom",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "right"
+  },
+  {
+   "side": "left",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "top"
+  },
+  {
+   "side": "top",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "left"
+  },
+  {
+   "side": "right",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "bottom"
+  },
+  {
+   "side": "bottom",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "right"
+  }
+ ],
+ "seenCorner": [
+  {
+   "corner": "tl",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "tl"
+  },
+  {
+   "corner": "tr",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "tr"
+  },
+  {
+   "corner": "bl",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "bl"
+  },
+  {
+   "corner": "br",
+   "quarter": 0,
+   "mirror": false,
+   "seen": "br"
+  },
+  {
+   "corner": "tl",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "tr"
+  },
+  {
+   "corner": "tr",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "tl"
+  },
+  {
+   "corner": "bl",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "br"
+  },
+  {
+   "corner": "br",
+   "quarter": 0,
+   "mirror": true,
+   "seen": "bl"
+  },
+  {
+   "corner": "tl",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "tr"
+  },
+  {
+   "corner": "tr",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "br"
+  },
+  {
+   "corner": "bl",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "tl"
+  },
+  {
+   "corner": "br",
+   "quarter": 90,
+   "mirror": false,
+   "seen": "bl"
+  },
+  {
+   "corner": "tl",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "br"
+  },
+  {
+   "corner": "tr",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "tr"
+  },
+  {
+   "corner": "bl",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "bl"
+  },
+  {
+   "corner": "br",
+   "quarter": 90,
+   "mirror": true,
+   "seen": "tl"
+  },
+  {
+   "corner": "tl",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "br"
+  },
+  {
+   "corner": "tr",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "bl"
+  },
+  {
+   "corner": "bl",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "tr"
+  },
+  {
+   "corner": "br",
+   "quarter": 180,
+   "mirror": false,
+   "seen": "tl"
+  },
+  {
+   "corner": "tl",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "bl"
+  },
+  {
+   "corner": "tr",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "br"
+  },
+  {
+   "corner": "bl",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "tl"
+  },
+  {
+   "corner": "br",
+   "quarter": 180,
+   "mirror": true,
+   "seen": "tr"
+  },
+  {
+   "corner": "tl",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "bl"
+  },
+  {
+   "corner": "tr",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "tl"
+  },
+  {
+   "corner": "bl",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "br"
+  },
+  {
+   "corner": "br",
+   "quarter": 270,
+   "mirror": false,
+   "seen": "tr"
+  },
+  {
+   "corner": "tl",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "tl"
+  },
+  {
+   "corner": "tr",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "bl"
+  },
+  {
+   "corner": "bl",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "tr"
+  },
+  {
+   "corner": "br",
+   "quarter": 270,
+   "mirror": true,
+   "seen": "br"
+  }
+ ],
+ "fit": [
+  {
+   "aspect": 1.7777777777777777,
+   "turn": 0,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 310.222222,
+   "h": 174.5
+  },
+  {
+   "aspect": 1.7777777777777777,
+   "turn": 90,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 174.5,
+   "h": 98.15625
+  },
+  {
+   "aspect": 1.7777777777777777,
+   "turn": 180,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 310.222222,
+   "h": 174.5
+  },
+  {
+   "aspect": 1.7777777777777777,
+   "turn": 270,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 174.5,
+   "h": 98.15625
+  },
+  {
+   "aspect": 1.7777777777777777,
+   "turn": 45,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 157.939371,
+   "h": 88.840896
+  },
+  {
+   "aspect": 1.3333333333333333,
+   "turn": 0,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 232.666667,
+   "h": 174.5
+  },
+  {
+   "aspect": 0.5625,
+   "turn": 0,
+   "stage": {
+    "w": 360,
+    "h": 202.5
+   },
+   "inset": 14,
+   "w": 98.15625,
+   "h": 174.5
+  }
+ ],
+ "defaultSource": [
+  {
+   "name": "the next source wins",
+   "items": [
+    {
+     "id": "pause_card",
+     "next": true
+    },
+    {
+     "id": "a",
+     "adjustable": true,
+     "on_air": true
+    },
+    {
+     "id": "b",
+     "adjustable": true,
+     "next": true
+    }
+   ],
+   "id": "b"
+  },
+  {
+   "name": "else the one on air",
+   "items": [
+    {
+     "id": "a",
+     "adjustable": true
+    },
+    {
+     "id": "b",
+     "adjustable": true,
+     "on_air": true
+    }
+   ],
+   "id": "b"
+  },
+  {
+   "name": "else the first adjustable",
+   "items": [
+    {
+     "id": "x",
+     "adjustable": false,
+     "next": true
+    },
+    {
+     "id": "a",
+     "adjustable": true
+    }
+   ],
+   "id": "a"
+  },
+  {
+   "name": "an older engine without adjustable: all but its own cards",
+   "items": [
+    {
+     "id": "pause_card"
+    },
+    {
+     "id": "visualizer"
+    },
+    {
+     "id": "cam"
+    }
+   ],
+   "id": "cam"
+  },
+  {
+   "name": "nothing adjustable",
+   "items": [
+    {
+     "id": "pause_card"
+    },
+    {
+     "id": "t",
+     "adjustable": false
+    }
+   ],
+   "id": null
+  }
+ ],
+ "keptPercent": [
+  {
+   "box": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "w": 100,
+   "h": 100
+  },
+  {
+   "box": {
+    "left": 0.2,
+    "top": 0.1,
+    "right": 0,
+    "bottom": 0.28
+   },
+   "w": 80,
+   "h": 62
+  },
+  {
+   "box": {
+    "left": 0.25,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "w": 75,
+   "h": 100
+  }
+ ],
+ "summary": [
+  {
+   "item": {
+    "turn_deg": 0,
+    "mirror": false,
+    "crop": {
+     "left": 0,
+     "top": 0,
+     "right": 0,
+     "bottom": 0
+    }
+   },
+   "text": "Showing 100 by 100 percent of the picture, turned 0°."
+  },
+  {
+   "item": {
+    "turn_deg": 90,
+    "mirror": true,
+    "crop": {
+     "left": 0.2,
+     "top": 0,
+     "right": 0,
+     "bottom": 0.1
+    }
+   },
+   "text": "Showing 80 by 90 percent of the picture, turned 90°, mirrored."
+  },
+  {
+   "item": {
+    "turn_deg": 90.5,
+    "mirror": false,
+    "crop": {
+     "left": 0,
+     "top": 0,
+     "right": 0,
+     "bottom": 0
+    }
+   },
+   "text": "Showing 100 by 100 percent of the picture, turned 90.5°."
+  },
+  {
+   "item": {
+    "turn_deg": 302.25,
+    "mirror": false,
+    "crop": {
+     "left": 0,
+     "top": 0,
+     "right": 0,
+     "bottom": 0
+    }
+   },
+   "text": "Showing 100 by 100 percent of the picture, turned 302.3°."
+  }
+ ]
+}

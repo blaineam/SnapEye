@@ -1,0 +1,152 @@
+{
+ "Original": {
+  "de": "Original",
+  "es": "Original",
+  "fr": "Original",
+  "it": "Originale",
+  "ja": "オリジナル",
+  "ko": "원본",
+  "pt-BR": "Original",
+  "zh-Hans": "原始画面"
+ },
+ "Straighten": {
+  "de": "Ausrichten",
+  "es": "Enderezar",
+  "fr": "Redresser",
+  "it": "Raddrizza",
+  "ja": "傾き補正",
+  "ko": "수평 맞추기",
+  "pt-BR": "Endireitar",
+  "zh-Hans": "拉直"
+ },
+ "On air: changes land when you let go": {
+  "de": "Auf Sendung: Änderungen gelten beim Loslassen",
+  "es": "En el aire: los cambios se aplican al soltar",
+  "fr": "À l'antenne : les changements s'appliquent quand vous relâchez",
+  "it": "In onda: le modifiche si applicano quando rilasci",
+  "ja": "オンエア中：指を離したときに反映されます",
+  "ko": "방송 중: 손을 떼면 변경이 적용됩니다",
+  "pt-BR": "No ar: as mudanças valem quando você solta",
+  "zh-Hans": "直播中：松开时才应用更改"
+ },
+ "Keeps {1} wide, {2} high": {
+  "de": "Behält {1} Breite, {2} Höhe",
+  "es": "Conserva {1} de ancho y {2} de alto",
+  "fr": "Garde {1} en largeur, {2} en hauteur",
+  "it": "Mantiene {1} in larghezza, {2} in altezza",
+  "ja": "幅 {1}、高さ {2} を残します",
+  "ko": "너비 {1}, 높이 {2} 유지",
+  "pt-BR": "Mantém {1} da largura e {2} da altura",
+  "zh-Hans": "保留宽度 {1}、高度 {2}"
+ },
+ "Used in {1}": {
+  "de": "Verwendet in {1}",
+  "es": "Se usa en {1}",
+  "fr": "Utilisée dans {1}",
+  "it": "Usata in {1}",
+  "ja": "使用中のシーン：{1}",
+  "ko": "사용 중: {1}",
+  "pt-BR": "Usada em {1}",
+  "zh-Hans": "用于 {1}"
+ },
+ "Used in {1} and {2} more": {
+  "de": "Verwendet in {1} und {2} weiteren",
+  "es": "Se usa en {1} y {2} más",
+  "fr": "Utilisée dans {1} et {2} autres",
+  "it": "Usata in {1} e altre {2}",
+  "ja": "使用中のシーン：{1} ほか {2} 件",
+  "ko": "사용 중: {1} 외 {2}개",
+  "pt-BR": "Usada em {1} e mais {2}",
+  "zh-Hans": "用于 {1} 等另外 {2} 个"
+ },
+ "Not in any scene yet": {
+  "de": "Noch in keiner Szene",
+  "es": "Aún no está en ninguna escena",
+  "fr": "Dans aucune scène pour l'instant",
+  "it": "Non è ancora in nessuna scena",
+  "ja": "まだどのシーンにもありません",
+  "ko": "아직 어떤 장면에도 없음",
+  "pt-BR": "Ainda não está em nenhuma cena",
+  "zh-Hans": "尚未用于任何场景"
+ },
+ "Open Scenes": {
+  "de": "Szenen öffnen",
+  "es": "Abrir Escenas",
+  "fr": "Ouvrir Scènes",
+  "it": "Apri Scene",
+  "ja": "シーンを開く",
+  "ko": "장면 열기",
+  "pt-BR": "Abrir Cenas",
+  "zh-Hans": "打开场景"
+ },
+ "{1} is no longer available.": {
+  "de": "{1} ist nicht mehr verfügbar.",
+  "es": "{1} ya no está disponible.",
+  "fr": "{1} n'est plus disponible.",
+  "it": "{1} non è più disponibile.",
+  "ja": "{1} は使用できなくなりました。",
+  "ko": "{1}을(를) 더 이상 사용할 수 없습니다.",
+  "pt-BR": "{1} não está mais disponível.",
+  "zh-Hans": "{1} 已不可用。"
+ },
+ "No picture from this source yet": {
+  "de": "Von dieser Quelle kommt noch kein Bild",
+  "es": "Esta fuente aún no envía imagen",
+  "fr": "Aucune image de cette source pour l'instant",
+  "it": "Nessuna immagine da questa sorgente per ora",
+  "ja": "このソースからの映像はまだありません",
+  "ko": "이 소스에서 아직 화면이 없습니다",
+  "pt-BR": "Ainda sem imagem desta fonte",
+  "zh-Hans": "此来源尚无画面"
+ },
+ "Picture of {1}": {
+  "de": "Bild von {1}",
+  "es": "Imagen de {1}",
+  "fr": "Image de {1}",
+  "it": "Immagine di {1}",
+  "ja": "{1} の映像",
+  "ko": "{1} 화면",
+  "pt-BR": "Imagem de {1}",
+  "zh-Hans": "{1} 的画面"
+ },
+ "adjusted": {
+  "de": "angepasst",
+  "es": "ajustada",
+  "fr": "ajustée",
+  "it": "regolata",
+  "ja": "調整済み",
+  "ko": "조정됨",
+  "pt-BR": "ajustada",
+  "zh-Hans": "已调整"
+ },
+ "no picture yet": {
+  "de": "noch kein Bild",
+  "es": "aún sin imagen",
+  "fr": "pas encore d'image",
+  "it": "ancora nessuna immagine",
+  "ja": "映像なし",
+  "ko": "아직 화면 없음",
+  "pt-BR": "ainda sem imagem",
+  "zh-Hans": "尚无画面"
+ },
+ "Showing {1} by {2} percent of the picture, turned {3}°.": {
+  "de": "Zeigt {1} mal {2} Prozent des Bildes, um {3}° gedreht.",
+  "es": "Muestra el {1} por {2} por ciento de la imagen, girada {3}°.",
+  "fr": "Affiche {1} sur {2} pour cent de l'image, pivotée de {3}°.",
+  "it": "Mostra il {1} per {2} percento dell'immagine, ruotata di {3}°.",
+  "ja": "映像の {1} × {2} パーセントを表示、{3}° 回転。",
+  "ko": "화면의 {1} × {2}퍼센트 표시, {3}° 회전.",
+  "pt-BR": "Mostra {1} por {2} por cento da imagem, girada {3}°.",
+  "zh-Hans": "显示画面的 {1} × {2}%，旋转 {3}°。"
+ },
+ "Showing {1} by {2} percent of the picture, turned {3}°, mirrored.": {
+  "de": "Zeigt {1} mal {2} Prozent des Bildes, um {3}° gedreht, gespiegelt.",
+  "es": "Muestra el {1} por {2} por ciento de la imagen, girada {3}°, reflejada.",
+  "fr": "Affiche {1} sur {2} pour cent de l'image, pivotée de {3}°, inversée.",
+  "it": "Mostra il {1} per {2} percento dell'immagine, ruotata di {3}°, specchiata.",
+  "ja": "映像の {1} × {2} パーセントを表示、{3}° 回転、反転。",
+  "ko": "화면의 {1} × {2}퍼센트 표시, {3}° 회전, 좌우 반전.",
+  "pt-BR": "Mostra {1} por {2} por cento da imagem, girada {3}°, espelhada.",
+  "zh-Hans": "显示画面的 {1} × {2}%，旋转 {3}°，已镜像。"
+ }
+}

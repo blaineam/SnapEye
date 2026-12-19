@@ -1,7 +1,7 @@
 // Three ways the page reaches a Studio engine, all with the same shape:
 //   state() -> snapshot (sync, last known)   press(id, arg) / setOption(id, v) -> Promise
 //   subscribe(fn) -> unsubscribe             colors -> {sourceId: css colour} (placeholder pictures)
-import { createFakeEngine } from "./fake-engine.js";
+import { createFakeEngine, sourcePicture } from "./fake-engine.js";
 import { toSnapshot, toRequest } from "./protocol.js";
 import { slimCaller } from "./slim.js";
 
@@ -36,9 +36,19 @@ function remoteLike(fullCall, raw) {
   // Live pictures for the source strip: ask the host to make them (renewed every few seconds, it
   // lapses on its own), and fetch only the ones whose version changed.
   const thumbs = new Map(); let watchAt = 0;
+  // The Effects panel's own request (client studio-effects), only while it is open: the raw pictures of
+  // the sources it offers, under source:<id> (design/STUDIO-EFFECTS.md 6). Ended when the panel closes.
+  let fxIds = [], fxAt = 0;
   const watch = () => {
-    const now = Date.now(); if (!snap || now - watchAt < 4000) return; watchAt = now;
-    call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-page", scenes: snap.scenes.map((x) => x.id), max_w: 320, fps: 5 } }).catch(() => {});
+    const now = Date.now(); if (!snap) return;
+    if (now - watchAt >= 4000) { watchAt = now; call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-page", scenes: snap.scenes.map((x) => x.id), max_w: 320, fps: 5 } }).catch(() => {}); }
+    if (fxIds.length && now - fxAt >= 4000) { fxAt = now; call({ op: "press", id: "thumbnails_watch", arg: { client: "studio-effects", sources: fxIds, max_w: 480, fps: 5 } }).catch(() => {}); }
+  };
+  const watchSources = (ids) => {
+    const next = [...new Set(ids)].slice(0, 16);
+    if (!next.length && fxIds.length) call({ op: "press", id: "thumbnails_unwatch", arg: { client: "studio-effects" } }).catch(() => {});
+    if (next.join() !== fxIds.join()) fxAt = 0;
+    fxIds = next; watch();
   };
   const fetchThumbs = (sv) => {
     const item = (sv.items || []).find((i) => i.kind === "thumbnails"); if (!item) return;
@@ -69,7 +79,7 @@ function remoteLike(fullCall, raw) {
     preview: (r, font) => raw({ ...r, op: "design_preview" }).then((x) => { if (!x.ok) throw new Error(x.error); font?.(!!x.no_cjk_font); return x.png; }),
     // the program or preview as the engine draws it, `w` device pixels wide
     picture: (which, w) => raw({ op: "picture", which, w }).then((r) => r?.picture ?? null),
-    state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, lastError: () => lastError,
+    state: () => snap, colors: SRC_COLORS, thumb: (id) => thumbs.get(id)?.uri ?? null, watchSources, lastError: () => lastError,
     start() { poll(); timer = setInterval(poll, 500); }, stop() { clearInterval(timer); },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     press: (id, arg) => send(id, arg),
@@ -94,7 +104,11 @@ export function fakeEngine(params) {
   // ?thumbs=1: stands in for the host's live pictures (a tiny grey PNG for every scene)
   // ?builtin=1: the engine's own "Paused" scene, which stays out of the strip until it is used
   if (params.has("builtin")) { const base = eng.state; eng.state = () => { const s = base(); return s && { ...s, scenes: [...s.scenes, { id: "pause-card", name: "Paused", hidden: true, layers: [] }] }; }; }
-  if (params.has("thumbs")) eng.thumb = () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  // a source's own picture (source:<id>, the Effects panel's backdrop) is always there; scene pictures only with ?thumbs=1
+  { const grey = params.has("thumbs") ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" : null;
+    eng.thumb = (id) => (String(id).startsWith("source:") ? sourcePicture(String(id).slice(7)) : grey); }
+  // what the Effects panel asked to watch, so a test can read it
+  eng.watched = []; eng.watchSources = (ids) => { eng.watched = [...ids]; };
   eng.start = () => { if (params.get("clock") !== "manual") timer = setInterval(() => eng.tick(100), 100); };
   eng.stop = () => clearInterval(timer);
   return eng;
