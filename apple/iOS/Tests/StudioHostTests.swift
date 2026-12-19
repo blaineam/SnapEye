@@ -451,10 +451,21 @@ final class StudioHostTests: XCTestCase {
         let t1 = Date()
         while model.state.recordingPhase != "idle" && Date().timeIntervalSince(t1) < 90 { try await Task.sleep(for: .milliseconds(100)); await model.refresh() }
         print("RECDIAG live colours (sampled, lossy under load): \(seen)")
-        // The recorded program file carries the clip's 440 Hz tone.
-        try await Task.sleep(for: .seconds(1))
-        let all = FileManager.default.enumerator(at: recDir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
-        if let m = all.first(where: { $0.lastPathComponent == "iso.json" }), let obj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: m))) as? [String: Any] {
+        // The recorded program file carries the clip's 440 Hz tone. The engine finishes its files after the phase goes idle and
+        // writes the manifest (`iso.json`) last: wait for that, not for a fixed second (a loaded runner took longer, and the
+        // test then read a file whose index was not written yet).
+        var all: [URL] = []
+        var manifestObject: [String: Any]?
+        let t2 = Date()
+        while manifestObject == nil && Date().timeIntervalSince(t2) < 60 {
+            all = FileManager.default.enumerator(at: recDir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+            if let m = all.first(where: { $0.lastPathComponent == "iso.json" }),
+               let obj = (try? JSONSerialization.jsonObject(with: Data(contentsOf: m))) as? [String: Any] { manifestObject = obj }
+            else { try await Task.sleep(for: .milliseconds(200)) }
+        }
+        XCTAssertEqual(model.state.recordingPhase, "idle", "recording stopped")
+        XCTAssertNotNil(manifestObject, "the recording's manifest appeared")
+        if let obj = manifestObject {
             manifestNote = "length_us=\(obj["length_us"] ?? "?") problems=\(obj["problems"] ?? []) notes=\(obj["notes"] ?? [])"
             print("RECDIAG manifest", manifestNote)
         }
