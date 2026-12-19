@@ -98,7 +98,7 @@ final class RecordingViewerModel: ObservableObject {
             frame = RecordingViewer.frameDuration(nominalFrameRate: Double(rate))
             duration = length
             trackStart = range.start.seconds
-        } catch { fail(.cannotPlay, error.localizedDescription); return }
+        } catch { fail(.cannotPlay, RecordingViewer.diaryText(for: error)); return }
         guard !closed else { return }
         self.asset = asset
         var item = AVPlayerItem(asset: asset)
@@ -117,7 +117,7 @@ final class RecordingViewerModel: ObservableObject {
         }
         let poster = await made
         guard !closed, problem == nil else { return }
-        guard playable else { fail(.cannotPlay, item.error?.localizedDescription ?? "the item never became ready (\(Self.state(of: item, in: player)))"); return }
+        guard playable else { fail(.cannotPlay, item.error.map(RecordingViewer.diaryText(for:)) ?? "the item never became ready (\(Self.state(of: item, in: player)))"); return }
         posterTime = min(poster?.time ?? 0, duration)
         if untouched { position = posterTime }
         // One exact seek, so a picture is always drawn before Play is pressed.
@@ -152,7 +152,7 @@ final class RecordingViewerModel: ObservableObject {
     private static func state(of item: AVPlayerItem, in player: AVPlayer) -> String {
         let session = AVAudioSession.sharedInstance()
         return "item \(item.status.rawValue), player \(player.status.rawValue), control \(player.timeControlStatus.rawValue), waiting \(player.reasonForWaitingToPlay?.rawValue ?? "-"), "
-            + "error \(item.error?.localizedDescription ?? player.error?.localizedDescription ?? "-"), tracks \(item.tracks.count), "
+            + "error \((item.error ?? player.error).map(RecordingViewer.diaryText(for:)) ?? "-"), tracks \(item.tracks.count), "
             + "session \(session.category.rawValue) outputs \(session.currentRoute.outputs.count)"
     }
 
@@ -171,7 +171,7 @@ final class RecordingViewerModel: ObservableObject {
         player.publisher(for: \.rate).receive(on: DispatchQueue.main).sink { [weak self] rate in self?.playing = rate != 0 }.store(in: &watching)
         item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
             guard let self, status == .failed, self.busy != .delete else { return }
-            self.fail(.cannotPlay, item.error?.localizedDescription ?? "the item failed")
+            self.fail(.cannotPlay, item.error.map(RecordingViewer.diaryText(for:)) ?? "the item failed")
         }.store(in: &watching)
         let center = NotificationCenter.default
         center.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item).receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -371,7 +371,7 @@ final class RecordingViewerModel: ObservableObject {
             capture.refresh()
             say(trf("Saved a trimmed copy, %@ long. The original is kept.", RecordingViewer.clock(length, tenths: false)))
         } catch {
-            ViewerDiary.note("trim failed: \(error.localizedDescription)")
+            ViewerDiary.note("trim failed: \(RecordingViewer.diaryText(for: error))")
             say(tr("The trimmed copy could not be saved. The original is unchanged."))
         }
     }
@@ -394,7 +394,7 @@ final class RecordingViewerModel: ObservableObject {
             if saved == times.count { say(saved == 1 ? tr("Saved 1 frame to Photos.") : trf("Saved %lld frames to Photos.", saved)) }
             else { say(tr("Photos access is off, so the frames couldn't be saved."), settings: true) }
         } catch {
-            ViewerDiary.note("a frame could not be read: \(error.localizedDescription)")
+            ViewerDiary.note("a frame could not be read: \(RecordingViewer.diaryText(for: error))")
             say(tr("That frame could not be saved."))
         }
     }
@@ -560,15 +560,15 @@ struct RecordingPlayer: View {
             GeometryReader { geo in
                 let window = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                                     height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-                let layout = RecordingViewer.layout(
-                    window: window,
-                    safeArea: RecordingViewer.Insets(top: geo.safeAreaInsets.top, leading: geo.safeAreaInsets.leading, bottom: geo.safeAreaInsets.bottom, trailing: geo.safeAreaInsets.trailing),
-                    labelWidths: Self.tools.map { ViewerType.width($0, size: 11 * scale, weight: .medium) },
-                    timeWidth: timeWidth)
-                chrome(layout)
+                let insets = RecordingViewer.Insets(top: geo.safeAreaInsets.top, leading: geo.safeAreaInsets.leading, bottom: geo.safeAreaInsets.bottom, trailing: geo.safeAreaInsets.trailing)
+                let (layout, wordScale) = fitted(window: window, insets: insets)
+                chrome(layout, wordScale: wordScale)
                     .frame(width: geo.size.width, height: geo.size.height)
                     .onChange(of: tileCount(layout), initial: true) { _, count in model.wantTiles(count) }
             }
+            // While the question is open nothing behind it takes a touch or a key.
+            .disabled(model.question != nil)
+            deleteQuestion
         }
         .studioDark()
         .preferredColorScheme(.dark)
@@ -577,10 +577,63 @@ struct RecordingPlayer: View {
         .task { await model.load() }
         .onChange(of: phase) { _, now in if now != .active { model.pause() } }
         .onDisappear { model.shutDown() }
-        .alert(tr("Delete this recording?"), isPresented: Binding(get: { model.question != nil }, set: { if !$0 { model.question = nil } }), presenting: model.question) { asked in
-            Button(tr("Delete recording"), role: .destructive) { model.confirmDelete(asked) }
-            Button(tr("Cancel"), role: .cancel) {}
-        } message: { asked in Text(asked.message) }
+    }
+
+    /// The layout at this window, and the size the toolbar's words are drawn at. When the person's text size is too big for all
+    /// six words to fit the row, the words are drawn at the standard size instead of being dropped (a word is never cut): only
+    /// when even those do not fit does the row show its icons alone, and a long press then names each one large.
+    private func fitted(window: CGSize, insets: RecordingViewer.Insets) -> (RecordingViewer.Layout, CGFloat) {
+        func laid(_ wordScale: CGFloat) -> RecordingViewer.Layout {
+            RecordingViewer.layout(window: window, safeArea: insets,
+                                   labelWidths: Self.tools.map { ViewerType.width($0, size: 11 * wordScale, weight: .medium) }, timeWidth: timeWidth)
+        }
+        let grown = laid(scale)
+        if grown.labels || scale <= 1 { return (grown, scale) }
+        let plain = laid(1)
+        return plain.labels ? (plain, 1) : (grown, scale)
+    }
+
+    // MARK: The delete question
+
+    /// The question before a delete, drawn in the viewer's own dark glass with the teal default: which recording, what is lost and
+    /// what is kept, that it cannot be undone. Cancel is the way out (also a touch beside the card, and Escape).
+    @ViewBuilder private var deleteQuestion: some View {
+        if let asked = model.question {
+            let size = ViewerType.scale(typeSize, cap: .accessibility3)
+            ZStack {
+                StudioTheme.scrim.ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.question = nil }
+                    .accessibilityHidden(true)
+                VStack(spacing: StudioTheme.s2) {
+                    VStack(spacing: StudioTheme.s1) {
+                        Text(tr("Delete this recording?")).font(.system(size: 17 * size, weight: .semibold)).foregroundStyle(StudioTheme.text)
+                            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("player-delete-title")
+                        Text(asked.message).font(.system(size: 13 * size)).foregroundStyle(StudioTheme.text)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("player-delete-message")
+                    }
+                    VStack(spacing: StudioTheme.s1) {
+                        Button(tr("Cancel")) { model.question = nil }
+                            .buttonStyle(StudioButtonStyle(.secondary, selected: true, height: 44, wide: true))
+                            .keyboardShortcut(.cancelAction)
+                            .accessibilityIdentifier("player-delete-cancel")
+                        Button(tr("Delete recording")) { model.confirmDelete(asked) }
+                            .buttonStyle(StudioButtonStyle(.destructive, height: 44, wide: true))
+                            .accessibilityIdentifier("player-delete-confirm")
+                    }
+                }
+                .padding(StudioTheme.s2)
+                .frame(maxWidth: 340)
+                .background(StudioTheme.surface, in: RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: StudioTheme.rLg, style: .continuous).strokeBorder(StudioTheme.glassLine, lineWidth: 1))
+                .padding(StudioTheme.s2)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityIdentifier("player-delete-question")
+            }
+            .transition(.opacity)
+        }
     }
 
     /// The room the time takes in a compact window, where it shares the transport row.
@@ -635,7 +688,7 @@ struct RecordingPlayer: View {
 
     // MARK: Chrome
 
-    private func chrome(_ layout: RecordingViewer.Layout) -> some View {
+    private func chrome(_ layout: RecordingViewer.Layout, wordScale: CGFloat) -> some View {
         VStack(spacing: StudioTheme.s1) {
             if !model.chromeHidden { topBar(layout).transition(.opacity) }
             if let note = model.note { noteView(note, layout).transition(.opacity) }
@@ -644,22 +697,23 @@ struct RecordingPlayer: View {
                 if !model.marks.isEmpty, model.trim == nil, model.ready {
                     chip(layout).frame(width: layout.panelWidth, alignment: .trailing).transition(.opacity)
                 }
-                panel(layout).transition(.opacity)
+                panel(layout, wordScale: wordScale).transition(.opacity)
             }
         }
         .padding(StudioTheme.s1)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.note?.id)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.trim != nil)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.question != nil)
     }
 
     private func topBar(_ layout: RecordingViewer.Layout) -> some View {
-        let done = CGFloat(max(44, ViewerType.width(tr("Done"), size: 14, weight: .semibold) + 2 * StudioTheme.s15))
+        let done = CGFloat(max(44, ViewerType.width(tr("Done"), size: 15 * scale, weight: .medium) + 2 * StudioTheme.s15))
         return ZStack {
             title(layout).padding(.horizontal, done + StudioTheme.s1)
             if model.trim == nil {
                 HStack(spacing: 0) {
                     Button(tr("Done")) { model.done() }
-                        .buttonStyle(StudioButtonStyle(.quiet, height: 44))
+                        .buttonStyle(ViewerTextButtonStyle(size: 15 * scale))
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("player-done")
                     Spacer(minLength: 0)
@@ -683,7 +737,15 @@ struct RecordingPlayer: View {
             } else {
                 VStack(spacing: 1) {
                     Text(name).font(.system(size: 15 * scale, weight: .semibold)).foregroundStyle(StudioTheme.text).lineLimit(1).truncationMode(.middle)
-                    Text(facts).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    if scale > 1.25 {
+                        // At a big text size the date and the length take a line each, so neither is cut short.
+                        Text(model.recording.dateText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        if model.duration > 0 {
+                            Text(RecordingViewer.clock(model.duration, tenths: false)).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1)
+                        }
+                    } else {
+                        Text(facts).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
                 }
                 .padding(.vertical, StudioTheme.s0)
             }
@@ -723,7 +785,7 @@ struct RecordingPlayer: View {
             HStack(spacing: StudioTheme.s1) {
                 if model.busy == .marked { ProgressView().controlSize(.small).tint(StudioTheme.text) }
                 else { Image(systemName: "photo.on.rectangle").font(.system(size: 15, weight: .medium)) }
-                if !layout.chipCollapsed { Text(tr("Save all marked frames")).font(.system(size: 14 * scale, weight: .semibold)).lineLimit(1) }
+                Text(tr("Save all marked frames")).font(.system(size: 14 * scale, weight: .semibold)).lineLimit(1)
                 Text(verbatim: "\(model.marks.count)").font(.system(size: 12 * scale, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(StudioTheme.accent)
                     .padding(.horizontal, 7).padding(.vertical, 2)
@@ -745,9 +807,12 @@ struct RecordingPlayer: View {
 
     // MARK: The bottom panel
 
-    private func panel(_ layout: RecordingViewer.Layout) -> some View {
+    private func panel(_ layout: RecordingViewer.Layout, wordScale: CGFloat) -> some View {
         VStack(spacing: StudioTheme.s1) {
-            if layout.compact {
+            if model.problem != nil {
+                // A recording that cannot be shown has no strip, no play button and no time: the panel keeps only what still works.
+                brokenToolbar(layout, wordScale: wordScale)
+            } else if layout.compact {
                 HStack(spacing: StudioTheme.s1) {
                     playButton; stepButton(-1)
                     ViewerFilmstrip(model: model, width: CGFloat(layout.stripWidth), height: CGFloat(layout.stripHeight))
@@ -762,13 +827,13 @@ struct RecordingPlayer: View {
                     Spacer(minLength: 0)
                     stepButton(1)
                 }
-                .frame(height: CGFloat(layout.timeRowHeight))
+                .frame(minHeight: CGFloat(layout.timeRowHeight))
                 HStack(spacing: StudioTheme.s1) {
                     playButton
                     ViewerFilmstrip(model: model, width: CGFloat(layout.stripWidth), height: CGFloat(layout.stripHeight))
                 }
             }
-            if model.trim != nil { trimRow(layout) } else { toolbar(layout) }
+            if model.problem != nil { EmptyView() } else if model.trim != nil { trimRow(layout) } else { toolbar(layout, wordScale: wordScale) }
         }
         .padding(StudioTheme.s1)
         .frame(width: CGFloat(layout.panelWidth))
@@ -781,17 +846,27 @@ struct RecordingPlayer: View {
     @ViewBuilder private func readout(compact: Bool) -> some View {
         if let trim = model.trim {
             let kept = RecordingViewer.clock(trim.length), whole = RecordingViewer.clock(trim.duration)
-            Text(compact ? trf("%@ of %@", kept, whole) : trf("Keeps %@ of %@", kept, whole))
-                .font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
-                .accessibilityLabel(trf("Keeps %@ of %@", kept, whole))
-                .accessibilityValue(model.uiTest ? String(format: "%.3f %.3f %.3f", trim.start, trim.end, model.position) : "")
-                .accessibilityIdentifier("player-trim-length")
+            VStack(spacing: 1) {
+                Text(compact ? trf("%@ of %@", kept, whole) : trf("Keeps %@ of %@", kept, whole))
+                    .font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityLabel(trf("Keeps %@ of %@", kept, whole))
+                    .accessibilityValue(model.uiTest ? String(format: "%.3f %.3f %.3f", trim.start, trim.end, model.position) : "")
+                    .accessibilityIdentifier("player-trim-length")
+                // The one place the screen says the original is safe. (In a short window the same words sit in the row below.)
+                if !compact { originalIsKept(size: 12 * scale) }
+            }
         } else {
             Text(timeText).font(.system(size: 13 * scale)).monospacedDigit().foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityLabel(trf("%@ of %@", RecordingViewer.clock(model.position), RecordingViewer.clock(model.duration)))
                 .accessibilityValue(model.uiTest ? String(format: "%.3f", model.position) : "")
                 .accessibilityIdentifier("player-time")
         }
+    }
+
+    private func originalIsKept(size: CGFloat) -> some View {
+        Text(tr("The original is kept.")).font(.system(size: size)).foregroundStyle(StudioTheme.muted)
+            .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            .accessibilityIdentifier("player-trim-original")
     }
 
     private var playButton: some View {
@@ -817,19 +892,19 @@ struct RecordingPlayer: View {
 
     // MARK: The toolbar
 
-    private func toolbar(_ layout: RecordingViewer.Layout) -> some View {
+    private func toolbar(_ layout: RecordingViewer.Layout, wordScale: CGFloat) -> some View {
         let w = layout.buttonWidths.map { CGFloat($0) }, busy = model.busy != nil, playable = model.ready
         let onMark = model.markUnderPlayhead != nil
         return HStack(spacing: 0) {
-            shareButton(layout).frame(width: w[0])
-            tool(1, layout, icon: "mappin.and.ellipse", label: onMark ? tr("Remove mark") : tr("Mark this moment"), id: "player-mark", selected: onMark, enabled: playable) { model.toggleMark() }
-            tool(2, layout, icon: "camera.viewfinder", label: tr("Save this frame"), id: "player-save-frame", running: model.busy == .frame, enabled: playable && !busy) { Task { await model.saveFrame() } }
-            tool(3, layout, icon: "scissors", label: tr("Trim"), id: "player-trim", running: model.busy == .trim, enabled: playable && !busy) { model.enterTrim() }
-            tool(4, layout, icon: "tray.and.arrow.down", label: tr("Save recording to Photos"), id: "player-save-photos", running: model.busy == .photos, enabled: playable && !busy) { Task { await model.saveToPhotos() } }
+            shareButton(layout, wordScale: wordScale, width: w[0]).frame(width: w[0])
+            tool(1, layout, wordScale: wordScale, icon: "mappin.and.ellipse", label: onMark ? tr("Remove mark") : tr("Mark this moment"), id: "player-mark", selected: onMark, enabled: playable) { model.toggleMark() }
+            tool(2, layout, wordScale: wordScale, icon: "camera.viewfinder", label: tr("Save this frame"), id: "player-save-frame", running: model.busy == .frame, enabled: playable && !busy) { Task { await model.saveFrame() } }
+            tool(3, layout, wordScale: wordScale, icon: "scissors", label: tr("Trim"), id: "player-trim", running: model.busy == .trim, enabled: playable && !busy) { model.enterTrim() }
+            tool(4, layout, wordScale: wordScale, icon: "tray.and.arrow.down", label: tr("Save recording to Photos"), id: "player-save-photos", running: model.busy == .photos, enabled: playable && !busy) { Task { await model.saveToPhotos() } }
             // Delete stands apart: a hairline and a gap, so a slip beside it does not open the question.
             HStack(spacing: StudioTheme.s1) {
                 Rectangle().fill(StudioTheme.line).frame(width: 1, height: CGFloat(layout.toolbarHeight) - 20).accessibilityHidden(true)
-                tool(5, layout, icon: "trash", label: tr("Delete recording"), id: "player-delete", destructive: true, running: model.busy == .delete, enabled: model.loaded && !busy, width: w[5] - CGFloat(RecordingViewer.deleteGap), shortcut: KeyboardShortcut(.delete, modifiers: [])) { model.askDelete() }
+                tool(5, layout, wordScale: wordScale, icon: "trash", label: tr("Delete recording"), id: "player-delete", destructive: true, running: model.busy == .delete, enabled: model.loaded && !busy, width: w[5] - CGFloat(RecordingViewer.deleteGap), shortcut: KeyboardShortcut(.delete, modifiers: [])) { model.askDelete() }
             }
             .padding(.leading, StudioTheme.s1)
         }
@@ -838,13 +913,13 @@ struct RecordingPlayer: View {
         .accessibilityIdentifier("player-toolbar")
     }
 
-    private func toolLabel(_ index: Int, _ layout: RecordingViewer.Layout, icon: String, running: Bool = false) -> ViewerToolLabel {
-        ViewerToolLabel(title: Self.tools[index], icon: icon, showsTitle: layout.labels, sideBySide: layout.compact, busy: running, fontSize: 11 * scale)
+    private func toolLabel(_ index: Int, _ layout: RecordingViewer.Layout, wordScale: CGFloat, icon: String, running: Bool = false) -> ViewerToolLabel {
+        ViewerToolLabel(title: Self.tools[index], icon: icon, showsTitle: layout.labels, sideBySide: layout.compact, busy: running, fontSize: 11 * wordScale)
     }
 
-    private func tool(_ index: Int, _ layout: RecordingViewer.Layout, icon: String, label: String, id: String, destructive: Bool = false, selected: Bool = false,
+    private func tool(_ index: Int, _ layout: RecordingViewer.Layout, wordScale: CGFloat, icon: String, label: String, id: String, destructive: Bool = false, selected: Bool = false,
                       running: Bool = false, enabled: Bool, width: CGFloat? = nil, shortcut: KeyboardShortcut? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) { toolLabel(index, layout, icon: icon, running: running) }
+        Button(action: action) { toolLabel(index, layout, wordScale: wordScale, icon: icon, running: running) }
             .buttonStyle(ViewerToolStyle(destructive: destructive, selected: selected))
             .keyboardShortcut(shortcut)
             .disabled(!enabled)
@@ -856,19 +931,35 @@ struct RecordingPlayer: View {
     }
 
     /// Share is always a menu of the same two items; "Share marked frames" waits, dimmed, until there is a mark.
-    private func shareButton(_ layout: RecordingViewer.Layout) -> some View {
+    private func shareButton(_ layout: RecordingViewer.Layout, wordScale: CGFloat, width: CGFloat) -> some View {
         let enabled = model.loaded && model.busy == nil && model.problem != .empty
         return StudioStableMenu(label: tr("Share"), id: "player-share", items: [
             StudioMenuItem("Share recording", systemImage: "film", enabled: enabled) { model.shareRecording(from: shareAnchor.view) },
             StudioMenuItem("Share marked frames", systemImage: "photo.on.rectangle", enabled: enabled && model.ready && !model.marks.isEmpty) { Task { await model.shareMarkedFrames(from: shareAnchor.view) } },
         ]) {
-            toolLabel(0, layout, icon: "square.and.arrow.up", running: model.busy == .share)
+            toolLabel(0, layout, wordScale: wordScale, icon: "square.and.arrow.up", running: model.busy == .share)
                 .foregroundStyle(StudioTheme.text)
-                .frame(width: CGFloat(layout.buttonWidths[0]), height: CGFloat(layout.toolbarHeight))
+                .frame(width: width, height: CGFloat(layout.toolbarHeight))
                 .background { ShareAnchor(box: shareAnchor) }
         }
         .opacity(enabled ? 1 : StudioTheme.disabledOpacity)
         .allowsHitTesting(enabled)
+    }
+
+    /// What is left of the toolbar for a recording that cannot be shown: Share (it may still be copied out) and Delete.
+    private func brokenToolbar(_ layout: RecordingViewer.Layout, wordScale: CGFloat) -> some View {
+        let each = (CGFloat(layout.toolbarWidth) - CGFloat(RecordingViewer.deleteGap)) / 2
+        return HStack(spacing: 0) {
+            shareButton(layout, wordScale: wordScale, width: each).frame(width: each)
+            HStack(spacing: StudioTheme.s1) {
+                Rectangle().fill(StudioTheme.line).frame(width: 1, height: CGFloat(layout.toolbarHeight) - 20).accessibilityHidden(true)
+                tool(5, layout, wordScale: wordScale, icon: "trash", label: tr("Delete recording"), id: "player-delete", destructive: true, running: model.busy == .delete, enabled: model.loaded && model.busy == nil, width: each, shortcut: KeyboardShortcut(.delete, modifiers: [])) { model.askDelete() }
+            }
+            .padding(.leading, StudioTheme.s1)
+        }
+        .frame(width: CGFloat(layout.toolbarWidth), height: CGFloat(layout.toolbarHeight))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("player-toolbar")
     }
 
     /// Trim mode's own row: leave, or save the copy (the one filled button the viewer ever shows).
@@ -876,11 +967,13 @@ struct RecordingPlayer: View {
         let saving = model.busy == .trim
         return HStack(spacing: StudioTheme.s1) {
             Button(tr("Cancel")) { model.cancelTrim() }
-                .buttonStyle(StudioButtonStyle(.quiet, height: 44))
+                .buttonStyle(ViewerTextButtonStyle(size: 15 * scale))
                 .keyboardShortcut(.cancelAction)
                 .disabled(saving)
                 .accessibilityIdentifier("player-trim-cancel")
             Spacer(minLength: 0)
+            // In a short window the length row is folded into the strip's row, so the sentence has the room here.
+            if layout.compact { originalIsKept(size: 13 * scale); Spacer(minLength: 0) }
             Button { Task { await model.saveTrim() } } label: {
                 HStack(spacing: StudioTheme.s1) {
                     if saving { ProgressView().controlSize(.small).tint(StudioTheme.onAccent) }

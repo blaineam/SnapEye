@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">이 프레임 저장</string>
     <string name="viewer_save_marked">표시한 프레임 모두 저장</string>
     <string name="viewer_trim_length">%2$s 중 %1$s 유지</string>
+    <string name="viewer_original_kept">원본은 그대로입니다.</string>
+    <string name="viewer_described_screen">%1$s의 화면 녹화</string>
+    <string name="viewer_described_trimmed">%1$s의 잘라낸 사본</string>
     <string name="viewer_trim_start">자르기 시작</string>
     <string name="viewer_trim_end">자르기 끝</string>
     <string name="viewer_saving">저장 중…</string>

@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">Enregistrer cette image</string>
     <string name="viewer_save_marked">Enregistrer toutes les images marquées</string>
     <string name="viewer_trim_length">Conserve %1$s sur %2$s</string>
+    <string name="viewer_original_kept">L’original est conservé.</string>
+    <string name="viewer_described_screen">L’enregistrement d’écran du %1$s</string>
+    <string name="viewer_described_trimmed">La copie raccourcie du %1$s</string>
     <string name="viewer_trim_start">Début de la coupe</string>
     <string name="viewer_trim_end">Fin de la coupe</string>
     <string name="viewer_saving">Enregistrement…</string>

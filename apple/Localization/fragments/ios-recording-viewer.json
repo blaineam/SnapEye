@@ -358,5 +358,41 @@
   "pt-BR": "Esta gravação não está mais neste dispositivo.",
   "zh-Hans": "此录制内容已不在此设备上。",
   "manual": true
+ },
+ "The original is kept.": {
+  "en": "The original is kept.",
+  "de": "Das Original bleibt erhalten.",
+  "es": "El original se conserva.",
+  "fr": "L'original est conservé.",
+  "it": "L'originale è conservato.",
+  "ja": "元の録画はそのままです。",
+  "ko": "원본은 그대로 유지됩니다.",
+  "pt-BR": "O original foi mantido.",
+  "zh-Hans": "原文件保持不变。",
+  "manual": true
+ },
+ "The screen recording from %@": {
+  "en": "The screen recording from %@",
+  "de": "Die Bildschirmaufnahme vom %@",
+  "es": "La grabación de pantalla del %@",
+  "fr": "L'enregistrement d'écran du %@",
+  "it": "La registrazione schermo del %@",
+  "ja": "%@の画面録画",
+  "ko": "%@의 화면 녹화",
+  "pt-BR": "A gravação de tela de %@",
+  "zh-Hans": "%@的屏幕录制",
+  "manual": true
+ },
+ "The trimmed copy from %@": {
+  "en": "The trimmed copy from %@",
+  "de": "Die gekürzte Kopie vom %@",
+  "es": "La copia recortada del %@",
+  "fr": "La copie raccourcie du %@",
+  "it": "La copia ritagliata del %@",
+  "ja": "%@のトリミングしたコピー",
+  "ko": "%@의 자른 사본",
+  "pt-BR": "A cópia cortada de %@",
+  "zh-Hans": "%@的裁剪副本",
+  "manual": true
  }
 }

@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">Salva questo fotogramma</string>
     <string name="viewer_save_marked">Salva tutti i fotogrammi segnati</string>
     <string name="viewer_trim_length">Mantiene %1$s di %2$s</string>
+    <string name="viewer_original_kept">L’originale resta.</string>
+    <string name="viewer_described_screen">La registrazione dello schermo del %1$s</string>
+    <string name="viewer_described_trimmed">La copia accorciata del %1$s</string>
     <string name="viewer_trim_start">Inizio del taglio</string>
     <string name="viewer_trim_end">Fine del taglio</string>
     <string name="viewer_saving">Salvataggio…</string>

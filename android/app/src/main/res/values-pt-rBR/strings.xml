@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">Salvar este quadro</string>
     <string name="viewer_save_marked">Salvar todos os quadros marcados</string>
     <string name="viewer_trim_length">Mantém %1$s de %2$s</string>
+    <string name="viewer_original_kept">O original foi mantido.</string>
+    <string name="viewer_described_screen">A gravação de tela de %1$s</string>
+    <string name="viewer_described_trimmed">A cópia cortada de %1$s</string>
     <string name="viewer_trim_start">Início do corte</string>
     <string name="viewer_trim_end">Fim do corte</string>
     <string name="viewer_saving">Salvando…</string>

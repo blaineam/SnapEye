@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import AVFoundation
 @testable import SnapEyeKit
 
 final class RecordingToolsTests: XCTestCase {
@@ -96,6 +97,43 @@ final class RecordingToolsTests: XCTestCase {
             else { XCTAssertGreaterThan(c.b, 150, "\(c)"); XCTAssertLessThan(c.g, 130, "\(c)") }
             let length = await RecordingTools.duration(of: out)
             XCTAssertEqual(length, 1.4, accuracy: 0.2)
+        }
+    }
+
+    /// The same, where the picture changes in the middle of a stretch between two key frames (the colour here changes twice a
+    /// second, the encoder puts a key frame about once a second): a cut that began on the key frame before the start handle
+    /// would show the earlier picture. The key frames are read back first, so the test bites.
+    func testATrimmedCopyStartingBetweenKeyFramesBeginsOnTheChosenPicture() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("between-\(UUID().uuidString).mp4"); defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try MP4Writer(url: url, width: 320, height: 180, fps: 30)
+        writer.maxWaitSteps = 6_000
+        // Red rises by 15 every half second: 100, 115, 130 ... 235.
+        for frame in 0..<150 {
+            let red = UInt8(100 + 15 * (frame / 15))
+            let px = [UInt8](repeating: 0, count: 320 * 180 * 4).enumerated().map { i, _ in i % 4 == 0 ? UInt8(100) : i % 4 == 1 ? UInt8(100) : i % 4 == 2 ? red : UInt8(255) }
+            XCTAssertTrue(px.withUnsafeBufferPointer { writer.append(bgra: $0.baseAddress!, width: 320, height: 180, stride: 320 * 4, ptsMicros: Int64(Double(frame) / 30 * 1_000_000)) })
+        }
+        try writer.finish()
+
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(output); XCTAssertTrue(reader.startReading())
+        var keyTimes: [Double] = []
+        while let buffer = output.copyNextSampleBuffer() {
+            let notSync = ((CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[CFString: Any]])?.first?[kCMSampleAttachmentKey_NotSync] as? Bool) ?? false
+            if !notSync { keyTimes.append(CMSampleBufferGetPresentationTimeStamp(buffer).seconds) }
+        }
+        let before = keyTimes.filter { $0 <= 2.76 }.max() ?? 0
+        XCTAssertLessThan(before, 2.6, "the last key frame before 2.75 s is at \(before) s (key frames at \(keyTimes)): the test needs a start between two")
+
+        for (start, red) in [(2.75, 175), (4.25, 205), (1.75, 145)] {
+            let out = FileManager.default.temporaryDirectory.appendingPathComponent("between-first-\(UUID().uuidString).mp4"); defer { try? FileManager.default.removeItem(at: out) }
+            try await RecordingTools.trim(url, from: start, to: start + 0.5, output: out)
+            let c = centre(try await RecordingTools.still(from: out, at: 0))
+            XCTAssertEqual(Double(c.r), Double(red), accuracy: 6, "a copy from \(start) s begins on the picture at \(start) s, not on the key frame before it: \(c)")
         }
     }
 

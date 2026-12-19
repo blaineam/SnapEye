@@ -195,7 +195,8 @@ the running one shows a small spinner in place of its icon. Mark, play and scrub
 When there is at least one mark, a glass capsule floats 8 above the bottom panel, trailing-aligned:
 "Save all marked frames" with the count as a plain number in a small accent-soft badge (secondary tier, 36
 high; id `player-save-marked`, Android tag `save-stills` with its existing plural label). It saves every
-marked frame, full size, in one go. It is hidden in Trim mode and when the chrome is hidden. This is the
+marked frame, full size, in one go. It keeps its words in every window, a phone on its side too (it floats, so
+it takes no room from anything). It is hidden in Trim mode and when the chrome is hidden. This is the
 one place marks become stills in bulk; there is no "Marked moments" card any more.
 
 ### 4.5 The layout at each size
@@ -223,7 +224,8 @@ On entering: playback pauses; the top bar's Done hides and its line 1 reads "Tri
 heads hide (ticks stay, dimmed, not tappable); the bottom panel becomes:
 
 ```
-        Keeps 0:04.2 of 0:06.0. The original is kept.          length row (replaces the time row)
+        Keeps 0:04.2 of 0:06.0                                 length row (replaces the time row)
+        The original is kept.                                  its second line
 [ > ] [###|======================|#######]                     transport row with handles
 [ Cancel ]                         [ Save trimmed copy ]       replaces the toolbar, same height
 ```
@@ -237,14 +239,19 @@ heads hide (ticks stay, dimmed, not tappable); the bottom panel becomes:
   The kept part is never shorter than 0.5 s; a handle stops there.
 - **Between the handles** a touch scrubs as usual, clamped to the kept part. Play plays the kept part from
   the playhead (from the start handle when the playhead is at the end handle) and pauses at the end handle.
-- **Length row**: "Keeps 0:04.2 of 0:06.0. The original is kept." (13 pt, text colour, id
-  `player-trim-length`). It is the place the screen says the original is never overwritten.
+- **Length row**: "Keeps 0:04.2 of 0:06.0" (13 pt, text colour, id `player-trim-length`) with "The original is
+  kept." under it (12 pt muted, id `player-trim-original`, Android `trim-original`). It is the place the
+  screen says the original is never overwritten. In a short window (a phone on its side) the length row is
+  folded into the strip's row, so the sentence sits in the row below, between Cancel and Save.
 - **Save trimmed copy**: primary, id `player-trim-save` (Android tag `save-trim`, label "Save as a copy").
   Disabled until a handle has moved in from its end. While exporting it shows a spinner and "Saving…" and
   both buttons are disabled.
 - **Cancel**: quiet, id `player-trim-cancel` (Android `trim-cancel`). Leaves the mode; the handles are
   forgotten; the playhead returns to where it was on entering.
-- The frame-step buttons are not shown in Trim mode.
+- **The frame-step buttons stay in Trim mode and nudge the handle touched last** by one frame (on a long
+  recording a point of the strip is many seconds, so a drag cannot be that exact). The grip of the handle they
+  move is drawn bright. (Android's start handle moves to the next key frame instead, since a copy made without
+  re-encoding can only begin on one.)
 
 Saving: the copy is exported without re-encoding to a temporary file and moved into the library only when
 it is complete, so a half-written copy is never listed. It is named `<name> (trimmed).mp4`, or `(trimmed
@@ -273,15 +280,20 @@ The removal is permanent; nothing goes to a recently-deleted place.
 
 ### 6.2 The confirmation
 
-A centred alert (iOS `.alert`; Android `AlertDialog`), the same from the viewer and from the list:
+A centred question. From the viewer it is drawn in the viewer's own look (iOS: a dark card on a scrim, ids
+`player-delete-question`, `player-delete-confirm`, `player-delete-cancel`, because the system's alert is a
+light panel that takes the app's other accent; Android: `AlertDialog` in the viewer's dark surface). From the
+list, which is the app's own page, it is the system's alert in that page's look. Cancel is teal in the
+viewer and the one red word is the delete itself:
 
 - Title: **Delete this recording?**
-- Message: **"%@" will be removed from this device. Stills and copies you saved to Photos, and trimmed
-  copies, are kept. This cannot be undone.** `%@` is the short name and date, for example "Screen
-  recording, 5 Dec 2026 at 3:14 PM" (for a file with its own name, that name).
+- Message: **%@ will be removed from this device. Stills and copies you saved to Photos, and trimmed
+  copies, are kept. This cannot be undone.** `%@` reads as a phrase: "The screen recording from 5 Dec 2026
+  at 3:14 PM (0:42)" or "The trimmed copy from ..." (the length tells two made in one minute apart); for a
+  file with its own name, that name in quotation marks.
   In the viewer, when there are marks, one more sentence follows: **Marks you have not saved as stills are
   lost too.**
-  Android: **"%1$s" will be removed from your gallery. Stills you saved and shorter copies are kept. This
+  Android: **%1$s will be removed from your gallery. Stills you saved and trimmed copies are kept. This
   cannot be undone.** and the same marks sentence.
 - Buttons: **Delete recording** (destructive role; Android: `colorScheme.error` text, tag `confirm-delete`
   in the viewer and `confirm-delete-row` in the list) and **Cancel** (the default).
@@ -308,8 +320,8 @@ A viewer-only delete is slow for clearing many, so each row offers it too, behin
   label "More for this recording") whose menu holds **Delete recording**; the long-press menu holds the
   same single item. Both open the confirmation; nothing deletes without it. (The rows live in a card, not a
   system list, so there is no row swipe.)
-- Android: the row keeps its quiet "Delete" text button (`delete-recording-N`) and its dialog, with the new
-  text.
+- Android: the row has a quiet trash icon button (`delete-recording-N`, labelled "Delete") and its dialog,
+  with the new text. (A word beside the title took the room it needs on a narrow screen.)
 
 ### 6.5 A recording that is still being written
 
@@ -354,7 +366,8 @@ Raw system error text is never shown; it goes to the app's diary.
 
 The viewer still opens, with the top bar, and in place of the video a centred message (icon 28 pt muted,
 title 17 semibold, helper 13 muted, max width 320; id `player-unplayable`). The filmstrip, play, frame
-steps, Mark, Frame, Trim and Photos are disabled; the panel shows only what still works.
+steps, Mark, Frame, Trim and Photos are not offered: the panel is one row holding only what still works (Share
+and Delete; Delete alone for an empty recording's share).
 
 | Case | How it is detected | Title | Helper | Still enabled |
 |---|---|---|---|---|
@@ -433,7 +446,7 @@ same functions in milliseconds. No UI types beyond numbers.
 | `addMark` / `removeMark` | Sorted, no two within one frame (Android keeps its 200 ms rule in `Marks`) |
 | `clock(seconds, tenths:)` | "0:03.4", "12:05.0", "1:02:03" |
 | `title(forName:)` | Section 3 |
-| `trimmedName(for name, existing:)` | Section 5's numbering |
+| `trimmedName(for name, existing:)` | Section 5's numbering; a copy of a copy does not stack the word ("A (trimmed)" gives "A (trimmed 2)", as on Android) |
 | `posterTime(duration, isDark)` and `isDark(luma)` | Section 8.1 |
 | `cacheKey(name, size, modified)` | Section 7.3; safe as a folder name |
 | `deletionPlan(for:library:caches:temporary:)` | Section 6.1: the file, the cache folder, the temporary stills whose names start with `<name> still `; never a trimmed copy, never another recording |
@@ -454,11 +467,14 @@ same functions in milliseconds. No UI types beyond numbers.
   screen reader or switch control on, the chrome never hides.
 - **Order**: Done, title, note, video, frame back, time, frame forward, play, scrubber, ticks, chip,
   toolbar left to right.
-- **Text size**: the top bar's lines and the toolbar's short labels scale up to the first accessibility
-  size and stop there (`dynamicTypeSize(...DynamicTypeSize.accessibility1)`); the note, the length row and
-  the unplayable message scale fully and wrap. When the six labelled buttons no longer fit their row, the
-  row shows icons only (`ViewThatFits`), and a long press on any toolbar button shows its label large (the
-  system's large content viewer). Nothing scrolls at any size.
+- **Text size**: the top bar's lines (Done included: it is the same size as the title) and the toolbar's
+  short labels scale up to the first accessibility size and stop there; the note, the length row and the
+  unplayable message scale fully and wrap. At the biggest sizes the top bar's date and length take a line
+  each rather than being cut short. When the six labels no longer fit their row at the person's size they
+  are drawn at the standard size (a word is never cut); only when even those do not fit does the row show
+  icons alone, and a long press on any toolbar button then shows its label large (the system's large
+  content viewer). Android: a label that does not fit its slot breaks at its space ("Save" over "frame")
+  before the row gives up its words. Nothing scrolls at any size.
 - **Reduced motion**: chrome, note and mode changes switch without the fade; thumbnails appear without a
   cross-fade; nothing slides or scales in any setting.
 - **Contrast**: text and icons on glass are `text` (#eef0f7) or `muted` (#9aa3b8) over a 72% dark glass;

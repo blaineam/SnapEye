@@ -39,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,7 +114,8 @@ internal object ViewerLook {
     val AccentDim = Color(0xFF1C8F82)
     val OnAccent = Color(0xFF04201D)
     val AccentSoft = Color(0x292DD4BF)
-    val Glass = Color(0xB80E1018)
+    /** Dark enough that the words stay readable over a white picture too (there is no blur behind a panel here). */
+    val Glass = Color(0xE00E1018)
     val GlassEdge = Color(0x14FFFFFF)
     val Surface2 = Color(0xFF1F2332)
     val Line = Color(0xFF2A2F42)
@@ -158,7 +160,11 @@ internal fun ToolButton(
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = tint, strokeWidth = 2.dp)
             else Icon(icon, null, Modifier.size(20.dp), tint = tint)
         }
-        val word: @Composable () -> Unit = { Text(label, color = tint, style = ViewerType.label, maxLines = 1, softWrap = false) }
+        // A word that does not fit its slot on a narrow screen breaks at its space ("Save" over "frame") rather than being left out.
+        val word: @Composable () -> Unit = {
+            if (beside) Text(label, color = tint, style = ViewerType.label, maxLines = 1, softWrap = false)
+            else Text(label, color = tint, style = ViewerType.label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
         when {
             !showLabel -> mark()
             beside -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { mark(); word() }
@@ -168,7 +174,7 @@ internal fun ToolButton(
 }
 
 internal object ViewerType {
-    val label = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    val label = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 13.sp)
     val time = TextStyle(fontSize = 13.sp, fontFeatureSettings = "tnum")
     val title = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     val sub = TextStyle(fontSize = 13.sp, fontFeatureSettings = "tnum")
@@ -279,7 +285,9 @@ internal fun Filmstrip(
         val width = constraints.maxWidth.toFloat()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val inset = with(density) { Viewer.INSET.dp.toPx() }
-        Row(Modifier.fillMaxSize().padding(horizontal = Viewer.INSET.dp).clip(RoundedCornerShape(10.dp)).background(ViewerLook.Surface2)) {
+        // Present once every picture of the strip is in: a test (and a gallery picture) waits for it.
+        if (tiles.isNotEmpty() && tiles.all { it != null }) Box(Modifier.size(1.dp).testTag("tiles-loaded"))
+        Row(Modifier.fillMaxSize().padding(horizontal = Viewer.INSET.dp).clip(RoundedCornerShape(10.dp)).background(ViewerLook.Surface2).border(1.dp, ViewerLook.Line, RoundedCornerShape(10.dp))) {
             for (tile in tiles) Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (tile != null) Image(tile, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
@@ -366,9 +374,14 @@ internal fun dateAndLength(context: Context, r: Recording, durationMs: Long = r.
     context.getString(R.string.viewer_date_length, dateText(context, r), Viewer.clock(durationMs, tenths = false))
 
 /** How the delete question names a recording: a description without quotation marks, or a person's own file name in them. */
-internal fun describe(context: Context, r: Recording): String = when (val t = Viewer.title(r.name)) {
-    is Viewer.Title.Other -> context.getString(R.string.viewer_quoted, t.name)
-    else -> context.getString(R.string.viewer_described, shortTitle(context, r), dateText(context, r), Viewer.clock(r.durationMs, tenths = false))
+internal fun describe(context: Context, r: Recording): String {
+    // When it was made and how long it is: two made in one minute differ by length.
+    val `when` = if (r.durationMs > 0) context.getString(R.string.viewer_when, dateText(context, r), Viewer.clock(r.durationMs, tenths = false)) else dateText(context, r)
+    return when (val t = Viewer.title(r.name)) {
+        is Viewer.Title.Other -> context.getString(R.string.viewer_quoted, t.name)
+        Viewer.Title.ScreenRecording -> context.getString(R.string.viewer_described_screen, `when`)
+        Viewer.Title.TrimmedCopy -> context.getString(R.string.viewer_described_trimmed, `when`)
+    }
 }
 
 /** The open recording survives a turn of the device. */
@@ -452,21 +465,30 @@ internal fun rememberDeleter(done: (Recording, Boolean) -> Unit): Deleter {
 
 /** The question before a delete: what goes, what stays, and that it cannot be undone. Cancel is the safe way out. */
 @Composable
-internal fun DeleteDialog(deleter: Deleter, marks: Boolean, tag: String) {
+internal fun DeleteDialog(deleter: Deleter, marks: Boolean, tag: String, inViewer: Boolean = true) {
     val asked = deleter.asking ?: return
     val context = LocalContext.current
     val text = stringResource(R.string.player_delete_text, describe(context, asked.recording)) +
         if (marks) " " + stringResource(R.string.viewer_delete_marks) else ""
+    // From the viewer, in its own dark look: Cancel in the teal accent (the safe way out), the one red word for the delete itself.
+    // From the list, which is the app's own light page, in that page's look.
     AlertDialog(
         onDismissRequest = { deleter.cancel() },
+        containerColor = if (inViewer) ViewerLook.Surface2 else AlertDialogDefaults.containerColor,
+        titleContentColor = if (inViewer) ViewerLook.Text else AlertDialogDefaults.titleContentColor,
+        textContentColor = if (inViewer) ViewerLook.Text else AlertDialogDefaults.textContentColor,
         title = { Text(stringResource(R.string.player_delete_title)) },
         text = { Text(text, Modifier.testTag("delete-text")) },
         confirmButton = {
-            TextButton({ deleter.confirm() }, Modifier.testTag(tag), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            TextButton({ deleter.confirm() }, Modifier.testTag(tag), colors = ButtonDefaults.textButtonColors(contentColor = if (inViewer) ViewerLook.LiveText else MaterialTheme.colorScheme.error)) {
                 Text(stringResource(R.string.viewer_delete_confirm))
             }
         },
-        dismissButton = { TextButton({ deleter.cancel() }, Modifier.testTag("cancel-delete")) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton({ deleter.cancel() }, Modifier.testTag("cancel-delete"), colors = ButtonDefaults.textButtonColors(contentColor = if (inViewer) ViewerLook.Accent else androidx.compose.ui.graphics.Color.Unspecified)) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
     )
 }
 

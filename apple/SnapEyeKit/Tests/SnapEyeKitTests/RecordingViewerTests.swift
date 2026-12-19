@@ -180,6 +180,16 @@ final class RecordingViewerTests: XCTestCase {
         XCTAssertEqual(V.trimmedName(for: "A", existing: ["A", "A (trimmed)", "A (trimmed 2)"]), "A (trimmed 3)")
         XCTAssertEqual(V.trimmedName(for: "A", existing: ["a (TRIMMED)"]), "A (trimmed 2)", "the disk does not tell cases apart")
         XCTAssertEqual(V.trimmedName(for: "A", existing: ["A (trimmed 2)"]), "A (trimmed)")
+        // A copy of a copy does not stack the word (the same as Android).
+        XCTAssertEqual(V.trimmedName(for: "A (trimmed)", existing: ["A", "A (trimmed)"]), "A (trimmed 2)")
+        XCTAssertEqual(V.trimmedName(for: "A (trimmed 2)", existing: ["A (trimmed)", "A (trimmed 2)"]), "A (trimmed 3)")
+        XCTAssertEqual(V.trimmedName(for: "A (trimmed) notes", existing: []), "A (trimmed) notes (trimmed)", "only a suffix is the word")
+    }
+
+    func testTheDiaryNamesAnErrorByDomainAndCodeNeverByItsWords() {
+        let error = NSError(domain: NSCocoaErrorDomain, code: 513, userInfo: [NSLocalizedDescriptionKey: "The file \u{201C}SnapEye Recording 2026-12-19.mp4\u{201D} couldn\u{2019}t be removed"])
+        XCTAssertEqual(V.diaryText(for: error), "NSCocoaErrorDomain 513")
+        XCTAssertFalse(V.diaryText(for: error).contains("SnapEye"))
     }
 
     // 9. Poster moment
@@ -312,7 +322,7 @@ final class RecordingViewerTests: XCTestCase {
         XCTAssertFalse(l.compact); XCTAssertEqual(l.topBarHeight, 52); XCTAssertEqual(l.timeRowHeight, 44); XCTAssertEqual(l.stripHeight, 48); XCTAssertEqual(l.toolbarHeight, 52)
         XCTAssertEqual(l.panelWidth, 304); XCTAssertEqual(l.toolbarWidth, 288); XCTAssertEqual(l.panelHeight, 176); XCTAssertEqual(l.stripWidth, 236)
         XCTAssertFalse(l.labels, "288 pt cannot hold the six words: icons only")
-        XCTAssertEqual(l.titleLines, 2); XCTAssertFalse(l.chipCollapsed)
+        XCTAssertEqual(l.titleLines, 2)
         XCTAssertEqual(l.buttonWidths.reduce(0, +), 288, accuracy: 1e-9)
         XCTAssertTrue(l.buttonWidths.dropLast().allSatisfy { $0 >= 44 }, "every target is at least 44 pt")
         XCTAssertGreaterThanOrEqual(l.buttonWidths.last! - V.deleteGap, 44)
@@ -322,7 +332,7 @@ final class RecordingViewerTests: XCTestCase {
         XCTAssertTrue(l.compact); XCTAssertEqual(l.topBarHeight, 44); XCTAssertEqual(l.timeRowHeight, 0); XCTAssertEqual(l.stripHeight, 44); XCTAssertEqual(l.toolbarHeight, 44)
         XCTAssertEqual(l.panelHeight, 112, "8 + 44 + 8 + 44 + 8"); XCTAssertEqual(l.stripWidth, 276, "after play, two frame buttons and the time")
         XCTAssertTrue(l.labels, "beside their icons the six English words fit 536 pt")
-        XCTAssertEqual(l.titleLines, 1); XCTAssertTrue(l.chipCollapsed)
+        XCTAssertEqual(l.titleLines, 1)
         // Top bar and panel leave the middle of the picture clear: 8 + 44 above, 112 + 8 below, of 320.
         XCTAssertGreaterThan(320 - (8 + l.topBarHeight) - (l.panelHeight + 8), 140)
 

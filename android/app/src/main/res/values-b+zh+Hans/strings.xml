@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">保存这一帧</string>
     <string name="viewer_save_marked">保存所有已标记的画面</string>
     <string name="viewer_trim_length">保留 %2$s 中的 %1$s</string>
+    <string name="viewer_original_kept">原视频保留不变。</string>
+    <string name="viewer_described_screen">%1$s 的屏幕录制</string>
+    <string name="viewer_described_trimmed">%1$s 的修剪后的副本</string>
     <string name="viewer_trim_start">修剪起点</string>
     <string name="viewer_trim_end">修剪终点</string>
     <string name="viewer_saving">正在保存…</string>

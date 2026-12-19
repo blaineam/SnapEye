@@ -178,14 +178,25 @@ public enum RecordingViewer {
     }
 
     /// The name for a new trimmed copy of `name` (both without extension): "name (trimmed)", then "(trimmed 2)", "(trimmed 3)"…
-    /// Never a name in `existing`, so an earlier copy is never replaced. Names are compared without regard to case.
-    public static func trimmedName(for name: String, existing: Set<String>) -> String {
+    /// A copy of a copy does not stack the word: "A (trimmed)" gives "A (trimmed 2)", as on Android. Never a name in
+    /// `existing`, so an earlier copy is never replaced. Names are compared without regard to case.
+    public static func trimmedName(for source: String, existing: Set<String>) -> String {
         let taken = Set(existing.map { $0.lowercased() })
+        var name = source
+        if let cut = trimmedSuffix.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)), let r = Range(cut.range, in: source) {
+            name = String(source[..<r.lowerBound])
+        }
         let first = "\(name) (trimmed)"
         if !taken.contains(first.lowercased()) { return first }
         var n = 2
         while taken.contains("\(name) (trimmed \(n))".lowercased()) { n += 1 }
         return "\(name) (trimmed \(n))"
+    }
+
+    /// What the diary may say about an error: its domain and code, never its own wording (a file error's text names the file).
+    public static func diaryText(for error: Error) -> String {
+        let e = error as NSError
+        return "\(e.domain) \(e.code)"
     }
 
     // MARK: The poster moment
@@ -276,8 +287,6 @@ public enum RecordingViewer {
         /// Whether every toolbar button shows its word. All or none: a word is never cut, shrunk or shown for some buttons only.
         public var labels: Bool
         public var titleLines: Int
-        /// The marked-frames chip as an icon and a number only.
-        public var chipCollapsed: Bool
     }
 
     /// The chrome's distance from the safe area, the panel's padding and the gap between its rows.
@@ -314,7 +323,7 @@ public enum RecordingViewer {
         widths[toolbarButtons - 1] += deleteGap
         return Layout(compact: compact, topBarHeight: compact ? 44 : 52, timeRowHeight: timeRow, stripHeight: strip, toolbarHeight: toolbar,
                       panelWidth: panelWidth, panelHeight: panelHeight, stripWidth: max(stripWidth, 0), toolbarWidth: inner,
-                      buttonWidths: widths, labels: labels, titleLines: compact ? 1 : 2, chipCollapsed: compact)
+                      buttonWidths: widths, labels: labels, titleLines: compact ? 1 : 2)
     }
 }
 
@@ -340,7 +349,8 @@ public enum RecordingLibrary {
         case alreadyGone
         /// The file is not the one the person was asked about; nothing was removed.
         case changed
-        /// The system refused; nothing else was removed. The text is for the diary, never for the screen.
+        /// The system refused; nothing else was removed. The text is for the diary, never for the screen, and carries the
+        /// error's domain and code only (the system's own wording names the file).
         case failed(String)
         public var succeeded: Bool { self == .deleted || self == .alreadyGone }
     }
@@ -358,7 +368,7 @@ public enum RecordingLibrary {
             do { try fm.removeItem(at: url) } catch { removeError = error }
         }
         if fm.fileExists(atPath: file.path) {
-            return .failed((removeError ?? coordinationError)?.localizedDescription ?? "the file is still there")
+            return .failed((removeError ?? coordinationError).map(RecordingViewer.diaryText(for:)) ?? "the file is still there")
         }
         rest.forEach { try? fm.removeItem(at: $0) }
         return .deleted

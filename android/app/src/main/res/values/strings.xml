@@ -116,6 +116,9 @@
     <string name="viewer_save_frame">Save this frame</string>
     <string name="viewer_save_marked">Save all marked frames</string>
     <string name="viewer_trim_length">Keeps %1$s of %2$s</string>
+    <string name="viewer_original_kept">The original is kept.</string>
+    <string name="viewer_described_screen">The screen recording from %1$s</string>
+    <string name="viewer_described_trimmed">The trimmed copy from %1$s</string>
     <string name="viewer_trim_start">Trim start</string>
     <string name="viewer_trim_end">Trim end</string>
     <string name="viewer_saving">Saving…</string>
@@ -134,7 +137,7 @@
     <string name="viewer_hide_controls">Hide controls</string>
     <string name="viewer_date_length" translatable="false">%1$s · %2$s</string>
     <string name="viewer_time" translatable="false">%1$s / %2$s</string>
-    <string name="viewer_described" translatable="false">%1$s, %2$s, %3$s</string>
+    <string name="viewer_when" translatable="false">%1$s (%2$s)</string>
     <string name="viewer_quoted" translatable="false">“%1$s”</string>
     <string name="notif_channel">SnapEye is running</string>
     <string name="notif_stop">Stop</string>

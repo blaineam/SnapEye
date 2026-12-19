@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,13 +24,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +51,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.blainemiller.snapeye.R
@@ -158,7 +164,7 @@ fun CaptureScreen(onPlaying: (Boolean) -> Unit = {}) {
         onCancel = { explain = Wanted.None },
     )
 
-    DeleteDialog(deleter, marks = false, tag = "confirm-delete-row")
+    DeleteDialog(deleter, marks = false, tag = "confirm-delete-row", inViewer = false)
     val open = playing
     LaunchedEffect(open != null) { onPlaying(open != null) }
     // The viewer has a window of its own over the app, so the tab bar is covered and the picture has every edge.
@@ -247,7 +253,11 @@ private fun RecordingRow(context: Context, r: Recording, tag: String, onDelete: 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Until its picture is ready the row keeps the picture's place, so nothing jumps when it arrives.
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
             thumb?.let { Image(it.asImageBitmap(), null, Modifier.size(64.dp).testTag("thumbnail"), contentScale = ContentScale.Crop) }
         }
         Column(Modifier.weight(1f)) {
@@ -255,6 +265,12 @@ private fun RecordingRow(context: Context, r: Recording, tag: String, onDelete: 
             Text(shortTitle(context, r))
             Text(dateAndLength(context, r), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
-        TextButton(onDelete, Modifier.testTag("delete-$tag")) { Text(stringResource(R.string.player_delete)) }
+        // A quiet icon rather than a word: on a narrow screen the word took the room the title needs.
+        val deleteWord = stringResource(R.string.player_delete)
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onDelete)
+                .testTag("delete-$tag").semantics { contentDescription = deleteWord },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) }
     }
 }

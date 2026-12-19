@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">このフレームを保存</string>
     <string name="viewer_save_marked">マークしたフレームをすべて保存</string>
     <string name="viewer_trim_length">%2$s のうち %1$s を残します</string>
+    <string name="viewer_original_kept">元の録画はそのままです。</string>
+    <string name="viewer_described_screen">%1$s の画面録画</string>
+    <string name="viewer_described_trimmed">%1$s の短くしたコピー</string>
     <string name="viewer_trim_start">トリミングの開始</string>
     <string name="viewer_trim_end">トリミングの終了</string>
     <string name="viewer_saving">保存中…</string>

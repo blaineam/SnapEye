@@ -314,6 +314,7 @@ final class RecordingViewerUITests: XCTestCase {
         turn(.landscapeLeft)
         XCTAssertTrue(app.buttons["player-mark-2"].exists, "the marks are kept when the device is turned")
         XCTAssertTrue(app.buttons["player-save-marked"].isHittable)
+        XCTAssertGreaterThan(app.buttons["player-save-marked"].frame.width, 150, "on its side the chip still has its words, not an icon and a number")
         shot("marks")
         turn(.portrait)
         // Remove one: land on its tick, press the same button.
@@ -384,11 +385,14 @@ final class RecordingViewerUITests: XCTestCase {
         app.buttons["player-frame-forward"].tap()
         wait("the end handle moved one frame") { abs(handles().end - (h.end + 1.0 / 30)) < 0.004 }
         XCTAssertEqual(handles().start, h.start, accuracy: 0.0005, "the other handle did not move")
+        XCTAssertTrue(el("player-trim-original").exists, "the screen says the original is kept")
+        XCTAssertEqual(el("player-trim-original").label, "The original is kept.")
         shot("trim")
         turn(.landscapeLeft)
         h = handles()
         XCTAssertEqual(h.start, 1.5, accuracy: 0.25, "Trim mode and its handles are kept when the device is turned")
         XCTAssertTrue(save.isHittable && app.buttons["player-trim-cancel"].isHittable)
+        XCTAssertTrue(el("player-trim-original").exists, "also in a short window, between Cancel and Save")
         shot("trim")
         turn(.portrait)
         // Cancel leaves the mode and saves nothing.
@@ -402,6 +406,7 @@ final class RecordingViewerUITests: XCTestCase {
         drag("player-trim-start", to: 0.5)
         save.tap()
         noteContains("trimmed", timeout: 90)
+        shot("trim-saved", wait: 0.3)
         XCTAssertTrue(el("player-toolbar").waitForExistence(timeout: 10), "saving ends Trim mode")
         XCTAssertFalse(el("player-unplayable").exists)
         done()
@@ -417,27 +422,33 @@ final class RecordingViewerUITests: XCTestCase {
         launch()
         open(tall)
         press("player-delete")
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Delete asks first")
-        func words() -> String { alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
+        // The question is the viewer's own dark card (a system alert is light and takes the app's other accent).
+        let card = el("player-delete-question")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Delete asks first")
+        func words() -> String { card.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ") }
         XCTAssertTrue(words().contains("Delete this recording?"), words())
-        XCTAssertTrue(words().contains("Screen recording"), "it says which recording: \(words())")
+        XCTAssertTrue(words().contains("The screen recording from"), "it says which recording: \(words())")
+        XCTAssertFalse(words().contains("Screen recording,"), "as a sentence, not a comma-joined list: \(words())")
         XCTAssertTrue(words().contains("0:06"), "and how long it is: \(words())")
         XCTAssertTrue(words().contains("removed from this device") && words().contains("trimmed copies, are kept"), "what is lost and what is kept: \(words())")
         XCTAssertTrue(words().contains("cannot be undone"), words())
         XCTAssertFalse(words().contains("Marks"), "no word about marks when there are none")
-        XCTAssertTrue(alert.buttons["Delete recording"].exists && alert.buttons["Cancel"].exists)
+        XCTAssertTrue(app.buttons["player-delete-confirm"].exists && app.buttons["player-delete-cancel"].exists)
+        XCTAssertEqual(app.buttons["player-delete-confirm"].label, "Delete recording"); XCTAssertEqual(app.buttons["player-delete-cancel"].label, "Cancel")
         shot("delete-confirm")
-        alert.buttons["Cancel"].tap()
+        app.buttons["player-delete-cancel"].tap()
+        wait("the question closed") { !card.exists }
         XCTAssertTrue(app.buttons["player-done"].waitForExistence(timeout: 10), "Cancel leaves the viewer open")
         XCTAssertTrue(app.buttons["player-play"].isEnabled, "and the recording playable")
         // With a mark, the question says the mark goes too.
         press("player-mark")
         XCTAssertTrue(app.buttons["player-mark-0"].waitForExistence(timeout: 10))
         press("player-delete")
-        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
         XCTAssertTrue(words().contains("Marks you have not saved as stills are lost too."), words())
-        alert.buttons["Cancel"].tap()
+        shot("delete-confirm-marks")
+        app.buttons["player-delete-cancel"].tap()
+        wait("the question closed") { !card.exists }
         XCTAssertTrue(app.buttons["player-mark-0"].waitForExistence(timeout: 10), "the mark is still there")
         done()
         XCTAssertTrue(row(tall).exists, "the recording is still listed")
@@ -449,7 +460,7 @@ final class RecordingViewerUITests: XCTestCase {
         let before = rows.count
         open(tall)
         press("player-delete")
-        let confirm = app.alerts.buttons["Delete recording"]
+        let confirm = app.buttons["player-delete-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         // The viewer closes by itself, and never shows the recording as broken or missing on the way.
@@ -482,16 +493,17 @@ final class RecordingViewerUITests: XCTestCase {
         XCTAssertTrue(more.exists && more.isHittable, "each row has a quiet menu")
         let alert = app.alerts.firstMatch
         shot("list", wait: 0.5)
-        func openQuestion() {
+        func openQuestion(picture: Bool = false) {
             more.tap()
             let item = app.buttons["Delete recording"]
             wait("the menu offers Delete recording") { item.exists && item.isHittable }
+            if picture { shot("list-menu", wait: 0.5) }
             item.tap()
             XCTAssertTrue(alert.waitForExistence(timeout: 15), "it asks first")
         }
-        openQuestion()
+        openQuestion(picture: true)
         let words = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
-        XCTAssertTrue(words.contains("Screen recording") && words.contains("cannot be undone"), words)
+        XCTAssertTrue(words.contains("screen recording") && words.contains("cannot be undone"), words)
         shot("list-delete-confirm")
         alert.buttons["Cancel"].tap()
         wait("the question closed") { !alert.exists }
@@ -508,11 +520,19 @@ final class RecordingViewerUITests: XCTestCase {
         open(broken, playable: false)
         XCTAssertTrue(el("player-unplayable").waitForExistence(timeout: 30), "it says the recording cannot be played")
         XCTAssertTrue(el("player-unplayable").label.contains("cannot be played"), el("player-unplayable").label)
-        XCTAssertFalse(app.buttons["player-play"].isEnabled); XCTAssertFalse(el("player-trim").isEnabled); XCTAssertFalse(el("player-save-frame").isEnabled)
+        // The panel keeps only what still works: no strip, play, steps or time, no Mark, Frame, Trim or Photos.
+        for id in ["player-play", "player-frame-back", "player-frame-forward", "player-scrub", "player-time", "player-mark", "player-save-frame", "player-trim", "player-save-photos"] {
+            XCTAssertFalse(el(id).exists, "\(id) is not offered for a recording that cannot be played")
+        }
+        XCTAssertTrue(el("player-share").exists && el("player-share").isHittable, "it can still be shared")
         XCTAssertTrue(el("player-delete").isEnabled, "it can still be deleted")
         shot("unplayable")
+        turn(.landscapeLeft)
+        XCTAssertTrue(el("player-delete").isHittable && el("player-share").isHittable && app.buttons["player-done"].isHittable, "and in reach on its side")
+        shot("unplayable")
+        turn(.portrait)
         press("player-delete")
-        let confirm = app.alerts.buttons["Delete recording"]
+        let confirm = app.buttons["player-delete-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         wait("the viewer closed and the row is gone", timeout: 30) { !self.app.buttons["player-done"].exists && !self.row(self.broken).exists }
@@ -528,6 +548,7 @@ final class RecordingViewerUITests: XCTestCase {
         let recording = app.buttons["Share recording"], frames = app.buttons["Share marked frames"]
         wait("Share is a menu of two items") { recording.exists && recording.isHittable && frames.exists }
         XCTAssertFalse(frames.isEnabled, "the marked frames wait until there is a mark")
+        shot("share-menu", wait: 0.3)
         recording.tap()
         let sheet = [app.otherElements["ActivityListView"], app.navigationBars["UIActivityContentView"], app.collectionViews.cells["Copy"], app.buttons["Copy"],
                      app.otherElements["PopoverDismissRegion"], app.sheets.firstMatch]
@@ -576,13 +597,13 @@ final class RecordingViewerUITests: XCTestCase {
         press("player-save-photos")
         wait("the other actions wait while the save runs", timeout: 5) { !self.el("player-delete").isEnabled }
         XCTAssertFalse(el("player-trim").isEnabled)
+        shot("saving", wait: 0)
         noteContains("Saved the recording to Photos.")
         XCTAssertTrue(el("player-delete").isEnabled && el("player-trim").isEnabled, "and are back when it is done")
     }
 
     /// At the first accessibility text size everything still fits, upright and on its side, with no scrolling.
     func testTheViewerFitsAtALargeTextSize() throws {
-        try XCTSkipUnless(device == "iphone", "the phone is the tight case")
         launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         open(tall)
         assertTheViewerFitsTheWindow("large text, upright")
@@ -590,5 +611,33 @@ final class RecordingViewerUITests: XCTestCase {
         turn(.landscapeLeft)
         assertTheViewerFitsTheWindow("large text, on its side")
         shot("large-text")
+    }
+
+    /// The words of two other languages are longer or shorter than English: everything still fits and nothing is cut, and the
+    /// new words (the original is kept, the delete question) are said in them. Pictures for the gallery.
+    func testTheViewerInGermanAndJapaneseFitsAndSpeaksThem() {
+        for (language, locale) in [("de", "de_DE"), ("ja", "ja_JP")] {
+            launch(extra: ["-AppleLanguages", "(\(language))", "-AppleLocale", locale])
+            open(tall)
+            assertTheViewerFitsTheWindow("\(language), upright")
+            shot("tall-open-\(language)")
+            press("player-trim")
+            XCTAssertTrue(el("player-trim-original").waitForExistence(timeout: 10), "\(language): Trim mode says the original is kept")
+            XCTAssertNotEqual(el("player-trim-original").label, "The original is kept.", "\(language): in its own words")
+            shot("trim-\(language)")
+            app.buttons["player-trim-cancel"].tap()
+            XCTAssertTrue(el("player-toolbar").waitForExistence(timeout: 10))
+            press("player-delete")
+            let card = el("player-delete-question")
+            XCTAssertTrue(card.waitForExistence(timeout: 10), "\(language): Delete asks first")
+            XCTAssertNotEqual(app.buttons["player-delete-confirm"].label, "Delete recording", "\(language): in its own words")
+            shot("delete-confirm-\(language)")
+            app.buttons["player-delete-cancel"].tap()
+            wait("the question closed") { !card.exists }
+            turn(.landscapeLeft)
+            assertTheViewerFitsTheWindow("\(language), on its side")
+            shot("tall-open-\(language)")
+            turn(.portrait)
+        }
     }
 }

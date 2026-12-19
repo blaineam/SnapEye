@@ -65,6 +65,9 @@ class RecordingViewerTest {
     @After fun tidy() {
         ViewerLook.noteMs = 5_000
         shell("settings put system user_rotation 0")
+        shell("settings put system font_scale 1.0")
+        shell("wm size reset")
+        shell("wm density reset")
         made.forEach { runCatching { library.discard(it) } }
         // Copies and stills the viewer itself made during the test.
         library.videos().filter { it.addedSec >= started }.forEach { runCatching { library.discard(it.uri) } }
@@ -77,9 +80,17 @@ class RecordingViewerTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
     }
 
-    private fun save(name: String) {
-        compose.waitForIdle()
-        Thread.sleep(1200)
+    /**
+     * A picture of what is on screen, kept with the job's artifact. It is taken once the filmstrip's pictures are in (a slow
+     * emulator draws them long after the panel is up), so the strip is a strip of pictures and not a grey bar.
+     * [still] is false while the recording plays: nothing waits for the screen to be at rest then.
+     */
+    private fun save(name: String, still: Boolean = true) {
+        if (still) {
+            compose.waitForIdle()
+            if (count("scrub") > 0 && count("tiles-loaded") == 0) runCatching { compose.waitUntil(90_000) { count("tiles-loaded") > 0 } }
+        }
+        Thread.sleep(if (still) 1200L else 300L)
         val dm = context.resources.displayMetrics
         shell("mkdir -p /sdcard/Download/snapeye-store")
         shell("screencap -p /sdcard/Download/snapeye-store/$name-${dm.widthPixels}x${dm.heightPixels}.png")
@@ -91,7 +102,8 @@ class RecordingViewerTest {
         made += p.uri
         val rec = Mp4Recorder(width, height, 30, 2_000_000, SineSource(), p.fd.fileDescriptor)
         val surface = rec.start()
-        val bright = listOf(Color.GREEN, Color.WHITE, Color.CYAN, Color.MAGENTA, Color.rgb(255, 120, 120))
+        // No white: a white picture turns the floating panels flat grey in the pictures, and hides a poster on a white card.
+        val bright = listOf(Color.GREEN, Color.rgb(90, 140, 255), Color.CYAN, Color.MAGENTA, Color.rgb(255, 120, 120))
         val begin = System.currentTimeMillis()
         while (true) {
             val t = System.currentTimeMillis() - begin
@@ -243,6 +255,12 @@ class RecordingViewerTest {
             compose.onNodeWithTag("recording-0").performScrollTo()
             compose.waitForIdle()
             save("viewer-list")
+            // Delete from the list asks first, in the list's own look; Cancel keeps the recording.
+            compose.onNodeWithTag("delete-recording-0").performClick()
+            await("confirm-delete-row", 10_000)
+            save("viewer-list-delete-confirm")
+            compose.onNodeWithTag("cancel-delete").performClick()
+            compose.waitUntil(5_000) { count("confirm-delete-row") == 0 }
             compose.onNodeWithTag("recording-0").performClick()
             await("scrub")
 
@@ -281,6 +299,9 @@ class RecordingViewerTest {
             compose.waitUntil(5_000) { text("position").startsWith("0:01.0") }
             assertEquals(context.getString(R.string.viewer_remove_mark), described("mark"))
             await("save-stills", 5_000)
+            // Over a lit picture and on a mark, so the Mark button is shown in its selected state over a real colour.
+            seek(3000f)
+            compose.waitUntil(5_000) { described("mark") == context.getString(R.string.viewer_remove_mark) }
             save("viewer-marks")
             compose.onNodeWithTag("mark").performClick()
             compose.waitUntil(5_000) { count("mark-2") == 0 }
@@ -331,11 +352,20 @@ class RecordingViewerTest {
             awaitBlackAt(0.5f, 0.25f, "the band above the wide picture")
             save("viewer-wide-open")
 
+            // Playing: the playhead runs along the strip, and pausing leaves it where it stopped.
+            compose.onNodeWithTag("play").performClick()
+            compose.waitUntil(30_000) { progress("scrub") > 1200f }
+            save("viewer-playing", still = false)
+            compose.onNodeWithTag("play").performClick()
+            compose.waitUntil(10_000) { described("play") == context.getString(R.string.player_play) }
+
             compose.onNodeWithTag("trim").performClick()
             await("save-trim", 5_000)
             compose.onNodeWithTag("save-trim").assertIsNotEnabled()
             val whole = text("trim-length")
             assertTrue(whole.isNotEmpty())
+            // The screen says the original is kept (in a short window, in the row between Cancel and Save).
+            assertEquals(context.getString(R.string.viewer_original_kept), text("trim-original"))
             assertEquals(0, count("player-back"))
             assertEquals(0, count("delete-recording"))
             compose.onNodeWithTag("trim-start").performSemanticsAction(SemanticsActions.SetProgress) { it(2300f) }
@@ -363,6 +393,7 @@ class RecordingViewerTest {
             val length = duration(copy.uri)
             assertTrue("the copy is $length ms, from $key to 4000", kotlin.math.abs(length - (4000 - key!!)) <= 300)
             assertTrue(text("player-message"), text("player-message").isNotEmpty())
+            save("viewer-trim-saved")
             // Again: a second copy beside the first, which is not replaced; the original is untouched.
             val second = Edits.trim(context, wide.uri, 0, 1500)
             made += second
@@ -384,7 +415,8 @@ class RecordingViewerTest {
             compose.onNodeWithTag("delete-recording").performClick()
             await("confirm-delete", 10_000)
             val question = text("delete-text")
-            assertTrue(question, question.contains(context.getString(R.string.viewer_screen_recording)))
+            assertTrue(question, question.startsWith(context.getString(R.string.viewer_described_screen, "").trim()))
+            assertFalse("as a sentence, not a comma-joined list: $question", question.contains(context.getString(R.string.viewer_screen_recording) + ","))
             assertEquals(question, context.getString(R.string.player_delete_text, question.substringBefore(" will be removed")))
             save("viewer-delete-confirm")
             // Cancel keeps everything.
@@ -443,6 +475,75 @@ class RecordingViewerTest {
             compose.onNodeWithTag("confirm-delete").performClick()
             compose.waitUntil(30_000) { deleted.get() }
             assertTrue(library.videos().none { it.uri == p.uri })
+        }
+    }
+
+    /** A wide window (a tablet): the panels keep their width and sit in the middle, and everything still fits. */
+    @Test fun onATabletTheViewerIsCentredAndEverythingFits() {
+        shell("wm size 1600x2560")
+        shell("wm density 320")   // 800 dp wide
+        val wide = recording(3)
+        host(wide).use {
+            await("scrub")
+            compose.waitUntil(30_000) { upright() && bounds("player-root").width > 1000f }
+            assertEverythingFitsWithoutScrolling()
+            val root = bounds("player-root")
+            val panel = bounds("player-bottom-panel")
+            val most = Viewer.PANEL_MAX * context.resources.displayMetrics.density
+            assertTrue("the panel keeps its width ($panel against $most)", panel.width <= most + 2f)
+            assertTrue("and is centred ($panel in $root)", kotlin.math.abs((panel.left + panel.right) / 2 - (root.left + root.right) / 2) <= 3f)
+            assertTrue("the top bar too", kotlin.math.abs(bounds("player-top-bar").width - panel.width) <= 3f)
+            save("viewer-tablet")
+        }
+    }
+
+    /** The system's largest text: nothing scrolls and every control is still there and inside the window. */
+    @Test fun atALargeTextSizeEverythingStillFits() {
+        shell("settings put system font_scale 1.5")
+        val tall = recording(5, width = 360, height = 800, darkMs = 2000)
+        host(tall).use {
+            await("scrub")
+            assertEverythingFitsWithoutScrolling()
+            save("viewer-large-text")
+        }
+    }
+
+    private fun hostIn(r: Recording, language: String): ActivityScenario<ComponentActivity> =
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { a ->
+            val config = android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(language)) }
+            val speaking = context.createConfigurationContext(config)
+            a.setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalContext provides speaking,
+                    androidx.compose.ui.platform.LocalConfiguration provides config,
+                ) { SnapEyeTheme { com.blainemiller.snapeye.ui.ViewerDialog(onClose = {}) { PlayerScreen(r) {} } } }
+            }
+        }
+
+    /** Other languages' words are longer or shorter: everything still fits, and the new words are said in them. */
+    @Test fun theViewerSpeaksOtherLanguagesAndStillFits() {
+        val tall = recording(5, width = 360, height = 800, darkMs = 2000)
+        for (language in listOf("de", "ja")) {
+            val config = android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(language)) }
+            val words = context.createConfigurationContext(config)
+            assertTrue("$language has its own words", words.getString(R.string.viewer_original_kept) != context.getString(R.string.viewer_original_kept))
+            hostIn(tall, language).use {
+                await("scrub")
+                assertEverythingFitsWithoutScrolling()
+                save("viewer-$language-tall-open")
+                compose.onNodeWithTag("trim").performClick()
+                await("trim-original", 5_000)
+                assertEquals(words.getString(R.string.viewer_original_kept), text("trim-original"))
+                save("viewer-$language-trim")
+                compose.onNodeWithTag("trim-cancel").performClick()
+                await("delete-recording", 5_000)
+                compose.onNodeWithTag("delete-recording").performClick()
+                await("confirm-delete", 10_000)
+                assertTrue(text("delete-text"), text("delete-text").startsWith(words.getString(R.string.viewer_described_screen, "").trim()))
+                save("viewer-$language-delete-confirm")
+                compose.onNodeWithTag("cancel-delete").performClick()
+                compose.waitUntil(5_000) { count("confirm-delete") == 0 }
+            }
         }
     }
 }

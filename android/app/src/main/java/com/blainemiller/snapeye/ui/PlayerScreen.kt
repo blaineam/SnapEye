@@ -513,8 +513,8 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (working == Work.Frames) CircularProgressIndicator(Modifier.size(16.dp), color = ViewerLook.Text, strokeWidth = 2.dp)
-                        else if (layout.compact) Icon(Icons.Outlined.Collections, null, Modifier.size(18.dp), tint = ViewerLook.Text)
-                        if (!layout.compact) Text(saveAll, color = ViewerLook.Text, style = ViewerType.sub, maxLines = 1)
+                        else Icon(Icons.Outlined.Collections, null, Modifier.size(18.dp), tint = ViewerLook.Text)
+                        Text(saveAll, color = ViewerLook.Text, style = ViewerType.sub, maxLines = 1)
                         Text(
                             marks.size.toString(),
                             Modifier.clip(RoundedCornerShape(9.dp)).background(ViewerLook.AccentSoft).padding(horizontal = 7.dp, vertical = 1.dp),
@@ -558,11 +558,18 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                             ) { if (playing) pause() else play() }
                         }
                         val reading: @Composable () -> Unit = {
-                            if (trimming) Text(
-                                stringResource(R.string.viewer_trim_length, Viewer.clock(range.length), Viewer.clock(duration)),
-                                Modifier.testTag("trim-length").semantics { liveRegion = LiveRegionMode.Polite },
-                                color = ViewerLook.Text, style = ViewerType.time, maxLines = 2, textAlign = TextAlign.Center,
-                            ) else Text(
+                            if (trimming) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    stringResource(R.string.viewer_trim_length, Viewer.clock(range.length), Viewer.clock(duration)),
+                                    Modifier.testTag("trim-length").semantics { liveRegion = LiveRegionMode.Polite },
+                                    color = ViewerLook.Text, style = ViewerType.time, maxLines = 2, textAlign = TextAlign.Center,
+                                )
+                                // The one place the screen says the original is safe. (In a short window the same words sit in the row below.)
+                                if (!layout.compact) Text(
+                                    stringResource(R.string.viewer_original_kept), Modifier.testTag("trim-original"),
+                                    color = ViewerLook.Muted, style = ViewerType.sub.copy(fontSize = 12.sp), maxLines = 2, textAlign = TextAlign.Center,
+                                )
+                            } else Text(
                                 stringResource(R.string.viewer_time, Viewer.clock(at), Viewer.clock(duration)),
                                 Modifier.testTag("position"), color = ViewerLook.Text, style = ViewerType.time, maxLines = 1,
                             )
@@ -609,6 +616,10 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                             { cancelTrim() }, Modifier.testTag("trim-cancel"), enabled = working != Work.Trim,
                             colors = ButtonDefaults.textButtonColors(contentColor = ViewerLook.Text),
                         ) { Text(stringResource(R.string.cancel)) }
+                        if (layout.compact) Text(
+                            stringResource(R.string.viewer_original_kept), Modifier.weight(1f).padding(horizontal = 8.dp).testTag("trim-original"),
+                            color = ViewerLook.Muted, style = ViewerType.sub, maxLines = 2, textAlign = TextAlign.Center,
+                        )
                         // The one filled button the viewer ever shows.
                         Button(
                             { saveTrim() }, Modifier.testTag("save-trim"), enabled = !busy && range.isCut(),
@@ -632,8 +643,13 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
                         val words = if (clip != null) listOf(shareWord, markWord, frameWord, trimWord, deleteWord) else listOf(shareWord, deleteWord)
                         val measurer = rememberTextMeasurer()
                         val density = LocalDensity.current
+                        // Beside its icon a word stays on one line; under it, a word with a space may break there, so only its
+                        // longest part has to fit the slot.
                         val widths = remember(words, layout.compact, density) {
-                            words.map { w -> with(density) { measurer.measure(w, ViewerType.label, maxLines = 1).size.width.toDp().value } + if (layout.compact) 26f else 0f }
+                            words.map { w ->
+                                val shown = if (layout.compact) listOf(w) else w.split(' ')
+                                shown.maxOf { part -> with(density) { measurer.measure(part, ViewerType.label, maxLines = 1).size.width.toDp().value } } + if (layout.compact) 26f else 0f
+                            }
                         }
                         // All the words or none of them: a row never shows some, and never cuts one short.
                         val labels = Viewer.labelsFit(widths, maxWidth.value, extra = 17f)

@@ -29,14 +29,14 @@ extension ScreenRecording {
     /// The delete question's text: which recording, what is kept, and that it cannot be undone. Quotation marks only around a
     /// name a person gave the file themselves.
     func deleteMessage(length: Double?, marks: Bool) -> String {
+        // When it was made and how long it is: two made in one minute differ by length.
+        var when = dateText
+        if let length, length > 0 { when += " (" + RecordingViewer.clock(length, tenths: false) + ")" }
         let what: String
         switch RecordingViewer.title(forName: name) {
         case .other(let own): what = "“" + own + "”"
-        default:
-            // A description, not a name: what it is, when it was made and how long it is (two made in one minute differ by length).
-            var parts = [title, dateText]
-            if let length, length > 0 { parts.append(RecordingViewer.clock(length, tenths: false)) }
-            what = parts.joined(separator: ", ")
+        case .screenRecording: what = trf("The screen recording from %@", when)
+        case .trimmedCopy: what = trf("The trimmed copy from %@", when)
         }
         var text = trf("%@ will be removed from this device. Stills and copies you saved to Photos, and trimmed copies, are kept. This cannot be undone.", what)
         // Languages that end a sentence with a full-width stop take no space after it.
@@ -45,8 +45,9 @@ extension ScreenRecording {
     }
 }
 
-/// The viewer's own diary lines. They carry numbers only (never a file name), go to the system log on a device and to the
-/// app's diary file under UI test.
+/// The viewer's own diary lines. They carry numbers and the domain and code of an error only (never a file name, and never
+/// the system's own wording of an error, which names the file), go to the system log on a device and to the app's diary
+/// file under UI test.
 enum ViewerDiary {
     private static let log = Logger(subsystem: "com.blainemiller.snapeye", category: "viewer")
     static func note(_ text: String) {
@@ -298,6 +299,8 @@ struct ViewerFilmstrip: View {
         }
         .frame(width: max(width - 2 * inset, 0), height: height)
         .clipShape(RoundedRectangle(cornerRadius: StudioTheme.rXs, style: .continuous))
+        // A hairline, so the strip's left end is seen even where the first pictures are as dark as the strip behind them.
+        .overlay { RoundedRectangle(cornerRadius: StudioTheme.rXs, style: .continuous).strokeBorder(StudioTheme.line, lineWidth: 1) }
         .offset(x: inset)
         .accessibilityHidden(true)
     }
@@ -478,6 +481,26 @@ struct ViewerToolStyle: ButtonStyle {
                 .background(style.selected ? StudioTheme.accentSoft : configuration.isPressed ? StudioTheme.surface2 : .clear, in: shape)
                 .overlay(shape.strokeBorder(style.selected ? StudioTheme.accent : .clear, lineWidth: 1))
                 .contentShape(Rectangle())
+                .opacity(enabled ? 1 : StudioTheme.disabledOpacity)
+        }
+    }
+}
+
+/// A quiet text button whose word grows with the person's text size, like the title beside it (Done, Cancel).
+struct ViewerTextButtonStyle: ButtonStyle {
+    var size: CGFloat
+    func makeBody(configuration: Configuration) -> some View { Drawn(size: size, configuration: configuration) }
+    private struct Drawn: View {
+        let size: CGFloat
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            configuration.label
+                .font(.system(size: size, weight: .medium)).foregroundStyle(StudioTheme.text).lineLimit(1)
+                .padding(.horizontal, StudioTheme.s15)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(configuration.isPressed ? StudioTheme.surface2 : .clear, in: Capsule())
+                .contentShape(Capsule())
                 .opacity(enabled ? 1 : StudioTheme.disabledOpacity)
         }
     }

@@ -115,6 +115,9 @@
     <string name="viewer_save_frame">Dieses Bild speichern</string>
     <string name="viewer_save_marked">Alle markierten Bilder speichern</string>
     <string name="viewer_trim_length">Behält %1$s von %2$s</string>
+    <string name="viewer_original_kept">Das Original bleibt erhalten.</string>
+    <string name="viewer_described_screen">Die Bildschirmaufnahme vom %1$s</string>
+    <string name="viewer_described_trimmed">Die gekürzte Kopie vom %1$s</string>
     <string name="viewer_trim_start">Anfang des Ausschnitts</string>
     <string name="viewer_trim_end">Ende des Ausschnitts</string>
     <string name="viewer_saving">Wird gespeichert…</string>
