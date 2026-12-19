@@ -126,6 +126,7 @@ final class StudioController: ObservableObject {
         return DemoStudioLoader(host: host)
     }()
     private var demoLoaded = false
+    private var rundownEmptied = false
     func clearSamples() { demo.clear(); Task { await model.refresh() } }
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
@@ -286,6 +287,11 @@ final class StudioController: ObservableObject {
     func start() {
         let a = ProcessInfo.processInfo.arguments
         let firstRunDone: () -> Void = { [host] in _ = host.dispatch(["op": "press", "id": "project_first_run", "arg": ["done": true]]) }
+        // The starter project has a three-step rundown. A UI test of the empty Rundown panel asks for none (one undoable edit).
+        if Self.uiTest && a.contains("-SNAPEYE_EMPTY_RUNDOWN") && !rundownEmptied {
+            rundownEmptied = true      // once: the Studio can start again when its tab comes back
+            _ = host.dispatch(["op": "press", "id": "rundown_new", "arg": [String: Any]()])
+        }
         if demoLoaded { demo.startFeeding() }
         else if a.contains("-SNAPEYE_DEMO_STUDIO") { firstRunDone(); loadSamples() }       // in step with the first request, as a capture or test expects
         // UI tests start from the plain engine, without the welcome, unless they ask for it

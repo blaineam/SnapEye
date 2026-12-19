@@ -1,7 +1,8 @@
 import XCTest
 
 /// The Rundown panel (design/STUDIO-RUNDOWN.md): a rundown that explains itself. The show is planned as steps; one button,
-/// Next, puts the next step on air; a row tap only chooses what is next. Every test starts from the plain engine (no steps).
+/// Next, puts the next step on air; a row tap only chooses what is next. Every test but one starts with no steps
+/// (`-SNAPEYE_EMPTY_RUNDOWN`: the starter project has three).
 /// Pictures for the owner's gallery are written to /tmp/snapeye-rundown-gallery (the workflow uploads them every run).
 final class StudioRundownUITests: XCTestCase {
     var app: XCUIApplication!
@@ -11,7 +12,7 @@ final class StudioRundownUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         executionTimeAllowance = 900
-        launch([])
+        launch(["-SNAPEYE_EMPTY_RUNDOWN"])
     }
 
     func launch(_ extra: [String]) {
@@ -53,7 +54,7 @@ final class StudioRundownUITests: XCTestCase {
         if c.exists { c.tap() }
         _ = wait(until: "exists == false", any("studio-rundown"), 10)
     }
-    func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
+    func any(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
     func row(_ n: Int) -> XCUIElement { any("studio-cue-cue-\(n)") }
     var next: XCUIElement { app.buttons["studio-cue-go"] }
     var edit: XCUIElement { app.buttons["studio-cues-edit"] }
@@ -119,6 +120,28 @@ final class StudioRundownUITests: XCTestCase {
     }
 
     // MARK: the tests
+
+    /// 0. The rundown a new project starts with already says, row by row, what Next will do.
+    func testTheStarterRundownSaysWhatEachStepDoes() {
+        launch([])
+        openRundown()
+        let first = any("studio-cue-welcome"), second = any("studio-cue-message")
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "the starter rundown's first step")
+        XCTAssertEqual(first.label, "Step 1, Welcome")
+        XCTAssertTrue(value(first).hasPrefix("Next, "), "it is next, in words: \(value(first))")
+        XCTAssertFalse(value(second).hasPrefix("Next") || value(second).hasPrefix("Now"), "only one step is next")
+        let scene = String(value(first).dropFirst("Next, ".count))
+        XCTAssertFalse(scene.isEmpty, "and it says the scene it puts on air")
+        XCTAssertEqual(next.label, "Next: Welcome", "the one primary names the step")
+        XCTAssertEqual(any("studio-rundown-takes").label, "Next puts the step on air.")
+        XCTAssertFalse(app.buttons["studio-cue-back"].exists, "Previous is not drawn before the show has started")
+        XCTAssertFalse(any("studio-rundown-empty").exists)
+        keep("00-starter-rundown")
+        press(next)
+        XCTAssertTrue(wait(until: "value BEGINSWITH 'Now'", first), "Next put step 1 on air: \(value(first))")
+        XCTAssertTrue(wait(until: "value BEGINSWITH 'Next'", second))
+        XCTAssertEqual(onAir(), scene, "its scene is the one on air")
+    }
 
     /// 1. Empty: why a rundown, one primary that is ready to press, and no run control at all. Nothing in the panel is disabled.
     func testAnEmptyRundownSaysWhatItIsForAndOffersTheFirstStep() {
@@ -309,7 +332,7 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertTrue(any("studio-step-editor").waitForExistence(timeout: 10))
         XCTAssertFalse(any("studio-step-auto").exists, "nothing follows the last step, so it cannot go on by itself")
         press(row(1))
-        let auto = app.switches["studio-step-auto"]
+        let auto = app.switches.matching(identifier: "studio-step-auto").firstMatch
         reach(auto)
         auto.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(wait(until: "value CONTAINS 'Goes on after 10 s'", row(1)), "the row says it: \(value(row(1)))")
