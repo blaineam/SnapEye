@@ -106,8 +106,8 @@ body.scanning .reticle { display: block; }
 .intro-pair > .btn2 { justify-self: start; }
 .panel .foot { margin: 0; font-size: 13px; }
 #pair-code { box-sizing: border-box; width: 100%; min-height: 64px; height: 64px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; word-break: break-all; resize: none; }
-/* The code: exactly two whole lines (the whole code is in Copy, Share and the QR code); padding 8 + 2 x 18 + 8 + borders */
-#code { box-sizing: border-box; width: 100%; height: 54px; min-height: 54px; font: 12px/18px ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; word-break: break-all; resize: none; overflow: hidden; }
+/* The code: exactly two whole lines (the whole code is in Copy, Share and the QR code): 2 x 18 + borders */
+#code { box-sizing: border-box; width: 100%; height: 38px; min-height: 38px; font: 12px/18px ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 10px; word-break: break-all; resize: none; overflow: hidden; }
 #answer-qr { display: block; width: min(220px, 100%, 34dvh); height: auto; background: #fff; padding: 8px; border-radius: 10px; image-rendering: pixelated; }
 #answer-qr[hidden] { display: none; }
 .panel .steps p { margin: 0; font-size: 14px; }
@@ -130,7 +130,7 @@ body.scanning #start { display: none; }
 
 /* ---- the control edge: five equal places, every circle on one line (the shutter's centre), every caption under its circle */
 .edge { grid-area: edge; position: relative; z-index: 2; display: grid; justify-self: center; align-items: start; width: 100%; max-width: 460px;
-  grid-template-areas: "dim mic round fit flip"; grid-template-columns: repeat(2, minmax(0, 1fr)) 92px repeat(2, minmax(0, 1fr)); grid-template-rows: 112px; }
+  grid-template-areas: "dim mic round fit flip"; grid-template-columns: repeat(2, minmax(0, 1fr)) 84px repeat(2, minmax(0, 1fr)); grid-template-rows: 112px; }
 .slot { display: grid; justify-items: center; align-items: start; min-width: 0; min-height: 0; }
 .s-mic { grid-area: mic; } .s-round { grid-area: round; } .s-fit { grid-area: fit; } .s-flip { grid-area: flip; }
 .slot .side { margin-top: 14px; }   /* a 44 px circle centred on the 72 px shutter ring */
@@ -160,7 +160,7 @@ body.scanning #start { display: none; }
 .side { gap: 3px; width: 100%; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--text); }
 .side .disc { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .side .disc .ic { width: 20px; height: 20px; }
-@media (max-width: 400px) { .side { font-size: 10.5px; } }   /* "Microphone" fits its fifth of a 375 px window */
+@media (max-width: 400px) { .side { font-size: 10px; letter-spacing: -.01em; } .side .cap { overflow-wrap: normal; } }   /* "Microphone" fits its fifth of a 375 px window */
 .side[aria-pressed="true"] .disc, .side[aria-checked="true"] .disc { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .side .slash { display: none; }
 .side[aria-checked="false"] .slash { display: inline; }
