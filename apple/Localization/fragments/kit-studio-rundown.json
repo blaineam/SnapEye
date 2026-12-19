@@ -740,5 +740,15 @@
   "ko": "설정",
   "pt-BR": "Configurar",
   "zh-Hans": "设置"
+ },
+ "Finish editing": {
+  "de": "Fertig bearbeiten",
+  "es": "Terminar de editar",
+  "fr": "Terminer la modification",
+  "it": "Termina modifica",
+  "ja": "編集を終える",
+  "ko": "편집 끝내기",
+  "pt-BR": "Concluir edição",
+  "zh-Hans": "完成编辑"
  }
 }

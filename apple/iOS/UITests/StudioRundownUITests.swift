@@ -250,7 +250,7 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertTrue(row(2).waitForExistence(timeout: 15))
         XCTAssertLessThan(row(1).frame.minY, row(2).frame.minY)
         press(edit)
-        XCTAssertEqual(edit.label, "Done")
+        XCTAssertEqual(edit.label, "Finish editing")
         XCTAssertFalse(app.buttons["studio-cue-up-cue-1"].exists, "a move that cannot be made is not drawn")
         press(app.buttons["studio-cue-down-cue-1"])
         XCTAssertTrue(wait(until: "label BEGINSWITH 'Step 2, '", row(1)), "the first step is now the second: \(row(1).label)")
@@ -300,7 +300,7 @@ final class StudioRundownUITests: XCTestCase {
             XCTAssertEqual(row(i + 1).label, "Step \(i + 1), \(name)")
             XCTAssertTrue(value(row(i + 1)).contains("Does nothing yet. Choose what it shows."), value(row(i + 1)))
         }
-        XCTAssertEqual(edit.label, "Done", "edit mode")
+        XCTAssertEqual(edit.label, "Finish editing", "edit mode")
         XCTAssertTrue(any("studio-step-editor").waitForExistence(timeout: 10), "with the first step's editor open")
         XCTAssertEqual(app.textFields["studio-step-name"].value as? String, "Opening")
         keep("06-edit-mode-editor-open")

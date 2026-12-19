@@ -121,7 +121,8 @@ struct RundownCard: View {
     @ViewBuilder private func nextButton(wide: Bool) -> some View {
         if let n = nextStep {
             Button { Task { await model.press("go") } } label: { Label(trf("Next: %@", n.name), systemImage: "play.fill").truncationMode(.middle) }
-                .buttonStyle(StudioButtonStyle(.primary, wide: wide))
+                // A step that does nothing yet is not THE action: the quiet style, and the blue line under it says how to fill it.
+                .buttonStyle(StudioButtonStyle(n.actions.isEmpty ? .secondary : .primary, wide: wide))
                 .accessibilityLabel(trf("Next: %@", n.name)).accessibilityIdentifier("studio-cue-go")
         } else {
             // Side by side where both fit whole; one under the other where they do not (a narrow panel, a long language).
@@ -149,7 +150,7 @@ struct RundownCard: View {
         }
     }
     private var editButton: some View {
-        Button(tr(editing ? "Done" : "Edit")) { editing.toggle(); if !editing { openStep = nil } }
+        Button(tr(editing ? "Finish editing" : "Edit")) { editing.toggle(); if !editing { openStep = nil } }
             .buttonStyle(StudioButtonStyle(.quiet, selected: editing)).accessibilityIdentifier("studio-cues-edit")
     }
 
@@ -655,7 +656,7 @@ private struct StepEditor: View {
             Button("Remove step") { removing = step }.buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-cue-remove-" + step.id)
                 .modifier(AsksBeforeRemoving(step: step, active: true, removing: $removing, perform: perform))
             Spacer(minLength: 0)
-            // "Close", not "Done": the run bar's Done (leave edit mode) is a few rows above, and one word must not do two things.
+            // "Close", not "Done": the run bar's Finish editing is a few rows above, and one word must not do two things.
             Button("Close", action: done).buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-step-done")
         }
     }
