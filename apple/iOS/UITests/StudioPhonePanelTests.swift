@@ -309,6 +309,12 @@ final class StudioPhonePanelTests: XCTestCase {
         element("studio-goto").tap()
         let camera = app.buttons.matching(NSPredicate(format: "label == 'Camera'")).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(camera, "the Studio menu offers Camera")
+        // The Studio/Slides row is not drawn over a phone on its side: the menu carries Slides and About instead, once each.
+        XCTAssertFalse(element("studio-pane").firstMatch.exists, "no Studio/Slides row in landscape")
+        XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 0, "no About button of the row in landscape")
+        let about = app.buttons.matching(NSPredicate(format: "label == 'About and support'")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(about, "the Studio menu offers About and support")
+        XCTAssertNotNil(app.buttons.matching(NSPredicate(format: "label == 'Slides'")).allElementsBoundByIndex.first { $0.isHittable }, "the Studio menu offers Slides")
         shot("landscape-menu")
         camera?.tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the Camera tab has its tab bar")

@@ -141,6 +141,11 @@ struct StatusPill: View {
 /// Live Studio and the slide presenter behind one tab.
 struct StudioHub: View {
     @EnvironmentObject var env: AppEnvironment
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// A phone on its side gives the Studio every point it can: the Studio/Slides row is not drawn over it, and the Studio's own rail
+    /// menu ("Go to") carries Slides and About instead (design/STUDIO-PHONE-PANELS.md 4). The row stays on Slides, which has no rail
+    /// to carry the way back, and in every upright layout and on iPad.
+    private var rowShown: Bool { verticalSizeClass != .compact || env.studioPane == .slides }
     var body: some View {
         Group {
             switch env.studioPane {
@@ -152,7 +157,7 @@ struct StudioHub: View {
         .sheet(item: $env.presentPaywall) { StudioPaywallSheet(store: env.studio.plan, request: $0) }
         // An inset, not a row in a stack: the system's top bar (the tab bar on a Mac or iPad) keeps its own room and nothing overlaps it.
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 4) {
+            if rowShown { HStack(spacing: 4) {
                 Picker("Studio", selection: $env.studioPane) {
                     Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
                     Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
@@ -162,7 +167,7 @@ struct StudioHub: View {
                 SettingsButton()
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
-            .background(SE.bg)
+            .background(SE.bg) }
         }
         .background(SE.bg)
     }

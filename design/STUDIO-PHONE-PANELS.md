@@ -167,11 +167,13 @@ Camera, Remote, Capture (sets `env.tab`), and once the camera team's change belo
 `env.studioPane`) and "About and support". `StudioView` gets one new optional input for it,
 `hostMenu: [StudioMenuItem]` (the existing menu item type); hosts without it (Mac, iPad) show nothing new.
 
-**What the camera team must change (RootView.swift, `StudioHub`)**: show the `.safeAreaInset(edge: .top)`
+**Done in the integration (RootView.swift, `StudioHub`; the camera team's one change)**: show the `.safeAreaInset(edge: .top)`
 row only when `verticalSizeClass != .compact || env.studioPane == .slides` (read
 `@Environment(\.verticalSizeClass)` in `StudioHub`). Until that lands the row still takes about 40 pt in
 landscape (the picture is that much smaller; nothing overlaps) and the Studio menu leaves out Slides and About,
-so no control is ever shown twice. Both should ship in the same build.
+so no control is ever shown twice. Both shipped in the same change: the row is gone in landscape on the Studio pane and the
+menu ("Go to") carries Slides and About and support under the same condition. The camera screen needed nothing else: it is
+drawn above the tab view (plan 2 of design/CAMERA-SCREEN.md 1.4) and its word strip only exists on the Camera screen.
 
 ## 5. The picture area
 
@@ -304,4 +306,4 @@ picture) and the test block gains an 844 x 390 case; it is the shell's style she
    point worth the owner's eye in the pictures.
 8. Dragging the header down from rest closes the panel, as people expect from a bottom panel.
 9. In landscape the Studio hides the tab bar itself and offers one way back, the Studio menu at the top of the
-   rail; the Studio/Slides row goes away only when the camera team makes the one change in section 4.
+   rail; the Studio/Slides row is gone in landscape (section 4) and the menu carries Slides and About.

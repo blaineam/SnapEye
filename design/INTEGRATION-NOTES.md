@@ -51,3 +51,16 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
   removal; the help button now lives in the floating panel's header (`panelHelpButton(p)` before the close cross, the header
   help had on the wide layout), and help, plan and paywall are presented by the root, as the panels lane already arranged.
 - `CHANGELOG.md`: kept every line.
+
+## Follow-up A (owner decisions after the merge)
+- Monitor output picker: the picker is the engine option `monitor_output` ("Headphone output" in the web Studio and the phone
+  remote; the Mac app plays what the option names but has no picker of its own). A chosen output can be a virtual cable, which is
+  the paid virtual microphone by another door. `entitlement::gate` now knows `monitor_output` (any value but "" is Live), the
+  engine refuses `set_option` for it through the same `refuse` every press passes, `snapeye_studio_refusal` answers for it, and
+  the web picker carries the lock (the test engine mirrors the gate). One source of truth; lapsed plans keep a running choice.
+- Mac capture window displays: `StudioPlanStore.lastKnownLocked()` reads the stored last proven grant (both Mac builds write it:
+  StoreKit's `refresh`, and the licence callback in `DirectStudioPlan`), honouring the UI-test fixed plan. No store, licence or
+  Studio start. No record yet draws no lock; the "Part of the Studio plan." line is always there.
+- Studio/Slides row in landscape: `StudioHub` draws it only when the vertical size class is not compact or the Slides pane is up;
+  `StudioScreen`'s "Go to" menu adds Slides and About and support under the same compact condition. The camera screen is drawn
+  above the tab view (plan 2), so nothing else needed to change; the camera's own behaviour is untouched.
