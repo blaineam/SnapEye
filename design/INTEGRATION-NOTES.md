@@ -69,3 +69,10 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 
 - The landscape rail Help button (StudioPhoneLayout) set showHow directly, so it skipped the guide session and could reopen on a stale page or search. It now goes through openGuide(.resume) like the top-bar help button. The accessibility id is unchanged.
 - Rejected as nits: the lockedHelp wording (true as written, and changing it would reopen nine-language strings), the Present note appearing only once a second screen is connected (Present on the device's own screen is free, so the label belongs with the paid part), and no lock mark on a first run with no stored grant (chosen so a paid user never sees a false lock).
+
+## studio-rundown (merged last)
+- `.github/workflows/apple.yml`: the kit test job and the iOS job each gain the Rundown gallery env var and upload; kept next to the Effects and Help ones (one `swift test` with all three env vars).
+- `StudioScreen.swift`: `clearSamples()` keeps the `demoLoaded` reset from the main line and the Rundown's `rundownEmptied` flag; the start-up block keeps the camera nudge and the empty-rundown launch argument.
+- `transports.js` fake-engine params: Rundown's `oldrundown` / `norundown` plus the `inputs=empty` form from the main line.
+- Studio i18n JSON, `CHANGELOG.md`: union of both sides; catalogs regenerated from fragments (stale cue and Sung/Spoken-words entries removed from fragments and catalogs).
+- Vocabulary alignment (after the merge): guide, key list labels, media end choice, sample-video helper, engine refusals say "step"; the Follow speech kinds-of-words strings are gone.

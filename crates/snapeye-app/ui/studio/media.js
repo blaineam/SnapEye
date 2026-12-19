@@ -3,7 +3,7 @@
 // and a button that makes the clip a scene for the strip and the rundown.
 import { esc, fmtTime, chooseFile, canChoose, icon } from "./ui-lib.js";
 
-const END = [["hold", "Stay on the last picture"], ["black", "Go to black"], ["previous", "Go back to the scene before"], ["next_cue", "Go to the next cue"]];
+const END = [["hold", "Stay on the last picture"], ["black", "Go to black"], ["previous", "Go back to the scene before"], ["next_cue", "Go to the next step"]];
 export const clipOfScene = (s, sceneId) => s.media?.clips.find((c) => c.sceneId === sceneId) ?? null;
 const STATE = { idle: "Ready", playing: "Playing", paused: "Paused", ended: "Finished", error: "Problem" };
 const pctOf = (c) => (c.durationMs ? Math.round((c.positionMs / c.durationMs) * 100) : 0);
@@ -17,7 +17,7 @@ export const mediaView = {
     const M = s.media, sel = ctx.ui.selection;
     if (!M.clips.some((c) => c.id === sel.clip)) sel.clip = M.clips[0]?.id ?? null;
     const c = M.clips.find((x) => x.id === sel.clip);
-    return `<div class="grid cols2"><div class="card" data-testid="media-pool"><h2>Media <span class="muted small">video and sound files to play on cue</span></h2><div class="stack">
+    return `<div class="grid cols2"><div class="card" data-testid="media-pool"><h2>Media <span class="muted small">video and sound files to play from a step</span></h2><div class="stack">
       ${ctx.remote ? "" : `<div class="dropzone" data-dropzone data-testid="media-drop" tabindex="0" aria-label="Drop a video or sound file here">
         <div>Drop a file here, or type where it is</div>
         <div class="row"><input type="text" data-mpath placeholder="C:\\Videos\\intro.mp4" aria-label="Path of a video or sound file" style="flex:1">${canChoose() ? `<button class="btn" data-mchoose data-testid="media-choose">Choose…</button>` : ""}<button class="btn" data-mimport data-testid="media-import">Add</button></div></div>`}

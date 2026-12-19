@@ -119,16 +119,6 @@
   "pt-BR": "Adicionar uma câmera",
   "zh-Hans": "添加摄像头"
  },
- "Next cue: %@": {
-  "de": "Nächster Cue: %@",
-  "es": "Cue siguiente: %@",
-  "fr": "Cue suivant : %@",
-  "it": "Cue successivo: %@",
-  "ja": "次のキュー: %@",
-  "ko": "다음 큐: %@",
-  "pt-BR": "Próximo cue: %@",
-  "zh-Hans": "下一个提示点：%@"
- },
  "Edit scene": {
   "de": "Szene bearbeiten",
   "es": "Editar escena",
@@ -189,16 +179,6 @@
   "pt-BR": "Gravar salva o show em um arquivo neste dispositivo. Entrar ao vivo o envia aos destinos que você configurou. Use os dois para fazer as duas coisas. Nada sai deste dispositivo até você pressionar um deles.",
   "zh-Hans": "“录制”会把节目保存为此设备上的文件。“开始直播”会把节目发送到你设置的目的地。两者都要就同时使用。在你按下其中之一之前，任何内容都不会离开此设备。"
  },
- "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Next cue in the Rundown to run the next one. Red marks the cue you are on, green the next one.": {
-  "de": "Ein Cue ist ein Schritt deiner Show, etwa „Begrüßung“ oder „Interview“. Er kann die Szene wechseln, einen Titel einblenden oder einen Clip starten. Drücke im Ablauf „Nächster Cue“, um den nächsten auszuführen. Rot markiert den aktuellen Cue, Grün den nächsten.",
-  "es": "Un cue es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar la escena, mostrar un título o iniciar un clip. Pulsa Cue siguiente en la Escaleta para ejecutar el siguiente. El rojo marca el cue actual y el verde el siguiente.",
-  "fr": "Un cue est une étape de votre émission, comme « Bienvenue » ou « Interview ». Il peut changer de scène, afficher un titre ou lancer un clip. Appuyez sur Cue suivant dans le Conducteur pour lancer le suivant. Le rouge indique le cue en cours, le vert le suivant.",
-  "it": "Un cue è un passaggio del tuo show, come «Benvenuto» o «Intervista». Può cambiare scena, mostrare un titolo o avviare una clip. Premi Cue successivo nella Scaletta per eseguire il prossimo. Il rosso indica il cue attuale, il verde il successivo.",
-  "ja": "キューは番組の1ステップです(「オープニング」や「インタビュー」など)。シーンの切り替え、タイトルの表示、クリップの再生ができます。進行表の「次のキュー」を押すと次のキューが実行されます。赤は現在のキュー、緑は次のキューです。",
-  "ko": "큐는 쇼의 한 단계입니다(예: \"환영 인사\", \"인터뷰\"). 장면을 바꾸거나 타이틀을 표시하거나 클립을 시작할 수 있습니다. 런다운에서 다음 큐를 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
-  "pt-BR": "Um cue é uma etapa do seu show, como “Boas-vindas” ou “Entrevista”. Ele pode mudar a cena, mostrar um título ou iniciar um clipe. Pressione Próximo cue no Roteiro para executar o seguinte. O vermelho marca o cue atual, e o verde, o próximo.",
-  "zh-Hans": "提示点是节目中的一个步骤，例如“开场”或“访谈”。它可以切换场景、显示标题或播放片段。在节目流程中按“下一个提示点”即可执行下一步。红色表示当前提示点，绿色表示下一个。"
- },
  "Keyboard shortcuts": {
   "de": "Tastaturkurzbefehle",
   "es": "Atajos de teclado",
@@ -208,16 +188,6 @@
   "ko": "키보드 단축키",
   "pt-BR": "Atalhos de teclado",
   "zh-Hans": "键盘快捷键"
- },
- "What red and green mean, Take and Cut, cues, Record and Go Live.": {
-  "de": "Was Rot und Grün bedeuten, Übernehmen und Schnitt, Cues, Aufnehmen und Live gehen.",
-  "es": "Qué significan el rojo y el verde, Emitir y Corte, los cues, Grabar y Salir en vivo.",
-  "fr": "Ce que signifient le rouge et le vert, Prendre et Coupe, les cues, Enregistrer et Passer en direct.",
-  "it": "Cosa significano rosso e verde, In onda e Taglio, i cue, Registra e Vai in diretta.",
-  "ja": "赤と緑の意味、テイクとカット、キュー、録画とライブ配信について。",
-  "ko": "빨간색과 초록색의 의미, 테이크와 컷, 큐, 녹화와 라이브에 대해 알아보세요.",
-  "pt-BR": "O que significam vermelho e verde, Ao ar e Corte, cues, Gravar e Entrar ao vivo.",
-  "zh-Hans": "红色和绿色的含义、切到节目与切换、提示点、录制与直播。"
  },
  "Hide all": {
   "de": "Alle ausblenden",
@@ -769,16 +739,6 @@
   "pt-BR": "No show",
   "zh-Hans": "已在节目中"
  },
- "Run this cue now": {
-  "de": "Diesen Cue jetzt ausführen",
-  "es": "Ejecutar este cue ahora",
-  "fr": "Lancer ce cue maintenant",
-  "it": "Esegui questo cue adesso",
-  "ja": "このキューを今すぐ実行",
-  "ko": "이 큐를 지금 실행",
-  "pt-BR": "Executar este cue agora",
-  "zh-Hans": "立即执行此提示点"
- },
  "Run": {
   "de": "Ausführen",
   "es": "Ejecutar",
@@ -789,16 +749,6 @@
   "pt-BR": "Executar",
   "zh-Hans": "执行"
  },
- "Add cue from the next scene": {
-  "de": "Cue aus der nächsten Szene hinzufügen",
-  "es": "Añadir cue a partir de la escena siguiente",
-  "fr": "Ajouter un cue à partir de la scène suivante",
-  "it": "Aggiungi cue dalla scena successiva",
-  "ja": "次のシーンからキューを追加",
-  "ko": "다음 장면으로 큐 추가",
-  "pt-BR": "Adicionar cue a partir da próxima cena",
-  "zh-Hans": "用下一个场景添加提示点"
- },
  "Pick a scene first": {
   "de": "Wähle zuerst eine Szene",
   "es": "Elige primero una escena",
@@ -808,16 +758,6 @@
   "ko": "먼저 장면을 선택하세요",
   "pt-BR": "Escolha uma cena primeiro",
   "zh-Hans": "请先选择一个场景"
- },
- "No cues yet. Press Edit to add the steps of your show.": {
-  "de": "Noch keine Cues. Drücke „Bearbeiten“, um die Schritte deiner Show hinzuzufügen.",
-  "es": "Aún no hay cues. Pulsa Editar para añadir los pasos de tu programa.",
-  "fr": "Pas encore de cues. Appuyez sur Modifier pour ajouter les étapes de votre émission.",
-  "it": "Ancora nessun cue. Premi Modifica per aggiungere i passaggi del tuo show.",
-  "ja": "キューはまだありません。「編集」を押して番組のステップを追加してください。",
-  "ko": "아직 큐가 없습니다. 편집을 눌러 쇼의 단계를 추가하세요.",
-  "pt-BR": "Ainda não há cues. Pressione Editar para adicionar as etapas do seu show.",
-  "zh-Hans": "还没有提示点。按“编辑”添加节目的各个步骤。"
  },
  "Transition length": {
   "de": "Dauer des Übergangs",
@@ -878,26 +818,6 @@
   "ko": "따라갈 대상",
   "pt-BR": "O que é seguido",
   "zh-Hans": "跟随的内容"
- },
- "Sung words": {
-  "de": "Gesungener Text",
-  "es": "Texto cantado",
-  "fr": "Paroles chantées",
-  "it": "Parole cantate",
-  "ja": "歌われる言葉",
-  "ko": "노래 가사",
-  "pt-BR": "Palavras cantadas",
-  "zh-Hans": "演唱的词句"
- },
- "Spoken words": {
-  "de": "Gesprochener Text",
-  "es": "Texto hablado",
-  "fr": "Paroles prononcées",
-  "it": "Parole pronunciate",
-  "ja": "話される言葉",
-  "ko": "말하는 내용",
-  "pt-BR": "Palavras faladas",
-  "zh-Hans": "说出的词句"
  },
  "Editing scene": {
   "de": "Szene in Bearbeitung",

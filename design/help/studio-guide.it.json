@@ -3143,7 +3143,7 @@
     },
     "Aggiungi una videocamera su di te e un canale per il tuo microfono con la pulizia attiva.",
     {
-     "text": "Apri Segui il parlato. Scegli [[Spoken words]] e incolla la frase chiave, o le due frasi chiave, di ogni diapositiva, un blocco per diapositiva, poi caricale.",
+     "text": "Apri «Segui il parlato». Incolla in [[The words on your slides]] la frase chiave o due di ogni diapositiva, un blocco per diapositiva, poi premi [[Load these slides]].",
      "only": [
       "web"
      ]

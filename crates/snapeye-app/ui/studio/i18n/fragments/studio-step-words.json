@@ -1,0 +1,82 @@
+{
+ "Go to the next step": {
+  "de": "Zum nächsten Schritt gehen",
+  "es": "Ir al siguiente paso",
+  "fr": "Passer à l’étape suivante",
+  "it": "Vai al passaggio successivo",
+  "ja": "次のステップへ進む",
+  "ko": "다음 단계로 이동",
+  "pt-BR": "Ir para a próxima etapa",
+  "zh-Hans": "转到下一个步骤"
+ },
+ "video and sound files to play from a step": {
+  "de": "Video- und Audiodateien, die ein Schritt abspielt",
+  "es": "archivos de vídeo y sonido para reproducir desde un paso",
+  "fr": "fichiers vidéo et audio à lire depuis une étape",
+  "it": "file video e audio da riprodurre da un passaggio",
+  "ja": "ステップから再生する動画・音声ファイル",
+  "ko": "단계에서 재생할 동영상·소리 파일",
+  "pt-BR": "arquivos de vídeo e som para tocar a partir de uma etapa",
+  "zh-Hans": "由步骤触发播放的视频和音频文件"
+ },
+ "a step called '{1}' already exists": {
+  "de": "Einen Schritt namens „{1}“ gibt es bereits",
+  "es": "ya existe un paso llamado «{1}»",
+  "fr": "une étape nommée « {1} » existe déjà",
+  "it": "esiste già un passaggio chiamato «{1}»",
+  "ja": "「{1}」というステップはすでにあります",
+  "ko": "'{1}'이라는 단계가 이미 있습니다",
+  "pt-BR": "já existe uma etapa chamada “{1}”",
+  "zh-Hans": "已存在名为“{1}”的步骤"
+ },
+ "a step needs a name": {
+  "de": "Ein Schritt braucht einen Namen",
+  "es": "un paso necesita un nombre",
+  "fr": "une étape a besoin d’un nom",
+  "it": "un passaggio ha bisogno di un nome",
+  "ja": "ステップには名前が必要です",
+  "ko": "단계에는 이름이 필요합니다",
+  "pt-BR": "uma etapa precisa de um nome",
+  "zh-Hans": "步骤需要一个名称"
+ },
+ "no such step": {
+  "de": "Diesen Schritt gibt es nicht",
+  "es": "no existe ese paso",
+  "fr": "cette étape n’existe pas",
+  "it": "quel passaggio non esiste",
+  "ja": "そのようなステップはありません",
+  "ko": "해당 단계가 없습니다",
+  "pt-BR": "essa etapa não existe",
+  "zh-Hans": "没有这个步骤"
+ },
+ "there is no step '{1}'": {
+  "de": "Es gibt keinen Schritt „{1}“",
+  "es": "no existe el paso «{1}»",
+  "fr": "il n’y a pas d’étape « {1} »",
+  "it": "non esiste il passaggio «{1}»",
+  "ja": "ステップ「{1}」はありません",
+  "ko": "'{1}' 단계가 없습니다",
+  "pt-BR": "não existe a etapa “{1}”",
+  "zh-Hans": "没有步骤“{1}”"
+ },
+ "there is no step {1}": {
+  "de": "Es gibt keinen Schritt {1}",
+  "es": "no existe el paso {1}",
+  "fr": "il n’y a pas d’étape {1}",
+  "it": "non esiste il passaggio {1}",
+  "ja": "ステップ {1} はありません",
+  "ko": "{1}번 단계가 없습니다",
+  "pt-BR": "não existe a etapa {1}",
+  "zh-Hans": "没有步骤 {1}"
+ },
+ "there is no place {1} (the rundown has {2} steps)": {
+  "de": "Platz {1} gibt es nicht (der Ablauf hat {2} Schritte)",
+  "es": "no existe la posición {1} (la escaleta tiene {2} pasos)",
+  "fr": "il n’y a pas de place {1} (le conducteur a {2} étapes)",
+  "it": "non esiste la posizione {1} (la scaletta ha {2} passaggi)",
+  "ja": "位置 {1} はありません（進行表のステップは {2} 個です）",
+  "ko": "{1}번 자리가 없습니다(런다운에는 단계가 {2}개 있습니다)",
+  "pt-BR": "não existe a posição {1} (o roteiro tem {2} etapas)",
+  "zh-Hans": "没有位置 {1}（节目流程共有 {2} 个步骤）"
+ }
+}

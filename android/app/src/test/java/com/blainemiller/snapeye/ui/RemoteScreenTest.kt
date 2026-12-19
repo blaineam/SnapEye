@@ -130,7 +130,7 @@ class RemoteScreenTest {
         val api = object : com.blainemiller.snapeye.remote.RemoteApi {
             override suspend fun press(id: String) {}
             override suspend fun state() = com.blainemiller.snapeye.remote.RemoteState(
-                "Show", "", false, listOf(com.blainemiller.snapeye.remote.Control("go", "Next cue", false, false)),
+                "Show", "", false, listOf(com.blainemiller.snapeye.remote.Control("go", "Next step", false, false)),
                 listOf(com.blainemiller.snapeye.remote.Item("scene", "w", "Wide"), com.blainemiller.snapeye.remote.Item("cue", "c", "Open", next = true)),
             )
         }

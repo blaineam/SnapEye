@@ -3143,7 +3143,7 @@
     },
     "Füge eine Kamera hinzu, die auf dich gerichtet ist, und einen Kanal für dein Mikrofon mit eingeschalteter Bereinigung.",
     {
-     "text": "Öffne „Sprache folgen“. Wähle [[Spoken words]] und füge den wichtigsten Satz oder die zwei wichtigsten Sätze jeder Folie ein, ein Block pro Folie, und lade sie dann.",
+     "text": "Öffne „Sprache folgen“. Füge den wichtigsten Satz oder zwei jeder Folie in [[The words on your slides]] ein, ein Block pro Folie, und drücke dann [[Load these slides]].",
      "only": [
       "web"
      ]

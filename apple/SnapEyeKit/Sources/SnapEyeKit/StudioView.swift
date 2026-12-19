@@ -192,7 +192,7 @@ public struct StudioView: View {
         if mediaImport != nil || !s.mediaPool.isEmpty || !s.clips.isEmpty {
             StudioCard(tr("Video clips")) {
                 if let mediaImport { mediaImport }
-                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.").studioHelper() }
+                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
                 ForEach(s.mediaPool) { m in poolRow(m) }
             }
             ForEach(s.clips) { c in clipRow(c) }

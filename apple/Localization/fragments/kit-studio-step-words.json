@@ -1,0 +1,12 @@
+{
+ "Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.": {
+  "de": "Füge ein Video aus Dateien oder Fotos hinzu. Es läuft mit Ton, sobald seine Szene übernommen wird oder ein Schritt es startet.",
+  "es": "Añade un vídeo desde Archivos o Fotos. Se reproduce con su sonido cuando se emite su escena o un paso lo inicia.",
+  "fr": "Ajoutez une vidéo depuis Fichiers ou Photos. Elle se lit avec son son quand sa scène est prise ou qu’une étape la lance.",
+  "it": "Aggiungi un video da File o Foto. Viene riprodotto con il suo audio quando la scena va in onda o un passaggio lo avvia.",
+  "ja": "「ファイル」または「写真」からビデオを追加します。シーンがテイクされるか、ステップが開始すると、音声付きで再生されます。",
+  "ko": "파일 또는 사진에서 비디오를 추가하세요. 장면이 테이크되거나 단계가 시작하면 소리와 함께 재생됩니다.",
+  "pt-BR": "Adicione um vídeo de Arquivos ou Fotos. Ele toca com som quando a cena vai ao ar ou uma etapa o inicia.",
+  "zh-Hans": "从“文件”或“照片”添加视频。其场景切到节目或步骤触发时，会连同声音一起播放。"
+ }
+}

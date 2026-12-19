@@ -169,16 +169,6 @@
   "pt-BR": "Abrir",
   "zh-Hans": "打开"
  },
- "A cue is one step of your show. Go runs the next one. Red is the cue you are on, green is the next.": {
-  "de": "Ein Cue ist ein Schritt deiner Sendung. „Los“ startet den nächsten. Rot ist der aktuelle Cue, Grün der nächste.",
-  "es": "Una pista es un paso de tu programa. Ir ejecuta la siguiente. El rojo es la pista actual y el verde la siguiente.",
-  "fr": "Un repère est une étape de votre émission. Go exécute le suivant. Le rouge est le repère en cours, le vert le suivant.",
-  "it": "Un cue è un passo del tuo programma. Vai esegue il successivo. Il rosso è il cue attuale, il verde il successivo.",
-  "ja": "キューは番組の1ステップです。「進む」で次を実行します。赤は現在のキュー、緑は次のキューです。",
-  "ko": "큐는 방송의 한 단계입니다. \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
-  "pt-BR": "Uma deixa é uma etapa do seu programa. Ir executa a próxima. O vermelho é a deixa atual e o verde a próxima.",
-  "zh-Hans": "提示点是节目中的一个步骤。“执行”会运行下一个。红色是当前提示点,绿色是下一个。"
- },
  "Rename project": {
   "de": "Projekt umbenennen",
   "es": "Renombrar proyecto",
@@ -288,16 +278,6 @@
   "ko": "테이크는 초록 장면을 선택한 전환 효과로 방송에 내보냅니다. 컷은 전환 효과 없이 즉시 바꿉니다.",
   "pt-BR": "“Ao ar” leva a cena verde ao ar com a transição escolhida. “Corte” faz isso na hora, sem transição.",
   "zh-Hans": "“切到节目”会用你选的转场把绿色场景送上播出；“切换”则立即切换，没有转场。"
- },
- "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
-  "de": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Einstellung wechseln, einen Titel zeigen oder einen Clip starten. Mit der Leertaste oder „Los“ im Ablauf läuft der nächste Cue. Rot markiert den aktuellen Cue, Grün den nächsten.",
-  "es": "Una pista es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar el plano, mostrar un título o iniciar un clip. Pulsa Espacio, o Ir en la escaleta, para ejecutar la siguiente. El rojo marca la pista actual y el verde la siguiente.",
-  "fr": "Un repère est une étape de votre émission, comme « Accueil » ou « Entretien ». Il peut changer le plan, afficher un titre ou lancer un clip. Appuyez sur Espace, ou sur Go dans le conducteur, pour exécuter le suivant. Le rouge marque le repère en cours, le vert le suivant.",
-  "it": "Un cue è un passo del tuo programma, come «Benvenuto» o «Intervista». Può cambiare l'inquadratura, mostrare un titolo o avviare un clip. Premi Spazio, o Vai nella scaletta, per eseguire il successivo. Il rosso indica il cue attuale, il verde il successivo.",
-  "ja": "キューは「オープニング」や「インタビュー」のような番組の1ステップです。映像の切り替え、タイトルの表示、クリップの再生ができます。スペースキー、または進行表の「進む」で次のキューを実行します。赤は現在のキュー、緑は次のキューです。",
-  "ko": "큐는 \"오프닝\"이나 \"인터뷰\"처럼 방송의 한 단계입니다. 화면을 바꾸거나 제목을 보여 주거나 클립을 재생할 수 있습니다. 스페이스바 또는 진행표의 \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다.",
-  "pt-BR": "Uma deixa é uma etapa do seu programa, como \"Boas-vindas\" ou \"Entrevista\". Ela pode trocar a cena, mostrar um título ou iniciar um clipe. Pressione Espaço, ou Ir no roteiro, para executar a próxima. O vermelho marca a deixa atual e o verde a próxima.",
-  "zh-Hans": "提示点是节目中的一个步骤,例如“欢迎”或“访谈”。它可以切换画面、显示标题或播放片段。按空格键,或在节目单中点“执行”,即可运行下一个提示点。红色表示当前提示点,绿色表示下一个。"
  },
  "Record and Go live": {
   "de": "Aufnehmen und Live gehen",

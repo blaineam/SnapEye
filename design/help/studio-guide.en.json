@@ -3143,7 +3143,7 @@
     },
     "Add a camera on yourself, and a channel for your microphone with the clean-up on.",
     {
-     "text": "Open Follow speech. Choose [[Spoken words]] and paste the key sentence or two of each slide, one block per slide, then load them.",
+     "text": "Open Follow speech. Paste the key sentence or two of each slide into [[The words on your slides]], one block per slide, then press [[Load these slides]].",
      "only": [
       "web"
      ]

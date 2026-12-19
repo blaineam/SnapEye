@@ -3143,7 +3143,7 @@
     },
     "Añade una cámara que te enfoque y un canal para tu micrófono con la limpieza activada.",
     {
-     "text": "Abre Seguir la voz. Elige [[Spoken words]] y pega la frase o las dos frases clave de cada diapositiva, un bloque por diapositiva, y después cárgalas.",
+     "text": "Abre «Seguir la voz». Pega en [[The words on your slides]] la frase clave o dos de cada diapositiva, un bloque por diapositiva, y pulsa [[Load these slides]].",
      "only": [
       "web"
      ]

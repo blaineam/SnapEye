@@ -35,18 +35,6 @@
   "zh-Hans": "总结",
   "manual": true
  },
- "Next cue:": {
-  "en": "Next cue:",
-  "de": "Nächster Cue:",
-  "es": "Siguiente señal:",
-  "fr": "Signal suivant :",
-  "it": "Prossimo cue:",
-  "ja": "次のキュー:",
-  "ko": "다음 큐:",
-  "pt-BR": "Próxima deixa:",
-  "zh-Hans": "下一个提示：",
-  "manual": true
- },
  "Hide title": {
   "en": "Hide title",
   "de": "Titel ausblenden",

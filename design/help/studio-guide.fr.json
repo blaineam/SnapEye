@@ -3143,7 +3143,7 @@
     },
     "Ajoutez une caméra sur vous, et une voie pour votre micro avec le nettoyage activé.",
     {
-     "text": "Ouvrez Suivre la parole. Choisissez [[Spoken words]] et collez la phrase clé, ou les deux phrases clés, de chaque diapositive, un bloc par diapositive, puis chargez-les.",
+     "text": "Ouvrez « Suivre la parole ». Collez dans [[The words on your slides]] la phrase clé ou deux de chaque diapositive, un bloc par diapositive, puis appuyez sur [[Load these slides]].",
      "only": [
       "web"
      ]

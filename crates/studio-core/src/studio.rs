@@ -1004,7 +1004,7 @@ impl Studio {
                     Some(_) => return Err("layout is a layout id or null".into()),
                 };
                 if index >= self.project.rundown.cues.len() {
-                    return Err("no such cue".into());
+                    return Err("no such step".into());
                 }
                 self.edit_rundown(|r| {
                     let cue = &mut r.cues[index];
@@ -2186,7 +2186,7 @@ impl Studio {
             return if (i as usize) < cues.len() {
                 Ok(i as usize)
             } else {
-                Err(format!("there is no cue {i}"))
+                Err(format!("there is no step {i}"))
             };
         }
         let id = a
@@ -2196,7 +2196,7 @@ impl Studio {
             .ok_or("name the cue by 'index' or 'id'")?;
         cues.iter()
             .position(|c| c.id == id)
-            .ok_or_else(|| format!("there is no cue '{id}'"))
+            .ok_or_else(|| format!("there is no step '{id}'"))
     }
 
     fn parse_actions(&self, v: Option<&Value>) -> Result<Vec<CueAction>, String> {
@@ -2241,7 +2241,7 @@ impl Studio {
             Some("") => return Err("a cue id cannot be empty".into()),
             Some(i) => {
                 if taken(i) {
-                    return Err(format!("a cue called '{i}' already exists"));
+                    return Err(format!("a step called '{i}' already exists"));
                 }
                 i.to_string()
             }
@@ -2268,14 +2268,14 @@ impl Studio {
             Some(Value::Number(n)) => {
                 let i = n.as_u64().unwrap_or(u64::MAX) as usize;
                 if i >= cues.len() {
-                    return Err(format!("there is no cue {i} to add after"));
+                    return Err(format!("there is no step {i} to add after"));
                 }
                 Ok(i + 1)
             }
             Some(Value::String(s)) => Ok(cues
                 .iter()
                 .position(|c| &c.id == s)
-                .ok_or_else(|| format!("there is no cue '{s}' to add after"))?
+                .ok_or_else(|| format!("there is no step '{s}' to add after"))?
                 + 1),
             Some(_) => Err("'after' is a cue index or id".into()),
         }
@@ -2283,7 +2283,7 @@ impl Studio {
 
     fn check_cue(&self, cue: &crate::rundown::Cue) -> Result<(), String> {
         if cue.name.trim().is_empty() {
-            return Err("a cue needs a name".into());
+            return Err("a step needs a name".into());
         }
         if let Some(p) = self.project.cue_problems(cue).into_iter().next() {
             return Err(p);
@@ -2365,7 +2365,7 @@ impl Studio {
                     as usize;
                 if to >= self.project.rundown.cues.len() {
                     return Err(format!(
-                        "there is no place {to} (the rundown has {} cues)",
+                        "there is no place {to} (the rundown has {} steps)",
                         self.project.rundown.cues.len()
                     ));
                 }
@@ -2379,7 +2379,7 @@ impl Studio {
                 let i = self.cue_at(a)?;
                 let name = text("name").unwrap_or_default().trim().to_string();
                 if name.is_empty() {
-                    return Err("a cue needs a name".into());
+                    return Err("a step needs a name".into());
                 }
                 self.edit_rundown(|r| {
                     r.cues[i].name = name;
@@ -2692,7 +2692,7 @@ impl Studio {
             let cue = r
                 .cues
                 .get_mut(index)
-                .ok_or_else(|| format!("there is no cue {index}"))?;
+                .ok_or_else(|| format!("there is no step {index}"))?;
             cue.actions.retain(|x| !matches!(x, CueAction::Bug { .. }));
             if let Some(on) = on {
                 cue.actions.push(CueAction::Bug { mark, on });
@@ -3564,7 +3564,7 @@ impl Studio {
                 // cue_media {index, op: play|pause|stop|restart|null, clip}
                 let index = num("index").ok_or("'cue_media' needs the cue's index")? as usize;
                 if index >= self.runner.rundown().cues.len() {
-                    return Err(format!("there is no cue {index}"));
+                    return Err(format!("there is no step {index}"));
                 }
                 let op = a.get("op").and_then(Value::as_str);
                 let command = match op {

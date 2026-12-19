@@ -3143,7 +3143,7 @@
     },
     "Adicione uma câmera apontada para você e um canal para o seu microfone com a limpeza ativada.",
     {
-     "text": "Abra Seguir a fala. Escolha [[Spoken words]] e cole a frase-chave, ou as duas frases-chave, de cada slide, um bloco por slide, e depois carregue-as.",
+     "text": "Abra “Seguir a fala”. Cole em [[The words on your slides]] a frase-chave ou duas de cada slide, um bloco por slide, e toque em [[Load these slides]].",
      "only": [
       "web"
      ]

@@ -236,8 +236,8 @@ export function createFakeEngine(opts = {}) {
     const at = cueIx(run.cur), was = run.cur; s.cues = JSON.parse(j);
     if (was != null && cueIx(was) < 0) run.cur = s.cues[at - 1]?.id ?? null;
   };
-  const cueNew = (a) => { const name = String(a?.name ?? "").trim().slice(0, 60); if (!name) throw new Error("a cue needs a name"); return { id: "c" + (++seq + 10), name, actions: structuredClone(a.actions ?? []), timerUs: a.timerUs ?? null }; };
-  const cueAct = (index, type, put) => { const c = s.cues[index]; if (!c) throw new Error("No such cue"); cueEdit(() => { c.actions = c.actions.filter((a) => a.type !== type); if (put) c.actions.push(put); }); };
+  const cueNew = (a) => { const name = String(a?.name ?? "").trim().slice(0, 60); if (!name) throw new Error("a step needs a name"); return { id: "c" + (++seq + 10), name, actions: structuredClone(a.actions ?? []), timerUs: a.timerUs ?? null }; };
+  const cueAct = (index, type, put) => { const c = s.cues[index]; if (!c) throw new Error("no such step"); cueEdit(() => { c.actions = c.actions.filter((a) => a.type !== type); if (put) c.actions.push(put); }); };
   const emit = () => { derive(); cueSync(); s.clock = now; for (const f of subs) f(); };
   const speakingAt = (t) => { const m = {}; for (const [src, a, b] of TALK) if (t >= a && t < b) m[src] = true; return m; };
 
@@ -552,16 +552,16 @@ export function createFakeEngine(opts = {}) {
         case "cue_arm": {
           if (!s.rundown.canArm) throw new Error("no control called 'cue_arm'");
           if (arg === null || arg === undefined) { run.armed = null; break; }
-          const c = typeof arg === "number" ? s.cues[arg] : arg.id ? s.cues[cueIx(arg.id)] : s.cues[arg.index]; if (!c) throw new Error("No such cue");
+          const c = typeof arg === "number" ? s.cues[arg] : arg.id ? s.cues[cueIx(arg.id)] : s.cues[arg.index]; if (!c) throw new Error("no such step");
           run.armed = c.id; break;
         }
-        case "cue_add": { const c = cueNew(arg), at = arg.after === undefined || arg.after === null ? s.cues.length : +arg.after + 1; if (at < 1 && arg.after != null || at > s.cues.length) throw new Error("No such cue"); cueEdit(() => s.cues.splice(at, 0, c)); break; }
+        case "cue_add": { const c = cueNew(arg), at = arg.after === undefined || arg.after === null ? s.cues.length : +arg.after + 1; if (at < 1 && arg.after != null || at > s.cues.length) throw new Error("no such step"); cueEdit(() => s.cues.splice(at, 0, c)); break; }
         case "cue_add_many": { if (!s.rundown.canAddMany) throw new Error("no control called 'cue_add_many'"); const list = (arg?.cues ?? []).map(cueNew); if (!list.length) throw new Error("'cue_add_many' needs cues"); cueEdit(() => s.cues.push(...list)); break; }   // one edit: one undo
-        case "cue_remove": { if (!s.cues[+arg]) throw new Error("No such cue"); cueEdit(() => s.cues.splice(+arg, 1)); break; }
-        case "cue_move": { const { from, to } = arg; if (!s.cues[from] || to < 0 || to >= s.cues.length) throw new Error("No such cue"); cueEdit(() => { const [c] = s.cues.splice(from, 1); s.cues.splice(to, 0, c); }); break; }
-        case "cue_rename": { const c = s.cues[arg.index], name = String(arg.name ?? "").trim().slice(0, 60); if (!c) throw new Error("No such cue"); if (!name) throw new Error("a cue needs a name"); cueEdit(() => { c.name = name; }); break; }
+        case "cue_remove": { if (!s.cues[+arg]) throw new Error("no such step"); cueEdit(() => s.cues.splice(+arg, 1)); break; }
+        case "cue_move": { const { from, to } = arg; if (!s.cues[from] || to < 0 || to >= s.cues.length) throw new Error("no such step"); cueEdit(() => { const [c] = s.cues.splice(from, 1); s.cues.splice(to, 0, c); }); break; }
+        case "cue_rename": { const c = s.cues[arg.index], name = String(arg.name ?? "").trim().slice(0, 60); if (!c) throw new Error("no such step"); if (!name) throw new Error("a step needs a name"); cueEdit(() => { c.name = name; }); break; }
         case "cue_set": {   // the step's whole action list, and its time when given (the count starts again for the step that is now)
-          const c = s.cues[arg.index]; if (!c) throw new Error("No such cue");
+          const c = s.cues[arg.index]; if (!c) throw new Error("no such step");
           for (const a of arg.actions) { if (a.type === "scene" && !sceneOf(a.scene)) throw new Error(`no scene '${a.scene}'`); if (a.type === "layout" && !s.layouts.some((l) => l.id === a.layout)) throw new Error("No such layout"); if (a.type === "media") clipById(a.clip); }
           cueEdit(() => { c.actions = structuredClone(arg.actions); if (arg.timerUs !== undefined && arg.timerUs !== c.timerUs) { c.timerUs = arg.timerUs; if (c.id === run.cur) run.firedAt = now; } });
           break;

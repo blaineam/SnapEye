@@ -206,7 +206,7 @@ export const pictureView = {
       h.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); drag(e, side, h); });
       if (!h.matches("[data-chandle]")) return;
       h.addEventListener("keydown", (e) => {
-        if (e.key === " ") { e.preventDefault(); e.stopPropagation(); return; }   // not the page's Next cue
+        if (e.key === " ") { e.preventDefault(); e.stopPropagation(); return; }   // not the page's Next step
         const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (!d) return;
         e.preventDefault();
         const c = { ...o.crop };

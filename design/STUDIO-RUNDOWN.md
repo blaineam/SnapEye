@@ -323,7 +323,7 @@ the Rundown panel is now about the rundown.
   "Moves your slides as you speak. Add the words of your slides to use it.", and a quiet "Set up". No
   switch, no "Off", no slide position, no sensitivity slider.
 - **"Set up" open, still no words:** only what to do first: the speech-engine install block when no engine
-  is installed, the Sung words / Spoken words choice, the text box, "Load these slides" and the existing
+  is installed, the text box, "Load these slides" and the existing
   helper. Nothing that looks like it is running.
 - **Words loaded:** the card as it is today (switch, state, slide position, line, sureness, Back one, Next
   slide, Undo, Sensitivity), with "Words to follow" as the closed group at the bottom for replacing them.

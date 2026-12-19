@@ -1309,16 +1309,6 @@
   "pt-BR": "Fonte deste bloco",
   "zh-Hans": "此画面块的来源"
  },
- "Spoken words": {
-  "de": "Gesprochener Text",
-  "es": "Texto hablado",
-  "fr": "Texte parlé",
-  "it": "Testo parlato",
-  "ja": "話す言葉",
-  "ko": "말하는 내용",
-  "pt-BR": "Texto falado",
-  "zh-Hans": "讲话内容"
- },
  "Start counting only when I press Start": {
   "de": "Erst zählen, wenn ich Start drücke",
   "es": "Empezar a contar solo cuando pulse Iniciar",
@@ -1378,16 +1368,6 @@
   "ko": "부제",
   "pt-BR": "Subtítulo",
   "zh-Hans": "副标题"
- },
- "Sung words": {
-  "de": "Gesungener Text",
-  "es": "Texto cantado",
-  "fr": "Texte chanté",
-  "it": "Testo cantato",
-  "ja": "歌う言葉",
-  "ko": "노래 가사",
-  "pt-BR": "Texto cantado",
-  "zh-Hans": "演唱内容"
  },
  "Take (the next scene goes on air)": {
   "de": "Übernehmen (die nächste Szene geht auf Sendung)",

@@ -375,8 +375,8 @@ final class StudioHelpGalleryTests: XCTestCase {
     func testEveryKindOfPageDrawsAtTheMacsSheetSize() throws {
         let out = ProcessInfo.processInfo.environment["SNAPEYE_HELP_GALLERY"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
         if let out { try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
-        let keys = [StudioGuideKey(chord: "Space", action: "Take"), StudioGuideKey(chord: "Return", action: "Cut"), StudioGuideKey(chord: "→", action: "Next cue"),
-                    StudioGuideKey(chord: "←", action: "Previous cue"), StudioGuideKey(chord: "Ctrl+R", action: "Record"), StudioGuideKey(chord: "1", action: "Wide shot")]
+        let keys = [StudioGuideKey(chord: "Space", action: "Take"), StudioGuideKey(chord: "Return", action: "Cut"), StudioGuideKey(chord: "→", action: "Next step"),
+                    StudioGuideKey(chord: "←", action: "Previous step"), StudioGuideKey(chord: "Ctrl+R", action: "Record"), StudioGuideKey(chord: "1", action: "Wide shot")]
         let pages: [(String, StudioGuidePlace)] = [
             ("start", .start), ("topic-stage", StudioGuidePlace(.topic, "stage")), ("topic-titles-task", StudioGuidePlace(.topic, "titles", anchor: "task-2")),
             ("topic-recording-paid", StudioGuidePlace(.topic, "recording")), ("topic-live-paid", StudioGuidePlace(.topic, "live")),

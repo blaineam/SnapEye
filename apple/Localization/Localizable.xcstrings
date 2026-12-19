@@ -1926,180 +1926,6 @@
         }
       }
     },
-    "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Next cue in the Rundown to run the next one. Red marks the cue you are on, green the next one.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Cue ist ein Schritt deiner Show, etwa „Begrüßung“ oder „Interview“. Er kann die Szene wechseln, einen Titel einblenden oder einen Clip starten. Drücke im Ablauf „Nächster Cue“, um den nächsten auszuführen. Rot markiert den aktuellen Cue, Grün den nächsten."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the scene, show a title or start a clip. Press Next cue in the Rundown to run the next one. Red marks the cue you are on, green the next one."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un cue es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar la escena, mostrar un título o iniciar un clip. Pulsa Cue siguiente en la Escaleta para ejecutar el siguiente. El rojo marca el cue actual y el verde el siguiente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un cue est une étape de votre émission, comme « Bienvenue » ou « Interview ». Il peut changer de scène, afficher un titre ou lancer un clip. Appuyez sur Cue suivant dans le Conducteur pour lancer le suivant. Le rouge indique le cue en cours, le vert le suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un cue è un passaggio del tuo show, come «Benvenuto» o «Intervista». Può cambiare scena, mostrare un titolo o avviare una clip. Premi Cue successivo nella Scaletta per eseguire il prossimo. Il rosso indica il cue attuale, il verde il successivo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キューは番組の1ステップです(「オープニング」や「インタビュー」など)。シーンの切り替え、タイトルの表示、クリップの再生ができます。進行表の「次のキュー」を押すと次のキューが実行されます。赤は現在のキュー、緑は次のキューです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐는 쇼의 한 단계입니다(예: \"환영 인사\", \"인터뷰\"). 장면을 바꾸거나 타이틀을 표시하거나 클립을 시작할 수 있습니다. 런다운에서 다음 큐를 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um cue é uma etapa do seu show, como “Boas-vindas” ou “Entrevista”. Ele pode mudar a cena, mostrar um título ou iniciar um clipe. Pressione Próximo cue no Roteiro para executar o seguinte. O vermelho marca o cue atual, e o verde, o próximo."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示点是节目中的一个步骤，例如“开场”或“访谈”。它可以切换场景、显示标题或播放片段。在节目流程中按“下一个提示点”即可执行下一步。红色表示当前提示点，绿色表示下一个。"
-          }
-        }
-      }
-    },
-    "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Cue ist ein Schritt deiner Sendung, etwa „Begrüßung“ oder „Interview“. Er kann die Einstellung wechseln, einen Titel zeigen oder einen Clip starten. Mit der Leertaste oder „Los“ im Ablauf läuft der nächste Cue. Rot markiert den aktuellen Cue, Grün den nächsten."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A cue is one step of your show, such as \"Welcome\" or \"Interview\". It can change the shot, show a title or start a clip. Press Space, or Go in the Rundown, to run the next cue. Red marks the cue you are on, green the next one."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una pista es un paso de tu programa, como «Bienvenida» o «Entrevista». Puede cambiar el plano, mostrar un título o iniciar un clip. Pulsa Espacio, o Ir en la escaleta, para ejecutar la siguiente. El rojo marca la pista actual y el verde la siguiente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un repère est une étape de votre émission, comme « Accueil » ou « Entretien ». Il peut changer le plan, afficher un titre ou lancer un clip. Appuyez sur Espace, ou sur Go dans le conducteur, pour exécuter le suivant. Le rouge marque le repère en cours, le vert le suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un cue è un passo del tuo programma, come «Benvenuto» o «Intervista». Può cambiare l'inquadratura, mostrare un titolo o avviare un clip. Premi Spazio, o Vai nella scaletta, per eseguire il successivo. Il rosso indica il cue attuale, il verde il successivo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キューは「オープニング」や「インタビュー」のような番組の1ステップです。映像の切り替え、タイトルの表示、クリップの再生ができます。スペースキー、または進行表の「進む」で次のキューを実行します。赤は現在のキュー、緑は次のキューです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐는 \"오프닝\"이나 \"인터뷰\"처럼 방송의 한 단계입니다. 화면을 바꾸거나 제목을 보여 주거나 클립을 재생할 수 있습니다. 스페이스바 또는 진행표의 \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma deixa é uma etapa do seu programa, como \"Boas-vindas\" ou \"Entrevista\". Ela pode trocar a cena, mostrar um título ou iniciar um clipe. Pressione Espaço, ou Ir no roteiro, para executar a próxima. O vermelho marca a deixa atual e o verde a próxima."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示点是节目中的一个步骤,例如“欢迎”或“访谈”。它可以切换画面、显示标题或播放片段。按空格键,或在节目单中点“执行”,即可运行下一个提示点。红色表示当前提示点,绿色表示下一个。"
-          }
-        }
-      }
-    },
-    "A cue is one step of your show. Go runs the next one. Red is the cue you are on, green is the next.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Cue ist ein Schritt deiner Sendung. „Los“ startet den nächsten. Rot ist der aktuelle Cue, Grün der nächste."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A cue is one step of your show. Go runs the next one. Red is the cue you are on, green is the next."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una pista es un paso de tu programa. Ir ejecuta la siguiente. El rojo es la pista actual y el verde la siguiente."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un repère est une étape de votre émission. Go exécute le suivant. Le rouge est le repère en cours, le vert le suivant."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un cue è un passo del tuo programma. Vai esegue il successivo. Il rosso è il cue attuale, il verde il successivo."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キューは番組の1ステップです。「進む」で次を実行します。赤は現在のキュー、緑は次のキューです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐는 방송의 한 단계입니다. \"시작\"을 누르면 다음 큐가 실행됩니다. 빨간색은 현재 큐, 초록색은 다음 큐입니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma deixa é uma etapa do seu programa. Ir executa a próxima. O vermelho é a deixa atual e o verde a próxima."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示点是节目中的一个步骤。“执行”会运行下一个。红色是当前提示点,绿色是下一个。"
-          }
-        }
-      }
-    },
     "A logo or tag in a corner of the picture. PNG, SVG or WebP with a transparent background.": {
       "localizations": {
         "de": {
@@ -3031,60 +2857,60 @@
         }
       }
     },
-    "Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.": {
+    "Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füge ein Video aus Dateien oder Fotos hinzu. Es läuft mit Ton, sobald seine Szene übernommen wird oder ein Cue es startet."
+            "value": "Füge ein Video aus Dateien oder Fotos hinzu. Es läuft mit Ton, sobald seine Szene übernommen wird oder ein Schritt es startet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it."
+            "value": "Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade un vídeo desde Archivos o Fotos. Se reproduce con su sonido cuando se emite su escena o un cue lo inicia."
+            "value": "Añade un vídeo desde Archivos o Fotos. Se reproduce con su sonido cuando se emite su escena o un paso lo inicia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoutez une vidéo depuis Fichiers ou Photos. Elle se lit avec son son quand sa scène est prise ou qu’un cue la lance."
+            "value": "Ajoutez une vidéo depuis Fichiers ou Photos. Elle se lit avec son son quand sa scène est prise ou qu’une étape la lance."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiungi un video da File o Foto. Viene riprodotto con il suo audio quando la scena va in onda o un cue lo avvia."
+            "value": "Aggiungi un video da File o Foto. Viene riprodotto con il suo audio quando la scena va in onda o un passaggio lo avvia."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「ファイル」または「写真」からビデオを追加します。シーンがテイクされるか、キューが開始すると、音声付きで再生されます。"
+            "value": "「ファイル」または「写真」からビデオを追加します。シーンがテイクされるか、ステップが開始すると、音声付きで再生されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "파일 또는 사진에서 비디오를 추가하세요. 장면이 테이크되거나 큐가 시작하면 소리와 함께 재생됩니다."
+            "value": "파일 또는 사진에서 비디오를 추가하세요. 장면이 테이크되거나 단계가 시작하면 소리와 함께 재생됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adicione um vídeo de Arquivos ou Fotos. Ele toca com som quando a cena vai ao ar ou um cue o inicia."
+            "value": "Adicione um vídeo de Arquivos ou Fotos. Ele toca com som quando a cena vai ao ar ou uma etapa o inicia."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从“文件”或“照片”添加视频。其场景切到节目或提示点触发时,会连同声音一起播放。"
+            "value": "从“文件”或“照片”添加视频。其场景切到节目或步骤触发时，会连同声音一起播放。"
           }
         }
       }
@@ -3433,64 +3259,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加圆形"
-          }
-        }
-      }
-    },
-    "Add cue from the next scene": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue aus der nächsten Szene hinzufügen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add cue from the next scene"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir cue a partir de la escena siguiente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un cue à partir de la scène suivante"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi cue dalla scena successiva"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のシーンからキューを追加"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 장면으로 큐 추가"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar cue a partir da próxima cena"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用下一个场景添加提示点"
           }
         }
       }
@@ -12936,122 +12704,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "顶部裁剪百分比"
-          }
-        }
-      }
-    },
-    "Cue": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キュー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示点"
-          }
-        }
-      }
-    },
-    "Cues": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cues"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cues"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cues"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cues"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キュー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cues"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提示点"
           }
         }
       }
@@ -26286,64 +25938,6 @@
         }
       }
     },
-    "New cue name": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name des neuen Cues"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New cue name"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nombre del nuevo cue"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom du nouveau cue"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome del nuovo cue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新しいキューの名前"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 큐 이름"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome do novo cue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新提示点名称"
-          }
-        }
-      }
-    },
     "New text": {
       "extractionState": "manual",
       "localizations": {
@@ -26516,181 +26110,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一张"
-          }
-        }
-      }
-    },
-    "Next cue": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächster Cue"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next cue"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue siguiente"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue suivant"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue successivo"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のキュー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 큐"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo cue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一个提示点"
-          }
-        }
-      }
-    },
-    "Next cue:": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächster Cue:"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next cue:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Siguiente señal:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Signal suivant :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prossimo cue:"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のキュー:"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 큐:"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próxima deixa:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一个提示："
-          }
-        }
-      }
-    },
-    "Next cue: %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächster Cue: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next cue: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue siguiente: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue suivant : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue successivo: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次のキュー: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 큐: %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo cue: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一个提示点：%@"
           }
         }
       }
@@ -27390,64 +26809,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无片段操作"
-          }
-        }
-      }
-    },
-    "No cues yet. Press Edit to add the steps of your show.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Cues. Drücke „Bearbeiten“, um die Schritte deiner Show hinzuzufügen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No cues yet. Press Edit to add the steps of your show."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay cues. Pulsa Editar para añadir los pasos de tu programa."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas encore de cues. Appuyez sur Modifier pour ajouter les étapes de votre émission."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancora nessun cue. Premi Modifica per aggiungere i passaggi del tuo show."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キューはまだありません。「編集」を押して番組のステップを追加してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아직 큐가 없습니다. 편집을 눌러 쇼의 단계를 추가하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não há cues. Pressione Editar para adicionar as etapas do seu show."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有提示点。按“编辑”添加节目的各个步骤。"
           }
         }
       }
@@ -36256,64 +35617,6 @@
         }
       }
     },
-    "Previous cue": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voriger Cue"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous cue"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue anterior"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue précédent"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue precedente"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前のキュー"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이전 큐"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue anterior"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一个提示点"
-          }
-        }
-      }
-    },
     "Previous slide": {
       "extractionState": "manual",
       "localizations": {
@@ -39348,64 +38651,6 @@
         }
       }
     },
-    "Remove cue": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue entfernen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove cue"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar cue"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer le cue"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rimuovi cue"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キューを削除"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "큐 삭제"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remover cue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除提示点"
-          }
-        }
-      }
-    },
     "Remove mark": {
       "extractionState": "manual",
       "localizations": {
@@ -41208,64 +40453,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "执行"
-          }
-        }
-      }
-    },
-    "Run this cue now": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diesen Cue jetzt ausführen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run this cue now"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejecutar este cue ahora"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lancer ce cue maintenant"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esegui questo cue adesso"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このキューを今すぐ実行"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 큐를 지금 실행"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Executar este cue agora"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "立即执行此提示点"
           }
         }
       }
@@ -49158,64 +48345,6 @@
         }
       }
     },
-    "Spoken words": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesprochener Text"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spoken words"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto hablado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paroles prononcées"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parole pronunciate"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "話される言葉"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "말하는 내용"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palavras faladas"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "说出的词句"
-          }
-        }
-      }
-    },
     "Spring launch": {
       "localizations": {
         "de": {
@@ -51952,64 +51081,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "副标题"
-          }
-        }
-      }
-    },
-    "Sung words": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesungener Text"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sung words"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto cantado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paroles chantées"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parole cantate"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "歌われる言葉"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노래 가사"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palavras cantadas"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "演唱的词句"
           }
         }
       }
@@ -61882,64 +60953,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟随的内容"
-          }
-        }
-      }
-    },
-    "What red and green mean, Take and Cut, cues, Record and Go Live.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was Rot und Grün bedeuten, Übernehmen und Schnitt, Cues, Aufnehmen und Live gehen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What red and green mean, Take and Cut, cues, Record and Go Live."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qué significan el rojo y el verde, Emitir y Corte, los cues, Grabar y Salir en vivo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce que signifient le rouge et le vert, Prendre et Coupe, les cues, Enregistrer et Passer en direct."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cosa significano rosso e verde, In onda e Taglio, i cue, Registra e Vai in diretta."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "赤と緑の意味、テイクとカット、キュー、録画とライブ配信について。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "빨간색과 초록색의 의미, 테이크와 컷, 큐, 녹화와 라이브에 대해 알아보세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O que significam vermelho e verde, Ao ar e Corte, cues, Gravar e Entrar ao vivo."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "红色和绿色的含义、切到节目与切换、提示点、录制与直播。"
           }
         }
       }

@@ -84,8 +84,8 @@ extension StudioView {
         switch press {
         case "take": return tr("Take")
         case "cut": return tr("Cut")
-        case "go": return tr("Next cue")
-        case "back": return tr("Previous cue")
+        case "go": return tr("Next step")
+        case "back": return tr("Previous step")
         case "hide_titles": return tr("Hide all")
         case "record": return tr("Record")
         case "bug_enable": return tr("Brand mark")

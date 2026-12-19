@@ -559,16 +559,6 @@
   "pt-BR": "Clipes de vídeo",
   "zh-Hans": "视频片段"
  },
- "Add a video from Files or Photos. It plays with its sound when its scene is taken or a cue starts it.": {
-  "de": "Füge ein Video aus Dateien oder Fotos hinzu. Es läuft mit Ton, sobald seine Szene übernommen wird oder ein Cue es startet.",
-  "es": "Añade un vídeo desde Archivos o Fotos. Se reproduce con su sonido cuando se emite su escena o un cue lo inicia.",
-  "fr": "Ajoutez une vidéo depuis Fichiers ou Photos. Elle se lit avec son son quand sa scène est prise ou qu’un cue la lance.",
-  "it": "Aggiungi un video da File o Foto. Viene riprodotto con il suo audio quando la scena va in onda o un cue lo avvia.",
-  "ja": "「ファイル」または「写真」からビデオを追加します。シーンがテイクされるか、キューが開始すると、音声付きで再生されます。",
-  "ko": "파일 또는 사진에서 비디오를 추가하세요. 장면이 테이크되거나 큐가 시작하면 소리와 함께 재생됩니다.",
-  "pt-BR": "Adicione um vídeo de Arquivos ou Fotos. Ele toca com som quando a cena vai ao ar ou um cue o inicia.",
-  "zh-Hans": "从“文件”或“照片”添加视频。其场景切到节目或提示点触发时,会连同声音一起播放。"
- },
  "Couldn't play this clip": {
   "de": "Clip lässt sich nicht abspielen",
   "es": "No se puede reproducir este clip",
@@ -679,16 +669,6 @@
   "pt-BR": "Ocultar títulos",
   "zh-Hans": "隐藏标题"
  },
- "Cues": {
-  "de": "Cues",
-  "es": "Cues",
-  "fr": "Cues",
-  "it": "Cue",
-  "ja": "キュー",
-  "ko": "큐",
-  "pt-BR": "Cues",
-  "zh-Hans": "提示点"
- },
  "Move up": {
   "de": "Nach oben",
   "es": "Subir",
@@ -708,56 +688,6 @@
   "ko": "아래로 이동",
   "pt-BR": "Mover para baixo",
   "zh-Hans": "下移"
- },
- "Remove cue": {
-  "de": "Cue entfernen",
-  "es": "Quitar cue",
-  "fr": "Supprimer le cue",
-  "it": "Rimuovi cue",
-  "ja": "キューを削除",
-  "ko": "큐 삭제",
-  "pt-BR": "Remover cue",
-  "zh-Hans": "移除提示点"
- },
- "New cue name": {
-  "de": "Name des neuen Cues",
-  "es": "Nombre del nuevo cue",
-  "fr": "Nom du nouveau cue",
-  "it": "Nome del nuovo cue",
-  "ja": "新しいキューの名前",
-  "ko": "새 큐 이름",
-  "pt-BR": "Nome do novo cue",
-  "zh-Hans": "新提示点名称"
- },
- "Cue": {
-  "de": "Cue",
-  "es": "Cue",
-  "fr": "Cue",
-  "it": "Cue",
-  "ja": "キュー",
-  "ko": "큐",
-  "pt-BR": "Cue",
-  "zh-Hans": "提示点"
- },
- "Previous cue": {
-  "de": "Voriger Cue",
-  "es": "Cue anterior",
-  "fr": "Cue précédent",
-  "it": "Cue precedente",
-  "ja": "前のキュー",
-  "ko": "이전 큐",
-  "pt-BR": "Cue anterior",
-  "zh-Hans": "上一个提示点"
- },
- "Next cue": {
-  "de": "Nächster Cue",
-  "es": "Cue siguiente",
-  "fr": "Cue suivant",
-  "it": "Cue successivo",
-  "ja": "次のキュー",
-  "ko": "다음 큐",
-  "pt-BR": "Próximo cue",
-  "zh-Hans": "下一个提示点"
  },
  "No microphones in this show.": {
   "de": "Diese Sendung hat keine Mikrofone.",

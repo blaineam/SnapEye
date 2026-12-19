@@ -1521,7 +1521,7 @@
     "Open your deck and put it on the room's screen as described in the Slides topic.",
     "Turn on [[Show slides on the stream]] with the lower-third mode if you want the slide words over your camera in the recording.",
     "Add a camera on yourself, and a channel for your microphone with the clean-up on.",
-    "Open Follow speech. Choose [[Spoken words]] and paste the key sentence or two of each slide, one block per slide, then load them.",
+    "Open Follow speech. Paste the key sentence or two of each slide into [[The words on your slides]], one block per slide, then press [[Load these slides]].",
     "Add a countdown in the [[Titles]] panel that reads something like starting in five minutes.",
     "Rehearse the first three slides aloud with Follow speech on and adjust [[Sensitivity]] until it moves when you expect."
    ],

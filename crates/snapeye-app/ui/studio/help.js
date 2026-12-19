@@ -17,7 +17,7 @@ import { what } from "./keys.js";
 import { pickLanguage } from "./i18n/i18n.js";
 
 /** The page's own keys when the engine brings no key map (the same ones studio.js listens for). */
-export const BUILTIN_KEYS = [["Enter", "Take (the next scene goes on air)"], ["C", "Cut"], ["1–9", "Choose the next scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"]];
+export const BUILTIN_KEYS = [["Enter", "Take (the next scene goes on air)"], ["C", "Cut"], ["1–9", "Choose the next scene"], ["Space", "Next step"], ["B", "Previous step"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+R", "Start or stop recording"]];
 /** Keys the page answers whatever the engine's map says. */
 export const PAGE_KEYS = [["Shift+1–9", "Switch to that layout"], ["Alt+1–9", "Open a panel"], ["?", "Open this guide"], ["/", "Search the guide"], ["Esc", "Close"]];
 /** The key list as it is right now: the engine's map when it has one, else the page's own keys. */
