@@ -108,4 +108,28 @@ final class MacPaidOutputsTests: XCTestCase {
         XCTAssertNil(c.model.feed(on: "2"))
         XCTAssertEqual(asked, 3)
     }
+
+    // MARK: the real wiring (what connects each control to the gate)
+
+    func testTheStudioControllersOwnControlsAreWiredToTheGate() {
+        let c = StudioController()
+        XCTAssertTrue(c.host.setEntitlement("null"))
+        XCTAssertFalse(c.programMonitor.gate(), "the monitor window asks the gate")
+        XCTAssertEqual(c.model.paywall?.feature, "live")
+        c.model.paywall = nil
+        c.setVirtualMic(true)
+        XCTAssertFalse(c.micOn); XCTAssertEqual(c.model.paywall?.feature, "live")
+        c.model.paywall = nil
+        c.setVirtualCamera(true)
+        XCTAssertFalse(c.vcamOn); XCTAssertEqual(c.model.paywall?.feature, "live")
+    }
+
+    func testTheDisplayListsGateIsTheStudioControllersGate() {
+        // Installed by AppModel, so the capture window's list and Studio's list ask the same engine.
+        let shared = StudioController.shared
+        XCTAssertTrue(shared.host.setEntitlement("null"))
+        XCTAssertFalse(AppModel.shared.presentation.gate())
+        XCTAssertEqual(shared.model.paywall?.feature, "live")
+        shared.model.paywall = nil
+    }
 }
