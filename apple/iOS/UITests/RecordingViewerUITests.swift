@@ -222,9 +222,8 @@ final class RecordingViewerUITests: XCTestCase {
         launch()
         open(tall)
         XCTAssertEqual(time(), tallPoster, accuracy: 0.05, "it opens past the dark lead, at the poster moment")
-        let opened = colour(at: centre)
-        XCTAssertGreaterThan(luma(opened), 0.25, "the picture it opens on is not a black frame: \(opened)")
-        XCTAssertGreaterThan(opened.g, 120, "it is the clip's green: \(opened)")
+        var opened = colour(at: centre)
+        wait("the picture it opens on is not a black frame but the clip's green (it is \(opened))") { opened = self.colour(at: self.centre); return self.luma(opened) > 0.25 && opened.g > 120 }
         // The first Play after opening shows the recording from its beginning, not from the poster moment.
         app.buttons["player-play"].tap()
         XCTAssertEqual(playedFrom(), 0, accuracy: 0.0005, "the first Play began at 0:00, not at the poster moment")
@@ -234,9 +233,8 @@ final class RecordingViewerUITests: XCTestCase {
         // The true first frame, for comparison: dark, as the recording really begins.
         seekToStart()
         wait("the playhead is at the start") { self.time() == 0 }
-        Thread.sleep(forTimeInterval: 0.5)
-        let start = colour(at: centre)
-        XCTAssertLessThan(luma(start), 0.10, "the recording's own first frame is dark: \(start)")
+        var start = colour(at: centre)
+        wait("the recording's own first frame is dark (it is \(start))") { start = self.colour(at: self.centre); return self.luma(start) < 0.10 }
         shot("tall-first-frame")
         // After a touch, Play runs from the playhead as usual.
         seek(0.75)
@@ -250,8 +248,8 @@ final class RecordingViewerUITests: XCTestCase {
         // A recording that starts on a picture opens on it, at 0.
         open(wide)
         XCTAssertEqual(time(), 0, accuracy: 0.001)
-        let red = colour(at: centre)
-        XCTAssertTrue(red.r > 150 && red.g < 110 && red.b < 110, "the wide clip opens on its red first frame: \(red)")
+        var red = colour(at: centre)
+        wait("the wide clip opens on its red first frame (it is \(red))") { red = self.colour(at: self.centre); return red.r > 150 && red.g < 110 && red.b < 110 }
     }
 
     func testTappingTheVideoHidesAndShowsTheControls() {
@@ -466,12 +464,11 @@ final class RecordingViewerUITests: XCTestCase {
         let more = app.buttons["recording-more-" + tall]
         XCTAssertTrue(more.exists && more.isHittable, "each row has a quiet menu")
         let alert = app.alerts.firstMatch
-        var pictured = false
+        shot("list", wait: 0.5)
         func openQuestion() {
             more.tap()
             let item = app.buttons["Delete recording"]
             wait("the menu offers Delete recording") { item.exists && item.isHittable }
-            if !pictured { pictured = true; shot("list", wait: 0.5) }
             item.tap()
             XCTAssertTrue(alert.waitForExistence(timeout: 15), "it asks first")
         }
