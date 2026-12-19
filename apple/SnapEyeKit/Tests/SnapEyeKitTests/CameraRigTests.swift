@@ -175,7 +175,7 @@ final class CameraRigTests: XCTestCase {
         d.release("cam-tele")
         XCTAssertEqual(live(d), ["cam-front", "cam-back", "cam-ultrawide"])
         XCTAssertEqual(rig.step, 2, "three still need step 2, not 0: \(rig.calls)")
-        d.release("cam-ultrawide")
+        d.release("cam-ultrawide"); d.settle()
         XCTAssertEqual(rig.step, 0, "two fit at the first step again")
         XCTAssertEqual(rig.overBudgetCommits, 0, "\(rig.calls)")
     }
