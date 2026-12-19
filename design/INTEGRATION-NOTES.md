@@ -22,3 +22,9 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 - `.github/workflows/apple.yml`: both lanes append a gallery upload after the UI-test log upload (camera screen gallery;
   Effects panel gallery with its collect step). Kept both steps, each with its own `retention-days: 14`.
 - `CHANGELOG.md`, catalog: kept every line; catalog regenerated.
+
+## studio-samples
+- `StudioShell.swift` scene tile accessibility: samples replaced the `hasPrefix("demo-")` test with
+  `DemoStudioManifest.isSample`; multicam appends the held camera's words to the value. Combined: the sample test from
+  samples and the on-air / preview / held-camera value from multicam.
+- `CHANGELOG.md`, catalog: kept every line; catalog regenerated.

@@ -3,7 +3,7 @@
 // only when what it shows changes, patch fast-moving values (meters, countdowns) in place.
 import { pickEngine } from "./transports.js";
 import { TRANSITIONS } from "./fake-engine.js";
-import { views, patchLive } from "./views.js";
+import { views, patchLive, isSample } from "./views.js";
 import { esc, openMenu } from "./ui-lib.js";
 import { syncCanvas } from "./titles.js";
 import { openPaywall, lockEl, locked, planOf } from "./plan.js";
@@ -204,7 +204,7 @@ function renderBanners(s) {
   const A = s.presentation?.autopilot;
   if (A?.armed && A.holdMs > 0) parts.push(`<div class="banner info" data-testid="ap-hold-banner"><span class="grow">You took over the slides. Follow speech resumes in <b data-count="aphold" data-no-i18n></b>.</span><button class="btn small" data-act="auto_resume">Resume now</button></div>`);
   if (A?.undo) parts.push(`<div class="banner info" data-testid="ap-undo-banner"><span class="grow">Follow speech moved the slides on. Undo for <b data-count="aundo" data-no-i18n></b>.</span><button class="btn small" data-act="auto_undo">Undo</button></div>`);
-  if (engine.demo && s.scenes.some((x) => /^(c-)?demo-/.test(x.id))) parts.push(`<div class="banner info" data-testid="demo-samples"><span class="grow">Sample set-up: these cameras, titles and sounds are examples.</span><button class="btn small" data-act="demo_clear" data-testid="demo-clear">Clear samples</button></div>`);
+  if (engine.demo && s.scenes.some((x) => isSample(x.id))) parts.push(`<div class="banner info" data-testid="demo-samples"><span class="grow">Sample set-up: these cameras, titles and sounds are examples.</span><button class="btn small" data-act="demo_clear" data-testid="demo-clear">Clear samples</button></div>`);
   const key = JSON.stringify(parts);
   if (key !== lastBanner) {
     lastBanner = key;
@@ -334,8 +334,9 @@ function paintLive() {
   }
 }
 setInterval(paintLive, remote ? 400 : 100);
-// a new set-up opens with the sample studio ("ready" tells scripted captures the whole of it is in)
-// The very first time, the person chooses: the sample project, or a blank studio.
+// The very first time, the person chooses: the sample project, or a blank studio. Nothing loads the samples by
+// itself: `demo.auto` only gives a session that already has them (because they were chosen) its pictures back,
+// or loads them for a capture or test that asked by name. ("ready" tells scripted captures the page is settled.)
 const ready = () => { document.body.dataset.samples = "ready"; };
 function firstRun() {
   const d = $("#firstrun"); if (!d || d.open) return;
@@ -343,13 +344,16 @@ function firstRun() {
     <div class="row wrap"><button class="btn primary" data-testid="first-sample">Load the sample project</button><button class="btn" data-testid="first-blank">Start a blank studio</button></div>`;
   const done = (go) => { d.close(); Promise.resolve(go()).then(() => engine.press("project_first_run", { done: true })).then(ready, (e) => ctx.fail(e)); };
   d.querySelector("[data-testid=first-sample]").onclick = () => done(() => engine.demo?.load?.() ?? engine.demo?.auto());
-  d.querySelector("[data-testid=first-blank]").onclick = () => done(() => engine.demo?.clear?.());
+  // a blank studio: the engine takes out the samples an earlier build put in by itself, by the same rules as a reopened session
+  // (a sample the person renamed, bound to a real input or shows in a scene of their own stays), and notes they are not wanted
+  d.querySelector("[data-testid=first-blank]").onclick = () => done(() => engine.press("project_first_run", { done: true, samples: false }));
   d.addEventListener("cancel", (e) => e.preventDefault());
   d.showModal();
 }
 if (!remote) {
   const start = () => { const p = engine.state()?.projects; if (p?.firstRun && !params.has("nofirstrun")) { firstRun(); return true; } return false; };
-  const go = () => { if (!start()) engine.demo?.auto().then(ready, (e) => ctx.fail(e)); };
+  // the samples that are in (chosen before, or named by a capture) get their pictures first; the welcome is for a studio without them
+  const go = () => { Promise.resolve(engine.demo?.auto?.()).then((loaded) => { if (loaded === true || !start()) ready(); }, (e) => { ctx.fail(e); start(); }); };
   if (engine.state()) go(); else { const off = engine.subscribe(() => { if (!engine.state()) return; off(); go(); }); }
 }
 engine.demo?.marks?.().then((on) => document.body.classList.toggle("no-sample-marks", !on), () => {});

@@ -162,6 +162,10 @@ pub struct HostConfig {
     pub monitor_playback: bool,
     /// The local address a paired phone's WebRTC connection listens on.
     pub phone_bind: String,
+    /// Start on the colour test rig ([`starter_project`]: two flat colour "cameras", three scenes,
+    /// three cues and two microphones bound to nothing) instead of a blank studio. For tests and
+    /// tools that drive the engine by those ids; a person's Studio never starts on it.
+    pub starter_rig: bool,
 }
 
 /// The sample rate of the program sound given to [`HostConfig::on_audio`].
@@ -230,6 +234,7 @@ impl Default for HostConfig {
             capture_inputs: false,
             monitor_playback: false,
             phone_bind: "0.0.0.0:0".into(),
+            starter_rig: true,
         }
     }
 }
@@ -685,8 +690,9 @@ fn title_spans(e: &studio_core::edit::EditList) -> Vec<Value> {
         .collect()
 }
 
-/// A first project so Studio is usable the moment it opens: three scenes over test-colour
-/// sources. The setup page replaces them with the real cameras.
+/// The colour test rig: three scenes over test-colour sources and a short rundown, for tests and
+/// tools ([`HostConfig::starter_rig`]). A person's Studio starts blank instead: one empty scene, no
+/// channels, nothing made up.
 pub fn starter_project() -> Project {
     let mut p = Project::new("My show");
     let colour = |id: &str, name: &str, rgba: [u8; 4]| Source {
@@ -1934,6 +1940,9 @@ impl StudioState {
     }
     /// Write the set-up as "last session" now (the app calls this when its window closes).
     pub fn save_last(&self) {
+        if self.restoring.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
         projects::autosave(self);
     }
     pub fn running(&self) -> bool {
@@ -2042,9 +2051,16 @@ impl StudioState {
         true
     }
 
-    /// Stop the engine (leaving Studio): the next request starts a fresh one.
+    /// Stop the engine (leaving Studio). The set-up is saved as the last session first, and the
+    /// next request opens the launch choice again, as a new run of the app would.
     pub fn stop(&self) {
+        // not while a project is being opened: that would write a half-built set-up over the last one
+        if self.running() && !self.restoring.load(std::sync::atomic::Ordering::SeqCst) {
+            projects::autosave(self);
+        }
         *self.running.lock().unwrap() = None;
+        self.launched
+            .store(false, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -2173,6 +2189,9 @@ fn start(
     entitlements: Arc<entitlement::Entitlements>,
 ) -> Running {
     let log = config.log.clone();
+    // Only the test rig comes with microphones of its own; every other set-up starts with the
+    // channels the person added (a saved project's are put back by `projects::restart_with`).
+    let starter = project.is_none();
     let mut project = project.unwrap_or_else(starter_project);
     apply_env_overrides(&mut project);
     let sources = project.sources.clone();
@@ -2253,21 +2272,23 @@ fn start(
     if player.is_some() || config.on_monitor.is_some() {
         buses.push(Bus::new(inputs::MONITOR_BUS, "Monitor"));
     }
-    let audio_engine = AudioEngine::new(
-        48_000,
+    let first_channels = if starter {
         vec![
             Channel::new("mic1", "Host mic", "master"),
             Channel::new("mic2", "Room mic", "master"),
-        ],
-        buses,
-        "master",
-    );
+        ]
+    } else {
+        vec![]
+    };
+    let audio_engine = AudioEngine::new(48_000, first_channels, buses, "master");
     let audio = Arc::new(Mutex::new(audio_engine));
     // Channels and inputs (add, remove, bind to a device, plug-ins, monitor) over the mixer, with
     // the self-tuning clean-up on each microphone and the master, driven by the page's check boxes.
     let mut inputs_surface = inputs::InputsSurface::new(audio.clone(), plugin_host());
-    inputs_surface.adopt("mic1");
-    inputs_surface.adopt("mic2");
+    if starter {
+        inputs_surface.adopt("mic1");
+        inputs_surface.adopt("mic2");
+    }
     let clean = inputs_surface.clean_rig();
     let demos = inputs_surface.demos();
     let wiring = inputs_surface.wiring();
@@ -3203,14 +3224,19 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
         && state.running.lock().is_ok_and(|g| g.is_none())
         && request["op"] != "stop"
     {
+        let mut opened = false;
         if let Some((id, saved)) = projects::launch_choice(state) {
-            let _ = projects::restart_with(state, Some(&saved));
-            if id != "last-session" {
+            opened = projects::restart_with(state, Some(&saved)).is_ok();
+            if opened && id != "last-session" {
                 state.set_current(Some((
                     id,
                     saved["name"].as_str().unwrap_or("My show").to_string(),
                 )));
             }
+        }
+        // Nothing to open: a blank studio (one empty scene, no channels), never a made-up rig.
+        if !opened && !state.config.starter_rig {
+            let _ = projects::restart_with(state, None);
         }
     }
     let asked = Instant::now();

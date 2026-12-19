@@ -592,7 +592,7 @@ extension StudioView {
                     .overlay { tileClipBadge(sc) }
                     .overlay { if let hold = heldCamera(scene: sc.itemID)?.hold { CameraHoldTileBadge(hold: hold).clipShape(shape) } }
                     .overlay(alignment: .topLeading) {
-                        if sc.itemID.hasPrefix("demo-") && !SampleMarks.hidden() {
+                        if DemoStudioManifest.isSample(sc.itemID) && !SampleMarks.hidden() {
                             Text("SAMPLE").font(.system(size: 8, weight: .bold)).padding(.horizontal, StudioTheme.s0).padding(.vertical, 1)
                                 .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white).padding(3)
                                 .accessibilityHidden(true)      // the tile's own value says "sample"; a child id would be hidden by the button's anyway
@@ -607,7 +607,7 @@ extension StudioView {
             .buttonStyle(.plain)
             .contextMenu { sceneMenu(sc) }
             .help(key.map { trf("Press %@ to switch", $0) } ?? sc.name)
-            .accessibilityLabel(sc.itemID.hasPrefix("demo-") ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue([sc.program ? tr("on air") : sc.preview ? tr("preview") : "", heldCamera(scene: sc.itemID)?.hold?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ". "))
+            .accessibilityLabel(DemoStudioManifest.isSample(sc.itemID) ? sc.name + ", " + tr("SAMPLE").lowercased() : sc.name).accessibilityValue([sc.program ? tr("on air") : sc.preview ? tr("preview") : "", heldCamera(scene: sc.itemID)?.hold?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ". "))
             .accessibilityIdentifier("studio-strip-" + sc.itemID)
             // A finger has no right-click: the scene that is on air or next carries the "…" itself.
             if StudioTheme.touch && (sc.program || sc.preview) {

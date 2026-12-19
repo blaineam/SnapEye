@@ -128,6 +128,10 @@ int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, 
 int snapeye_studio_design_preview(const char *request, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
 // Program and preview pictures (snapeye_studio_frame) up to this size; the default is a small copy. Zero restores it.
 void snapeye_studio_set_view_size(unsigned width, unsigned height);
+// For UI tests only: hosts made after this start on the engine's colour test rig (flat colour "cameras", three scenes,
+// two microphones bound to nothing) even with a key file. A host with no key file (a test, a tool) always starts on it;
+// a person's Studio (a key file, so its set-up is saved) starts blank: one empty scene and no channels.
+void snapeye_studio_set_test_rig(int on);
 // Stop the engine and free the host.
 void snapeye_studio_free(SnapEyeStudio *h);
 

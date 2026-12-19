@@ -36,6 +36,9 @@ pub fn host_config() -> HostConfig {
         monitor_playback: true,
         // Same default the host uses: any local interface, a port the OS picks.
         phone_bind: HostConfig::default().phone_bind,
+        // A person's Studio starts blank. The scripted checks drive the engine's colour test rig
+        // by its ids (`SNAPEYE_NO_DEMO`, see scripts/ci/windows-app.ps1).
+        starter_rig: std::env::var_os("SNAPEYE_NO_DEMO").is_some(),
     }
 }
 
@@ -274,27 +277,47 @@ fn demo_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
-/// `auto` loads the sample studio into a new set-up unless the person has cleared it before; `clear`
-/// removes every sample and remembers that; `load` brings them back. Answers whether samples are in.
-/// (`SNAPEYE_NO_DEMO` keeps `auto` out of the way for scripted tests and captures.)
+/// The sample studio is in a set-up only when the person asked for it. `load` is that choice (the
+/// welcome's "Load the sample project"); `clear` removes every sample and nothing else; `auto`, sent
+/// when Studio opens, loads nothing by itself: it gives a reopened session that holds the samples
+/// its pictures back. Answers whether samples are in. A capture asks for them by name with
+/// `SNAPEYE_DEMO_STUDIO=1` (no welcome); `SNAPEYE_NO_DEMO` is the scripted checks' switch for the
+/// engine's colour test rig.
 #[tauri::command(async)]
 pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Result<bool, String> {
     use studio_host::demo;
-    let cleared = data_dir()?.join("studio-samples-cleared");
+    // The engine keeps the choice (and takes the samples out of a session nobody chose them for).
+    let samples = |on: bool| -> Result<(), String> {
+        let r = handle(
+            &state,
+            &serde_json::json!({"op": "press", "id": "project_samples", "arg": {"on": on}}),
+        );
+        if r["ok"] == true {
+            Ok(())
+        } else {
+            Err(r["error"].as_str().unwrap_or("refused").to_string())
+        }
+    };
     match action.as_str() {
         "clear" => {
-            demo::clear(&state)?;
-            std::fs::write(&cleared, b"").map_err(|e| e.to_string())?;
+            samples(false)?;
             return Ok(false);
         }
-        "load" => {
-            let _ = std::fs::remove_file(&cleared);
-        }
+        // the person's choice: "Load the sample project"
+        "load" => samples(true)?,
+        // Opening Studio: nothing is loaded unasked. A session that holds the samples (the person
+        // chose them) gets its pictures back below; a capture that names the samples
+        // (`SNAPEYE_DEMO_STUDIO`) gets them without the welcome.
         "auto" => {
-            if cleared.exists() || std::env::var_os("SNAPEYE_NO_DEMO").is_some() {
-                return Ok(false);
-            }
-            if demo::own_setup(&state)? && !demo::loaded(&state) {
+            if std::env::var_os("SNAPEYE_DEMO_STUDIO").is_some()
+                && std::env::var_os("SNAPEYE_NO_DEMO").is_none()
+            {
+                samples(true)?;
+                let _ = handle(
+                    &state,
+                    &serde_json::json!({"op": "press", "id": "project_first_run", "arg": {"done": true}}),
+                );
+            } else if !demo::loaded(&state) {
                 return Ok(false);
             }
         }
@@ -304,6 +327,13 @@ pub fn studio_demo(state: tauri::State<'_, StudioState>, action: String) -> Resu
     }
     let pack = demo::Pack::load(&demo_dir()?)?;
     if demo::loaded(&state) {
+        // The person asked for them where some are already in (a session where they made a sample
+        // their own): the rest is added, nothing there is touched.
+        if action == "load" {
+            for problem in demo::load_missing(&state, &pack)? {
+                crate::app::log_line(&format!("studio samples: {problem}"));
+            }
+        }
         // a saved project brings its sample sources back without their pictures
         demo::refresh_pictures(&state, &pack);
         return Ok(true);

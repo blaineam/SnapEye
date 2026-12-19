@@ -33,6 +33,74 @@ final class AudioInputsTests: XCTestCase {
         XCTAssertEqual(AddChannelSheet.channelID(for: "!!!", existing: []), "channel")
     }
 
+    /// The engine takes a channel id of 1 to 32 of a-z, 0-9, - and _ (studio-audio-rt `valid_id`). Input names come from the
+    /// system in the person's language and can be long, so every one of them must still make an id the engine takes.
+    func testEveryInputNameMakesAnIdTheEngineTakes() {
+        func valid(_ id: String) -> Bool {
+            !id.isEmpty && id.count <= 32 && id.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_" }
+        }
+        let names = ["USB Interface, Eingänge 1 und 2", "USB Interface, entrée 3", "iPhoneのマイク", "Micrófono del iPhone", "아이폰 마이크",
+                     "iPhone 麦克风", "Straße Mikrofon", "🎙️", String(repeating: "A", count: 40), "USB Audio Interface With A Very Long Name, input 12"]
+        for name in names {
+            let id = AddChannelSheet.channelID(for: name, existing: [])
+            XCTAssertTrue(valid(id), "\(name) -> \(id)")
+            // and the second one from the same name, with its number, still fits
+            let again = AddChannelSheet.channelID(for: name, existing: [id])
+            XCTAssertTrue(valid(again), "\(name) again -> \(again)")
+            XCTAssertNotEqual(again, id)
+        }
+        XCTAssertEqual(AddChannelSheet.channelID(for: "Micrófono del iPhone", existing: []), "microfono-del-iphone")
+        XCTAssertEqual(AddChannelSheet.channelID(for: "USB Interface, entrée 3", existing: []), "usb-interface-entree-3")
+        XCTAssertEqual(AddChannelSheet.channelID(for: String(repeating: "a", count: 40), existing: [String(repeating: "a", count: 32)]),
+                       String(repeating: "a", count: 30) + "-2")
+        // every localised pattern of a numbered input, filled in as the sheet does
+        for (i, n) in ["Mikrofon, Eingang 1", "Micro, entrée 2", "Micrófono, entrada 3", "マイク、入力 4", "마이크, 입력 5", "麦克风，输入 6"].enumerated() {
+            XCTAssertTrue(valid(AddChannelSheet.channelID(for: n, existing: [])), "pattern \(i): \(n)")
+        }
+    }
+
+    /// Adding a channel asks for nothing: each connected input is one choice, and the channel takes the input's own name.
+    @MainActor func testAChannelIsNamedAfterItsInputWithNothingTyped() async {
+        let devices = [AudioInputDevice(id: "builtin", name: "iPhone Microphone", channels: 1),
+                       AudioInputDevice(id: "usb", name: "USB Interface", channels: 4),
+                       AudioInputDevice(id: "pair", name: "Stereo Recorder", channels: 2),
+                       AudioInputDevice(id: "gone", name: "Saved input", channels: 0, available: false),
+                       AudioInputDevice(id: "unplugged", name: "Headset", channels: 1, available: false)]
+        let c = AddChannelSheet.choices(devices)
+        XCTAssertEqual(c.map(\.name), ["iPhone Microphone",
+                                       "USB Interface, input 1", "USB Interface, input 2", "USB Interface, input 3", "USB Interface, input 4",
+                                       "USB Interface, inputs 1 and 2", "USB Interface, inputs 3 and 4",
+                                       "Stereo Recorder, input 1", "Stereo Recorder, input 2", "Stereo Recorder, inputs 1 and 2"],
+                       "an input that is not connected is not offered")
+        XCTAssertEqual(c[0].channels, [0]); XCTAssertEqual(c[3].channels, [2]); XCTAssertEqual(c[6].channels, [2, 3])
+        XCTAssertEqual(Set(c.map(\.id)).count, c.count, "every choice is its own")
+        // what the engine is asked: the input's name, an id made from it, the device and its channels counted from 1
+        let first = AddChannelSheet.request(c[0], channels: [])
+        XCTAssertEqual(first["name"] as? String, "iPhone Microphone"); XCTAssertEqual(first["id"] as? String, "iphone-microphone")
+        XCTAssertEqual((first["input"] as? [String: Any])?["device"] as? String, "builtin")
+        XCTAssertEqual((first["input"] as? [String: Any])?["channels"] as? [Int], [1])
+        XCTAssertEqual((AddChannelSheet.request(c[6], channels: [])["input"] as? [String: Any])?["channels"] as? [Int], [3, 4])
+        // a second channel from the same input is told apart by a number
+        XCTAssertEqual(AddChannelSheet.channelName("iPhone Microphone", existing: []), "iPhone Microphone")
+        XCTAssertEqual(AddChannelSheet.channelName("iPhone Microphone", existing: ["iPhone Microphone"]), "iPhone Microphone 2")
+        XCTAssertEqual(AddChannelSheet.channelName("iPhone Microphone", existing: ["iPhone Microphone", "iPhone Microphone 2"]), "iPhone Microphone 3")
+        let model = StudioModel(transport: StudioDemoTransport())
+        await model.refresh()
+        let taken = try! XCTUnwrap(model.state.channels.first)
+        let again = AddChannelSheet.request(.init(device: "builtin", channels: [0], name: taken.name), channels: model.state.channels)
+        XCTAssertEqual(again["name"] as? String, taken.name + " 2")
+        XCTAssertFalse(model.state.channels.map(\.itemID).contains(again["id"] as? String ?? ""), "and its id is new")
+        // the engine takes names of up to 40 characters: a long device name is shortened, never refused
+        let long = String(repeating: "A", count: 60)
+        XCTAssertEqual(AddChannelSheet.choices([AudioInputDevice(id: "x", name: long, channels: 1)])[0].name.count, 40)
+        XCTAssertLessThanOrEqual(AddChannelSheet.name(long, inputs: [0, 1]).count, 40)
+        XCTAssertTrue(AddChannelSheet.name(long, inputs: [0, 1]).hasSuffix(", inputs 1 and 2"))
+        let full = String(repeating: "B", count: 40)
+        let numbered = AddChannelSheet.channelName(full, existing: [full])
+        XCTAssertEqual(numbered.count, 40); XCTAssertTrue(numbered.hasSuffix(" 2"))
+        XCTAssertEqual(AddChannelSheet.choices([AudioInputDevice(id: "x", name: "  ", channels: 1)])[0].name, "Input", "a device with no name still gets one")
+    }
+
     func testPanWording() {
         XCTAssertEqual(ChannelEditor.panText(0), "Centre"); XCTAssertEqual(ChannelEditor.panText(-20), "L 20"); XCTAssertEqual(ChannelEditor.panText(35), "R 35")
     }

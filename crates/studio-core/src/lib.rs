@@ -23,6 +23,7 @@ pub mod overlay;
 pub mod project;
 pub mod remote_policy;
 pub mod rundown;
+pub mod samples;
 pub mod scene;
 pub mod show;
 pub mod studio;

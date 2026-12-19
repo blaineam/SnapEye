@@ -1488,6 +1488,37 @@ if (want("program-uncovered")) await block(async () => {
   }
 });
 
+// ---- a mixer nobody added a channel to: it says so, offers the one action, and adding is choosing an input
+if (want("mixer-empty")) await block(async () => {
+  const page = await open("&inputs=empty"); await tab(page, "Mixer");
+  const st = () => page.evaluate(() => window.studioTest.engine.state().mixer.channels);
+  const count = (k) => page.waitForFunction((n) => window.studioTest.engine.state().mixer.channels.length === n, k, { timeout: 5000 }).catch(() => {});
+  check((await st()).length === 0 && await tid(page, "mixer-empty").count() === 1, "a mixer with no channel says it is empty", JSON.stringify(await st()));
+  check((await tid(page, "mixer-empty").textContent()).includes("No sound inputs yet."), "in a short line", await tid(page, "mixer-empty").textContent());
+  check(await tid(page, "ch-add").count() === 1 && (await tid(page, "ch-add").textContent()).trim() === "Add a microphone or input", "with the one action", await tid(page, "ch-add").allTextContents().then(String));
+  const strips = await page.locator("[data-testid=strips] .strip:not(.master)").count();
+  const text = await page.locator("main").textContent();
+  check(strips === 0 && !/Host mic|Guest mic|Music bed|Room mic/.test(text), "and no channel nobody added", `${strips} strips`);
+  await tid(page, "ch-add").click();
+  const labels = (await page.locator("[data-chin]").allTextContents()).map((x) => x.trim());
+  check(labels[0] === "USB interface, input 1" && labels.includes("USB interface, inputs 1 and 2") && labels.includes("Built-in microphone"), "the inputs are offered as the system names them, a numbered input with its number", labels.join(" | "));
+  check(await page.locator("[data-testid=ch-inputs] input, #confirm[open]").count() === 0, "no name is asked for", "a field or a prompt");
+  await page.locator("[data-chin]", { hasText: "Built-in microphone" }).click(); await count(1);
+  let c = (await st())[0];
+  check(c?.name === "Built-in microphone" && c.input?.device === "built" && c.deviceState === "ok", "choosing an input adds its channel at once, named after the input", JSON.stringify(c));
+  check(await tid(page, "mixer-empty").count() === 0 && (await tid(page, "ch-add").textContent()).trim() === "Add channel" && await tid(page, "ch-inputs").count() === 0, "the empty state is gone", "still shown");
+  await tid(page, "ch-add").click(); await page.locator("[data-chin]", { hasText: "Built-in microphone" }).click(); await count(2);
+  check((await st())[1]?.name === "Built-in microphone 2" && (await st())[1].id !== c.id, "a second channel from the same input is told apart by a number", JSON.stringify((await st())[1]));
+  await tid(page, "ch-add").click(); await page.locator("[data-chin]", { hasText: /^USB interface, input 3$/ }).click(); await count(3);
+  c = (await st())[2];
+  check(c?.name === "USB interface, input 3" && JSON.stringify(c.input) === JSON.stringify({ device: "usb", channels: [3] }), "one input of several is named with its number and bound to it", JSON.stringify(c));
+  const box = page.locator(`[data-chedit="${c.id}"]`);
+  check(await box.locator("[data-chname]").count() === 1, "the name is changed on the channel afterwards", "no name field");
+  await tid(page, "ch-add").click(); await tid(page, "ch-input-cancel").click();
+  check(await tid(page, "ch-inputs").count() === 0 && (await st()).length === 3, "Cancel adds nothing", String((await st()).length));
+  await page.context().close();
+});
+
 // ---- mixer channels: add, name, input and channel number, pan, solo, remove
 if (want("mixer-channels")) await block(async () => {
   const page = await open("&inputs=1"); await tab(page, "Mixer");
@@ -1495,8 +1526,11 @@ if (want("mixer-channels")) await block(async () => {
   check(/Input missing/.test(await tid(page, "ch-state-mic2").textContent()), "a channel whose input is unplugged says so", "no badge");
   const n = (await st()).length;
   await tid(page, "ch-add").click();
+  check(await page.locator("[data-chname]:focus, #confirm[open], dialog[open]").count() === 0 && await tid(page, "ch-inputs").count() === 1, "Add channel offers the inputs and asks for no name", "a prompt");
+  await tid(page, "ch-input-none").click();
+  await page.waitForFunction((k) => window.studioTest.engine.state().mixer.channels.length === k, n + 1, { timeout: 5000 }).catch(() => {});
   const added = (await st()).at(-1);
-  check((await st()).length === n + 1 && added.deviceState === "unassigned", "a channel is added with no input yet", JSON.stringify(added));
+  check((await st()).length === n + 1 && added.deviceState === "unassigned", "a channel can still be added with no input yet", JSON.stringify(added));
   const box = page.locator(`[data-chedit="${added.id}"]`);
   await box.locator("[data-chdev]").selectOption("usb");
   await box.locator("[data-chnum]").selectOption("3");
@@ -1816,6 +1850,7 @@ if (want("projects")) await block(async () => {
   await tid(page, "first-blank").click();
   await page.waitForFunction(() => window.studioTest.engine.state().projects.firstRun === false);
   check(await page.locator("#firstrun[open]").count() === 0, "choosing closes the card and it does not come back", "still open");
+  check((await P()).samples === "cleared", "a blank studio tells the engine the samples are not wanted", JSON.stringify(await P()));
   await tab(page, "Projects");
   check(await tid(page, "project-none").count() === 1, "no projects are saved at first", "has some");
   await page.locator("[data-pname]").fill("Sunday show"); await tid(page, "project-save").click();

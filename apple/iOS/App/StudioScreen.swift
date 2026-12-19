@@ -141,7 +141,7 @@ final class StudioController: ObservableObject {
         return DemoStudioLoader(host: host)
     }()
     private var demoLoaded = false
-    func clearSamples() { demo.clear(); Task { await model.refresh() } }
+    func clearSamples() { demo.clear(); demoLoaded = false; Task { await model.refresh() } }
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
     static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
@@ -166,6 +166,10 @@ final class StudioController: ObservableObject {
         var keys = support?.appendingPathComponent("studio-keys.json")
         if Self.uiTest { keys = fm.temporaryDirectory.appendingPathComponent("snapeye-test-" + UUID().uuidString, isDirectory: true).appendingPathComponent("studio-keys.json") }
         if let dir = keys?.deletingLastPathComponent() { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        // A person's Studio starts blank: one empty scene, no channels, nothing made up. Only a UI test that drives the engine's
+        // own test scenes and microphones by their ids asks for that rig (not one of the first run, or of the samples).
+        let args = ProcessInfo.processInfo.arguments
+        snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
         plan.start { [host] grant in host.setEntitlement(grant) }
@@ -349,7 +353,8 @@ final class StudioController: ObservableObject {
     /// The first-run choice "Load the sample project", and what a UI test or capture asking for the samples does at start.
     func loadSamples() {
         for key in [DemoStudioLoader.clearedKey, DemoStudioLoader.removedKey, DemoStudioLoader.addedKey] { UserDefaults.standard.removeObject(forKey: key) }
-        if demoLoaded { demo.startFeeding() } else if demo.load() { demoLoaded = true }
+        // always through load(): it writes the choice down and adds what is missing, even where some samples are already in
+        if demo.load() { demoLoaded = true } else if demoLoaded { demo.startFeeding() }
         Task { await model.refresh() }
     }
 
@@ -376,7 +381,7 @@ final class StudioController: ObservableObject {
         if !cameraOn.isEmpty { cameraDirector.nudge() }
         if demoLoaded { demo.startFeeding() }
         else if a.contains("-SNAPEYE_DEMO_STUDIO") { firstRunDone(); loadSamples() }       // in step with the first request, as a capture or test expects
-        // UI tests start from the plain engine, without the welcome, unless they ask for it
+        // UI tests start from the engine's test rig, without the welcome, unless they ask for it
         else if Self.uiTest && !a.contains("-SNAPEYE_FIRST_RUN") { firstRunDone() }
         else {
             // a session the engine reopened that holds the samples gets its pictures back

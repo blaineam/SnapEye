@@ -263,6 +263,7 @@ export function createFakeEngine(opts = {}) {
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
   if (opts.inputs) { s.cues.at(-1).scene = "";   // a cue that leaves the scene alone
     Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned", source: i < 2 ? "input" : "unassigned", inputName: i === 0 ? "USB interface" : i === 1 ? "gone" : "" }));
+    if (opts.inputs === "empty") s.mixer.channels = [];   // a mixer nobody added a channel to
     if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
     s.mixer.listenProgram = false; s.mixer.monitorOutput = { value: "", choices: [["", ""], ["hp", "Headphones"], ["usb", "USB headset"]] }; }
   s.projects = opts.noprojects ? null : { list: [], current: null, launch: "last", firstRun: !!opts.firstrun, hasLast: false };
@@ -584,7 +585,8 @@ export function createFakeEngine(opts = {}) {
         case "project_rename": { const p = s.projects.list.find((x) => x.id === arg.id); if (!p) throw new Error("There is no saved project"); p.name = arg.name; if (s.projects.current?.id === arg.id) s.projects.current.name = arg.name; break; }
         case "project_delete": s.projects.list = s.projects.list.filter((p) => p.id !== arg.id); if (s.projects.current?.id === arg.id) s.projects.current = null; if (s.projects.launch === arg.id) s.projects.launch = "last"; break;
         case "project_launch": s.projects.launch = arg.id; break;
-        case "project_first_run": s.projects.firstRun = !(arg?.done ?? true); break;
+        case "project_first_run": s.projects.firstRun = !(arg?.done ?? true); if (arg?.samples === false) s.projects.samples = "cleared"; break;
+        case "project_samples": s.projects.samples = arg?.on ? "chosen" : "cleared"; break;
         case "countdown_start": case "countdown_pause": case "countdown_reset": case "countdown_restart": { const o = overlay(arg.id); const full = o.countdown?.duration_ms ?? 0; o.clock ??= { running: false, paused: false, left_ms: full, at_zero: false };
           if (id === "countdown_start") Object.assign(o.clock, { running: true, paused: false }); if (id === "countdown_pause") Object.assign(o.clock, { running: false, paused: true });
           if (id === "countdown_reset") o.clock = { running: false, paused: false, left_ms: full, at_zero: false }; if (id === "countdown_restart") o.clock = { running: true, paused: false, left_ms: full, at_zero: false }; break; }
@@ -599,7 +601,8 @@ export function createFakeEngine(opts = {}) {
         case "mixer_monitor": ch(arg.id).monitor = !!arg.on; break;
         case "mixer_monitor_output": s.mixer.monitorOutput.value = arg.id; break;
         case "mixer_listen_program": s.mixer.listenProgram = !!arg.on; break;
-        case "channel_add": s.mixer.channels.push({ id: arg.id, name: arg.name, gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, input: null, deviceState: "unassigned", removable: true }); break;
+        case "channel_add": { const dev = arg.input ? s.mixer.devices?.find((d) => d.id === arg.input.device) : null; if (arg.input && !dev) throw new Error("That input is not connected");
+          s.mixer.channels.push({ id: arg.id, name: String(arg.name).slice(0, 40), gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, input: dev ? { device: dev.id, channels: arg.input.channels ?? [1] } : null, deviceState: dev ? "ok" : "unassigned", source: dev ? "input" : "unassigned", inputName: dev?.name ?? "", removable: true }); break; }
         case "channel_remove": ch(arg.id); s.mixer.channels = s.mixer.channels.filter((c) => c.id !== arg.id); break;
         case "channel_rename": ch(arg.id).name = String(arg.name).slice(0, 40); break;
         case "channel_input": { const c = ch(arg.id); c.input = arg.device ? { device: arg.device, channels: arg.channels ?? [1] } : null; c.deviceState = c.input ? (s.mixer.devices.some((d) => d.id === arg.device) ? "ok" : "missing") : "unassigned"; c.source = c.input ? "input" : "unassigned"; c.inputName = c.input ? (s.mixer.devices.find((d) => d.id === arg.device)?.name ?? arg.device) : ""; break; }

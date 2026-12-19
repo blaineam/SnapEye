@@ -1,0 +1,62 @@
+{
+ "Add a microphone or input": {
+  "de": "Mikrofon oder Eingang hinzufügen",
+  "es": "Añadir un micrófono o una entrada",
+  "fr": "Ajouter un micro ou une entrée",
+  "it": "Aggiungi un microfono o un ingresso",
+  "ja": "マイクまたは入力を追加",
+  "ko": "마이크 또는 입력 추가",
+  "pt-BR": "Adicionar um microfone ou uma entrada",
+  "zh-Hans": "添加麦克风或输入"
+ },
+ "No sound inputs yet.": {
+  "de": "Noch keine Toneingänge.",
+  "es": "Todavía no hay entradas de sonido.",
+  "fr": "Aucune entrée son pour l'instant.",
+  "it": "Ancora nessun ingresso audio.",
+  "ja": "音声入力はまだありません。",
+  "ko": "아직 사운드 입력이 없습니다.",
+  "pt-BR": "Ainda não há entradas de som.",
+  "zh-Hans": "还没有声音输入。"
+ },
+ "No microphone or sound input is connected.": {
+  "de": "Es ist kein Mikrofon oder Toneingang angeschlossen.",
+  "es": "No hay ningún micrófono ni entrada de sonido conectados.",
+  "fr": "Aucun micro ni entrée son n'est connecté.",
+  "it": "Nessun microfono o ingresso audio collegato.",
+  "ja": "マイクや音声入力が接続されていません。",
+  "ko": "연결된 마이크나 사운드 입력이 없습니다.",
+  "pt-BR": "Nenhum microfone ou entrada de som está conectado.",
+  "zh-Hans": "没有连接麦克风或声音输入。"
+ },
+ "Choose one and its channel is added under the input's name. To call it something else, use the pencil on the channel.": {
+  "de": "Wähle einen aus, und sein Kanal wird unter dem Namen des Eingangs hinzugefügt. Zum Umbenennen dient der Stift am Kanal.",
+  "es": "Elige una y su canal se añade con el nombre de la entrada. Para llamarlo de otra forma, usa el lápiz del canal.",
+  "fr": "Choisissez-en une et son canal est ajouté sous le nom de l'entrée. Pour lui donner un autre nom, utilisez le crayon du canal.",
+  "it": "Scegline uno e il suo canale viene aggiunto con il nome dell'ingresso. Per chiamarlo in un altro modo, usa la matita sul canale.",
+  "ja": "入力を選ぶと、その名前でチャンネルが追加されます。別の名前にするには、チャンネルの鉛筆を使います。",
+  "ko": "하나를 고르면 입력의 이름으로 채널이 추가됩니다. 다른 이름을 붙이려면 채널의 연필을 사용하세요.",
+  "pt-BR": "Escolha uma e o canal dela é adicionado com o nome da entrada. Para dar outro nome, use o lápis no canal.",
+  "zh-Hans": "选择一个，就会以该输入的名称添加它的通道。想换个名字，请使用通道上的铅笔。"
+ },
+ "%@, input %lld": {
+  "de": "%@, Eingang %lld",
+  "es": "%@, entrada %lld",
+  "fr": "%@, entrée %lld",
+  "it": "%@, ingresso %lld",
+  "ja": "%@、入力 %lld",
+  "ko": "%@, 입력 %lld",
+  "pt-BR": "%@, entrada %lld",
+  "zh-Hans": "%@，输入 %lld"
+ },
+ "%@, inputs %lld and %lld": {
+  "de": "%@, Eingänge %lld und %lld",
+  "es": "%@, entradas %lld y %lld",
+  "fr": "%@, entrées %lld et %lld",
+  "it": "%@, ingressi %lld e %lld",
+  "ja": "%@、入力 %lld と %lld",
+  "ko": "%@, 입력 %lld 및 %lld",
+  "pt-BR": "%@, entradas %lld e %lld",
+  "zh-Hans": "%@，输入 %lld 和 %lld"
+ }
+}
