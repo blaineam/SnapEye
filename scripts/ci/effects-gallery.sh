@@ -18,7 +18,7 @@ for test in json.load(open(os.path.join(src, "manifest.json"))):
     for a in test.get("attachments", []):
         name = a.get("suggestedHumanReadableName", "")
         stem = name.split("_")[0]
-        if (stem.startswith("effects-") or stem.startswith("failure-")) and name.endswith(".png"):
+        if (stem.startswith("effects-") or stem.startswith("failure-")) and a["exportedFileName"].endswith(".png"):
             shutil.copyfile(os.path.join(src, a["exportedFileName"]), os.path.join(out, stem + ".png"))
             print("gallery:", stem)
 PY

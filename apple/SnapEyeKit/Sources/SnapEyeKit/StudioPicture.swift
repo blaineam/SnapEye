@@ -272,7 +272,7 @@ struct EffectsPanel: View {
 
     private func footer(_ cur: EffectsSource) -> some View {
         HStack(spacing: StudioTheme.s1) {
-            Text(usedIn(cur)).studioHelper().lineLimit(1).truncationMode(.tail)
+            Text(usedIn(cur)).studioHelper().lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("studio-picture-used")
             Spacer(minLength: StudioTheme.s1)
             Button { reset(cur) } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
@@ -287,8 +287,9 @@ struct EffectsPanel: View {
     private func usedIn(_ cur: EffectsSource) -> String {
         let names = cur.scenes
         guard !names.isEmpty else { return tr("Not in any scene yet") }
-        if names.count <= 3 { return trf("Used in %@", names.formatted(.list(type: .and))) }
-        return trf("Used in %@", trf("%@ and %@ more", names.prefix(3).joined(separator: ", "), "\(names.count - 3)"))
+        // Two names at most, so a scene called "Screen and camera" never runs into a list that is cut off.
+        if names.count <= 2 { return trf("Used in %@", names.formatted(.list(type: .and))) }
+        return trf("Used in %@", trf("%@ and %@ more", names.prefix(2).joined(separator: ", "), "\(names.count - 2)"))
     }
 
     // MARK: what is sent

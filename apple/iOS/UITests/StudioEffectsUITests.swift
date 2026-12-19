@@ -89,8 +89,24 @@ final class StudioEffectsUITests: XCTestCase {
         let n = summary.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
         return n.count >= 2 ? (n[0], n[1]) : nil
     }
+    /// The simulator's screenshot is always in the portrait buffer; a landscape one is turned upright so the gallery reads.
     func shot(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let image = XCUIScreen.main.screenshot().image
+        let o = XCUIDevice.shared.orientation
+        guard o.isLandscape, image.size.width < image.size.height else {
+            keep(image, name); return
+        }
+        let size = CGSize(width: image.size.height, height: image.size.width)
+        let format = UIGraphicsImageRendererFormat(); format.scale = image.scale
+        let upright = UIGraphicsImageRenderer(size: size, format: format).image { c in
+            c.cgContext.translateBy(x: size.width / 2, y: size.height / 2)
+            c.cgContext.rotate(by: o == .landscapeLeft ? -.pi / 2 : .pi / 2)
+            image.draw(in: CGRect(x: -image.size.width / 2, y: -image.size.height / 2, width: image.size.width, height: image.size.height))
+        }
+        keep(upright, name)
+    }
+    func keep(_ image: UIImage, _ name: String) {
+        let a = XCTAttachment(data: image.pngData() ?? Data(), uniformTypeIdentifier: "public.png")
         a.name = name; a.lifetime = .keepAlways
         add(a)
     }
