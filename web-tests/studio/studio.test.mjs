@@ -1048,6 +1048,9 @@ if (want("panels-three-widths")) await block(async () => {
         const room = await page.evaluate(() => { const p = document.querySelector("#panel"), b = p.querySelector(".panel-body"); return [...p.children].filter((c) => c !== b).reduce((n, c) => n + c.getBoundingClientRect().height, 0) + b.scrollHeight + 2; });
         if (w <= 760) check(pw.height <= room + 2, `${scheme} ${label}: the ${id} panel is no taller than its content`, `panel ${Math.round(pw.height)}px, content ${Math.round(room)}px`);
       }
+      // a picture's chip in a panel (Slides' "On screen") sits on its picture, never over the panel's title
+      const chipOverTitle = await page.evaluate(() => { const p = document.querySelector("#panel"), b = p?.querySelector(".panel-body"); if (!b) return []; const head = [...p.children].filter((c) => c !== b).map((c) => c.getBoundingClientRect()); return [...b.querySelectorAll(".mon-head.pgm, .mon-head.pvw")].map((c) => c.getBoundingClientRect()).filter((r) => r.width && head.some((h) => r.top < h.bottom - 1 && h.top < r.bottom - 1)).length; });
+      check(chipOverTitle === 0, `${scheme} ${label}: no picture chip of the ${id} panel lies over its title`, `${chipOverTitle} chip(s) over the panel header`);
       await page.screenshot({ path: join(outDir, `${scheme}-${label}-${id}.png`) });
       await page.keyboard.press("Escape");
     }
