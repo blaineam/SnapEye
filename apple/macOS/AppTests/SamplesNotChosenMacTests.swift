@@ -29,7 +29,7 @@ final class SamplesNotChosenMacTests: XCTestCase {
             XCTAssertEqual(ids(h, "cue"), []); XCTAssertEqual(ids(h, "overlay"), [])
             // the whole sample production goes in, as a build that loaded it by itself did
             let loader = DemoStudioLoader(host: h, folder: DemoStudioLoaderTests.pack, defaults: defaults)
-            try XCTSkipUnless(loader.available, "the sample studio is not in the app bundle")
+            XCTAssertTrue(loader.available, "the sample studio is not in the app bundle (a skip would prove nothing)")
             XCTAssertTrue(loader.load(), "the samples load: \(loader.lastRefusals)")
             loader.stop()
             XCTAssertTrue(ids(h, "channel").contains("demo-mic-host") && ids(h, "scene").contains("demo-two-up"))
@@ -76,7 +76,7 @@ final class SamplesNotChosenMacTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
         let h = StudioHost(recordingsDirectory: dir, keysFile: dir.appendingPathComponent("studio-keys.json"))
         let loader = DemoStudioLoader(host: h, folder: DemoStudioLoaderTests.pack, defaults: defaults)
-        try XCTSkipUnless(loader.available, "the sample studio is not in the app bundle")
+        XCTAssertTrue(loader.available, "the sample studio is not in the app bundle (a skip would prove nothing)")
         XCTAssertTrue(loader.load(), "\(loader.lastRefusals)"); loader.stop()
         let refusedFirst = Set(loader.lastRefusals)     // (a clip this machine cannot read is refused both times)
         // what is left of them after an older build: no word that they were chosen, the music channel gone, the host mic turned down

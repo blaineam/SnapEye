@@ -341,7 +341,8 @@ const STARTER_CHANNELS: [(&str, &str); 2] = [("mic1", "Host mic"), ("mic2", "Roo
 /// Take out what is left of the colour rig older builds started with, where the person never
 /// touched it: a flat colour "camera" still under its first name that only its own first scene
 /// shows, that scene still one full picture of it, a cue that still only switches to such a scene,
-/// and a microphone channel still under its first name and bound to no input.
+/// and a microphone channel still under its first name, bound to no input, at unity gain, centred
+/// and not muted.
 pub fn strip_untouched_starter(p: &mut Project, mixer: &mut Vec<Value>) -> Stripped {
     let mut out = Stripped::default();
     mixer.retain(|c| {
@@ -349,7 +350,11 @@ pub fn strip_untouched_starter(p: &mut Project, mixer: &mut Vec<Value>) -> Strip
             .iter()
             .any(|(id, name)| c["id"] == *id && c["name"] == *name)
             && c["input"].is_null()
-            && c["demo"].is_null();
+            && c["demo"].is_null()
+            // a fader, pan or mute the person set is theirs
+            && c["gain"].as_f64().unwrap_or(0.0) == 0.0
+            && c["pan"].as_f64().unwrap_or(0.0) == 0.0
+            && !c["mute"].as_bool().unwrap_or(false);
         if untouched {
             out.removed
                 .push(c["id"].as_str().unwrap_or_default().to_string());
@@ -885,6 +890,17 @@ mod tests {
             .name = "Desk".into();
         mb[0]["input"] = json!({"device": "builtin", "channels": [1]});
         mb.push(json!({"id": "host-mic", "name": "Host mic", "input": null, "demo": null}));
+        // a fader, pan or mute the person changed keeps a channel too
+        let mut touched = rig();
+        touched[0]["gain"] = json!(-3.0);
+        touched[1]["mute"] = json!(true);
+        let mut t = p.clone();
+        strip_untouched_starter(&mut t, &mut touched);
+        assert_eq!(touched.len(), 2);
+        let mut panned = rig();
+        panned[0]["pan"] = json!(20.0);
+        strip_untouched_starter(&mut t, &mut panned);
+        assert_eq!(panned.len(), 1);
         b.rundown.cues[1].actions.push(CueAction::Standby);
         strip_untouched_starter(&mut b, &mut mb);
         assert_eq!(b.problems(), Vec::<String>::new());

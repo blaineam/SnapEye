@@ -227,8 +227,9 @@ final class DemoStudioLoader {
     func clear() {
         stop()
         lastRefusals = []
-        _ = press("project_samples", ["on": false])
+        let r = press("project_samples", ["on": false])
         importedClips = [:]
-        defaults.set(true, forKey: Self.clearedKey)
+        // a refusal (on air) leaves the samples in place, so they are not marked as removed
+        if r?["ok"] as? Bool == true { defaults.set(true, forKey: Self.clearedKey) }
     }
 }

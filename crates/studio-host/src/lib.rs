@@ -1940,6 +1940,9 @@ impl StudioState {
     }
     /// Write the set-up as "last session" now (the app calls this when its window closes).
     pub fn save_last(&self) {
+        if self.restoring.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
         projects::autosave(self);
     }
     pub fn running(&self) -> bool {
@@ -2051,7 +2054,8 @@ impl StudioState {
     /// Stop the engine (leaving Studio). The set-up is saved as the last session first, and the
     /// next request opens the launch choice again, as a new run of the app would.
     pub fn stop(&self) {
-        if self.running() {
+        // not while a project is being opened: that would write a half-built set-up over the last one
+        if self.running() && !self.restoring.load(std::sync::atomic::Ordering::SeqCst) {
             projects::autosave(self);
         }
         *self.running.lock().unwrap() = None;
