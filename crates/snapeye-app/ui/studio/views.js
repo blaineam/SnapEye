@@ -31,6 +31,7 @@ import { projectsView } from "./projects.js";
 import { planView, lockMark } from "./plan.js";
 import { libraryView } from "./library.js";
 import { pictureView } from "./picture.js";
+import { rundownView, stageChip } from "./rundown.js";
 export const views = {};
 views.presentation = presentationView;
 views.slides = slidesView;
@@ -82,13 +83,12 @@ views.support = {
 /* --------------------------------------------------------------- switcher */
 views.switcher = {
   render(s, ctx) {
-    const cue = s.cues[s.cueIndex], next = s.cues[s.cueIndex + 1];
     const e = s.log.at(-1), first = !!ctx?.ui?.previewMode, k = s.transition.kind;
     // Take and Cut only make sense while a next scene is being picked: without Preview first a tile goes straight to air.
     const take = first ? `<div class="floatctl glass" role="group" aria-label="Switching"><button class="btn primary" data-act="take" data-testid="take" title="Put the next scene on air with the transition">Take <kbd>Enter</kbd></button><button class="btn" data-act="cut" data-testid="cut" title="Put the next scene on air instantly">Cut <kbd>C</kbd></button>
         <div class="takewith" data-testid="take-with"><span class="muted small">Take with</span><div class="seg" role="radiogroup" aria-label="Take with">${TRANSITIONS.filter(([id]) => id !== "cut").map(([id, l]) => `<button role="radio" aria-checked="${k === id}" data-act="set_transition" data-arg="${id}">${l}</button>`).join("")}</div>
         ${k === "cut" ? "" : `<label class="row small"><input type="number" min="0" max="5" step="0.1" value="${Math.round(s.transition.ms / 100) / 10}" data-change="set_duration" style="width:72px" aria-label="Transition length in seconds" data-testid="take-length"> s</label>`}</div></div>` : "";
-    const chip = s.cues.length ? `<button class="btn nextchip" data-act="cue_go" data-testid="cue-go" title="Run the next cue (Space)" ${next ? "" : "disabled"}>${icon("play")}${next ? `<span>Next cue: ${user(next.name)}</span>` : `<span>End of the rundown</span>`} <kbd>Space</kbd><span class="sr-only" data-testid="cue-card">Now: ${cue ? user(cue.name) : "not started"}</span></button>` : "";
+    const chip = stageChip(s, ctx);   // rundown.js: "Next: name" with the key from the engine's map
     return `<div class="livestage ${take || chip ? "docked" : ""}"><div class="picbox">
       <div class="mon-wrap pgmwrap"><div class="mon-head pgm"><span>On air</span><span class="muted small" data-no-i18n>${esc(sceneName(s, s.program))}</span></div>${monitor(s, s.program, "pgm")}${e ? originLine(s) : ""}</div>
       <div class="mon-wrap pvwwrap"><div class="mon-head pvw"><span>Next</span><span class="muted small" data-no-i18n>${esc(sceneName(s, s.preview))}</span></div>${monitor(s, s.preview, "pvw")}</div>
@@ -296,38 +296,7 @@ function clipTile(s, sc) {
   return `<span class="cliptile" data-testid="tile-clip-${esc(sc.id)}" role="progressbar" aria-label="${esc(c.name)} ${c.state === "playing" ? "playing" : c.state === "paused" ? "paused" : c.state === "ended" ? "finished" : "ready"}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><b>${c.state === "playing" ? "▶" : c.state === "paused" ? "❚❚" : c.state === "ended" ? "■" : "▷"}</b><i style="width:${pct}%"></i></span>`;
 }
 
-const CUE_MEDIA = [["", "No change"], ["play", "Play"], ["pause", "Pause"], ["stop", "Stop"], ["restart", "Restart"]];
-views.rundown = {
-  render(s, ctx) {
-    const edit = !!ctx.ui.selection.rdEdit && !ctx.remote;
-    const more = (c, i) => `<div class="row cuemore">
-      ${s.layouts?.length ? `<label class="f">Layout ${sel(`Cue ${i + 1} layout`, [["", "No change"], ...s.layouts.map((l) => [l.id, l.name, l.custom])], c.layout ?? "", `data-cuelayout="${i}"`)}</label>` : ""}
-      ${s.media?.clips.length ? `<label class="f">Media <span class="row">${sel(`Cue ${i + 1} media`, CUE_MEDIA, c.media?.op ?? "", `data-cuemedia="${i}"`)}${c.media ? sel(`Cue ${i + 1} clip`, s.media.clips.map((x) => [x.id, x.name, 1]), c.media.clip, `data-cuemediaclip="${i}"`) : ""}</span></label>` : ""}
-      ${s.bug?.marks.length ? `<label class="f">Brand mark ${sel(`Cue ${i + 1} brand mark`, [["", "No change"], ["on", "Show"], ["off", "Hide"]], c.bug ? (c.bug.on ? "on" : "off") : "", `data-cuebug="${i}"`)}</label>` : ""}
-      <span class="row"><button class="btn quiet icon" data-cuemove="${i}" data-by="-1" aria-label="Move up" title="Move up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="btn quiet icon" data-cuemove="${i}" data-by="1" aria-label="Move down" title="Move down" ${i === s.cues.length - 1 ? "disabled" : ""}>${icon("down")}</button>
-      <button class="btn quiet icon destructive" data-act="cue_remove" data-arg="${i}" aria-label="Remove cue ${i + 1}" title="Remove cue ${i + 1}">${icon("trash")}</button></span></div>`;
-    return `<div class="card" style="max-width:900px;margin:auto"><div class="row between" style="margin-bottom:12px"><span class="row"><button class="btn quiet" data-act="cue_back" data-testid="rd-back">Previous cue</button>${ctx.remote ? "" : `<button class="btn" data-rdedit aria-pressed="${edit}" data-testid="rd-edit">Edit</button>`}</span><button class="btn primary" data-act="cue_go" data-testid="rd-go" ${s.cues.length ? "" : "disabled"}>Next cue</button></div>
-    <p class="muted small" data-testid="rundown-help">A cue is one step of your show. Next cue runs the next one. Red is the cue you are on, green is the next.</p>
-    ${s.cues.length ? "" : `<div class="empty" data-testid="rundown-empty">No cues yet. Press Edit to add the steps of your show.</div>`}
-    <div class="stack" role="list">${s.cues.map((c, i) => `<div class="cue ${i === s.cueIndex ? "cur" : i === s.cueIndex + 1 ? "next" : ""}" role="listitem" data-cue="${i}" ${i === s.cueIndex ? 'aria-current="true"' : ""}>
-      <span class="n">${i + 1}</span><input type="text" value="${esc(c.name)}" data-cuename="${i}" aria-label="Cue ${i + 1} name" class="grow" style="flex:1">
-      ${sel(`Cue ${i + 1} scene`, [...(c.scene ? [] : [["", "No change"]]), ...s.scenes.map((x) => [x.id, x.name, 1])], c.scene, `data-cuescene="${i}"`)}
-      ${c.title ? `<span class="pill small"><i></i>Title</span>` : ""}
-      <button class="btn small" data-act="cue_goto" data-arg="${i}" aria-label="Run cue ${i + 1}" title="Run this cue now" data-testid="cue-run-${i}">Run${icon("play")}</button>
-      ${edit ? more(c, i) : ""}</div>`).join("")}</div>
-    ${edit ? `<div class="row" style="margin-top:12px"><button class="btn" data-act="cue_add" data-testid="cue-add" ${s.preview ? "" : "disabled"}>Add cue from the next scene</button>${s.preview ? "" : `<span class="muted small">Pick a scene first</span>`}</div>` : ""}</div>`;
-  },
-  mount(main, s, ctx) {
-    main.querySelector("[data-rdedit]")?.addEventListener("click", () => { ctx.ui.selection.rdEdit = !ctx.ui.selection.rdEdit; ctx.rerender(); });
-    main.querySelectorAll("[data-cuename]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_rename", { index: +e.dataset.cuename, name: e.value })));
-    main.querySelectorAll("[data-cuescene]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_scene", { index: +e.dataset.cuescene, scene: e.value })));
-    main.querySelectorAll("[data-cuebug]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_bug", { index: +e.dataset.cuebug, on: e.value === "" ? null : e.value === "on" })));
-    main.querySelectorAll("[data-cuemedia]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemedia, cue = s.cues[i]; ctx.send("cue_media", { index: i, op: e.value || null, clip: e.value ? (cue.media?.clip ?? s.media.clips[0].id) : null }); }));
-    main.querySelectorAll("[data-cuemediaclip]").forEach((e) => e.addEventListener("change", () => { const i = +e.dataset.cuemediaclip; ctx.send("cue_media", { index: i, op: s.cues[i].media.op, clip: e.value }); }));
-    main.querySelectorAll("[data-cuelayout]").forEach((e) => e.addEventListener("change", () => ctx.send("cue_layout", { index: +e.dataset.cuelayout, layout: e.value || null })));
-    main.querySelectorAll("[data-cuemove]").forEach((e) => e.addEventListener("click", () => ctx.send("cue_move", { from: +e.dataset.cuemove, to: +e.dataset.cuemove + +e.dataset.by })));
-  },
-};
+views.rundown = rundownView;   // rundown.js
 
 /* ------------------------------------------------------------------ mixer */
 const PLUGINS = ["smart:EQ", "smart:comp", "smart:limit", "De-esser", "Gate"];

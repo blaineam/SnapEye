@@ -488,3 +488,34 @@ fn a_layout_action_is_accepted_when_the_layout_exists() {
     );
     assert!(ok(&r), "{r}");
 }
+
+#[test]
+fn a_cue_chosen_to_be_next_is_shown_in_the_state_and_goes_on_air_only_with_go() {
+    let mut s = studio();
+    for (name, scene) in [("One", "cam1"), ("Two", "cam2"), ("Three", "bumper")] {
+        assert!(ok(&press(
+            &mut s,
+            0,
+            "cue_add",
+            json!({"name": name, "actions": [{"type":"scene","scene":scene}]})
+        )));
+    }
+    let next = |s: &mut Studio| {
+        let st = dispatch(s, 1, &json!({"op":"state"}));
+        let items = st["state"]["items"].as_array().unwrap().clone();
+        let name = items
+            .iter()
+            .find(|i| i["kind"] == "cue" && i["next"] == true)
+            .map(|i| i["name"].as_str().unwrap().to_string());
+        (name, st["state"]["preview"]["program"].clone())
+    };
+    assert_eq!(next(&mut s), (Some("One".into()), json!("wide")));
+    assert!(ok(&press(&mut s, 1, "cue_arm", json!({"index": 2}))));
+    assert_eq!(
+        next(&mut s),
+        (Some("Three".into()), json!("wide")),
+        "chosen, and nothing went on air"
+    );
+    assert!(ok(&press(&mut s, 2, "go", json!(null))));
+    assert_eq!(next(&mut s), (None, json!("bumper")));
+}

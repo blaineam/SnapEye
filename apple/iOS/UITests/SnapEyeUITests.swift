@@ -1016,10 +1016,10 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Studio")
         openPanel("rundown")
         let edit = app.buttons["studio-cues-edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the cue card has an Edit mode")
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the rundown has an Edit mode")
         XCTAssertEqual(edit.label, "Edit")
         edit.tap()
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Done'"), evaluatedWith: app.buttons["studio-cues-edit"])], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Finish editing'"), evaluatedWith: app.buttons["studio-cues-edit"])], timeout: 5), .completed)
         app.buttons["studio-cues-edit"].tap()
         closePanel()
         openPanel("titles")

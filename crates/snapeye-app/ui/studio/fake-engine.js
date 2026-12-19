@@ -97,13 +97,14 @@ export function createFakeEngine(opts = {}) {
     pause: { paused: false, scene: null, recording: null, recording_paused: false },
     pauseCard: { message: "We'll be right back", logo: null, countdown_to_us: null },
     cues: [
-      { id: "c1", name: "Welcome", scene: "wide", note: "Fade up on the wide shot" },
-      { id: "c2", name: "Reading", scene: "closeup", title: { template: "lower", values: { name: "Sam Rivera", role: "Reading" } } },
-      { id: "c3", name: "Song one", scene: "slides" },
-      { id: "c4", name: "Side shot", scene: "side" },
-      { id: "c5", name: "Message", scene: "closeup" },
+      { id: "c1", name: "Welcome", actions: [{ type: "scene", scene: "wide" }, { type: "note", text: "Fade up on the wide shot" }] },
+      { id: "c2", name: "Interview", actions: [{ type: "scene", scene: "closeup" }, { type: "title", template: "lower", values: { name: "Sam Rivera", role: "Guest" } }] },
+      { id: "c3", name: "Slides", actions: [{ type: "scene", scene: "slides" }] },
+      { id: "c4", name: "Side shot", actions: [{ type: "scene", scene: "side" }] },
+      { id: "c5", name: "Questions", actions: [{ type: "scene", scene: "closeup" }] },
     ],
-    cueIndex: -1,
+    cueIndex: -1, cueNext: 0,
+    rundown: { canArm: !opts.oldRundown, canAddMany: !opts.oldRundown, canUndo: false, canRedo: false, nextInS: null },
     titleTemplates: [
       { id: "lower", name: "Lower third", fields: [{ id: "name", label: "Name", default: "Name" }, { id: "role", label: "Role", default: "Role" }] },
       { id: "banner", name: "Banner", fields: [{ id: "text", label: "Text", default: "Welcome" }] },
@@ -190,7 +191,54 @@ export function createFakeEngine(opts = {}) {
     const bins = (l) => Array.from({ length: 16 }, (_, i) => Math.round(100 * Math.exp(-(((i / 15) - Math.min(0.95, Math.max(0.05, l.luma))) ** 2) / 0.03)));
     for (const c of s.cameras) { const e = eff(c); c.shown = { ...e }; c.delta = c.id === ref.id ? 0 : dist(e, eff(ref)); c.matchState = c.id === ref.id ? "reference" : s.match.corr[c.id] ? (c.delta < 0.05 ? "matched" : "drifted") : "unmatched"; c.scope = { luma: bins(e), rgb: [Math.round((e.luma + e.warm / 2) * 100), Math.round(e.luma * 100), Math.round((e.luma - e.warm / 2) * 100)] }; }
   };
-  const emit = () => { derive(); s.clock = now; for (const f of subs) f(); };
+  // The rundown. A step is {id, name, actions, timerUs}; the short fields (scene, media, bug, layout,
+  // title) are read from its actions for the page. `run` is the place in the show, kept by step id.
+  const run = { cur: null, armed: null, firedAt: 0, undo: [], redo: [] };
+  const cueIx = (id) => (id == null ? -1 : s.cues.findIndex((c) => c.id === id));
+  const cueNextIx = () => { const a = cueIx(run.armed); if (a >= 0) return a; const i = cueIx(run.cur) + 1; return i < s.cues.length ? i : -1; };
+  const cueSync = () => {
+    for (const c of s.cues) {
+      const f = (ty) => c.actions.find((a) => a.type === ty), m = f("media"), b = f("bug"), ti = f("title");
+      c.actions = c.actions.filter((a) => a.type !== "scene" || sceneOf(a.scene));   // a deleted scene leaves the steps that used it
+      c.timerUs ??= null; c.scene = f("scene")?.scene ?? ""; c.layout = f("layout")?.layout ?? null;
+      c.media = m && ["play", "pause", "stop", "restart"].includes(m.command?.type) ? { op: m.command.type, clip: m.clip } : null;
+      c.bug = b ? { mark: b.mark ?? null, on: !!b.on } : null; c.title = ti ? { template: ti.template, values: ti.values ?? {} } : null;
+    }
+    if (cueIx(run.armed) < 0) run.armed = null;
+    s.cueIndex = cueIx(run.cur); s.cueNext = cueNextIx();
+    const cur = s.cues[s.cueIndex], due = cur?.timerUs && s.cueNext >= 0 ? run.firedAt + cur.timerUs / 1000 - now : null;
+    Object.assign(s.rundown, { canUndo: run.undo.length > 0, canRedo: run.redo.length > 0, nextInS: due == null ? null : Math.max(0, Math.ceil(due / 1000)) });
+  };
+  const cueRun = (i) => {
+    const c = s.cues[i]; run.cur = c.id; run.armed = null; run.firedAt = now;
+    for (const a of c.actions) {
+      if (a.type === "scene") airScene(a.scene, "cue");
+      else if (a.type === "title") s.titlesOn = [{ template: a.template, values: { ...a.values } }];
+      else if (a.type === "hide_title") s.titlesOn = [];
+      else if (a.type === "layout") { s.layout.active = a.layout; s.layout.changedAt = now; }
+      else if (a.type === "overlay") { const o = [...s.overlays.items, ...(s.designer?.designs ?? [])].find((x) => x.id === a.overlay); if (o) o.on = !!a.on; }
+      else if (a.type === "media" && s.media) { const mc = clipById(a.clip), op = a.command?.type; if (op === "play") mediaPlay(mc, false); else if (op === "restart") mediaPlay(mc, true); else if (op === "pause") { if (mc.state === "playing") mc.state = "paused"; } else if (op === "stop") { mc.state = "idle"; mc.positionMs = 0; } }
+      else if (a.type === "bug" && s.bug) for (const m of s.bug.marks) if (!a.mark || m.id === a.mark) m.enabled = !!a.on;
+    }
+    s.director.holdMs = 0;
+  };
+  // An edit of the steps: undo takes back the steps, never the place in the show (kept by id; a removed
+  // "now" step hands the place to the one before it).
+  const cueEdit = (f) => {
+    const before = JSON.stringify(s.cues.map(({ id, name, actions, timerUs }) => ({ id, name, actions, timerUs }))), at = cueIx(run.cur), was = run.cur;
+    f();
+    run.undo.push(before); if (run.undo.length > 50) run.undo.shift(); run.redo.length = 0;
+    if (was != null && cueIx(was) < 0) run.cur = s.cues[at - 1]?.id ?? null;
+  };
+  const cueRestore = (from, to) => {
+    const j = from.pop(); if (!j) throw new Error(from === run.undo ? "nothing to undo" : "nothing to redo");
+    to.push(JSON.stringify(s.cues.map(({ id, name, actions, timerUs }) => ({ id, name, actions, timerUs }))));
+    const at = cueIx(run.cur), was = run.cur; s.cues = JSON.parse(j);
+    if (was != null && cueIx(was) < 0) run.cur = s.cues[at - 1]?.id ?? null;
+  };
+  const cueNew = (a) => { const name = String(a?.name ?? "").trim().slice(0, 60); if (!name) throw new Error("a cue needs a name"); return { id: "c" + (++seq + 10), name, actions: structuredClone(a.actions ?? []), timerUs: a.timerUs ?? null }; };
+  const cueAct = (index, type, put) => { const c = s.cues[index]; if (!c) throw new Error("No such cue"); cueEdit(() => { c.actions = c.actions.filter((a) => a.type !== type); if (put) c.actions.push(put); }); };
+  const emit = () => { derive(); cueSync(); s.clock = now; for (const f of subs) f(); };
   const speakingAt = (t) => { const m = {}; for (const [src, a, b] of TALK) if (t >= a && t < b) m[src] = true; return m; };
 
   const clipOfScene = (id) => s.media?.clips.find((c) => c.sceneId === id);
@@ -261,7 +309,8 @@ export function createFakeEngine(opts = {}) {
   const editRestore = (j) => { const o = JSON.parse(j); s.edit.events = o.e; s.edit.titles = o.t; s.edit.duration = o.d; s.edit.removed = o.r ?? []; s.edit.rendered = false; };
   const editPush = () => { editUndo.push(editSnap()); editRedo.length = 0; };
   const editSync = () => { s.edit.canUndo = editUndo.length > 0; s.edit.canRedo = editRedo.length > 0; };
-  if (opts.inputs) { s.cues.at(-1).scene = "";   // a cue that leaves the scene alone
+  if (opts.noRundown) s.cues = [];   // a project with no rundown yet
+  if (opts.inputs) { s.cues.at(-1).actions = [];   // a step that leaves the scene alone
     Object.assign(s.mixer, { editable: true, plugins: [], devices: [{ id: "usb", name: "USB interface", channels: 4, default: true, present: true }, { id: "built", name: "Built-in microphone", channels: 1, present: true }] }); s.mixer.channels.forEach((c, i) => Object.assign(c, { solo: false, pan: 0, monitor: false, removable: true, input: i === 0 ? { device: "usb", channels: [1] } : i === 1 ? { device: "gone", channels: [1] } : null, deviceState: i === 0 ? "ok" : i === 1 ? "missing" : "unassigned", source: i < 2 ? "input" : "unassigned", inputName: i === 0 ? "USB interface" : i === 1 ? "gone" : "" }));
     if (opts.inputs === "empty") s.mixer.channels = [];   // a mixer nobody added a channel to
     if (opts.samplech) s.mixer.channels.push({ id: "demo-voice", name: "Sample voice", gain: 0, mute: false, level: -60, chain: [], solo: false, pan: 0, monitor: false, removable: true, input: null, deviceState: "demo", source: "sample", inputName: "" });
@@ -332,7 +381,7 @@ export function createFakeEngine(opts = {}) {
             c.positionMs = c.durationMs; c.state = "ended";
             if (c.onEnd.startsWith("scene:") && sceneOf(c.onEnd.slice(6))) { if (c.sceneId === s.program) airScene(c.onEnd.slice(6), "media"); }
             else if (c.onEnd === "previous" && c.sceneId === s.program && c.prevScene && sceneOf(c.prevScene)) airScene(c.prevScene, "media");
-            else if (c.onEnd === "next_cue" && c.sceneId === s.program && s.cueIndex + 1 < s.cues.length) { const i = s.cueIndex + 1; s.cueIndex = i; airScene(s.cues[i].scene, "cue"); }
+            else if (c.onEnd === "next_cue" && c.sceneId === s.program && cueNextIx() >= 0) cueRun(cueNextIx());
           }
         }
       }
@@ -356,6 +405,8 @@ export function createFakeEngine(opts = {}) {
         const lv = cid === "master" ? s.mixer.master.level : (s.mixer.channels.find((c) => c.id === cid)?.level ?? -90);
         for (const f of Object.values(cl.features)) f.working = f.on && !cl.bypass && !cl.frozen && lv > -55 ? Math.round(Math.min(1, ((lv + 55) / 55) * (0.4 + f.strength * 0.6)) * 100) / 100 : 0;
       }
+      { const cur = s.cues[cueIx(run.cur)], nx = cueNextIx();   // a step that goes on by itself (never the last one)
+        if (cur?.timerUs && nx >= 0 && now >= run.firedAt + cur.timerUs / 1000) cueRun(nx); }
       if (s.recording.on) s.backup.bytes += ms * 400;
       if (s.recording.on && s.edit.duration < now - s.recording.startedAt) s.edit.duration = now - s.recording.startedAt;
       emit();
@@ -401,7 +452,7 @@ export function createFakeEngine(opts = {}) {
           if ("onEnd" in arg) { if (!/^(hold|black|previous|next_cue|scene:.+)$/.test(arg.onEnd)) throw new Error("Choose what happens at the end"); c.onEnd = arg.onEnd; }
           break;
         }
-        case "cue_media": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.op && !["play", "pause", "stop", "restart"].includes(arg.op)) throw new Error("Choose play, pause, stop or restart"); if (arg.clip) clipById(arg.clip); c.media = arg.op ? { op: arg.op, clip: arg.clip } : null; break; }
+        case "cue_media": { if (arg.op && !["play", "pause", "stop", "restart"].includes(arg.op)) throw new Error("Choose play, pause, stop or restart"); if (arg.clip) clipById(arg.clip); cueAct(arg.index, "media", arg.op ? { type: "media", clip: arg.clip, command: { type: arg.op } } : null); break; }
         case "bug_set": {
           const B = s.bug; if (!B) throw new Error("This engine has no brand mark");
           const ANC = ["top_left", "top_right", "bottom_left", "bottom_right", "top_center", "bottom_center"];
@@ -457,7 +508,7 @@ export function createFakeEngine(opts = {}) {
         case "stream_demo_drop": { const d = s.streamOut.destinations.find((x) => x.id === arg); d.state = "reconnecting"; d.since = now; d.message = "The connection was lost; trying again in 2 seconds"; d.reconnects++; break; }
         case "live": { if (!s.bug) throw new Error("This engine has no brand mark"); s.bug.live = arg?.on ?? !s.bug.live; break; }
         case "bug_clear": { const B = s.bug; if (!B) throw new Error("This engine has no brand mark"); B.marks = arg?.mark ? B.marks.filter((x) => x.id !== arg.mark) : []; break; }
-        case "cue_bug": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); c.bug = arg.on === null || arg.on === undefined ? null : { mark: arg.mark ?? null, on: !!arg.on }; break; }
+        case "cue_bug": cueAct(arg.index, "bug", arg.on === null || arg.on === undefined ? null : { type: "bug", ...(arg.mark ? { mark: arg.mark } : {}), on: !!arg.on }); break;
         case "phone_offer": { const P = s.phone; P.state = "waiting"; P.offerCode = "snapeye-offer-0123456789"; P.qrSvg = FAKE_QR; P.error = ""; P.pictureAgeMs = null; break; }
         case "phone_answer": { const P = s.phone; if (P.state !== "waiting") throw new Error("Pair a phone first, then paste its answer"); if (String(arg?.code).trim() !== "snapeye-answer-ok") throw new Error("That isn't the code the phone shows"); P.state = "connecting"; break; }
         case "phone_demo_picture": { const P = s.phone; P.state = "connected"; P.pictureAgeMs = 0; break; }
@@ -493,19 +544,30 @@ export function createFakeEngine(opts = {}) {
         case "set_transition": if (!TRANSITIONS.some(([k]) => k === arg)) throw new Error(`unknown transition '${arg}'`); s.transition.kind = arg; break;
         case "set_duration": s.transition.ms = Math.max(0, Math.min(5000, +arg || 0)); break;
         case "cue_go": case "cue_back": case "cue_goto": {
-          const i = id === "cue_go" ? s.cueIndex + 1 : id === "cue_back" ? s.cueIndex - 1 : +arg;
-          if (i < 0 || i >= s.cues.length) throw new Error(i < 0 ? "Already at the first cue" : "That was the last cue");
-          s.cueIndex = i; const c = s.cues[i]; airScene(c.scene, "cue");
-          if (c.media && s.media) { const mc = clipById(c.media.clip); if (c.media.op === "play") mediaPlay(mc, false); else if (c.media.op === "restart") mediaPlay(mc, true); else if (c.media.op === "pause") { if (mc.state === "playing") mc.state = "paused"; } else if (c.media.op === "stop") { mc.state = "idle"; mc.positionMs = 0; } }
-          if (c.bug && s.bug) for (const m of s.bug.marks) if (!c.bug.mark || m.id === c.bug.mark) m.enabled = c.bug.on;
-          if (c.title) s.titlesOn = [{ ...c.title }]; if (c.layout) { s.layout.active = c.layout; s.layout.changedAt = now; }
-          s.preview = s.cues[i + 1]?.scene ?? s.preview; s.director.holdMs = 0; break;
+          const at = cueIx(run.cur), i = id === "cue_go" ? cueNextIx() : id === "cue_back" ? at - 1 : +arg;
+          if (i < 0 || i >= s.cues.length) throw new Error(id === "cue_back" ? "Already at the first cue" : "That was the last cue");
+          cueRun(i); s.preview = s.cues[i + 1]?.scene || s.preview; break;
         }
-        case "cue_add": s.cues.push({ id: "c" + (++seq + 10), name: arg?.name || "New cue", scene: arg?.scene || s.program }); break;
-        case "cue_remove": s.cues.splice(+arg, 1); if (s.cueIndex >= s.cues.length) s.cueIndex = s.cues.length - 1; break;
-        case "cue_move": { const { from, to } = arg; if (to < 0 || to >= s.cues.length) break; const [c] = s.cues.splice(from, 1); s.cues.splice(to, 0, c); break; }
-        case "cue_rename": s.cues[arg.index].name = String(arg.name).slice(0, 60); break;
-        case "cue_scene": s.cues[arg.index].scene = arg.scene; break;
+        // which step Next runs, chosen by hand (null: back to the plain order). Nothing changes on air.
+        case "cue_arm": {
+          if (!s.rundown.canArm) throw new Error("no control called 'cue_arm'");
+          if (arg === null || arg === undefined) { run.armed = null; break; }
+          const c = typeof arg === "number" ? s.cues[arg] : arg.id ? s.cues[cueIx(arg.id)] : s.cues[arg.index]; if (!c) throw new Error("No such cue");
+          run.armed = c.id; break;
+        }
+        case "cue_add": { const c = cueNew(arg), at = arg.after === undefined || arg.after === null ? s.cues.length : +arg.after + 1; if (at < 1 && arg.after != null || at > s.cues.length) throw new Error("No such cue"); cueEdit(() => s.cues.splice(at, 0, c)); break; }
+        case "cue_add_many": { if (!s.rundown.canAddMany) throw new Error("no control called 'cue_add_many'"); const list = (arg?.cues ?? []).map(cueNew); if (!list.length) throw new Error("'cue_add_many' needs cues"); cueEdit(() => s.cues.push(...list)); break; }   // one edit: one undo
+        case "cue_remove": { if (!s.cues[+arg]) throw new Error("No such cue"); cueEdit(() => s.cues.splice(+arg, 1)); break; }
+        case "cue_move": { const { from, to } = arg; if (!s.cues[from] || to < 0 || to >= s.cues.length) throw new Error("No such cue"); cueEdit(() => { const [c] = s.cues.splice(from, 1); s.cues.splice(to, 0, c); }); break; }
+        case "cue_rename": { const c = s.cues[arg.index], name = String(arg.name ?? "").trim().slice(0, 60); if (!c) throw new Error("No such cue"); if (!name) throw new Error("a cue needs a name"); cueEdit(() => { c.name = name; }); break; }
+        case "cue_set": {   // the step's whole action list, and its time when given (the count starts again for the step that is now)
+          const c = s.cues[arg.index]; if (!c) throw new Error("No such cue");
+          for (const a of arg.actions) { if (a.type === "scene" && !sceneOf(a.scene)) throw new Error(`no scene '${a.scene}'`); if (a.type === "layout" && !s.layouts.some((l) => l.id === a.layout)) throw new Error("No such layout"); if (a.type === "media") clipById(a.clip); }
+          cueEdit(() => { c.actions = structuredClone(arg.actions); if (arg.timerUs !== undefined && arg.timerUs !== c.timerUs) { c.timerUs = arg.timerUs; if (c.id === run.cur) run.firedAt = now; } });
+          break;
+        }
+        case "rundown_undo": cueRestore(run.undo, run.redo); break;
+        case "rundown_redo": cueRestore(run.redo, run.undo); break;
         case "layer_set": {
           const L = sceneOf(arg.scene)?.layers[arg.index]; if (!L) throw new Error("no such layer");
           if (arg.rect) { const r = arg.rect; L.rect = { x: clamp(r.x, -1, 2), y: clamp(r.y, -1, 2), w: clamp(r.w, 0.02, 3), h: clamp(r.h, 0.02, 3) }; }
@@ -810,7 +872,7 @@ export function createFakeEngine(opts = {}) {
         case "layout_assign": { const sl = s.sceneLayouts[arg.scene] ??= { layout: null, slots: {} }; if (arg.source) { if (!s.sources.some((x) => x.id === arg.source)) throw new Error("No such source"); sl.slots[arg.slot] = arg.source; } else delete sl.slots[arg.slot]; break; }
         case "auto_layout": { const AL = s.autoLayout; AL.armed = arg ?? !AL.armed; AL.overridden = false; AL.lastAt = now - 3000; break; }
         case "auto_layout_resume": s.autoLayout.overridden = false; break;
-        case "cue_layout": { const c = s.cues[arg.index]; if (!c) throw new Error("No such cue"); if (arg.layout && !s.layouts.some((l) => l.id === arg.layout)) throw new Error("No such layout"); c.layout = arg.layout || null; break; }
+        case "cue_layout": { if (arg.layout && !s.layouts.some((l) => l.id === arg.layout)) throw new Error("No such layout"); cueAct(arg.index, "layout", arg.layout ? { type: "layout", layout: arg.layout } : null); break; }
         case "vcam_on": { const V = s.vcam; if (!V.available) throw new Error("A virtual camera isn't possible on this system"); V.enabled = arg ?? !V.enabled; V.state = V.enabled ? "serving" : "off"; break; }
         case "vcam_source": { const V = s.vcam; if (!["program", "preview", "layout", "slides"].includes(arg.source)) throw new Error("Pick program, preview, a layout or slides only"); if (arg.source === "layout") { if (!s.layouts.some((l) => l.id === arg.layout)) throw new Error("Pick a saved layout"); V.layout = arg.layout; } V.source = arg.source; break; }
         case "vcam_format": { const V = s.vcam; if (!V.formats.some(([k]) => k === arg)) throw new Error("That size isn't offered"); V.format = arg; break; }

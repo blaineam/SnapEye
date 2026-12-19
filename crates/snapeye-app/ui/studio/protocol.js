@@ -30,7 +30,11 @@ export function toSnapshot(sv, ctx = {}) {
   for (const i of items.filter((x) => x.kind === "camera")) byId.set(i.id, { ...(byId.get(i.id) ?? {}), ...Object.fromEntries(Object.entries(i).filter(([, v]) => v !== undefined && v !== null)) });
   const cameras = [...byId.values()].map((i) => ({ online: true, health: { latencyMs: null, fps: 0, level: "good" }, controls: {}, presets: [], ptz: null, shown: { luma: 0.5, warm: 0, sat: 0.5 }, scope: { luma: Array(16).fill(0), rgb: [0, 0, 0] }, matchState: "unmatched", delta: 0, ...i, kind: i.type ?? i.source ?? "uvc" }));
   const mi = items.find((i) => i.kind === "match");
-  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: i.actions?.find((a) => a.type === "scene")?.scene ?? "", actions: i.actions ?? [], note: "", media: i.media ?? null, bug: i.bug ?? null }));
+  const cues = items.filter((i) => i.kind === "cue").map((i) => ({ id: i.id, name: i.name, scene: i.actions?.find((a) => a.type === "scene")?.scene ?? "", actions: i.actions ?? [], timerUs: i.timer_us ?? null, note: "", media: i.media ?? null, bug: i.bug ?? null, layout: i.actions?.find((a) => a.type === "layout")?.layout ?? null }));
+  // Where the show is going (the engine's `rundown_run` item): `arm` and `add_many` say this engine takes
+  // `cue_arm` and `cue_add_many`; an older engine has no such item, and the page then offers neither.
+  const rr = items.find((i) => i.kind === "rundown_run"), canDo = (id) => { const c = controls.find((x) => x.id === id); return !!c && !c.disabled; };
+  const rundown = { canArm: !!rr?.arm, canAddMany: !!rr?.add_many, canUndo: canDo("rundown_undo"), canRedo: canDo("rundown_redo"), nextInS: rr?.next_in_us == null ? null : Math.max(0, Math.ceil(rr.next_in_us / 1e6)) };
   const standby = controls.find((c) => c.id === "standby");
   const lvl = (db) => Math.max(-90, Math.round(db ?? -90));
   const channels = items.filter((i) => i.kind === "channel").map((i) => ({ id: i.id, name: i.name, gain: opts["gain:" + i.id]?.value ?? 0, mute: !!i.mute, level: lvl(i.peak_db),
@@ -114,6 +118,7 @@ export function toSnapshot(sv, ctx = {}) {
     scenes, program: pv.program ?? scenes[0]?.id ?? "", preview: pv.preview ?? "",
     transition: { kind: opts.transition?.value ?? "cut", ms: opts.duration_ms?.value ?? 0, active: null },
     cues, cueIndex: items.findIndex((i) => i.kind === "cue" && i.current) < 0 ? -1 : cues.findIndex((c) => c.id === items.find((i) => i.kind === "cue" && i.current).id),
+    cueNext: cues.findIndex((c) => items.some((i) => i.kind === "cue" && i.next && i.id === c.id)), rundown,
     titleTemplates: controls.filter((c) => c.id.startsWith("title:") && c.id !== "title_off").map((c) => ({ id: c.id.slice(6), name: c.label, fields: [{ id: "name", label: "Name", default: "" }, { id: "role", label: "Role", default: "" }, { id: "text", label: "Text", default: "" }] })),
     titlesOn: ctx.titlesOn ?? [],
     mixer: { channels, master, monitorOutput: (() => { const o = opts.monitor_output; return o ? { value: o.value ?? "", choices: (o.choices ?? []).map((c) => Array.isArray(c) ? [c[0], c[1]] : [c.value ?? c.id ?? "", c.label ?? c.name ?? c.value ?? c.id ?? ""]) } : null; })(), listenProgram: opts.monitor_program ? !!opts.monitor_program.value : null, ...(channels.some((c) => c.deviceState) || catalog ? { editable: true, devices, plugins: catalog ?? [] } : {}) },   // an engine with inputs and channels always lists its plugins, so a mixer with no channel yet can still be added to
@@ -129,6 +134,8 @@ export function toSnapshot(sv, ctx = {}) {
     status: sv.status,
   };
 }
+
+const wireCue = (c, snap) => ({ name: c.name, actions: c.actions ?? [], ...(c.timerUs != null ? { timer_us: c.timerUs } : {}), ...(c.after != null ? { after: snap.cues[+c.after]?.id } : {}) });
 
 /** Our press ids to the engine's: returns [request-op, id, arg] or throws. */
 export function toRequest(id, arg, snap) {
@@ -150,6 +157,15 @@ export function toRequest(id, arg, snap) {
     case "keys_set": case "keys_reset": return press(id, arg);
     case "cue_go": return press("go"); case "cue_back": return press("back");
     case "cue_goto": return press("cue:" + snap.cues[+arg]?.id);
+    // The rundown's edits, by step id (design/STUDIO-RUNDOWN.md). `cue_arm` chooses what Next runs and puts nothing on air.
+    case "cue_arm": if (!snap.rundown?.canArm) throw new Error(NOT_YET); return press("cue_arm", arg === null || arg === undefined ? null : { id: snap.cues[+arg]?.id });
+    case "cue_add": return press("cue_add", wireCue(arg, snap));
+    case "cue_add_many": return press("cue_add_many", { cues: arg.cues.map((c) => wireCue(c, snap)) });
+    case "cue_remove": return press("cue_remove", { id: snap.cues[+arg]?.id });
+    case "cue_move": return press("cue_move", { id: snap.cues[+arg.from]?.id, to: +arg.to });
+    case "cue_rename": return press("cue_rename", { id: snap.cues[+arg.index]?.id, name: arg.name });
+    case "cue_set": return press("cue_set_actions", { id: snap.cues[+arg.index]?.id, actions: arg.actions, ...(arg.timerUs !== undefined ? { timer_us: arg.timerUs } : {}) });
+    case "rundown_undo": case "rundown_redo": return press(id);
     case "set_transition": return { op: "set_option", id: "transition", value: arg };
     case "set_duration": case "opt:transition_ms": return { op: "set_option", id: "duration_ms", value: +arg };
     case "title_show": return press("title:" + arg.template, arg.values);
@@ -180,7 +196,6 @@ export function toRequest(id, arg, snap) {
     case "countdown_start": case "countdown_pause": case "countdown_reset": case "countdown_restart": return press(id, arg);
     case "overlay_add": case "overlay_edit": case "overlay_delete": case "overlay_show": case "overlay_hide": return press(id, arg);
     case "design_add": case "design_edit": case "design_layer_add": case "design_layer_edit": case "design_layer_delete": case "design_layer_move": case "design_save_preset": case "design_delete_preset": case "design_delete": case "design_show": case "design_hide": return press(id, arg);
-    case "cue_scene": { const c = snap.cues[+arg.index]; return press("cue_set_actions", { id: c.id, actions: [...(arg.scene ? [{ type: "scene", scene: arg.scene }] : []), ...(c.actions ?? []).filter((a) => a.type !== "scene")] }); }
     case "dismiss_notice": return null;
     case "vcam_on": case "vcam_source": case "vcam_format": case "vcam_mirror": case "vcam_flip": case "vmic_on": return press(id, arg);
     case "layout_clear": case "layout_save": case "layout_delete": case "layout_assign": case "auto_layout": case "auto_layout_resume": case "cue_layout": return press(id, arg);

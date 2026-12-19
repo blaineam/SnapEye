@@ -64,7 +64,7 @@ await allNames(".mon-head .muted", "program and preview scene names");
 check((await texts(".lowerthird"))[0]?.startsWith("Titles"), "the lower third on air reads Titles", `lower third: ${await texts(".lowerthird")}`);
 check((await texts(".lowerthird small"))[0] === "Mixer", "the lower third role reads Mixer", `role: ${await texts(".lowerthird small")}`);
 const chip = (await texts(".nextchip > span:not(.sr-only)"))[0] || "";
-check(/^Nächster Cue: (Mixer|Titles|Cameras|Take|Record)$/.test(chip), `the cue chip keeps the cue name: ${chip}`, `chip: ${chip}`);
+check(/^Weiter: (Mixer|Titles|Cameras|Take|Record)$/.test(chip), `the Next button under the picture keeps the step's name: ${chip}`, `chip: ${chip}`);
 
 // scenes panel
 await open("scenes"); await sub("scenes"); await render();
@@ -93,9 +93,14 @@ check((await texts("#panel-title"))[0] !== "Titles and overlays", "the panel tit
 
 // rundown
 await open("rundown"); await sub("rundown"); await render();
-await page.locator("[data-testid=rd-edit]").click();   // what each cue does is set in the rundown's edit mode
-const cueScenes = (await opts("[data-cuescene] option")).filter((x) => x !== "Please stand by"); check(cueScenes.every((x) => KEYS.has(x)), `cue scene options read in English: ${[...new Set(cueScenes)].join(", ")}`, `cue scenes: ${cueScenes}`);
-const cueNames = await page.locator("[data-cuename]").evaluateAll((l) => l.map((e) => e.value)); check(cueNames.every((x) => KEYS.has(x)), "cue names keep their words", `cues: ${cueNames}`);
+check(/^Weiter: (Mixer|Titles|Cameras|Take|Record)$/.test((await texts("[data-testid=rd-go] .rd-nextname"))[0] || ""), "the rundown's Next button is German around the step's own name", `Next: ${await texts("[data-testid=rd-go] .rd-nextname")}`);
+await allNames("#main .step .step-name", "step names in the rundown");
+await allNames("#main .step-what .what:first-child:not(.same)", "the scene each step shows");
+await page.locator("[data-testid=rd-edit]").click();   // what each step does is set in the rundown's edit mode
+await page.locator('[data-cueopen="0"]').click(); await render();
+const cueScenes = (await opts("[data-cuescene] [role=radio] > [data-no-i18n]")).filter((x) => x !== "Please stand by"); check(cueScenes.length > 0 && cueScenes.every((x) => KEYS.has(x)), `the step editor's scene tiles read in English: ${[...new Set(cueScenes)].join(", ")}`, `step scenes: ${cueScenes}`);
+check((await opts('[data-cuescene] [data-scene=""]'))[0] === "Keine Änderung", "while its No change tile is German", `no-change tile: ${await opts('[data-cuescene] [data-scene=""]')}`);
+const cueNames = await page.locator("[data-cuename]").evaluateAll((l) => l.map((e) => e.value)); check(cueNames.length === 1 && cueNames.every((x) => KEYS.has(x)), "a step's name keeps its words in the editor", `steps: ${cueNames}`);
 
 console.log(`\n${passes} passed, ${failures} failed`);
 await browser.close(); server.close();

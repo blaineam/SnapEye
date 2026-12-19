@@ -16,7 +16,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 // like studio-core does, so the page's adapter is tested against the real shape end to end.
 const mock = { orient: { turn_deg: 0, mirror: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }, program: "wide", preview: "closeup", cue: -1, rec: false, auto: false, standby: false, presses: [], status: "", mute: false, noise: false, gain: -6, chroma: { on: false, keyer: "builtin", color: [0, 177, 64], similarity: 0.15, smoothness: 0.08, despill: 0.5, erode: 0, feather: 0, garbage: [0, 0, 1, 1], holdout: [-1, -1, -1, -1], lightWrap: 0, wrapRadius: 3 } };
 const mockView = () => ({ title: "My show", status: mock.status || `Program: ${mock.program}`, live: mock.rec,
-  controls: [...["wide", "closeup", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next cue" }, { id: "back", label: "Previous cue" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
+  controls: [...["wide", "closeup", "standby"].map((s) => ({ id: `preview:${s}`, label: s, active: mock.preview === s })), { id: "take", label: "Take", primary: true }, { id: "cut", label: "Cut" }, { id: "go", label: "Next step" }, { id: "back", label: "Previous step" }, { id: "record", label: "Record", active: mock.rec }, { id: "standby", label: "Standby", active: mock.standby }, { id: "title_off", label: "Hide titles" }, { id: "title:lower", label: "Lower third" }, { id: "auto", label: "Auto-director", active: mock.auto }],
   options: [{ id: "gain:mic1", type: "range", value: mock.gain, label: "g" }, { id: "busgain:master", type: "range", value: 0, label: "bg" }, { id: "transition", type: "select", value: "fade", label: "Transition", choices: [] }, { id: "duration_ms", type: "range", value: 500, label: "len" }, { id: "pace", type: "range", value: 50, label: "pace" }],
   items: [{ kind: "source_orient", id: "wide", name: "Wide", ...mock.orient }, ...["wide", "closeup", "standby"].map((s) => ({ kind: "scene", id: s, name: s[0].toUpperCase() + s.slice(1), program: mock.program === s, preview: mock.preview === s })), { kind: "channel", id: "mic1", name: "Host mic", peak_db: -20, mute: mock.mute, hold_db: -18 }, { kind: "bus", id: "master", name: "Master", peak_db: -12, mute: false }, { kind: "layer", scene: "closeup", index: 0, chroma: mock.chroma }, { kind: "cleanup", channel: "mic1", source: "voice", bypass: false, frozen: false, learn: "idle", features: { noise: { on: mock.noise, strength: 0.5, working: 0 } } }, { kind: "keyers", keyers: { neural: { available: false, why: "No model" } } }, ...["Open", "Read"].map((n, i) => ({ kind: "cue", id: "c" + i, name: n, current: mock.cue === i, next: mock.cue + 1 === i }))],
   preview: { program: mock.program, preview: mock.preview, auto: { on: mock.auto }, voice: { standby: false, pending: false } } });
@@ -97,6 +97,12 @@ const tab = async (page, name) => {
   if (await t.count()) await t.click();
 };
 const tid = (page, id) => page.getByTestId(id);
+// The Rundown panel's step editor: Edit on, and the editor of step `i` open (what a step does is set there).
+const openStep = async (page, i) => {
+  if ((await tid(page, "rd-edit").getAttribute("aria-pressed")) !== "true") await tid(page, "rd-edit").click();
+  if ((await page.locator(`[data-cueopen="${i}"]`).getAttribute("aria-expanded")) !== "true") await page.locator(`[data-cueopen="${i}"]`).click();
+  await tid(page, "step-editor").waitFor();
+};
 
 // ---- shell, tabs, accessibility basics
 if (want("shell-tabs-accessibility-basics")) await block(async () => {
@@ -154,31 +160,363 @@ if (want("switcher")) await block(async () => {
   await page.context().close();
 });
 
-// ---- rundown and cues
+// ---- the rundown: steps run with one key, and are built in Edit
 if (want("rundown-and-cues")) await block(async () => {
   const page = await open();
   await page.keyboard.press(" ");
   let s = await state(page);
-  check(s.cueIndex === 0 && s.program === "wide", "Space runs the first cue", `cue ${s.cueIndex}`);
+  check(s.cueIndex === 0 && s.program === "wide", "Space runs the first step", `step ${s.cueIndex}`);
   await page.keyboard.press(" ");
   s = await state(page);
-  check(s.cueIndex === 1 && s.program === "closeup" && s.titlesOn.length === 1, "the second cue switches scene and shows its title", JSON.stringify([s.cueIndex, s.program, s.titlesOn]));
+  check(s.cueIndex === 1 && s.program === "closeup" && s.titlesOn.length === 1, "the second step switches scene and shows its title", JSON.stringify([s.cueIndex, s.program, s.titlesOn]));
   check(await page.locator("#stage .mon.pgm .lowerthird").innerText().then((t) => t.includes("Sam Rivera")), "the lower third is drawn on the program monitor", "no lower third");
   await page.keyboard.press("b");
-  check((await state(page)).cueIndex === 0, "B goes back one cue", "back failed");
+  check((await state(page)).cueIndex === 0, "B goes back one step", "back failed");
   await tab(page, "Rundown");
-  check((await page.locator(".cue.cur").count()) === 1 && (await page.locator(".cue.cur").getAttribute("aria-current")) === "true", "the rundown marks the current cue", "no current cue");
-  check(await page.getByTestId("cue-add").count() === 0 && await page.locator("[data-cuemove]").count() === 0, "adding and reordering cues stay out of the way until Edit is pressed", "the rundown opens in edit mode");
+  check((await page.locator(".step.now").count()) === 1 && (await page.locator(".step.now").getAttribute("aria-current")) === "step" && (await tid(page, "cue-state-0").innerText()).trim() === "Now" && (await tid(page, "cue-state-1").innerText()).trim() === "Next", "the rundown marks the step that ran last (Now) and the one Next will run, in words", "no Now / Next");
+  check(await page.getByTestId("cue-add").count() === 0 && await page.locator("[data-cuemove]").count() === 0, "adding and reordering steps stay out of the way until Edit is pressed", "the rundown opens in edit mode");
   await tid(page, "rd-edit").click();
   await page.getByTestId("cue-add").click();
-  check((await state(page)).cues.length === 6, "a cue can be added", "add failed");
-  await page.locator('[data-cuename="5"]').fill("Closing song"); await page.locator('[data-cuename="5"]').press("Tab");
-  check((await state(page)).cues[5].name === "Closing song", "a cue can be renamed", "rename failed");
+  s = await state(page);
+  check(s.cues.length === 6 && s.cues[5].scene === s.program, "a step can be added from what is on air", JSON.stringify(s.cues[5]));
+  await openStep(page, 5);
+  await page.locator('[data-cuename="5"]').fill("Goodbye"); await page.locator('[data-cuename="5"]').press("Tab");
+  check((await state(page)).cues[5].name === "Goodbye", "a step can be renamed", "rename failed");
   await page.locator('[data-cuemove="5"][data-by="-1"]').click();
-  check((await state(page)).cues[4].name === "Closing song", "a cue can be moved up", "move failed");
-  await page.getByRole("button", { name: "Run cue 4" }).click();
-  check((await state(page)).cueIndex === 3, "Run jumps to any cue", "goto failed");
+  check((await state(page)).cues[4].name === "Goodbye", "a step can be moved up", "move failed");
+  await tid(page, "rd-edit").click();
+  await page.locator('[data-cuearm="3"]').click();
+  s = await state(page);
+  check(s.cueIndex === 0 && s.cueNext === 3 && s.program === "wide", "a row chooses the next step and puts nothing on air", JSON.stringify([s.cueIndex, s.cueNext, s.program]));
   await page.screenshot({ path: join(shots, "rundown-light.png") });
+  await page.context().close();
+});
+
+// ---- the rundown explains itself (design/STUDIO-RUNDOWN.md): empty, building, running, removing, the examples
+// what the page sent to the engine, in order: [press id, argument]
+const rdOpen = async (query, opts = { live: true }) => { const page = await open(query, opts); await page.evaluate(() => { const e = window.studioTest.engine, press = e.press.bind(e); window.__sent = []; e.press = (id, arg) => { window.__sent.push([id, arg ?? null]); return press(id, arg); }; }); return page; };
+const rdPressed = (page) => page.evaluate(() => window.__sent);
+const focused = (page, q) => page.waitForFunction((sel) => document.activeElement?.matches(sel), q, { timeout: 3000 }).then(() => true, () => false);
+const rdNames = (page) => page.locator("#main .step .step-name").allTextContents();
+const noDead = (page) => page.locator("#main button:disabled, #main input:disabled").count();
+if (want("rundown-empty")) await block(async () => {
+  const page = await open("&norundown=1&media=1", { live: true });
+  await tab(page, "Rundown");
+  const empty = await tid(page, "rundown-empty").innerText();
+  check(empty.includes("Plan your show as steps.") && empty.includes("Set up the scene, titles and clips for each part of your show once. Then run the whole show with one button, Next."), "an empty rundown says what a rundown is for, and what it saves you", empty);
+  check(await tid(page, "rd-add-first").isEnabled() && await tid(page, "rd-example-interview").isEnabled() && (await page.locator("#main .btn.primary").count()) === 1, "its one loud button is Add the first step; the examples are quiet buttons right under it", "empty actions");
+  check(await tid(page, "rd-go").count() === 0 && await tid(page, "rd-back").count() === 0 && await tid(page, "rd-edit").count() === 0 && await tid(page, "cue-go").count() === 0 && await noDead(page) === 0, "there is no Next, Previous or Edit to press yet, and nothing in the panel is disabled", "a dead control on the empty panel");
+  check(await tid(page, "rd-example-interview").isVisible() && await tid(page, "rd-example-demo").isVisible() && await tid(page, "rd-example-class").isVisible() && (await tid(page, "rd-examples").innerText()).includes("Or start from an example"), "the three examples are in view on the empty panel, not behind another press", await tid(page, "rd-examples").innerText());
+  await page.screenshot({ path: join(shots, "web-rundown-empty.png") });
+  // Add the first step: what is on air becomes step 1
+  await tid(page, "rd-add-first").click();
+  let s = await state(page);
+  check(s.cues.length === 1 && s.cues[0].scene === s.program && s.cues[0].name === "Wide", "Add the first step saves the scene that is on air as step 1, named after it", JSON.stringify(s.cues));
+  check((await tid(page, "cue-what-0").innerText()).includes("Puts this scene on air") && (await page.locator('[data-testid="rd-go"] .rd-nextname').innerText()) === "Next: Wide" && (await tid(page, "cue-go").innerText()).includes("Next: Wide"), "the row says what the step shows, and Next and the button under the picture name it", await tid(page, "rd-go").innerText());
+  check(await tid(page, "rd-back").count() === 0 && await noDead(page) === 0, "with one step there is no Previous, and still nothing disabled", "a dead control");
+  check((await tid(page, "rundown-help").innerText()) === "Next puts the step on air.", "under the button: Next puts the step on air.", await tid(page, "rundown-help").innerText());
+  await page.locator("#previewmode").click();
+  check((await tid(page, "rundown-help").innerText()) === "Next puts the step on air. It does not wait for Take." && (await tid(page, "cue-go").getAttribute("title")).includes("does not wait for Take"), "with Preview first on, it also says Next does not wait for Take", await tid(page, "rundown-help").innerText());
+  await page.context().close();
+  // a phone: the first action is in reach without scrolling
+  const ph = await open("&norundown=1", { live: true, viewport: { width: 375, height: 667 } });
+  await tab(ph, "Rundown");
+  const fits = await ph.evaluate(() => { const b = document.querySelector('[data-testid="rd-add-first"]').getBoundingClientRect(), p = document.querySelector("#main").getBoundingClientRect(); return { top: Math.round(b.top - p.top), bottom: Math.round(b.bottom), view: Math.min(innerHeight, Math.round(p.bottom)), card: Math.round(document.querySelector('[data-testid="rundown-card"]').getBoundingClientRect().height) }; });
+  check(fits.bottom <= fits.view && fits.top >= 0, `on a small phone Add the first step is in view without scrolling (card ${fits.card} px high)`, JSON.stringify(fits));
+  await ph.screenshot({ path: join(shots, "web-rundown-empty-phone.png") });
+  await ph.context().close();
+  // the page as a phone remote runs the show; it does not build it
+  const rm = await open("&norundown=1&remote=1", { viewport: { width: 390, height: 844 } });
+  await tab(rm, "Rundown");
+  check((await tid(rm, "rundown-empty").innerText()).includes("Build the rundown on the computer, then run it from here.") && await tid(rm, "rd-add-first").count() === 0 && await tid(rm, "rd-examples").count() === 0, "the remote page says to build the rundown on the computer", await tid(rm, "rundown-empty").innerText());
+  await rm.context().close();
+});
+
+if (want("rundown-examples")) await block(async () => {
+  const page = await rdOpen("&norundown=1&media=1");
+  await tab(page, "Rundown");
+  check(await tid(page, "rd-example-interview").isVisible() && await tid(page, "rd-example-demo").isVisible() && await tid(page, "rd-example-class").isVisible() && (await page.locator("#main .rd-examples").innerText()).includes("The steps start empty. Open each one and choose what it shows."), "The examples are Interview, Product demo and Class as plain buttons, and says the steps start empty", "examples");
+  await page.screenshot({ path: join(shots, "web-rundown-examples.png") });
+  await tid(page, "rd-example-interview").click();
+  await tid(page, "step-editor").waitFor();
+  check((await rdNames(page)).join() === "Opening,Welcome,Interview,Goodbye", "Interview adds its named steps (no Clip step while the project has no clip)", (await rdNames(page)).join());
+  const whats = await page.locator('#main [data-testid^="cue-what-"]').allTextContents();
+  check(whats.length === 4 && whats.every((w) => w.includes("Empty. Nothing happens yet.")) && (await state(page)).cues.every((c) => c.actions.length === 0), "each step says it is empty: no scene was guessed", whats.join(" | "));
+  check((await tid(page, "rd-edit").getAttribute("aria-pressed")) === "true" && (await page.locator('[data-cueopen="0"]').getAttribute("aria-expanded")) === "true", "the first step's editor is open, in edit mode", "editor not open");
+  const sent = (await rdPressed(page)).filter(([id]) => id.startsWith("cue_"));
+  check(sent.length === 1 && sent[0][0] === "cue_add_many" && sent[0][1].cues.length === 4, "the example is one edit of the rundown", JSON.stringify(sent.map(([id]) => id)));
+  check(await tid(page, "rd-example-remove").isVisible() && await tid(page, "rd-undo").count() === 0, "right after it, Remove the example is offered", "no way back");
+  check(await tid(page, "step-no-clips").count() === 1 && await tid(page, "step-no-titles").count() === 1, "with no clip and no title in the project the editor says where to add one", "no helper lines");
+  await page.screenshot({ path: join(shots, "web-rundown-example-steps.png") });
+  await page.locator('[data-cuescene="0"] [data-scene="closeup"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].scene === "closeup");
+  check((await tid(page, "cue-what-0").innerText()).includes("Close-up") && await tid(page, "rd-example-remove").count() === 0 && await tid(page, "rd-undo").isVisible(), "choosing a scene tile changes what the row says; from then on it is the usual Undo", await tid(page, "cue-what-0").innerText());
+  // while the step Next will run is empty, the line under the button says so and opens its editor
+  await tid(page, "rd-edit").click();
+  await tid(page, "rd-go").click();
+  check((await tid(page, "rundown-help").innerText()).trim() === "This step is empty. Choose what it shows.", "when the next step is empty the line under Next says so (it would not be true that it puts something on air)", await tid(page, "rundown-help").innerText());
+  check(!(await tid(page, "rd-go").getAttribute("class")).includes("primary") && await page.locator("#main .step-fill").count() === 1, "an empty Next is not the loud button, and the fill line is the one place that says so (the rows do not repeat it)", await tid(page, "rd-go").getAttribute("class"));
+  await tid(page, "rundown-help").click();
+  check((await page.locator('[data-cueopen="1"]').getAttribute("aria-expanded")) === "true", "and pressing it opens that step's editor", "not opened");
+  await page.context().close();
+  // with a clip in the project the Interview example has its Clip step
+  const withClip = await open("&norundown=1&media=1", { live: true });
+  await withClip.evaluate(() => window.studioTest.engine.press("media_import", { path: "/videos/intro.mp4" }));
+  await tab(withClip, "Rundown");
+  await tid(withClip, "rd-example-interview").click(); await tid(withClip, "step-editor").waitFor();
+  check((await rdNames(withClip)).join() === "Opening,Welcome,Interview,Clip,Goodbye", "and Interview adds five steps", (await rdNames(withClip)).join());
+  await withClip.context().close();
+  // an engine without the batch press: five adds, and Remove the example takes all five away
+  const old = await rdOpen("&norundown=1&oldrundown=1");
+  await tab(old, "Rundown");
+  await tid(old, "rd-example-class").click(); await tid(old, "step-editor").waitFor();
+  check((await rdNames(old)).join() === "Welcome,Lesson,Exercise,Questions,Goodbye" && (await rdPressed(old)).filter(([id]) => id === "cue_add").length === 5, "on an engine without the batch press the example is five adds", (await rdNames(old)).join());
+  await tid(old, "rd-example-remove").click();
+  await tid(old, "rundown-empty").waitFor();
+  check((await state(old)).cues.length === 0 && (await rdPressed(old)).filter(([id]) => id === "rundown_undo").length === 5, "and Remove the example takes all five away in one press", `${(await state(old)).cues.length} steps left`);
+  // that engine cannot choose the next step either: a row is not a button, and the end offers no way back
+  await tid(old, "rd-add-first").click();
+  check(await old.locator("[data-cuearm]").count() === 0 && await old.locator('#main [title="Make this step next"]').count() === 0, "on an engine that cannot choose the next step a row is not pressable and does not say it is", "a row offers to be next");
+  await tid(old, "rd-go").click();
+  check(await tid(old, "rd-end").isVisible() && await tid(old, "rd-restart").count() === 0 && !(await rdPressed(old)).some(([id]) => id === "cue_arm" || id === "cue_goto"), "and at the end Back to the start is not offered (it never falls back to running a step)", "a fallback was sent");
+  await old.context().close();
+});
+
+if (want("rundown-running")) await block(async () => {
+  const page = await rdOpen("&keys=1");
+  await tab(page, "Rundown");
+  const label = async () => (await page.locator('[data-testid="rd-go"] .rd-nextname').innerText()).trim();
+  check((await label()) === "Next: Welcome" && (await page.locator('[data-testid="rd-go"] kbd').innerText()) === "Enter" && (await tid(page, "rd-go").getAttribute("aria-label")) === "Next: Welcome" && (await tid(page, "cue-go").textContent()).includes("Next: Welcome Enter"), "before the show Next names step 1, with the key from the engine's key map (Enter), in the panel and under the picture", await label());
+  check(await tid(page, "rd-back").count() === 0 && await noDead(page) === 0, "nothing is Now yet, so there is no Previous to press", "Previous shown before the start");
+  // the key shown is the one that is bound
+  await page.evaluate(() => { const e = window.studioTest.engine, k = e.state().keys.bindings.map((b) => (b.press === "go" ? { ...b, chord: "G" } : b)); return e.press("keys_set", { bindings: k }); });
+  await page.waitForFunction(() => document.querySelector('[data-testid="rd-go"] kbd')?.textContent === "G");
+  check((await page.locator('[data-testid="cue-go"] kbd').innerText()) === "G", "rebinding Next changes the key shown on both buttons", await tid(page, "cue-go").innerText());
+  await page.keyboard.press("g");
+  await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 0);
+  let s = await state(page);
+  check(s.program === "wide" && (await tid(page, "cue-state-0").innerText()).trim() === "Now" && (await tid(page, "cue-state-1").innerText()).trim() === "Next" && (await label()).startsWith("Next: Interview"), "Next puts step 1 on air: it is Now, step 2 is Next, and the button names step 2", await label());
+  await tid(page, "rd-go").click();
+  s = await state(page);
+  check(s.cueIndex === 1 && s.program === "closeup" && (await tid(page, "rd-back").getAttribute("aria-label")) === "Previous: Welcome" && (await tid(page, "rd-back").innerText()).includes("Previous: Welcome") && await noDead(page) === 0, "once there is a step before Now, Previous appears and says which step it puts on air", "Previous");
+  check((await tid(page, "origin").textContent()).includes("Rundown") && !/cue/i.test(await tid(page, "origin").textContent()), "the line about the last change says it came from the rundown (never the word cue)", await tid(page, "origin").textContent());
+  check(await page.locator(".step.now:not(.stale)").count() === 1 && await page.evaluate(() => { const c = (v) => { const e = document.createElement("i"); e.style.color = `var(${v})`; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; }; return getComputedStyle(document.querySelector(".step.now")).borderTopColor === c("--rec") && getComputedStyle(document.querySelector(".step.next")).borderTopColor === c("--ok"); }), "Now is the stage's red and Next its green", "colours");
+  await page.screenshot({ path: join(shots, "web-rundown-running.png") });
+  // tap a row: it becomes Next, nothing goes on air
+  const before = (await rdPressed(page)).length;
+  await page.locator('[data-cuearm="3"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cueNext === 3);
+  s = await state(page);
+  const armSent = (await rdPressed(page)).slice(before);
+  check(s.program === "closeup" && s.cueIndex === 1 && armSent.length === 1 && armSent[0][0] === "cue_arm" && armSent[0][1] === 3, "a row tap sends cue_arm only: the program does not change", JSON.stringify(armSent));
+  check((await tid(page, "cue-state-3").innerText()).trim() === "Next" && (await tid(page, "cue-state-2").innerText()).trim() === "" && (await label()).startsWith("Next: Side shot") && (await tid(page, "rd-said").textContent()) === "Side shot is next", "the tapped row is Next, the button names it, and a screen reader hears it", `${await label()} / ${await tid(page, "rd-said").textContent()}`);
+  await page.screenshot({ path: join(shots, "web-rundown-armed.png") });
+  await page.locator('[data-cuearm="3"]').click();
+  check((await rdPressed(page)).length === before + 1, "tapping the row that is already Next does nothing", "a second press was sent");
+  await page.locator('[data-cuearm="2"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cueNext === 2);
+  check(JSON.stringify((await rdPressed(page)).at(-1)) === '["cue_arm",null]', "tapping the step that follows Now puts the list back in its plain order", JSON.stringify((await rdPressed(page)).at(-1)));
+  // Now is red only while it is true
+  await page.evaluate(async () => { const e = window.studioTest.engine; await e.press("set_preview", "side"); await e.press("cut"); });
+  await page.waitForFunction(() => document.querySelector(".step.now.stale"));
+  check((await tid(page, "cue-state-1").innerText()).trim() === "Now" && await page.locator(".step-state.now.stale").count() === 1, "after another scene is taken by hand the step is still Now, without the red that means on air", "Now still claims to be on air");
+  // run a chosen step, then on to the end
+  await page.locator('[data-cuearm="3"]').click(); await page.waitForFunction(() => window.studioTest.engine.state().cueNext === 3);
+  await tid(page, "rd-go").click();
+  check((await state(page)).cueIndex === 3 && (await state(page)).program === "side", "Next then runs the chosen step", `step ${(await state(page)).cueIndex}`);
+  await tid(page, "rd-go").click();
+  s = await state(page);
+  check(s.cueIndex === 4 && await tid(page, "rd-go").count() === 0 && (await tid(page, "rd-end").innerText()) === "End of the rundown" && await tid(page, "cue-go").count() === 0 && (await tid(page, "cue-end").innerText()).includes("End of the rundown") && await noDead(page) === 0, "after the last step there is no Next: the panel and the picture say End of the rundown", "a dead Next at the end");
+  await page.screenshot({ path: join(shots, "web-rundown-end.png") });
+  await tid(page, "rd-restart").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cueNext === 0);
+  s = await state(page);
+  check(s.cueIndex === 4 && s.program === "closeup" && (await label()).startsWith("Next: Welcome"), "Back to the start makes step 1 next and changes nothing on air", await label());
+  // Enter runs Next from the keyboard when the button has focus
+  await page.evaluate(() => window.studioTest.engine.press("keys_reset"));
+  await tid(page, "rd-go").focus(); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 0);
+  check((await state(page)).cueIndex === 0, "Enter on the Next button runs the step, once", `step ${(await state(page)).cueIndex}`);
+  await page.context().close();
+  // without a key map the page's own key is shown
+  const plain = await open("", { live: true });
+  check((await plain.locator('[data-testid="cue-go"] kbd').innerText()) === "Space", "without an engine key map the button shows the page's own key, Space", "key");
+  await plain.context().close();
+  // a phone: Now, Next and the two after it, then the rest on request; Previous keeps its short label
+  const ph = await open("&norundown=1", { live: true, viewport: { width: 390, height: 844 } });
+  await ph.evaluate(async () => { const e = window.studioTest.engine; for (let i = 1; i <= 9; i++) await e.press("cue_add", { name: `Part ${i}`, actions: [{ type: "scene", scene: i % 2 ? "wide" : "closeup" }] }); await e.press("cue_go"); await e.press("cue_go"); });
+  await tab(ph, "Rundown");
+  check((await rdNames(ph)).join() === "Part 2,Part 3,Part 4,Part 5" && (await tid(ph, "rd-all").innerText()) === "All 9 steps", "on a phone the running list is Now, Next and the two after it, with All 9 steps under them", (await rdNames(ph)).join());
+  const bar = await ph.evaluate(() => { const r = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect(); const go = r("rd-go"), back = r("rd-back"), main = document.querySelector("#main").getBoundingClientRect(); return { goWide: go.width >= main.width - 80, goTall: go.height >= 44, under: go.top >= back.bottom - 1, inView: go.bottom <= innerHeight, back: document.querySelector('[data-testid="rd-back"]').innerText.trim() }; });
+  check(bar.goWide && bar.goTall && bar.under && bar.inView && bar.back === "Previous", "there Next is a full-width row of its own under Previous and Edit, at touch size", JSON.stringify(bar));
+  await ph.screenshot({ path: join(shots, "web-rundown-phone-running.png") });
+  await tid(ph, "rd-all").click();
+  check((await rdNames(ph)).length === 9 && await tid(ph, "rd-all").count() === 0, "All 9 steps opens the whole list in place", `${(await rdNames(ph)).length} rows`);
+  await tid(ph, "rd-edit").click(); await ph.locator('[data-cueopen="0"]').click();
+  const phone = await ph.evaluate(() => { const up = document.querySelector('[data-cuemove="1"][data-by="-1"]').getBoundingClientRect(); return { handle: getComputedStyle(document.querySelector("[data-cuehandle]")).display, thumb: getComputedStyle(document.querySelector(".step-row .step-thumb")).display, up: [Math.round(up.width), Math.round(up.height)], over: document.documentElement.scrollWidth - innerWidth }; });
+  check(phone.handle === "none" && phone.thumb === "none" && phone.up[0] >= 44 && phone.up[1] >= 44 && phone.over <= 0, "editing on a phone: no drag handle, no thumbnail, Move up and Move down at touch size, nothing wider than the screen", JSON.stringify(phone));
+  await ph.screenshot({ path: join(shots, "web-rundown-phone-editor.png") });
+  await ph.context().close();
+});
+
+if (want("rundown-editing")) await block(async () => {
+  const page = await rdOpen("&media=1&bug=1&keys=1");
+  await page.evaluate(async () => { const e = window.studioTest.engine; await e.press("overlay_add", { preset: "lower-third", id: "host-name" }); await e.press("media_import", { path: "/videos/intro.mp4" }); await e.press("bug_set", { mark: "bug", size_pct: 80 }).catch(() => {}); });
+  await tab(page, "Rundown");
+  // remove asks first, from the button and from the keyboard
+  await openStep(page, 1);
+  check(await page.locator('#main [data-act="cue_remove"]').count() === 0 && await page.locator("#main .step-row .destructive").count() === 0, "a row has no remove button of its own: Remove step is in the step's editor", "a per-row remove");
+  await tid(page, "step-remove").click();
+  check((await tid(page, "confirm-title").innerText()) === "Remove “Interview”?" && (await page.locator("#confirm").innerText()).includes("The step leaves the rundown. Its scene, titles and clips stay in the project.") && !(await page.locator("#confirm").innerText()).includes("Nothing changes on air"), "Remove step asks first, and says what stays in the project", await page.locator("#confirm").innerText());
+  await page.screenshot({ path: join(shots, "web-rundown-remove.png") });
+  await tid(page, "confirm-no").click();
+  check((await state(page)).cues.length === 5 && !(await rdPressed(page)).some(([id]) => id === "cue_remove"), "Cancel keeps the step: nothing was sent", "removed on Cancel");
+  await page.locator('[data-cueopen="1"]').focus(); await page.keyboard.press("Delete");
+  await tid(page, "confirm-title").waitFor();
+  check(!(await rdPressed(page)).some(([id]) => id === "cue_remove"), "Delete on a row asks the same question before anything is sent", "Delete removed at once");
+  await tid(page, "confirm-yes").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 4);
+  check((await rdNames(page)).join() === "Welcome,Slides,Side shot,Questions", "Remove takes the step away", (await rdNames(page)).join());
+  await tid(page, "rd-undo").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 5);
+  check((await rdNames(page)).join() === "Welcome,Interview,Slides,Side shot,Questions", "Undo brings it back, in its place", (await rdNames(page)).join());
+  // removing the step that is Now: the question says nothing changes on air, and Now moves to the step before
+  await page.evaluate(async () => { const e = window.studioTest.engine; await e.press("cue_go"); await e.press("cue_go"); });
+  await openStep(page, 1); await tid(page, "step-remove").click();
+  check((await page.locator("#confirm").innerText()).includes("Nothing changes on air."), "for the step that is Now the question adds: Nothing changes on air", await page.locator("#confirm").innerText());
+  await tid(page, "confirm-yes").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 4);
+  let s = await state(page);
+  check(s.cueIndex === 0 && s.program === "closeup" && (await tid(page, "cue-state-0").innerText()).trim() === "Now", "Now moves to the step before it, and the program stays as it was", JSON.stringify([s.cueIndex, s.program]));
+  await tid(page, "rd-undo").click(); await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 5);
+  check((await state(page)).cueIndex === 0 && (await rdNames(page)).join() === "Welcome,Interview,Slides,Side shot,Questions" && (await state(page)).program === "closeup", "Undo puts the step back and the show keeps its place", `now ${(await state(page)).cueIndex}`);
+  // reorder: the arrows, the keyboard, and dragging by the handle
+  await page.locator('[data-cuemove="0"][data-by="1"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[1].name === "Welcome");
+  check((await rdNames(page)).slice(0, 2).join() === "Interview,Welcome" && await focused(page, '[data-cuemove="1"][data-by="1"]'), "Move down swaps the first two steps, and focus stays on the step that moved", (await rdNames(page)).join());
+  await page.locator('[data-cueopen="1"]').focus(); await page.keyboard.press("Alt+ArrowUp");
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].name === "Welcome");
+  check(await focused(page, '[data-cueopen="0"]'), "Alt+Up on a row moves the step up with the keyboard", "keyboard reorder");
+  const h = await page.locator('[data-cuehandle="0"]').boundingBox(), to = await page.locator('[data-cue="2"] .step-row').boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2, to.y + to.height - 4, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[2].name === "Welcome");
+  check((await rdNames(page)).join() === "Interview,Slides,Welcome,Side shot,Questions" && JSON.stringify((await rdPressed(page)).at(-1)) === '["cue_move",{"from":0,"to":2}]', "dragging a step by its handle moves it in one edit", (await rdNames(page)).join());
+  await tid(page, "rd-undo").click(); await page.waitForFunction(() => window.studioTest.engine.state().cues[0].name === "Welcome");
+  // the editor: every field, and what it does not own is kept
+  await openStep(page, 0);
+  await page.locator('[data-cuescene="0"] [data-scene="side"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].scene === "side");
+  await page.locator('[data-cuelayout="0"] [data-layout="side-by-side"]').click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].layout === "side-by-side");
+  await tid(page, "step-titles-set").click(); await tid(page, "step-title-host-name").waitFor(); await tid(page, "step-title-host-name").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].actions.some((a) => a.type === "overlay" && a.on));
+  await page.locator('[data-cuemediaclip="0"] [data-clip]:not([data-clip=""])').first().click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].media?.op === "play");
+  await tid(page, "step-auto").click(); await tid(page, "step-auto-seconds").waitFor();
+  s = await state(page);
+  const what0 = (await tid(page, "cue-what-0").innerText()).replace(/\s+/g, " ");
+  check(["Side shot", "Layout: Side by side", "Shows Lower third", "Plays intro", "Goes on after 10 s", "Fade up on the wide shot"].every((w) => what0.includes(w)), "the row says everything the step does: scene, layout, title, clip, the time, and its note", what0);
+  check(s.cues[0].actions.some((a) => a.type === "note") && s.cues[0].actions.findIndex((a) => a.type === "scene") < s.cues[0].actions.findIndex((a) => a.type === "layout") && s.cues[0].timerUs === 10e6, "the note the editor cannot show is still in the step, the scene comes before the layout, and the time is 10 s", JSON.stringify(s.cues[0].actions.map((a) => a.type)));
+  check((await tid(page, "step-also").innerText()).includes("Fade up on the wide shot") && (await page.locator('[data-testid="step-editor"]').innerText()).includes("Changes this scene's layout until it is changed again."), "the editor lists what the step also does, and says a layout change stays", "editor notes");
+  check((await tid(page, "rd-edit").innerText()).trim() === "Finish editing" && (await tid(page, "step-done").innerText()).trim() === "Close" && !(await page.locator("#main").innerText()).includes("Done"), "one word, one meaning: the bar's button is Finish editing and the open step closes with Close (no two Done buttons)", await tid(page, "rd-edit").innerText());
+  await page.locator('#main [data-cue="0"]').evaluate((e) => { for (let p = e.parentElement; p; p = p.parentElement) p.scrollTop = 0; });
+  await page.screenshot({ path: join(shots, "web-rundown-editor.png") });
+  await tid(page, "step-duplicate").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 6);
+  s = await state(page);
+  check(s.cues[1].name === "Welcome copy" && s.cues[1].actions.length === s.cues[0].actions.length && s.cues[1].timerUs === 10e6, "Duplicate adds a copy after the step, with everything it does", JSON.stringify(s.cues[1]));
+  await tid(page, "rd-undo").click(); await page.waitForFunction(() => window.studioTest.engine.state().cues.length === 5);
+  // the older fixed title is kept, not rebuilt
+  await openStep(page, 1);
+  await tid(page, "step-titles-set").click();
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[1].actions.some((a) => a.type === "overlay"));
+  check((await state(page)).cues[1].actions.some((a) => a.type === "title" && a.values.name === "Sam Rivera") && (await tid(page, "step-also").innerText()).includes("Shows Sam Rivera"), "Set the titles leaves a step's older fixed title alone and lists it under Also does", JSON.stringify((await state(page)).cues[1].actions));
+  // the last step never goes on by itself: the switch is not offered there
+  await openStep(page, 4);
+  check(await tid(page, "step-auto").count() === 0, "the last step has no Go on by itself (there is nothing to go on to)", "a timer on the last step");
+  // a step that goes on by itself counts down in view, in edit mode too, and the count starts when the time is set
+  await page.evaluate(() => window.studioTest.engine.press("cue_goto", 0));
+  await page.waitForFunction(() => document.querySelector('[data-testid="rundown-help"]')?.textContent.includes("Next in"));
+  check((await tid(page, "rundown-help").innerText()).trim() === "Next in 10 s" && await tid(page, "rd-go").isEnabled(), "while a timed step is Now the line under Next counts down, and Next can still be pressed", await tid(page, "rundown-help").innerText());
+  await advance(page, 4000);
+  await page.waitForFunction(() => document.querySelector('[data-testid="rundown-help"]')?.textContent.includes("6 s"));
+  await openStep(page, 0);
+  await tid(page, "step-auto-seconds").fill("30"); await tid(page, "step-auto-seconds").press("Tab");
+  await page.waitForFunction(() => window.studioTest.engine.state().cues[0].timerUs === 30e6);
+  check((await state(page)).cueIndex === 0 && (await state(page)).rundown.nextInS === 30, "changing the time of the step that is Now starts its count again (it does not fire at once)", JSON.stringify((await state(page)).rundown));
+  await advance(page, 30100);
+  await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 1);
+  check((await state(page)).program === "closeup", "and when the time is up the next step goes on air by itself", (await state(page)).program);
+  await page.context().close();
+  // medium width: the same card beside the picture
+  const mid = await open("&media=1&keys=1", { live: true, viewport: { width: 1000, height: 720 } });
+  await mid.evaluate(async () => { const e = window.studioTest.engine; await e.press("cue_go"); await e.press("cue_go"); });
+  await tab(mid, "Rundown");
+  check((await mid.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0 && await tid(mid, "rd-go").isVisible(), "at a medium width the run bar fits the panel", "overflow");
+  await mid.screenshot({ path: join(shots, "web-rundown-medium.png") });
+  await mid.context().close();
+});
+
+// the rundown's pure parts, by themselves: what a step says, what is captured, what an edit keeps
+if (want("rundown-unit")) await block(async () => {
+  const page = await open("&media=1&bug=1&keys=1", { live: true });
+  const { forbiddenWords } = await import("../words.mjs");
+  const r = await page.evaluate(async () => {
+    const R = await import("./rundown.js"), e = window.studioTest.engine;
+    await e.press("overlay_add", { preset: "lower-third", id: "name" }); await e.press("overlay_add", { preset: "banner-top", id: "banner" }); await e.press("media_import", { path: "/videos/intro.mp4" });
+    const s = e.state(), clip = s.media.clips[0].id, keys = (c, o) => R.stepSummary(c, s, o).map((p) => p.key.replace("{1}", p.args[0] ?? ""));
+    const every = { id: "x", name: "X", timerUs: 8e6, actions: [{ type: "scene", scene: "wide" }, { type: "layout", layout: "side-by-side" }, { type: "overlay", overlay: "name", on: true }, { type: "overlay", overlay: "banner", on: false },
+      { type: "media", clip, command: { type: "pause" } }, { type: "bug", on: false }, { type: "standby" }, { type: "resume" }, { type: "record", on: true }, { type: "record", on: false }, { type: "music", source: "bed", on: true }, { type: "music", source: "bed", on: false },
+      { type: "slides", action: { type: "next" } }, { type: "host", target: "camera", action: {} }, { type: "note", text: "Smile" }] };
+    const kept = [{ type: "host", target: "camera", action: { preset: 2 } }, { type: "scene", scene: "wide", transition: { kind: "fade", ms: 400 } }, { type: "title", template: "lower", values: { name: "Sam" } }, { type: "hide_title" }, { type: "music", source: "bed", on: true }, { type: "note", text: "n" }];
+    const others = (a) => JSON.stringify(a.filter((x) => ["host", "title", "hide_title", "music", "note"].includes(x.type)));
+    await e.press("overlay_show", { id: "name" }); await e.press("layout:side-by-side"); await e.press("media_play", clip);
+    const up = e.state(), cap = R.captureStage(up), cap2 = R.captureStage({ ...up, cues: [{ name: cap.name }] });
+    const ex = R.rundownExamples(s), exNo = R.rundownExamples({ ...s, media: { clips: [] } });
+    return {
+      every: keys(every), last: keys(every, { last: true }), empty: R.stepSummary({ actions: [] }, s)[0],
+      hides: keys({ actions: [{ type: "overlay", overlay: "name", on: false }] }), oldHide: keys({ actions: [{ type: "hide_title" }] }), gone: keys({ actions: [{ type: "scene", scene: "deleted" }, { type: "overlay", overlay: "deleted", on: true }, { type: "media", clip: "deleted", command: { type: "play" } }] }),
+      scene: R.withScene(kept, "side"), noScene: R.withScene(kept, ""), first: R.withScene([{ type: "layout", layout: "pip-br" }, { type: "note", text: "n" }], "wide").map((a) => a.type).join(),
+      keptAll: [R.withScene(kept, "side"), R.withLayout(kept, "side-by-side"), R.withTitles(kept, { name: true }), R.withTitles(kept, null), R.withClip(kept, clip, "play"), R.withMark(kept, true)].every((a) => others(a) === others(kept)),
+      titles: R.withTitles([{ type: "note", text: "a" }, { type: "overlay", overlay: "old", on: true }, { type: "note", text: "b" }], { name: true, banner: false }).map((a) => a.type + (a.overlay ?? "") + (a.on ?? "")).join(),
+      cap, cap2: cap2.name, upName: up.overlays.items.find((t) => t.on)?.name,
+      onAir: [R.nowIsOnAir({ actions: [{ type: "scene", scene: s.program }] }, s), R.nowIsOnAir({ actions: [{ type: "scene", scene: "side" }] }, s), R.nowIsOnAir({ actions: [] }, s)],
+      rows: [R.visibleSteps(9, 2, 3, { compact: true }), R.visibleSteps(9, -1, 0, { compact: true }), R.visibleSteps(9, 8, -1, { compact: true }), R.visibleSteps(9, 2, 3, { compact: true, all: true }), R.visibleSteps(9, 2, 3, {}), R.visibleSteps(4, 0, 1, { compact: true }), R.visibleSteps(9, 1, 6, { compact: true })].map((v) => v.rows.join("") + "+" + v.hidden),
+      same: keys({ name: "Wide", actions: [{ type: "scene", scene: "wide" }] }), seek: keys({ actions: [{ type: "media", clip, command: { type: "seek", position_us: 5 } }] }),
+      hideOthers: keys({ actions: [{ type: "overlay", overlay: "name", on: true }, { type: "overlay", overlay: "banner", on: false }] }),
+      nothing: [R.doesNothing({ actions: [{ type: "scene", scene: "deleted" }] }, s), R.doesNothing({ actions: [{ type: "note", text: " " }] }, s), R.doesNothing({ actions: [{ type: "bug", on: true }] }, s)].join(),
+            ex, exNo, keys: [R.keyFor(s, "go"), R.keyFor({ keys: null }, "go"), R.keyFor({ keys: { bindings: [] } }, "go")],
+      lines: [R.helperLine(s, false).key, R.helperLine(s, true).key, R.helperLine({ ...s, cues: [{ actions: [] }] }, false).kind, R.helperLine({ ...s, rundown: { nextInS: 8 } }, false).key],
+    };
+  });
+  check(r.every.join(" | ") === "Wide | Layout: Side by side | Shows Lower third | Hides the other titles | Pauses intro | Hides the brand mark | Goes on after {1} s | Standby card | Back from standby | Starts recording | Stops recording | Starts music | Stops music | Moves the slides | Sends a command | Smile".replace("{1}", "8"), "a step's summary names everything it does, in a fixed order and in the spec's words", r.every.join(" | "));
+  check(!r.last.some((k) => k.startsWith("Goes on")) && r.empty.empty && r.empty.key === "Empty. Nothing happens yet." && r.hides.join() === "Hides titles" && r.oldHide.join() === "Hides titles", "the last step's time is left out, an empty step says so, and a step that only takes titles down says Hides titles", JSON.stringify([r.last, r.empty, r.hides]));
+  check(r.gone.length === 1 && r.gone[0] === "Empty. Nothing happens yet.", "a scene, title or clip that no longer exists is not drawn", r.gone.join());
+  check(r.same.join() === "Puts this scene on air" && r.seek.join() === "Adjusts intro" && r.hideOthers.join() === "Shows Lower third,Hides the other titles" && r.nothing === "true,true,false", "a step named like its scene does not say the name twice; a seek is described; a shown title and hidden others are both said; empty is one test", JSON.stringify([r.same, r.seek, r.hideOthers, r.nothing]));
+  check(r.scene[1].scene === "side" && r.scene[1].transition.kind === "fade" && !r.noScene.some((a) => a.type === "scene") && r.first === "scene,layout,note", "changing the scene keeps its transition, No change removes only the scene, and a new scene goes ahead of the layout", JSON.stringify(r.scene[1]));
+  check(r.keptAll && r.titles === "note,overlaynametrue,overlaybannerfalse,note", "every edit keeps the actions the editor does not own (a command, an older title, hide titles, music, a note), in their place", r.titles);
+  check(JSON.stringify(r.cap.actions.map((a) => a.type)) === '["scene","layout","overlay","overlay","media"]' && r.cap.actions[2].on === true && r.cap.actions[3].on === false && r.cap.name === `Wide, ${r.upName}` && r.cap2 === `Wide, ${r.upName} 2`, "what is on air is captured as scene, layout, each title up or down and the playing clip (never the brand mark), named after the scene and its title", JSON.stringify(r.cap));
+  check(r.onAir.join() === "true,false,true", "Now keeps its red only while its scene is the program (or it sets none)", r.onAir.join());
+  check(r.rows.join() === "2345+5,0123+5,5678+5,012345678+0,012345678+0,0123+0,1678+5", "a phone's running list is Now, Next and the two after it; whole when asked, when short, or when not a phone", r.rows.join());
+  check(r.ex.interview.join() === "Opening,Welcome,Interview,Clip,Goodbye" && r.exNo.interview.join() === "Opening,Welcome,Interview,Goodbye" && r.ex.demo.join() === "Opening,Welcome,Demo,Questions,Goodbye" && r.ex.class.join() === "Welcome,Lesson,Exercise,Questions,Goodbye", "the three examples have their five named steps (Interview without Clip when there is no clip)", JSON.stringify(r.ex));
+  const words = forbiddenWords(), said = [...Object.values(r.ex).flat(), ...Object.keys(JSON.parse(await readFile(join(root, "studio", "i18n", "fragments", "studio-rundown.json"), "utf8")))].join(" ").toLowerCase();
+  check(!words.some((w) => said.includes(w)) && !/\bcues?\b/.test(said), "no example name or rundown string uses a word from the forbidden list, or says cue", words.filter((w) => said.includes(w)).join());
+  check(r.keys.join() === "Enter,Space," && r.lines.join("|") === "Next puts the step on air.|Next puts the step on air. It does not wait for Take.|empty|Next in {1} s", "the key comes from the engine's map (Space without one, none when unbound), and the line under Next has its four forms", JSON.stringify([r.keys, r.lines]));
+  // the adapter: the real engine's state and presses
+  const w = await page.evaluate(async () => {
+    const P = await import("./protocol.js");
+    const sv = { controls: [{ id: "rundown_undo", label: "Undo rundown edit" }, { id: "rundown_redo", label: "Redo rundown edit", disabled: true }], options: [], preview: { program: "a" }, items: [{ kind: "scene", id: "a", name: "A" },
+      { kind: "cue", id: "cue-1", name: "One", index: 0, timer_us: 5000000, actions: [{ type: "scene", scene: "a" }], current: true, next: false }, { kind: "cue", id: "cue-2", name: "Two", index: 1, actions: [], current: false, next: false }, { kind: "cue", id: "cue-3", name: "Three", index: 2, actions: [], current: false, next: true },
+      { kind: "rundown_run", id: "rundown_run", arm: true, add_many: true, armed: "cue-3", next_in_us: 4200000 }] };
+    const snap = P.toSnapshot(sv), old = P.toSnapshot({ ...sv, items: sv.items.filter((i) => i.kind !== "rundown_run") });
+    const req = (id, arg, s = snap) => { try { return P.toRequest(id, arg, s); } catch (e) { return String(e.message); } };
+    return { snap: [snap.cueIndex, snap.cueNext, snap.cues[0].timerUs, snap.rundown], old: old.rundown,
+      arm: req("cue_arm", 2), disarm: req("cue_arm", null), oldArm: req("cue_arm", 2, old), add: req("cue_add", { name: "N", actions: [], timerUs: 2e6, after: 0 }), many: req("cue_add_many", { cues: [{ name: "A", actions: [] }] }),
+      remove: req("cue_remove", 1), move: req("cue_move", { from: 0, to: 2 }), rename: req("cue_rename", { index: 1, name: "Z" }), set: req("cue_set", { index: 0, actions: [{ type: "note", text: "n" }], timerUs: null }), undo: req("rundown_undo") };
+  });
+  check(JSON.stringify(w.snap) === '[0,2,5000000,{"canArm":true,"canAddMany":true,"canUndo":true,"canRedo":false,"nextInS":5}]' && JSON.stringify(w.old) === '{"canArm":false,"canAddMany":false,"canUndo":true,"canRedo":false,"nextInS":null}', "wire format: the page reads Now, Next, the time left and what the engine can do from its state (an older engine offers neither arm nor batch)", JSON.stringify([w.snap, w.old]));
+  check(JSON.stringify(w.arm) === '{"op":"press","id":"cue_arm","arg":{"id":"cue-3"}}' && w.disarm.arg === null && typeof w.oldArm === "string", "wire format: a row sends cue_arm by step id, null to clear, and nothing to an engine without it", JSON.stringify([w.arm, w.disarm, w.oldArm]));
+  check(JSON.stringify(w.add.arg) === '{"name":"N","actions":[],"timer_us":2000000,"after":"cue-1"}' && w.many.id === "cue_add_many" && JSON.stringify(w.remove.arg) === '{"id":"cue-2"}' && JSON.stringify(w.move.arg) === '{"id":"cue-1","to":2}' && JSON.stringify(w.rename.arg) === '{"id":"cue-2","name":"Z"}' && w.set.id === "cue_set_actions" && JSON.stringify(w.set.arg) === '{"id":"cue-1","actions":[{"type":"note","text":"n"}],"timer_us":null}' && w.undo.id === "rundown_undo", "wire format: add, remove, move, rename, the action list and undo go to the engine by step id", JSON.stringify(w));
   await page.context().close();
 });
 
@@ -776,11 +1114,11 @@ if (want("layouts")) await block(async () => {
   await tid(page, "al-switch").click();
   // rundown cue
   await tab(page, "Rundown");
-  if (await page.locator('[data-cuelayout="2"]').count() === 0) await tid(page, "rd-edit").click();   // what a cue does is set in the rundown's edit mode
-  await page.locator('[data-cuelayout="2"]').selectOption("side-by-side");
-  check((await S()).cues[2].layout === "side-by-side", "a rundown cue can switch the layout", "cue layout");
+  await openStep(page, 2);
+  await page.locator('[data-cuelayout="2"] [data-layout="side-by-side"]').click();
+  check((await S()).cues[2].layout === "side-by-side", "a rundown step can switch the layout", "step layout");
   await page.evaluate(() => window.studioTest.engine.press("cue_goto", 2));
-  check((await S()).layout.active === "side-by-side", "and running the cue does it", "cue did not switch");
+  check((await S()).layout.active === "side-by-side", "and running the step does it", "step did not switch");
   await page.screenshot({ path: join(shots, "layouts-light.png") });
   await page.context().close();
 });
@@ -1135,7 +1473,8 @@ if (want("phone-remote-view")) await block(async () => {
   await tid(page, "take").tap?.().catch(() => {}); await tid(page, "take").click();
   check((await state(page)).program === "closeup", "Take works from the remote", "remote take failed");
   await tab(page, "Rundown");
-  check(await page.locator("[data-cuemove]").first().isHidden(), "editing controls are hidden on the remote, running controls stay", "editing shown on remote");
+  check(await page.locator("[data-cuemove]").count() === 0 && await tid(page, "rd-edit").count() === 0 && await tid(page, "rd-go").isVisible(), "editing controls are not on the remote, running controls stay", "editing shown on remote");
+  await page.waitForTimeout(400);   // the panel has slid in
   await page.screenshot({ path: join(shots, "remote-phone.png") });
   await page.context().close();
 });
@@ -1152,7 +1491,7 @@ if (want("the-page-against-the-real-wire-format")) await block(async () => {
   check(mock.presses.some((p) => p.id === "preview:closeup") && mock.presses.some((p) => p.id === "take"), "wire format: clicking sends preview:<scene> and take", JSON.stringify(mock.presses));
   await page.getByTestId("cue-go").click();
   await page.waitForFunction(() => document.querySelector(".cue-card, [data-testid=cue-card]").textContent.includes("Open"));
-  check(true, "wire format: Next cue sends go and the cue shows", "");
+  check(mock.presses.some((p) => p.id === "go"), "wire format: Next sends go and the step shows", JSON.stringify(mock.presses));
   await page.getByRole("radio", { name: "Wipe" }).click();
   check(await until(() => mock.presses.some((p) => p.op === "set_option" && p.id === "transition" && p.value === "wipe")), "wire format: the transition picker sends set_option", "no set_option");
   await tab(page, "Auto-director");
@@ -1214,7 +1553,7 @@ if (want("keyboard-cue-input")) await block(async () => {
   check((await state(page)).program === "closeup", "Space takes", `program ${(await state(page)).program}`);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.studioTest.engine.state().cueIndex === 0);
-  check((await state(page)).cueIndex === 0, "Enter goes to the next cue", `cue ${(await state(page)).cueIndex}`);
+  check((await state(page)).cueIndex === 0, "Enter goes to the next step", `step ${(await state(page)).cueIndex}`);
   await page.keyboard.press("Control+R");
   await page.waitForFunction(() => window.studioTest.engine.state().recording.on);
   check((await state(page)).recording.on, "Ctrl+R starts recording", "not recording");
@@ -1255,14 +1594,17 @@ if (want("keyboard-cue-input")) await block(async () => {
 if (want("slide-autopilot")) await block(async () => {
   const page = await open("&follow=1");
   await tab(page, "Autopilot");
-  check((await tid(page, "follow-status").textContent()).includes("Off") && await tid(page, "follow-pos").innerText() === "No slides loaded", "autopilot starts off with no slides", `${await tid(page, "follow-status").textContent()} / ${await tid(page, "follow-pos").innerText()}`);
-  await tid(page, "follow-switch").click();
-  await tid(page, "follow-refusal").waitFor();
-  check((await tid(page, "follow-refusal").innerText()).includes("Load the slides first"), "arming with no slides says why", "refusal text");
+  // no words loaded: it says what it is for and what to do first, and nothing looks as if it were running
+  const live0 = [await tid(page, "follow-switch").count(), await tid(page, "follow-status").count(), await tid(page, "follow-pos").count(), await page.locator("[data-fsens]").count(), await page.locator("[data-fstep]").count()];
+  check(await tid(page, "follow-setup").count() === 1 && live0.every((n) => n === 0), "with no words loaded Follow speech shows no switch, state, slide position or sensitivity", `live-looking controls: ${live0}`);
+  check((await tid(page, "follow-setup").innerText()).includes("Moves your slides as you speak") && (await tid(page, "follow-setup").innerText()).includes("Add the words of your slides first") && await tid(page, "follow-load").count() === 1, "it says what it is for and what to do first, beside the box for the words", await tid(page, "follow-setup").innerText());
+  check(await page.locator("[data-fmode]").count() === 0 && (await page.locator("[data-fslides]").getAttribute("placeholder")).includes("Paste what each slide says"), "the box says what to paste, and there is no choice between kinds of words", "a mode choice is back");
+  await page.screenshot({ path: join(shots, "follow-no-words.png") });
   await page.locator("[data-fslides]").fill("Twinkle twinkle\nhow I wonder what you are\n\nThat wonder what you are\nlike me\n\nUp above the world");
   await tid(page, "follow-load").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.total === 3);
   check((await tid(page, "follow-pos").innerText()) === "Slide 1 of 3", "three slides loaded from pasted text (blank line splits)", await tid(page, "follow-pos").innerText());
+  check((await state(page)).follow.mode === "speech", "the words are loaded as spoken words", (await state(page)).follow.mode);
   await tid(page, "follow-switch").click();
   await page.waitForFunction(() => window.studioTest.engine.state().follow.state === "armed");
   check((await tid(page, "follow-status").textContent()).includes("listening"), "armed shows that it is listening", "status");
@@ -1325,7 +1667,10 @@ if (want("slide-autopilot")) await block(async () => {
   // the phone gets arm, undo and sensitivity but not the slide loader
   const ph = await open("&follow=1&remote=1", { viewport: { width: 390, height: 844 } });
   await tab(ph, "Autopilot");
-  check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "the phone shows the switch and the slider, not the loader", "remote");
+  check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 0 && (await tid(ph, "follow-setup").innerText()).includes("Load the words on the computer first"), "with no words the phone says to load them on the computer", "remote, no words");
+  await ph.evaluate(() => window.studioTest.engine.press("follow_load", { mode: "speech", slides: [{ id: "s1", group: "", lines: ["One line"] }] }));
+  await tid(ph, "follow-switch").waitFor();
+  check(await ph.locator("[data-fload]").count() === 0 && await tid(ph, "follow-switch").count() === 1 && await ph.locator("[data-fsens]").count() === 1, "once words are loaded the phone shows the switch and the slider, not the loader", "remote");
   await ph.context().close();
 });
 
@@ -1867,7 +2212,7 @@ if (want("how-it-works")) await block(async () => {
   check(colours.pgm === colours.rec && colours.strip === colours.rec, "red really is what is on air: the program picture and its tile", JSON.stringify(colours));
   check((await page.locator('[data-testid="take"]').getAttribute("title")).includes("on air") && (await page.locator('[data-testid="cut"]').getAttribute("title")).includes("instantly"), "Take and Cut say what they do when hovered", "no titles");
   await tab(page, "Rundown");
-  check((await tid(page, "rundown-help").textContent()).includes("Red is the cue you are on"), "the Rundown says what a cue is and what red and green mean", "no help");
+  check((await tid(page, "rundown-help").textContent()).includes("Next puts the step on air.") && (await tid(page, "cue-state-0").innerText()).trim() === "Next", "the Rundown says in a few words what Next does, and names the next step in words", await tid(page, "rundown-help").textContent());
   await page.context().close();
 });
 
@@ -2543,12 +2888,13 @@ if (want("media")) await block(async () => {
   check(s2.media.clips[0].state === "ended" && s2.program === "wide", "when it ends it goes back to the scene before", `${s2.media.clips[0].state} ${s2.program}`);
   // cue editor: a media action on a cue
   await tab(page, "Rundown");
-  if (await page.locator('[data-cuemedia="0"]').count() === 0) await tid(page, "rd-edit").click();   // what a cue does is set in the rundown's edit mode
-  await page.locator('[data-cuemedia="0"]').selectOption("restart");
+  await openStep(page, 0);
+  await page.locator('[data-cuemediaclip="0"] [data-clip]:not([data-clip=""])').first().click();
+  await page.locator('[data-cuemedia="0"] [data-op="restart"]').click();
   await page.waitForFunction(() => window.studioTest.engine.state().cues[0].media?.op === "restart");
   await page.evaluate(() => window.studioTest.engine.press("cue_goto", 0));
   await page.waitForFunction(() => window.studioTest.engine.state().media.clips[0].state === "playing");
-  check(true, "a cue can restart a clip when it is gone to", "");
+  check(true, "a step can restart a clip when it is gone to", "");
   // keyboard cue: a media key in the key map
   const keys = (await state(page)).keys;
   check(keys.offered.some((p) => p.startsWith("media_toggle:")), "the key editor offers a play/pause key for each clip", JSON.stringify(keys.offered.slice(-3)));
@@ -2628,10 +2974,10 @@ if (want("brand-mark")) await block(async () => {
   // the key and the cue action
   check((await state(page)).keys.offered.includes("bug_enable"), "the key editor offers the brand mark key", "key");
   await tab(page, "Rundown");
-  if (await page.locator('[data-cuebug="0"]').count() === 0) await tid(page, "rd-edit").click();
-  await page.locator('[data-cuebug="0"]').selectOption("on");
+  await openStep(page, 0);
+  await page.locator('[data-cuebug="0"] [data-mark="on"]').click();
   await page.waitForFunction(() => window.studioTest.engine.state().cues[0].bug?.on === true);
-  check(true, "a cue can put the mark up", "");
+  check(true, "a step can put the mark up", "");
   // remove
   await tab(page, "Brand mark");
   await tid(page, "bug-clear").click();
@@ -2874,7 +3220,7 @@ if (want("design-language")) await block(async () => {
   check(heads.join() === "On air,Next", "with Preview first on, the two pictures read On air and Next", heads.join());
   check((await tid(page, "take-with").textContent()).includes("Take with") && withs.length > 0 && !withs.includes("Cut") && await tid(page, "cut").count() === 1, "the transition choice is labelled Take with and has no Cut in it: Cut is its own button", withs.join());
   check(await page.locator("#stage .btn.primary").count() === 1 && await page.locator("#recctl .btn.primary").count() === 0 && await page.locator("#recctl .btn.golive").count() === 1, "on the picture only Take is loud, and under it only Go Live", `stage ${await page.locator("#stage .btn.primary").count()}, bar ${await page.locator("#recctl .btn.primary").count()}`);
-  const gone = ["Main source", "Preview Mode", "Stream + Record", "Go: next cue", "Show on air", "Take off air", "Autopilot"];
+  const gone = ["Main source", "Preview Mode", "Stream + Record", "Go: next cue", "Show on air", "Take off air", "Autopilot", "Next cue", "Previous cue", "No cues", "Add cue"];
   const loud = [], old = [];
   for (const name of ["Scenes", "Layouts", "Auto-director", "Titles", "Brand mark", "Mixer", "Cameras", "Captions", "Picture", "Rundown", "Autopilot", "Saved", "Record & stream", "Projects", "Plan"]) {
     await tab(page, name);

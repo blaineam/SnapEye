@@ -95,6 +95,40 @@ public final class StudioModel: ObservableObject {
     public func removeCue(_ id: String) async { await press("cue_remove", arg: ["id": id]) }
     public func moveCue(_ id: String, to index: Int) async { await press("cue_move", arg: ["id": id, "to": index]) }
     public func renameCue(_ id: String, to name: String) async { await press("cue_rename", arg: ["id": id, "name": name]) }
+    /// The words typed into Follow speech's set-up, kept here so a panel that is closed and opened again still has them.
+    @Published public var followDraft = ""
+    /// Choose the step Next will run without running anything (`cue_arm`); nil is the plain order again.
+    public func armCue(_ id: String?) async { await press("cue_arm", arg: id.map { ["id": $0] as Any } ?? NSNull()) }
+    /// Replace what a step does (`cue_set_actions`); its time is kept.
+    public func setCueActions(_ id: String, _ actions: [JSONValue]) async { await press("cue_set_actions", arg: ["id": id, "actions": actions.map(\.foundation)]) }
+    /// Set or take away the time after which the show goes on from this step by itself; what the step does is sent back as it is.
+    public func setCueTimer(_ id: String, actions: [JSONValue], seconds: Int?) async {
+        await press("cue_set_actions", arg: ["id": id, "actions": actions.map(\.foundation), "timer_us": seconds.map { $0 * 1_000_000 as Any } ?? NSNull()])
+    }
+    /// Add steps at the end (or after `after`, a step id). `together` sends them as one edit, so one undo takes them all away
+    /// (`cue_add_many`, design/STUDIO-PROTOCOL.md); an engine without it gets them one by one.
+    public func addCues(_ cues: [(name: String, actions: [JSONValue], timerUs: Int64?)], after: String? = nil, together: Bool) async {
+        func one(_ c: (name: String, actions: [JSONValue], timerUs: Int64?)) -> [String: Any] {
+            var o: [String: Any] = ["name": c.name, "actions": c.actions.map(\.foundation)]
+            if let t = c.timerUs { o["timer_us"] = t }
+            return o
+        }
+        if together, cues.count > 1 {
+            var arg: [String: Any] = ["cues": cues.map(one)]
+            if let after { arg["after"] = after }
+            await press("cue_add_many", arg: arg)
+            return
+        }
+        var after = after
+        for c in cues {
+            let before = Set(state.cues.map(\.itemID))
+            var arg = one(c)
+            if let after { arg["after"] = after }
+            await press("cue_add", arg: arg)
+            guard message == nil else { return }
+            if after != nil { after = state.cues.first { !before.contains($0.itemID) }?.itemID }
+        }
+    }
 
     /// Keep the state fresh (meters, program and preview, the autopilot's position).
     public func startPolling(every interval: Duration = .milliseconds(400)) {

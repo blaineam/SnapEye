@@ -112,13 +112,64 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; 
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); flex-wrap: wrap; }
 .seg button { appearance: none; border: 1px solid transparent; border-radius: 999px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 28px; padding: 2px 12px; cursor: pointer; } .seg button:hover { color: var(--text); }
 
-/* cues */
-.cue { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid transparent; }
-.cue.cur { background: var(--rec-soft); border-color: var(--rec); } .cue.next { border-color: var(--ok); }
-.cue .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; font-size: 12px; flex: none; }
-.cue { flex-wrap: wrap; }
-.cue input[type=text] { min-height: 32px; padding: 4px 8px; flex: 1 1 9rem; min-width: 9rem; }
-.cue select { width: auto; min-height: 32px; padding: 4px 8px; }
+/* rundown (design/STUDIO-RUNDOWN.md): the run bar, the steps, the step editor. One primary: Next. */
+.rd { max-width: 900px; margin: auto; display: grid; gap: var(--s2); }
+/* the panel is narrow at every size: Previous and Edit share a line, Next is a full-width row of its own under them */
+.rd-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s0) var(--s1); }
+.rd-next, .rd-endbox { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; min-height: 44px; margin: 0; justify-content: center; } .rd-nextname, .rd-prev .rd-wide { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rd-tools .btn.quiet[aria-pressed="true"] { background: transparent; border-color: transparent; color: var(--text); }   /* "Finish editing" is a quiet button, not a second accent beside Next */
+.rd-next:not(.primary) kbd { color: var(--muted); border-color: var(--line); }
+.rd-next kbd { background: transparent; border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); color: var(--on-accent); }
+.rd-prev { grid-column: 1; grid-row: 1; justify-self: start; min-width: 0; max-width: 100%; } .rd-narrow { display: none; } .rd-tools { grid-column: 2; grid-row: 1; display: inline-flex; gap: var(--s0); }
+.rd-endbox { display: inline-flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .rd-end { color: var(--muted); font-weight: 600; }
+.rd-help { margin: 0; text-align: center; } .rd-count { display: flex; align-items: center; justify-content: center; gap: var(--s0); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; } .rd-count .ic { width: 14px; height: 14px; }
+.rd-list { display: grid; gap: var(--s0); }
+.step { border: 1px solid transparent; border-radius: var(--r-sm); min-width: 0; }
+.step.now { border-color: var(--rec); background: var(--rec-soft); } .step.now.stale { border-color: var(--line); background: transparent; } .step.next { border-color: var(--ok); }
+.step.open { border-color: var(--line); background: var(--surface-2); }
+.step-row { display: flex; align-items: center; gap: var(--s0); min-width: 0; }
+.step-main { appearance: none; flex: 1 1 auto; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; }
+button.step-main { cursor: pointer; } button.step-main:hover { background: var(--surface-2); }
+.step-thumb { flex: none; width: 64px; aspect-ratio: 16 / 9; border-radius: var(--r-xs); background: var(--surface-2); display: grid; place-items: center; overflow: hidden; }
+.step-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; } .step-thumb .letter { font-weight: 700; font-size: 13px; color: #fff; }
+.step-thumb.none { background: transparent; border: 1px dashed var(--line); }
+.step .n { flex: none; min-width: 1.5em; text-align: right; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; } .step-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* what a step does: plain running text that wraps, two lines at most in a row (the editor shows all of it) */
+.step-what, .step-also { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; max-height: 2.9em; overflow: hidden; } .step-also, .step-what:has(.nothing) { max-height: none; }
+/* each part stays whole (its icon never parts from its words) and shortens with "…" when the row is too narrow for it */
+.what { display: inline-block; max-width: 100%; margin-right: var(--s2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; } .what:last-child { margin-right: 0; }
+.what .ic { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; } .what.nothing { display: inline; white-space: normal; color: var(--muted); }
+.step-also .what { display: block; white-space: normal; }
+.rd-editing .step-row .step-thumb { display: none; }   /* the editor's scene tiles show the picture; the row keeps its room for words */
+.step-states { flex: none; display: inline-flex; gap: var(--s1); }
+.step-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; } .step-state i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.step-state.now { color: var(--rec); } .step-state.now i { background: var(--rec); } .step-state.now.stale { color: var(--muted); } .step-state.now.stale i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.step-state.next { color: var(--ok); } .step-state.next i { background: var(--ok); }
+.step-fill { color: var(--accent); margin: 0 var(--s2) var(--s1); white-space: normal; text-align: left; } .step-fill .ic { flex: none; }
+.rd-help .step-fill { margin: 0; }
+.step-handle { flex: none; width: 28px; height: 44px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; } .step-handle .ic { width: 16px; height: 16px; }
+.step.dragging { opacity: .55; } .step.drop-before { box-shadow: 0 -2px 0 var(--accent); } .step.drop-after { box-shadow: 0 2px 0 var(--accent); }
+.step-moves { flex: none; display: inline-flex; }
+.step-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s3); padding: var(--s2); border-top: 1px solid var(--line); }
+.step-field { display: grid; gap: var(--s1); align-content: start; min-width: 0; } .step-field p { margin: 0; } .step-label { font-weight: 600; font-size: 13px; color: var(--muted); }
+.step-tiles { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.step-tile { appearance: none; flex: none; width: 92px; display: grid; gap: var(--s0); justify-items: start; padding: var(--s0); border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.step-tile .step-thumb { width: 100%; } .step-tile > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-tile[aria-checked="true"], .rd .chip[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.step-titles { display: grid; gap: var(--s0); padding-left: var(--s2); border-left: 2px solid var(--line); } .step-secs { max-width: 160px; }
+.step-foot { grid-column: 1 / -1; } .step-foot .grow { flex: 1; }
+.rd-add { margin-top: var(--s0); } .rd-all { justify-self: center; }
+.rd-empty { display: grid; gap: var(--s1); justify-items: start; } .rd-empty p { margin: 0; } .rd-empty > b { font-size: 16px; } .rd-empty .btn.quiet { margin-left: -15px; }   /* its words line up with the text above */
+.rd-first { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s0); } .rd-first .btn { min-height: 40px; }
+.rd-examples { display: grid; gap: var(--s1); margin-top: var(--s1); justify-self: stretch; } .rd-examples .row { flex-wrap: wrap; }
+.nextchip.end { display: inline-flex; align-items: center; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--muted); font-size: 14px; font-weight: 600; }
+/* a phone: Previous keeps to one word; no drag (it would fight the panel's own scrolling); arrows at touch size */
+@media (max-width: 700px) {
+  .rd-wide { display: none; } .rd-narrow { display: inline; }
+  .step-thumb { width: 48px; } .step-handle { display: none; } .step-moves .btn.icon { width: 44px; min-width: 44px; min-height: 44px; }
+  .step-main { gap: var(--s1); padding-inline: var(--s1); } .step-editor { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* banners */
 .notices { z-index: 9; display: grid; gap: 8px; padding: 0 16px; max-width: 1500px; margin: 0 auto; width: 100%; }
@@ -601,7 +652,6 @@ label.f > .val { font-weight: 400; color: var(--text); }
 /* while a title is edited the small Next picture steps aside: it sat on the corner a title can be placed in */
 body.preview-mode .picbox:has(.pgmwrap.editing) .pvwwrap { display: none; }
 /* destinations, rundown rows, mixer bits */
-.cue .cuename { flex: 1 1 9rem; min-width: 6rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cue label.f { flex: 0 1 auto; }
 .plug .switch { flex: 1; min-height: 28px; font-size: 13px; }
 .chip-look { height: 44px; border-radius: var(--r-sm); border: 1px solid var(--line); }
 .anchors button { position: relative; } .anchors button::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
