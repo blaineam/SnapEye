@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,",
  "Drag here to choose a stretch to cut out": "Drag here to choose a stretch to cut out",
+ "Drag the corners to crop": "Drag the corners to crop",
  "Drag the title on the picture to place it anywhere.": "Drag the title on the picture to place it anywhere.",
  "Drag to capture an area": "Drag to capture an area",
  "Drag, or use the arrow keys": "Drag, or use the arrow keys",

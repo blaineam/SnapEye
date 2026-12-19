@@ -4245,8 +4245,6 @@ impl Studio {
         (!out.sources.is_empty() || !out.scenes.is_empty()).then_some(out)
     }
 
-    /// The host made a new picture for `id`: its version goes up (shells compare the versions in
-    /// the state and fetch only the pictures that changed).
     /// One `source_orient` item per project source: how it is turned, mirrored and cropped, its kind, the scenes that show
     /// it, whether it is on air or next, and whether the Effects panel offers it (`adjustable`, decided here once so the
     /// shells cannot disagree: a picture source that is in a scene, or that is not a scene's leftover placeholder).
@@ -4317,6 +4315,8 @@ impl Studio {
             .collect()
     }
 
+    /// The host made a new picture for `id`: its version goes up (shells compare the versions in
+    /// the state and fetch only the pictures that changed).
     pub fn note_thumbnail(&mut self, id: &str) {
         *self.thumb_versions.entry(id.into()).or_insert(0) += 1;
     }

@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "拖动剪切点可移动它，或聚焦后使用 ← →（按住 Shift 为 1 秒）。带斜线的场景由自动导播选择。渲染使用与直播相同的合成器，所以效果完全一致。",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "拖动图层可移动,拖动角可调整大小。键盘操作:方向键移动,",
  "Drag here to choose a stretch to cut out": "在此拖动以选择要剪掉的片段",
+ "Drag the corners to crop": "拖动角点进行裁剪",
  "Drag the title on the picture to place it anywhere.": "在画面上拖动标题，可放到任意位置。",
  "Drag to capture an area": "拖动以截取区域",
  "Drag, or use the arrow keys": "拖动，或使用方向键",

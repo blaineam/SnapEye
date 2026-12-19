@@ -77,7 +77,7 @@ function tile(p, chosen, ctx) {
   const uri = uriOf(ctx, p), framed = !M.atDefaults(p);
   return `<button class="fx-tile" role="radio" aria-checked="${p.id === chosen}" tabindex="${p.id === chosen ? 0 : -1}" data-picsrc="${esc(p.id)}" data-testid="picture-source-${esc(p.id)}">`
     + `<span class="fx-thumb ${uri ? "has-pic" : ""}">${glyph(p.kind)}<img data-thumb="${esc(thumbKey(p))}" alt=""${uri ? ` src="${uri}"` : ""}>`
-    + `${p.onAir ? `<i class="fx-tally live" aria-hidden="true"></i>` : p.next ? `<i class="fx-tally next" aria-hidden="true"></i>` : ""}${framed ? `<span class="fx-adj">${svg(G.framed)}</span>` : ""}</span>`
+    + `${p.onAir ? `<span class="fx-tally live" aria-hidden="true">On air</span>` : p.next ? `<span class="fx-tally next" aria-hidden="true">Next</span>` : ""}${framed ? `<span class="fx-adj">${svg(G.framed)}</span>` : ""}</span>`
     + `<span class="nm" data-no-i18n>${esc(p.name)}</span>${p.onAir ? `<span class="sr-only">on air</span>` : ""}${p.next ? `<span class="sr-only">next</span>` : ""}${framed ? `<span class="sr-only">adjusted</span>` : ""}${uri ? "" : `<span class="sr-only">no picture yet</span>`}</button>`;
 }
 
@@ -112,6 +112,7 @@ export const pictureView = {
           <div class="fx-nopic"${uri ? " hidden" : ""}>${glyph(eng.kind)}<span>No picture from this source yet</span></div>
           ${orig ? "" : cropBox(o, q)}</div>
         ${badge}
+        <span class="fx-hint glass" data-testid="picture-hint" aria-hidden="true"${cropped || orig ? " hidden" : ""}>Drag the corners to crop</span>
         <span class="fx-readout glass" data-testid="picture-readout"${cropped && !orig ? "" : " hidden"}>${readout(o)}</span>
         ${gone && Date.now() < gone.until ? `<span class="fx-gone glass" data-testid="picture-gone" role="status"><span data-no-i18n>${esc(gone.name)}</span> is no longer available.</span>` : ""}
         <span class="sr-only" data-testid="picture-summary">${M.summary(eng)}</span></div>
@@ -147,7 +148,7 @@ export const pictureView = {
     let shown = null;
     const layout = () => {
       const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
-      shown = M.fit(aspects.get(id) ?? 16 / 9, orig ? 0 : o.turn, { w, h }, 14);
+      shown = M.fit(aspects.get(id) ?? 16 / 9, orig ? 0 : o.turn, { w, h }, 18);
       frame.style.width = shown.w + "px"; frame.style.height = shown.h + "px";
     };
     const turnTo = (angle, animate) => { frame.classList.toggle("still", !animate); frame.style.transform = `translate(-50%,-50%) rotate(${orig ? 0 : angle}deg) scaleX(${!orig && o.mirror ? -1 : 1})`; };
@@ -191,13 +192,14 @@ export const pictureView = {
       for (const [k, v] of Object.entries(vars(o.crop))) frame.style.setProperty(k, (v * 100).toFixed(3) + "%");
       keep?.classList.toggle("cropped", M.SIDES.some((k) => o.crop[k] > 0));
       keep?.querySelectorAll("[data-chandle]").forEach((h) => h.setAttribute("aria-valuenow", pct(o.crop[h.dataset.side])));
-      const ro = stage.querySelector(".fx-readout"); ro.textContent = readout(o); ro.hidden = !(live || M.SIDES.some((k) => o.crop[k] > 0));
+      const ro = stage.querySelector(".fx-readout"); ro.textContent = readout(o); ro.hidden = !(live || M.SIDES.some((k) => o.crop[k] > 0)); const hint = stage.querySelector(".fx-hint"); if (hint) hint.hidden = !ro.hidden;
       stage.dataset.crop = `${pct(o.crop.left)},${pct(o.crop.top)},${pct(o.crop.right)},${pct(o.crop.bottom)}`; stage.dataset.turn = M.angleText(o.turn);
     };
     const begin = () => { live = { id }; ctx.ui.dragging = true; stage.classList.add("dragging"); };
     const finish = () => { live = null; ctx.ui.dragging = false; stage.classList.remove("dragging"); if (draft) draft.until = Date.now() + 1000; };
     const end = (final) => { finish(); stream(final); setTimeout(() => ctx.rerender(), 0); };
 
+    let keyTimer = 0;
     // Handles and the box: mouse, pen and touch; the edges also take the arrow keys (Shift: 5%).
     keep?.querySelectorAll(".fx-h").forEach((h) => {
       const side = h.dataset.side;
@@ -209,7 +211,9 @@ export const pictureView = {
         e.preventDefault();
         const c = { ...o.crop };
         c[side] = Math.min(r4(0.9 - c[OPP[side]]), Math.max(0, Math.round((c[side] + d * 0.01 * (e.shiftKey ? 5 : 1)) * 100) / 100));
-        show({ crop: c }); send(cropArg(c));
+        // Like a drag: shown at once, sent through the queue (about ten a second); on air, only when the keys rest.
+        show({ crop: c }); clearTimeout(keyTimer);
+        if (onAir) keyTimer = setTimeout(() => stream(cropArg(c)), 500); else stream(cropArg(c));
       });
     });
     keep?.addEventListener("pointerdown", (e) => { if (e.target !== keep || !M.SIDES.some((k) => o.crop[k] > 0)) return; e.preventDefault(); drag(e, "box", keep); });

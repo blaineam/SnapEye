@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "カットをドラッグして移動するか、フォーカスして ← → を使います（Shift で 1 秒）。斜線のシーンはオートディレクターが選んだものです。レンダリングはライブと同じコンポジターを使うので、見た目は同じです。",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "レイヤーをドラッグして移動、角をドラッグしてサイズ変更。キーボードでは矢印キーで移動、",
  "Drag here to choose a stretch to cut out": "ここをドラッグして、カットする区間を選択",
+ "Drag the corners to crop": "角をドラッグしてトリミング",
  "Drag the title on the picture to place it anywhere.": "映像の上でタイトルをドラッグして、好きな場所に置けます。",
  "Drag to capture an area": "ドラッグして範囲を撮影",
  "Drag, or use the arrow keys": "ドラッグするか、矢印キーを使います",

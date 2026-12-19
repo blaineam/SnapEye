@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "컷을 드래그해 옮기거나, 포커스한 뒤 ← → 를 사용하세요(Shift는 1초). 빗금 친 장면은 자동 디렉터가 고른 것입니다. 렌더링은 라이브와 같은 컴포지터를 쓰므로 똑같이 보입니다.",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "레이어를 끌어 이동하고 모서리를 끌어 크기를 조절합니다. 키보드: 화살표 키는 이동,",
  "Drag here to choose a stretch to cut out": "여기를 끌어 잘라낼 구간을 선택하세요",
+ "Drag the corners to crop": "모서리를 드래그해 자르기",
  "Drag the title on the picture to place it anywhere.": "화면에서 타이틀을 드래그해 원하는 곳에 놓으세요.",
  "Drag to capture an area": "드래그하여 영역 캡처",
  "Drag, or use the arrow keys": "드래그하거나 화살표 키를 사용하세요",

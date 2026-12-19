@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "Arrastra un corte para moverlo, o enfócalo y usa ← → (Mayús para 1 s). Las escenas rayadas las eligió el director automático. El render usa el mismo compositor que el directo, así que se ve idéntico.",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "Arrastra una capa para moverla o su esquina para cambiar el tamaño. Con el teclado: las flechas mueven,",
  "Drag here to choose a stretch to cut out": "Arrastra aquí para elegir un tramo que cortar",
+ "Drag the corners to crop": "Arrastra las esquinas para recortar",
  "Drag the title on the picture to place it anywhere.": "Arrastra el título sobre la imagen para colocarlo donde quieras.",
  "Drag to capture an area": "Arrastra para capturar un área",
  "Drag, or use the arrow keys": "Arrastra o usa las teclas de flecha",

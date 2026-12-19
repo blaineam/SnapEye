@@ -1931,10 +1931,12 @@ if (want("picture-section")) await block(async () => {
   const centre = async (sel) => { const b = await boxOf(page, sel); return [b.x + b.width / 2, b.y + b.height / 2]; };
   // a drag, then the last of its presses (they go at most ten a second) before anything is read
   const dragBy = async (sel, dx, dy) => { const [x, y] = await centre(sel); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(450); };
+  check(await tid(page, "picture-hint").isVisible() && !(await tid(page, "picture-readout").isVisible()), "nothing cropped yet: the stage says how to crop", "");
   await dragBy('[data-chandle="left"]', fr.width * 0.25, 0);
   await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.left > 0.2);
   const dl = (await P()).crop.left;
   check(dl > 0.22 && dl < 0.28, "dragging the left edge crops that side", JSON.stringify(await P()));
+  check(!(await tid(page, "picture-hint").isVisible()), "once cropped the hint gives way to the readout", "");
   check(await tid(page, "picture-readout").isVisible() && /Keeps 7\d% wide, 100% high/.test(await tid(page, "picture-readout").textContent()), "the stage says how much is kept", await tid(page, "picture-readout").textContent());
   await dragBy('[data-ccorner="br"]', -fr.width * 0.1, -fr.height * 0.2);
   await page.waitForFunction(() => window.studioTest.engine.state().pictures[0].crop.bottom > 0.1);

@@ -60,16 +60,20 @@ struct EffectsPanel: View {
     private func portraitLayout(_ cur: EffectsSource, _ size: CGSize) -> some View {
         let side = StudioTheme.s2
         let w = max(120, size.width - side * 2)
-        let tile = size.width < 380 ? CGSize(width: 88, height: 50) : CGSize(width: 96, height: 54)
-        // Tiles, tools, Straighten, footer and the gaps: what is left goes to the stage, from 16:9 up to square (a picture turned
-        // on its side uses the height).
-        let others = tile.height + 26 + 52 + 52 + 44 + StudioTheme.s1 * 4 + StudioTheme.s1 * 2
-        let stageH = min(w, max(w * 9 / 16, size.height - others))
-        return VStack(spacing: StudioTheme.s1) {
+        let tile = size.width >= 600 ? CGSize(width: 132, height: 74) : size.width < 380 ? CGSize(width: 88, height: 50) : CGSize(width: 96, height: 54)
+        // Tiles (a thumbnail and two lines of name), tools, Straighten, footer and the gaps: what is left goes to the stage, from
+        // 16:9 up to square. The stage hugs the picture (16:9 with room for the handles) until it is turned on its side, which
+        // is what needs the height; whatever is left over then goes to the tools, which grow to use it.
+        let others = tile.height + Self.nameRow + 52 + 52 + 44 + StudioTheme.s1 * 4 + StudioTheme.s1 * 2
+        let upright = shownTurn(cur).quarter % 180 == 0
+        let flat = w * 9 / 16 + 28
+        let stageH = upright ? min(w, flat) : min(w, max(flat, size.height - others))
+        let extra = max(0, size.height - others - stageH)
+        return VStack(spacing: StudioTheme.s1 + min(extra / 8, 14)) {
             sourceRow(cur, tile: tile)
             stage(cur).frame(width: w, height: stageH)
             ViewThatFits(in: .vertical) {
-                tools(cur, grid: typeSize.isAccessibilitySize)
+                tools(cur, grid: typeSize.isAccessibilitySize, extra: min(extra / 6, 18))
                 ScrollView { tools(cur, grid: typeSize.isAccessibilitySize) }
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -111,6 +115,9 @@ struct EffectsPanel: View {
 
     // MARK: the source tiles
 
+    /// The room under a tile's picture: the name on up to two lines and the gap above it.
+    static let nameRow: CGFloat = 34
+
     private func sourceRow(_ cur: EffectsSource, tile: CGSize) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -122,7 +129,7 @@ struct EffectsPanel: View {
             .onAppear { proxy.scrollTo(cur.id, anchor: .center) }
             .onChange(of: cur.id) { _, id in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } }
         }
-        .frame(height: tile.height + 26)
+        .frame(height: tile.height + Self.nameRow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Source")
         .accessibilityIdentifier("studio-picture-source")
@@ -146,9 +153,12 @@ struct EffectsPanel: View {
                 .frame(width: size.width, height: size.height).clipShape(shape)
                 .overlay(shape.strokeBorder(selected ? StudioTheme.accent : StudioTheme.line, lineWidth: selected ? 2 : 1))
                 .overlay(alignment: .topLeading) {
+                    // Said in words on the picture, so there is no key to learn.
                     if s.onAir || s.next {
-                        Circle().fill(s.onAir ? StudioTheme.liveText : StudioTheme.ok).frame(width: 7, height: 7)
-                            .overlay(Circle().strokeBorder(.black.opacity(0.5), lineWidth: 1)).padding(5)
+                        Text(s.onAir ? "On air" : "Next").font(.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(s.onAir ? StudioTheme.liveText : StudioTheme.ok, in: Capsule())
+                            .overlay(Capsule().strokeBorder(.black.opacity(0.4), lineWidth: 0.5)).padding(4)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -157,11 +167,13 @@ struct EffectsPanel: View {
                             .padding(3).background(.black.opacity(0.6), in: Circle()).padding(3)
                     }
                 }
-                Text(s.name).font(StudioTheme.tiny.weight(selected ? .semibold : .regular)).lineLimit(1).truncationMode(.tail)
+                // The name is the label: two lines before it is ever cut, centred under its picture.
+                Text(s.name).font(StudioTheme.tiny.weight(selected ? .semibold : .regular)).lineLimit(2).truncationMode(.tail)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(selected ? StudioTheme.accent : StudioTheme.text)
                     .padding(.horizontal, StudioTheme.s0 + 2).padding(.vertical, 1)
-                    .background(selected ? StudioTheme.accentSoft : .clear, in: Capsule())
-                    .frame(maxWidth: size.width)
+                    .background(selected ? StudioTheme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .frame(maxWidth: size.width, minHeight: Self.nameRow - 14, alignment: .top)
             }
             .frame(width: size.width)
             .contentShape(Rectangle())
@@ -212,21 +224,21 @@ struct EffectsPanel: View {
     // MARK: the tools
 
     /// `tight`: the landscape column, where a phone has about 320 pt of height: glyph beside the label, rows 40 high.
-    private func tools(_ cur: EffectsSource, grid: Bool, tight: Bool = false) -> some View {
-        VStack(spacing: StudioTheme.s1) {
-            toolButtons(cur, grid: grid, tight: tight)
-            straighten(cur).frame(minHeight: tight ? 36 : 44)
+    private func tools(_ cur: EffectsSource, grid: Bool, tight: Bool = false, extra: CGFloat = 0) -> some View {
+        VStack(spacing: StudioTheme.s1 + extra / 2) {
+            toolButtons(cur, grid: grid, tight: tight, extra: extra)
+            straighten(cur).frame(minHeight: (tight ? 36 : 44) + extra / 2)
             footer(cur).frame(minHeight: tight ? 30 : 36)
         }
     }
 
-    @ViewBuilder private func toolButtons(_ cur: EffectsSource, grid: Bool, tight: Bool) -> some View {
-        let left = toolButton("Rotate left", symbol: "rotate.left", id: "studio-picture-left", tight: tight) { original = false; send(cur.id, ["turn_by": -90]) }
-        let right = toolButton("Rotate right", symbol: "rotate.right", id: "studio-picture-right", tight: tight) { original = false; send(cur.id, ["turn_by": 90]) }
-        let mirror = toolButton("Mirror", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", id: "studio-picture-mirror", selected: cur.mirror, tight: tight) {
+    @ViewBuilder private func toolButtons(_ cur: EffectsSource, grid: Bool, tight: Bool, extra: CGFloat = 0) -> some View {
+        let left = toolButton("Rotate left", symbol: "rotate.left", id: "studio-picture-left", tight: tight, extra: extra) { original = false; send(cur.id, ["turn_by": -90]) }
+        let right = toolButton("Rotate right", symbol: "rotate.right", id: "studio-picture-right", tight: tight, extra: extra) { original = false; send(cur.id, ["turn_by": 90]) }
+        let mirror = toolButton("Mirror", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", id: "studio-picture-mirror", selected: cur.mirror, tight: tight, extra: extra) {
             original = false; send(cur.id, ["mirror": "toggle"])
         }
-        let orig = toolButton("Original", symbol: "eye", id: "studio-picture-original", selected: original, tight: tight) { original.toggle() }
+        let orig = toolButton("Original", symbol: "eye", id: "studio-picture-original", selected: original, tight: tight, extra: extra) { original.toggle() }
         if grid {
             Grid(horizontalSpacing: StudioTheme.s1, verticalSpacing: StudioTheme.s1) {
                 GridRow { left; right }
@@ -237,7 +249,7 @@ struct EffectsPanel: View {
         }
     }
 
-    private func toolButton(_ title: String, symbol: String, id: String, selected: Bool = false, tight: Bool = false, action: @escaping () -> Void) -> some View {
+    private func toolButton(_ title: String, symbol: String, id: String, selected: Bool = false, tight: Bool = false, extra: CGFloat = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             let layout = tight ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 3))
             layout {
@@ -245,7 +257,7 @@ struct EffectsPanel: View {
                 Text(tr(title)).font((tight ? StudioTheme.helper : StudioTheme.tiny).weight(.semibold)).lineLimit(2)
                     .multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 60 : tight ? 40 : 44)
+            .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 60 : tight ? 40 : 44 + extra)
             .padding(.vertical, tight ? 0 : StudioTheme.s0)
         }
         .buttonStyle(EffectsToolStyle(selected: selected))
@@ -467,12 +479,20 @@ struct EffectsStage: View {
             }
             .coordinateSpace(name: Self.space)
             .overlay(alignment: .topLeading) { chips }
-            .overlay(alignment: .bottom) {
+            // Bottom left, clear of the bottom edge's handle in the middle. Until something is cropped it says how.
+            .overlay(alignment: .bottomLeading) {
                 if let readout {
                     Text(readout).font(StudioTheme.pill.monospacedDigit()).foregroundStyle(StudioTheme.text)
                         .padding(.horizontal, StudioTheme.s1).padding(.vertical, StudioTheme.s0)
                         .studioGlassCapsule().padding(StudioTheme.s1)
                         .accessibilityIdentifier("studio-picture-readout")
+                        .allowsHitTesting(false)
+                } else if !original && !dragging && crop.isZero {
+                    Text("Drag the corners to crop").font(StudioTheme.pill).foregroundStyle(StudioTheme.text).lineLimit(1)
+                        .padding(.horizontal, StudioTheme.s1).padding(.vertical, StudioTheme.s0)
+                        .studioGlassCapsule().padding(StudioTheme.s1)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("studio-picture-hint")
                         .allowsHitTesting(false)
                 }
             }
@@ -560,9 +580,8 @@ struct EffectsStage: View {
             .focusable()
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 let step = press.modifiers.contains(.shift) ? 0.05 : 0.01
-                let (kx, ky): (Double, Double) = press.key == .leftArrow ? (-1, 0) : press.key == .rightArrow ? (1, 0) : press.key == .upArrow ? (0, -1) : (0, 1)
-                let d = EffectsMaths.toSource(dx: kx, dy: ky, turnDeg: turn, mirror: mirror, shown: CGSize(width: 1, height: 1))
-                onCrop(EffectsMaths.moved(crop, .side(side), (d.dx * step, d.dy * step)), true)
+                // Like a slider, and like the web Studio: right and up crop this edge more, left and down less.
+                nudge(side, by: (press.key == .rightArrow || press.key == .upArrow ? 1 : -1) * step)
                 return .handled
             }
             // Last, so the element's frame (for touch, assistive tools and tests) is the 44 pt handle, not the whole stage.
@@ -660,17 +679,18 @@ struct CropDrawing: View {
                 ctx.stroke(thirds, with: .color(.white.opacity(0.45)), lineWidth: 1)
             }
             ctx.stroke(Path(r), with: .color(StudioTheme.accent), lineWidth: 2)
-            let arm = min(18, r.width / 3, r.height / 3)
+            let idle = crop.isZero
+            let arm = min(idle ? 24 : 18, r.width / 3, r.height / 3)
             var brackets = Path()
             for (x, y, dx, dy) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1.0, 1.0), (r.minX, r.maxY, 1.0, -1.0), (r.maxX, r.maxY, -1.0, -1.0)] {
                 brackets.move(to: CGPoint(x: x + dx * arm, y: y)); brackets.addLine(to: CGPoint(x: x, y: y)); brackets.addLine(to: CGPoint(x: x, y: y + dy * arm))
             }
-            ctx.stroke(brackets, with: .color(.white), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            let pill: CGFloat = min(28, r.width / 3), pillH: CGFloat = 4
+            ctx.stroke(brackets, with: .color(.white), style: StrokeStyle(lineWidth: idle ? 5 : 4, lineCap: .round, lineJoin: .round))
+            let pill: CGFloat = min(idle ? 36 : 28, r.width / 3), pillH: CGFloat = idle ? 5 : 4
             let pills = [CGRect(x: r.midX - pill / 2, y: r.minY - pillH / 2, width: pill, height: pillH),
                          CGRect(x: r.midX - pill / 2, y: r.maxY - pillH / 2, width: pill, height: pillH),
-                         CGRect(x: r.minX - pillH / 2, y: r.midY - min(28, r.height / 3) / 2, width: pillH, height: min(28, r.height / 3)),
-                         CGRect(x: r.maxX - pillH / 2, y: r.midY - min(28, r.height / 3) / 2, width: pillH, height: min(28, r.height / 3))]
+                         CGRect(x: r.minX - pillH / 2, y: r.midY - min(pill, r.height / 3) / 2, width: pillH, height: min(pill, r.height / 3)),
+                         CGRect(x: r.maxX - pillH / 2, y: r.midY - min(pill, r.height / 3) / 2, width: pillH, height: min(pill, r.height / 3))]
             for p in pills { ctx.fill(Path(roundedRect: p, cornerRadius: pillH / 2), with: .color(.white)) }
         }
         .allowsHitTesting(false)

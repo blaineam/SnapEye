@@ -398,6 +398,7 @@
  "Drag a cut to move it, or focus it and use ← → (Shift for 1 s). Hatched scenes were chosen by the auto-director. The render uses the same compositor as live, so it looks identical.": "Faites glisser une coupe pour la déplacer, ou sélectionnez-la et utilisez ← → (Maj pour 1 s). Les scènes hachurées ont été choisies par le réalisateur automatique. Le rendu utilise le même compositeur que le direct ; l'image est donc identique.",
  "Drag a layer to move it, drag the corner to resize. With the keyboard: arrows move,": "Faites glisser un calque pour le déplacer, ou son coin pour le redimensionner. Au clavier : les flèches déplacent,",
  "Drag here to choose a stretch to cut out": "Faites glisser ici pour choisir un passage à supprimer",
+ "Drag the corners to crop": "Faites glisser les coins pour recadrer",
  "Drag the title on the picture to place it anywhere.": "Faites glisser le titre sur l'image pour le placer où vous voulez.",
  "Drag to capture an area": "Faites glisser pour capturer une zone",
  "Drag, or use the arrow keys": "Faites glisser ou utilisez les touches fléchées",
