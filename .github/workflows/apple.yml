@@ -11,6 +11,8 @@ on:
       - 'web-tests/golden.test.mjs'
       - 'web-tests/studio/picture-vectors.json'
       - 'docs/app/phone.js'
+      - 'design/help/**'
+      - 'scripts/help_*.py'
       - '.github/workflows/apple.yml'
   workflow_dispatch: {}
 
@@ -32,11 +34,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+      - name: Studio guide (the nine sources pass the checker; the bundles the Apple apps ship are what the sources give)
+        run: |
+          python3 scripts/help_check.py
+          python3 scripts/help_build.py --check --side apple
       - name: Swift package tests (codec, golden codes from the browser, remote client, camera session)
         working-directory: apple/SnapEyeKit
         env:
           SNAPEYE_SWIFT_CODES_OUT: ${{ runner.temp }}/swift-codes.json
           SNAPEYE_EFFECTS_GALLERY: ${{ runner.temp }}/effects-gallery-kit
+          SNAPEYE_HELP_GALLERY: ${{ runner.temp }}/help-gallery-mac
         run: swift test
       - name: Upload the Effects panel gallery (kit renders)
         if: always()
@@ -45,6 +52,14 @@ jobs:
           name: effects-gallery-kit
           path: ${{ runner.temp }}/effects-gallery-kit
           if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Studio guide gallery (the guide drawn at the Mac's sheet size)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-gallery-mac
+          path: ${{ runner.temp }}/help-gallery-mac
+          if-no-files-found: warn
           retention-days: 14
       - name: The browser client decodes codes made by Swift
         env:
@@ -150,6 +165,14 @@ jobs:
           name: effects-gallery-${{ matrix.device }}
           path: ${{ runner.temp }}/effects-gallery
           if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Studio guide gallery (the pictures the help UI tests took)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-gallery-${{ matrix.device }}
+          path: /tmp/snapeye-help-gallery
+          if-no-files-found: warn
           retention-days: 14
       - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
         if: always()

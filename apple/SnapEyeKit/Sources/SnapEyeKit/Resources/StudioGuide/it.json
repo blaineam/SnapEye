@@ -1,0 +1,2783 @@
+{
+ "schema": 1,
+ "language": "it",
+ "side": "apple",
+ "generated": "by scripts/help_build.py from design/help/studio-guide.it.json: edit that file, not this one",
+ "title": "La guida di SnapEye Studio",
+ "labels": {
+  "paid": "Richiede un piano Studio",
+  "why": "Perché è utile",
+  "how": "Come si usa",
+  "goodToKnow": "Buono a sapersi",
+  "tryThis": "Prova tu",
+  "related": "Argomenti correlati",
+  "setup": "Preparazione",
+  "show": "Durante lo show",
+  "whyEach": "Perché ogni parte merita il suo posto",
+  "cause": "Perché succede",
+  "fix": "Che cosa fare",
+  "start": "Inizia da qui",
+  "topics": "Argomenti",
+  "examples": "Esempi pratici",
+  "glossary": "Le parole di Studio",
+  "troubleshooting": "Quando qualcosa non va",
+  "search": "Cerca nella guida"
+ },
+ "start": {
+  "id": "start",
+  "title": "Inizia da qui",
+  "summary": "A cosa serve Studio, l’idea che c’è dietro e un primo show in pochi passaggi.",
+  "panels": [
+   "welcome",
+   "stage"
+  ],
+  "sections": [
+   {
+    "title": "A cosa serve Studio",
+    "body": [
+     "SnapEye Studio trasforma le videocamere, i microfoni, i video, i titoli e le diapositive che hai in uno show finito.",
+     "Sei tu a decidere, momento per momento, che cosa vede e sente il pubblico, e Studio lo registra, lo manda in diretta o fa entrambe le cose.",
+     {
+      "text": "Tutto si può preparare e provare gratis. Registrare e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. La diretta comprende le uscite che mandano lo show ad altre app e ad altri schermi; l’argomento sui piani le elenca.",
+      "paid": true
+     },
+     {
+      "insert": "supportNote"
+     }
+    ]
+   },
+   {
+    "title": "Due immagini, un’idea",
+    "body": [
+     "Studio è costruito attorno a due immagini. Quella grande, contrassegnata da [[In onda]] in rosso, è ciò che il tuo pubblico riceve in questo momento. L’altra, contrassegnata da [[Successiva]] in verde, è ciò che riceverebbe se cambiassi.",
+     "L’idea è questa: scegli che cosa viene dopo, guardalo, poi premi [[In onda]]. Poiché vedi l’immagine successiva prima di chiunque altro, una videocamera puntata sul pavimento o un titolo con un errore di battitura non arrivano mai al pubblico. Il rosso significa sempre in onda. Il verde significa sempre successiva. Tutto il resto in Studio serve a preparare ciò che entra in quelle due immagini."
+    ]
+   },
+   {
+    "title": "Il tuo primo show in pochi passaggi",
+    "steps": [
+     "Procurati qualcosa tra cui passare. La prima volta che Studio si apre, scegli [[Carica il progetto di esempio]]: ti dà scene, titoli e suoni che si muovono e suonano senza alcuna videocamera collegata.",
+     "Oppure porta la tua immagine: apri il pannello [[Scene]] e accendi una videocamera sotto [[Aggiungi una videocamera]]. Compare come riquadro sotto l’immagine.",
+     "Attiva [[Prima l’anteprima]] nella barra in alto. Ora un tocco su un riquadro lo sceglie soltanto come successivo.",
+     "Tocca un riquadro. Prende un contorno verde e compare nell’immagine [[Successiva]]. Premi [[In onda]]. Ora è in onda, in rosso, e la scena che era in onda è diventata la successiva.",
+     "Apri il pannello [[Titoli]] e tocca un sottopancia con il nome sotto [[Aggiungi un titolo o un overlay]]. Si apre il suo editor. Nella scheda [[Testo]] scrivi il nome della persona, poi premi [[Mostra]]. Premi [[Nascondi]] per toglierlo.",
+     {
+      "text": "Premi [[Registra]], passa da una scena all’altra per un minuto, poi premi [[Interrompi registrazione]]. Hai fatto uno show.",
+      "paid": true
+     }
+    ]
+   },
+   {
+    "title": "Come proseguire",
+    "body": [
+     "Nessuno legge un manuale dall’inizio alla fine. Apri l’argomento del pannello in cui ti trovi, oppure scegli l’esempio pratico più vicino allo show che vuoi fare e seguilo. Ogni argomento si chiude con un piccolo esercizio da un minuto o due."
+    ]
+   }
+  ],
+  "related": [
+   "stage",
+   "sources",
+   "titles",
+   "plans"
+  ]
+ },
+ "topics": [
+  {
+   "id": "stage",
+   "title": "Il palco: in onda, successiva, In onda e Taglio",
+   "summary": "Le due immagini, i riquadri delle scene sotto di esse e i pulsanti che cambiano ciò che vede il pubblico.",
+   "panels": [
+    "stage",
+    "scenes"
+   ],
+   "why": [
+    "Uno show dal vivo non si può ritirare. Nel momento in cui un’immagine è in onda, la gente l’ha vista. Il palco esiste perché tu sappia sempre due cose senza pensarci: che cosa ha il pubblico adesso e che cosa avrà dopo la tua prossima pressione. È la differenza tra uno show che trasmette calma e uno in cui ogni cambio è una piccola scommessa.",
+    "Il palco tiene semplici anche i tuoi gesti. Per quante videocamere, clip e titoli arrivi ad avere uno show, cambiare resta lo stesso gesto: tocca un riquadro, controllalo, premi [[In onda]]. Chi non ha mai condotto uno show ci riesce dopo un minuto, e chi ne ha condotti cento continua a farlo allo stesso modo."
+   ],
+   "how": [
+    {
+     "title": "Leggere il palco",
+     "steps": [
+      "L’immagine più grande è il programma: ciò che va alla registrazione, alla diretta e a ogni altra uscita. Con [[Prima l’anteprima]] attivo ha un contorno rosso e il contrassegno [[In onda]].",
+      "L’immagine [[Successiva]] ha un contorno verde e il contrassegno [[Successiva]]. Non è in onda.",
+      "Su un iPhone tenuto in verticale l’immagine [[Successiva]] sta sotto l’immagine [[In onda]]. Su un iPad, un Mac o un iPhone girato in orizzontale, attiva [[Prima l’anteprima]] per vederle affiancate.",
+      "Sotto le immagini c’è la striscia: un riquadro per scena, ciascuno con una piccola immagine dal vivo e il suo nome. Un contorno rosso su un riquadro significa che quella scena è in onda, verde che è la successiva.",
+      "La barra in alto mostra [[Live]] e [[Registrazione]] con il tempo trascorso mentre sono in corso."
+     ]
+    },
+    {
+     "title": "Cambiare dopo un controllo",
+     "steps": [
+      "Attiva [[Prima l’anteprima]] nella barra in alto. Il suo aiuto dice tutto: i riquadri scelgono la scena successiva e [[In onda]] la manda in onda.",
+      "Tocca un riquadro. Diventa verde e compare nell’immagine [[Successiva]].",
+      "Guardalo. L’inquadratura è giusta? C’è la persona giusta nell’immagine?",
+      "Premi [[In onda]] per mandarlo in onda con la transizione scelta, oppure [[Taglio]] per mandarlo in onda subito.",
+      "La scena appena uscita dall’onda diventa la successiva, quindi premere di nuovo [[In onda]] ti riporta subito indietro. Così una conversazione a due videocamere diventa un solo pulsante."
+     ]
+    },
+    {
+     "title": "Cambiare con un tocco",
+     "steps": [
+      "Lascia [[Prima l’anteprima]] disattivato.",
+      "Tocca un riquadro. Va in onda con la transizione scelta.",
+      "Usalo quando la velocità conta più del controllo, per esempio in un botta e risposta rapido tra persone che vedi già."
+     ]
+    },
+    {
+     "title": "Scegliere come In onda cambia l’immagine",
+     "steps": [
+      "Apri il pannello [[Scene]] e trova la scheda [[Transizione]].",
+      "Sotto [[In onda con]], scegli [[Taglio]], [[Dissolvenza]], [[Dissolvenza al nero]], [[Scorrimento]] o [[Tendina]].",
+      "Trascina [[Durata della transizione]] per impostarne la durata.",
+      "[[Taglio]] ignora sempre la transizione e cambia subito."
+     ]
+    },
+    {
+     "title": "Modificare o eliminare una scena dal suo riquadro",
+     "steps": [
+      {
+       "text": "Tieni premuto un riquadro, oppure tocca il pulsante con i tre puntini sul riquadro che è in onda o successivo.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Fai clic con il tasto destro su un riquadro.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Scegli [[Modifica scena]] per aprire il pannello [[Scene]] su quella scena, oppure [[Elimina scena…]] per toglierla. Studio chiede conferma prima di eliminare."
+     ]
+    },
+    {
+     "title": "Fermare lo show su un cartello",
+     "steps": [
+      "L’attesa ha bisogno di una scena di attesa su cui tagliare. Uno studio vuoto ne ha una. Il progetto di esempio no, quindi con gli esempi caricati l’attesa risponde con un errore. Per provarla, apri il pannello [[Impostazioni]] e inizia un nuovo progetto vuoto.",
+      "Apri il pannello [[Scene]], trova la scheda [[Aiuto per la regia]] e premi [[In attesa]]. Il programma taglia sulla scena di attesa e sul pulsante si legge [[Esci dall’attesa]]. Premilo per tornare alla scena che avevi lasciato."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "[[In onda]] e [[Taglio]] si vedono solo quando [[Prima l’anteprima]] è attivo, e [[In onda]] ha bisogno che sia stata scelta una scena successiva.",
+    "[[Prima l’anteprima]] parte disattivato ogni volta che Studio si apre.",
+    "La primissima scena messa su un programma vuoto compare sempre subito, qualunque sia la transizione.",
+    {
+     "text": "I primi nove riquadri hanno un numero. Premendo quel tasto numerico scegli la scena come successiva.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "I primi nove riquadri hanno un numero. Indica il posto della scena nella striscia; su questo dispositivo i tasti numerici non cambiano scena.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Il rosso sul contorno di un’immagine o di un riquadro significa in onda. Il rosso segnala anche un problema, per esempio una clip che non è stato possibile riprodurre, e il messaggio accanto dice quale.",
+    "L’attesa funziona solo in un progetto che ha una scena di attesa. Uno studio vuoto ne ha una; il progetto di esempio no.",
+    "Un riquadro mostra un indicatore di caricamento mentre una clip viene preparata e un segnale di avviso se non è stato possibile riprodurla, così una clip difettosa non è mai un’immagine nera e muta."
+   ],
+   "tryThis": [
+    "Carica il progetto di esempio, attiva [[Prima l’anteprima]] e tocca tre riquadri diversi senza premere [[In onda]]. Guarda l’immagine [[Successiva]] cambiare mentre l’immagine [[In onda]] resta ferma.",
+    "Ora premi [[In onda]] due volte di seguito e guarda le due scene scambiarsi di posto."
+   ],
+   "related": [
+    "scenes",
+    "sources",
+    "rundown",
+    "keys"
+   ]
+  },
+  {
+   "id": "sources",
+   "title": "Videocamere e altre sorgenti",
+   "summary": "Come una videocamera entra nello show e diventa un riquadro su cui puoi passare.",
+   "panels": [
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "Una videocamera mostra che cosa è successo. Due ti permettono di dirigerlo: un campo largo per mostrare dove siamo, un primo piano quando qualcuno dice qualcosa che conta. Studio tratta tutte le videocamere allo stesso modo, così aggiungerne una è un solo interruttore, e ogni videocamera che accendi diventa una scena a sé, pronta nella striscia senza altro da costruire.",
+    {
+     "text": "Quando registri (la registrazione richiede un piano Studio), ogni videocamera viene conservata anche in un file tutto suo, quindi una seconda angolazione è un’assicurazione a buon mercato. Anche se non ci passi mai in diretta, dopo la trovi lì.",
+     "paid": true
+    }
+   ],
+   "how": [
+    {
+     "title": "Accendere una videocamera",
+     "steps": [
+      "Apri il pannello [[Scene]], oppure tocca il riquadro con il più e l’etichetta [[Aggiungi una videocamera]] in fondo alla striscia.",
+      "Nel riquadro [[Aggiungi una videocamera]], attiva l’interruttore con il nome della videocamera.",
+      "Consenti l’accesso alla videocamera la prima volta che il sistema lo chiede.",
+      "Il riquadro della videocamera compare nella striscia. Toccalo per mandarla in onda oppure, con [[Prima l’anteprima]] attivo, toccalo e premi [[In onda]].",
+      "Disattiva l’interruttore per togliere la videocamera dallo show."
+     ]
+    },
+    {
+     "title": "Usare una videocamera collegata via cavo o una scheda di acquisizione",
+     "only": [
+      "ipad",
+      "mac"
+     ],
+     "steps": [
+      "Collega la videocamera o la scheda di acquisizione.",
+      "Apri il pannello [[Scene]]. Compare sotto [[Aggiungi una videocamera]] con il nome che le dà il sistema.",
+      {
+       "text": "Se l’hai collegata mentre Studio era aperto e non è in elenco, esci da Studio e rientra.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "L’elenco si aggiorna da solo quando una videocamera viene collegata o rimossa, e una videocamera che era accesa si riaccende quando torna.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Accendila come qualsiasi altra videocamera."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Aggiungere e usare le videocamere è gratis.",
+    "Una videocamera non si può spegnere mentre la sua scena è in onda o scelta come successiva. Passa prima a un’altra scena.",
+    {
+     "text": "Un telefono o un tablet non sempre riescono a far funzionare insieme più videocamere proprie. Se il riquadro di una videocamera resta bloccato dopo averla accesa, spegni prima un’altra videocamera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "L’immagine viene raddrizzata per te comunque sia tenuto il dispositivo. Se sembra ancora sbagliata, leggi l’argomento sugli effetti.",
+    "Un’immagine fissa o uno schermo dal vivo non si possono aggiungere come sorgente a sé. Usa una diapositiva per un’immagine fissa a tutto schermo, una sovrimpressione con immagine per un logo e una clip registrata per i contenuti dello schermo."
+   ],
+   "tryThis": [
+    "Accendi una videocamera, poi tocca a turno il suo riquadro e quello di una scena di esempio. Ora stai cambiando un’immagine dal vivo."
+   ],
+   "related": [
+    "phone-camera",
+    "scenes",
+    "effects",
+    "recording"
+   ]
+  },
+  {
+   "id": "phone-camera",
+   "title": "Un telefono come videocamera",
+   "summary": "Trasforma un telefono o un tablet in una videocamera e un microfono senza fili per SnapEye su un computer.",
+   "panels": [
+    "camera",
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "La migliore seconda videocamera è quella che hai già in tasca. Un telefono ha un obiettivo migliore della maggior parte delle webcam, non ha bisogno di cavi e arriva dove un computer non può: su una mensola dietro l’ospite, in una mano a bordo campo, su un piccolo treppiede sopra un banco da lavoro. Abbinarlo richiede un minuto e non costa nulla.",
+    "Il collegamento passa direttamente tra il telefono e il computer sulla tua rete. Non ci sono account né server in mezzo, ed è anche per questo che devono essere entrambi sulla stessa rete."
+   ],
+   "how": [
+    {
+     "title": "Inviare la videocamera di questo dispositivo a un computer",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Sul computer, apri la videocamera telefono di SnapEye in modo che mostri il link o il codice QR.",
+      "Qui apri [[Fotocamera]] e tocca [[Scansiona codice]], poi inquadra il codice del computer. Oppure incollalo in [[Incolla il link o il codice]] e tocca [[Avvia fotocamera]].",
+      "Compare un riquadro intitolato [[Rimanda questo codice al computer]]. Fallo leggere al computer, oppure usa [[Copia]] o [[Condividi]] e incollalo lì.",
+      "Quando lo stato indica [[Streaming in corso]], il computer ha la tua immagine e il tuo audio.",
+      "Usa [[Microfono]] per attivare o disattivare l’audio di questo dispositivo, [[Cambia fotocamera]] per passare dalla videocamera anteriore a quella posteriore, e [[Stop]] per terminare."
+     ]
+    },
+    {
+     "title": "Vedere che cosa fa prima di abbinare",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Apri [[Fotocamera]] e tocca [[Prova senza computer]].",
+      "Vedi la videocamera di questo dispositivo con un contrassegno che dice che è un esempio. Nulla viene inviato né registrato."
+     ]
+    },
+    {
+     "title": "Usare un iPhone come videocamera in Studio su questo Mac",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Avvicina l’iPhone in modo che il Mac lo proponga come videocamera.",
+      "Apri il pannello [[Scene]]. L’iPhone è elencato sotto [[Aggiungi una videocamera]] con il suo nome.",
+      "Accendilo. Diventa una scena come qualsiasi altra videocamera."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Usare un telefono come videocamera è gratis.",
+    "Il telefono e il computer devono essere sulla stessa rete. Un codice vale una volta sola; dopo un’interruzione, abbina di nuovo con un codice nuovo.",
+    {
+     "text": "L’immagine e l’audio vanno solo al computer che abbini, che può registrarli o trasmetterli.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "[[Oscura lo schermo durante lo streaming]] oscura lo schermo di questo dispositivo per risparmiare batteria durante uno show lungo. Tocca per riattivarlo.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
+   ],
+   "tryThis": [
+    {
+     "text": "Tocca [[Prova senza computer]], cambia videocamera e appoggia il dispositivo dove starebbe bene una seconda angolazione della tua scrivania.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Accendi l’iPhone sotto [[Aggiungi una videocamera]], mettilo di lato e passa da quello alla videocamera del Mac e viceversa.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "sources",
+    "audio",
+    "remote",
+    "privacy"
+   ]
+  },
+  {
+   "id": "scenes",
+   "title": "Scene e layout",
+   "summary": "Una scena è un’immagine completa. Un layout decide come stanno le sorgenti al suo interno.",
+   "panels": [
+    "scenes"
+   ],
+   "why": [
+    "Il pubblico capisce di più quando può vedere due cose insieme: la persona e ciò di cui si parla, i due lati di una conversazione, il relatore e la diapositiva. Un layout fa questa disposizione per te e sposta le immagini al loro posto con fluidità, così il cambio sembra voluto.",
+    "Una scena ricorda il suo layout. Prepara una volta una scena affiancata per la conversazione e una a tutto schermo per il primo piano, e per il resto dello show ognuna è a un tocco di distanza. L’aspetto lo costruisci prima dello show; durante lo show scegli soltanto."
+   ],
+   "how": [
+    {
+     "title": "Disporre la scena che è in onda",
+     "steps": [
+      "Manda in onda la scena che vuoi disporre.",
+      "Apri il pannello [[Scene]] e trova il riquadro [[Layout]].",
+      "Tocca uno dei quattro schemi: una sorgente che riempie l’inquadratura, un’immagine piccola nell’angolo di una intera, due affiancate, oppure quattro a griglia.",
+      "Le immagini vanno al loro posto. Il layout scelto è evidenziato."
+     ]
+    },
+    {
+     "title": "Farsi aiutare nei cambi",
+     "steps": [
+      "Nel pannello [[Scene]], trova il riquadro [[Aiuto per la regia]] e attiva [[Regia automatica]].",
+      "È pensata per tagliare su chi sta parlando, tiene ogni inquadratura almeno qualche secondo e si fa da parte per un po’ quando cambi a mano. Oggi segue solo i microfoni e le scene di uno studio allestito nel modo standard, quindi provala prima con le tue videocamere. Se non segue, lasciala spenta e cambia a mano."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Un layout agisce sempre sulla scena che è in onda, e il pubblico vede lo spostamento. Per preparare un layout in privato, fallo prima di registrare o di andare in diretta.",
+    "Ogni videocamera che accendi e ogni clip che aggiungi allo show riceve una scena tutta sua, quindi non c’è nulla da costruire prima di poter cambiare.",
+    "Su questo dispositivo non si può costruire a mano una scena con le sorgenti che scegli. Ogni videocamera e ogni clip porta la propria scena, e i quattro layout le dispongono.",
+    "Se lo show non ha ancora una videocamera o un’altra sorgente, la scelta di un layout viene rifiutata e Studio ti chiede di aggiungere prima una videocamera o una sorgente.",
+    "I quattro layout riempiono i loro posti prima con le sorgenti della scena, poi con le altre sorgenti dello show."
+   ],
+   "tryThis": [
+    "Con il progetto di esempio caricato, manda in onda una scena e scegli il layout immagine nell’immagine, poi quello affiancato. Guarda come le immagini si spostano invece di saltare."
+   ],
+   "related": [
+    "stage",
+    "sources",
+    "media",
+    "slides"
+   ]
+  },
+  {
+   "id": "titles",
+   "title": "Titoli e sovrimpressioni",
+   "summary": "Nomi, banner, conti alla rovescia, testi scorrevoli, immagini e il tuo logo, disegnati sopra l’immagine.",
+   "panels": [
+    "titles"
+   ],
+   "why": [
+    "Un titolo risponde alla domanda che si fa ogni spettatore appena arrivato: chi è, e che cosa sto guardando? Un nome e un ruolo sotto un ospite, l’argomento in un angolo, un conto alla rovescia prima dell’inizio. Sono il modo più economico per far sembrare uno show fatto con cura.",
+    "In Studio un titolo si modifica sopra l’immagine dal vivo ma fuori dalla vista del pubblico. Puoi correggere il nome di un ospite mentre parla, vedere esattamente come starà, riprodurne l’ingresso e solo allora mostrarlo. Un titolo può anche nascondersi da solo dopo qualche secondo, così durante uno show impegnativo ti costa un tocco invece di due.",
+    "Tutti i tipi stanno in un unico elenco, [[In questo show]], e funzionano tutti allo stesso modo: [[Modifica]], [[Mostra]], [[Nascondi]]."
+   ],
+   "how": [
+    {
+     "title": "Aggiungere un titolo e mostrarlo",
+     "steps": [
+      "Apri il pannello [[Titoli]].",
+      "Sotto [[Aggiungi un titolo o un overlay]], tocca un modello. Ognuno mostra una piccola immagine animata di sé.",
+      "Si aggiunge a [[In questo show]] e si apre il suo editor. Non c’è ancora nulla in onda.",
+      "Scrivi il testo nella scheda [[Testo]].",
+      "Premi [[Mostra]]. Il punto sulla sua riga si accende e il pulsante diventa [[Nascondi]].",
+      "[[Nascondi tutto]] toglie tutte le sovrimpressioni in una volta."
+     ]
+    },
+    {
+     "title": "Modificare senza che il pubblico veda",
+     "steps": [
+      "Premi [[Modifica]] su una riga.",
+      "Il titolo viene disegnato sopra l’immagine del programma con il contrassegno [[Anteprima: non in onda]]. Lo vedi solo tu.",
+      "Cambia il testo, l’aspetto, la posizione o i tempi. L’anteprima ti segue man mano.",
+      "Premi il pulsante di riproduzione per vederlo entrare, restare e uscire.",
+      "Premi [[Mostra]] quando va bene."
+     ]
+    },
+    {
+     "title": "Cambiare l’aspetto",
+     "steps": [
+      "Nell’editor scegli [[Aspetto]].",
+      "Per un banner, un testo scorrevole, un conto alla rovescia o una fascia semplice: imposta il colore del testo, il colore dello sfondo e la dimensione del testo.",
+      "Per un titolo grafico: scegli uno dei suoi livelli, come il nome o lo sfondo, e dai uno stile a quel livello. Puoi anche trascinare il livello nell’anteprima e tirare la sua maniglia per ridimensionarlo.",
+      "In [[Livelli]] puoi aggiungere testo, un riquadro, una linea o un’immagine, per esempio il tuo logo accanto a un nome."
+     ]
+    },
+    {
+     "title": "Posizionarlo e scegliere dove compare",
+     "steps": [
+      "Nell’editor scegli [[Posizione]].",
+      "Tocca un punto sulla griglia, oppure trascina un titolo grafico nell’anteprima per metterlo dove vuoi.",
+      "Imposta [[Dimensione]], [[Distanza dal bordo]] e [[Opacità]].",
+      "Sotto [[Appare su]], disattiva ogni uscita che non deve portare questa sovrimpressione."
+     ]
+    },
+    {
+     "title": "Farlo entrare e uscire da solo",
+     "steps": [
+      "Nell’editor scegli [[Tempi]].",
+      "Scegli un movimento e una durata per [[Entrata]] e [[Uscita]].",
+      "Trascina [[Tempo in onda]] sul numero di secondi per cui deve restare. Tutto in basso, a zero, indica [[Finché non viene nascosto]] e resta finché non premi [[Nascondi]]."
+     ]
+    },
+    {
+     "title": "Usare un conto alla rovescia",
+     "steps": [
+      "Aggiungi [[Conto alla rovescia]].",
+      "In [[Testo]], imposta il tempo in minuti e secondi, un’etichetta e il testo da mostrare allo zero.",
+      "In [[Tempi]], scegli [[Nascondi quando arriva a zero]] oppure [[Inizia a contare solo quando premo Avvia]].",
+      "Premi [[Mostra]]. Comincia a contare, a meno che tu non gli abbia detto di aspettare."
+     ]
+    },
+    {
+     "title": "Conservare il tuo stile",
+     "steps": [
+      "Modifica un titolo grafico finché non somiglia al tuo show.",
+      "Premi [[Salva come mio preset]] e dagli un nome.",
+      "Ora compare per primo sotto [[Aggiungi un titolo o un overlay]], pronto per il prossimo ospite o la prossima puntata."
+     ]
+    },
+    {
+     "title": "Mettere il tuo logo in un angolo",
+     "steps": [
+      "Nel pannello [[Titoli]], scorri fino al riquadro [[Logo del brand]] e premi [[Scegli logo…]].",
+      "Scegli un angolo e imposta la dimensione.",
+      "Tra le uscite su cui compare, disattiva quelle che devono restare pulite.",
+      "Attiva [[Solo durante la diretta]] per tenerlo fuori dalle prove.",
+      "Premi [[Mostra]]. Entra in dissolvenza e resta a ogni cambio di scena."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "I titoli, le sovrimpressioni e il logo del brand sono gratis.",
+    "[[Mostra]] manda una sovrimpressione in onda subito. Per le sovrimpressioni non c’è il passaggio della successiva, ed è per questo che l’editor ha una sua anteprima privata.",
+    "Se modifichi un titolo che è già in onda, gli spettatori vedono ogni cambiamento mentre lo fai. Studio ti avverte con una nota rossa e un pulsante [[Nascondi]].",
+    "Più sovrimpressioni possono essere in onda insieme.",
+    "I tipi sono: titoli grafici come sottopancia, sottopancia con il nome, cartelli di titolo, cartelli di chiusura e citazioni; e sovrimpressioni semplici: sottopancia, banner, testo scorrevole di notizie, conto alla rovescia, nome social, commento di uno spettatore e un’immagine.",
+    "Il commento di uno spettatore si scrive a mano. Studio non recupera commenti da nessuna parte.",
+    "Il logo deve essere un file PNG, SVG o WebP con sfondo trasparente.",
+    "La duplicazione e il salvataggio dei preset riguardano i titoli grafici. Un preset eliminato non si può recuperare.",
+    "[[Riduci per adattare]], su un livello di testo, rimpicciolisce un nome lungo invece di lasciarlo uscire dal suo riquadro.",
+    "La scrittura araba, quella indiana e quella thailandese non vengono ancora disegnate correttamente nei titoli."
+   ],
+   "tryThis": [
+    "Aggiungi un sottopancia con il nome, imposta [[Tempo in onda]] su sei secondi, premi riproduci nell’editor per guardarlo tutto, poi premi [[Mostra]] e tieni le mani ferme. Se ne va da solo."
+   ],
+   "related": [
+    "stage",
+    "rundown",
+    "outputs",
+    "slides"
+   ]
+  },
+  {
+   "id": "slides",
+   "title": "Le diapositive e il relatore",
+   "summary": "Apri una presentazione, scorrila da Studio e mettila su un secondo schermo per la sala.",
+   "panels": [
+    "slides",
+    "rundown"
+   ],
+   "why": [
+    "Un intervento con le diapositive di solito richiede due persone: una che parla e una che preme il pulsante. Studio porta il telecomando nella stessa schermata delle videocamere, con la diapositiva mostrata e quella successiva affiancate, così una persona sola gestisce entrambe le cose e non viene mai sorpresa dalla diapositiva successiva.",
+    "Anche il relatore ha una vista come si deve: la diapositiva attuale, la successiva, le sue note e un orologio, mentre lo schermo del pubblico mostra solo la diapositiva.",
+    "Segui il parlato tiene il segno in un copione. Incolli il testo, un blocco per diapositiva, e la funzione ascolta e mostra a quale blocco è arrivato chi parla; quando non è sicura resta ferma. Su questo dispositivo mostra la sua posizione nel proprio riquadro. Non gira le pagine di una presentazione che hai aperto né di un secondo schermo, quindi tieni una mano su [[Successiva]]."
+   ],
+   "how": [
+    {
+     "title": "Aprire una presentazione",
+     "steps": [
+      {
+       "text": "Nella scheda [[Studio]], porta il selettore in alto su [[Diapositive]] e tocca [[Apri presentazione]]. Scegli un file di presentazione o un PDF.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Apri il pannello [[Diapositive]] e premi [[Apri diapositive…]]. Scegli un file di presentazione o un PDF.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Se arrivi da un altro programma di presentazioni, esporta prima la presentazione come PDF o come file di presentazione standard."
+     ]
+    },
+    {
+     "title": "Scorrere le diapositive da Studio",
+     "steps": [
+      "Apri il pannello [[Diapositive]].",
+      "Vedi la posizione, per esempio 3 / 12, e due piccole immagini: [[Sullo schermo]] e [[Successiva]].",
+      "Premi [[Successiva]] per mostrare la prima diapositiva, e di nuovo per andare avanti. [[Indietro]] va nell’altra direzione.",
+      "[[Nero]] oscura lo schermo del pubblico senza farti perdere il segno."
+     ]
+    },
+    {
+     "title": "Mettere le diapositive su un secondo schermo",
+     "steps": [
+      {
+       "text": "Nella scheda [[Studio]], porta il selettore su [[Diapositive]], tocca il pulsante AirPlay, scegli lo schermo e poi tocca [[Presenta]]. Uno schermo collegato via cavo funziona allo stesso modo.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Il secondo schermo mostra solo la diapositiva. Questo dispositivo diventa la vista del relatore, con la diapositiva successiva, le tue note, un orologio e una striscia di tutte le diapositive a cui saltare.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Collega lo schermo. Nel pannello [[Uscite]], trova [[Schermi]] e imposta quello schermo su [[Pubblico]]. Impostane un secondo, rivolto verso chi parla, su [[Vista relatore]].",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Apri la presentazione e premi [[Presenta]] nella finestra del relatore. La finestra del relatore mostra la diapositiva attuale, la successiva, le note e un orologio.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Seguire un copione mentre viene detto",
+     "steps": [
+      "Apri il pannello [[Scaletta]] e trova il riquadro [[Segui il parlato]]. Apri [[Testo da seguire]].",
+      "Scegli [[Parole pronunciate]] oppure [[Parole cantate]].",
+      "Incolla il tuo testo, un blocco per diapositiva, con una riga vuota tra le diapositive. Premi [[Carica queste diapositive]].",
+      "Attiva [[Avanza le diapositive man mano che vengono pronunciate le parole]]. La prima volta, consenti il microfono e il riconoscimento vocale se viene chiesto.",
+      "Parla. Il riquadro mostra il blocco in cui pensa che ti trovi, la riga attuale a caratteri grandi e quanto è sicuro.",
+      "Premi [[Indietro di uno]] o [[Diapositiva successiva]] in qualsiasi momento per correggerlo. Si ferma un attimo, poi riprende da dove l’hai messo. [[Sensibilità]] imposta con quanta facilità avanza.",
+      "La scheda dice perché si è spostata l’ultima volta. Se si è spostata quando non doveva, tocca [[Annulla l’ultimo passaggio]]; il pulsante resta visibile per poco dopo ogni spostamento.",
+      "Le diapositive di una presentazione che hai aperto si muovono con [[Successiva]] nel pannello [[Diapositive]]. Segui il parlato non le muove."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Aprire una presentazione, il pannello [[Diapositive]] e Segui il parlato sono gratis.",
+    "L’ascolto per Segui il parlato avviene su questo dispositivo, e solo mentre il suo interruttore è attivo.",
+    "Se questo dispositivo non ha il riconoscimento vocale per la sua lingua, l’interruttore non è disponibile e il riquadro lo dice.",
+    "Segui il parlato lavora sul testo che incolli nel suo riquadro e lì mostra la sua posizione. È un segnalibro per chi legge, non un telecomando per la presentazione.",
+    "Il parlato chiaro viene seguito molto meglio del canto sopra strumenti forti. Quando non è sicuro, resta dov’è.",
+    {
+     "text": "Qui i secondi schermi portano le diapositive. Per mettere l’immagine del programma su un altro schermo, usa [[Finestra del monitor del programma]] nel pannello [[Uscite]].",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Senza un secondo schermo, la diapositiva riempie questo dispositivo: tocca il lato destro o sinistro per spostarti, e il centro per i comandi.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "I soliti tasti dei telecomandi per presentazioni funzionano nella vista del relatore, quindi funziona anche un telecomando portatile."
+   ],
+   "tryThis": [
+    "Incolla tre brevi paragrafi in Segui il parlato, caricali, attiva l’interruttore e leggili ad alta voce alla tua velocità normale. Poi rileggi il secondo paragrafo e guarda se resta fermo."
+   ],
+   "related": [
+    "rundown",
+    "outputs",
+    "titles",
+    "privacy"
+   ]
+  },
+  {
+   "id": "audio",
+   "title": "Audio: il mixer e la pulizia",
+   "summary": "Un livello, un indicatore e un muto per ogni suono dello show, e un interruttore che fa suonare meglio un microfono.",
+   "panels": [
+    "audio"
+   ],
+   "why": [
+    "Le persone perdonano un’immagine morbida molto prima di perdonare un audio scadente. Se una voce è forte il doppio dell’altra, o una ventola ronza sotto tutto, gli spettatori se ne vanno. Il mixer dà a ogni persona e a ogni suono il proprio livello, così li bilanci una volta e smetti di preoccuparti.",
+    "Chi gestisce uno show di solito non è un tecnico del suono, quindi la pulizia è un solo interruttore. Ascolta il microfono e si regola da sola: meno fruscio e ronzio, un livello più stabile, una voce più chiara. Un breve passaggio di apprendimento le dà circa dieci secondi per studiare la tua stanza, così si assesta in fretta.",
+    "Solo e le mandate in cuffia ti permettono di controllare un microfono prima che il pubblico lo senta: è la versione audio dell’immagine [[Successiva]]."
+   ],
+   "how": [
+    {
+     "title": "Bilanciare lo show",
+     "steps": [
+      "Apri il pannello [[Audio]]. Ogni sorgente sonora ha il proprio canale, e tutti si sommano in [[Master]], l’audio del programma.",
+      "Chiedi a ogni persona di parlare come farà nello show e osserva il suo indicatore. Deve muoversi bene senza restare nel rosso in cima.",
+      "Trascina il livello di un canale per alzarlo o abbassarlo. Zero significa invariato.",
+      "Premi [[Muto]] per togliere un canale senza perderne il livello. Premilo di nuovo per riportarlo.",
+      "Il livello su [[Master]] alza o abbassa tutto lo show."
+     ]
+    },
+    {
+     "title": "Aggiungere un microfono",
+     "steps": [
+      "Nel pannello [[Audio]] premi [[Aggiungi canale]].",
+      "Scrivi il nome della persona in [[Nome (ad esempio Conduttore)]], scegli il dispositivo di ingresso e tocca il numero della presa a cui è collegata questa persona. Premi [[Aggiungi]].",
+      "Consenti il microfono la prima volta che il sistema lo chiede.",
+      "Per cambiare il nome più tardi, usa la matita sul canale."
+     ]
+    },
+    {
+     "title": "Pulire un microfono",
+     "steps": [
+      "Sul canale, attiva [[Pulisci questo microfono]].",
+      "Con la stanza com’è durante lo show e la persona che parla normalmente, premi [[Impara la stanza]] e aspetta circa dieci secondi.",
+      "Apri [[Dettaglio della pulizia]] per attivare o disattivare i singoli trattamenti e impostarne l’intensità: rumore, livello, tono, ronzio, un gate tra le parole, S più morbide e un suono più vicino per una voce lontana.",
+      "Attiva [[Confronta con l’originale (bypass)]] per sentire il microfono non trattato e giudicare la differenza."
+     ]
+    },
+    {
+     "title": "Ascoltare prima del pubblico",
+     "steps": [
+      "Collega le cuffie.",
+      "Premi [[Solo]] su un canale per sentire solo quello. Il programma non cambia, e senti il canale anche mentre è in muto.",
+      "Attiva [[Invia alle cuffie]] su un canale per continuare a sentirlo durante lo show, per esempio l’ospite o la musica."
+     ]
+    },
+    {
+     "title": "Posizionare le voci a sinistra e a destra",
+     "steps": [
+      "Trascina [[Pan]] sul canale.",
+      "Una voce un po’ a sinistra e l’altra un po’ a destra rendono una conversazione più facile da seguire."
+     ]
+    },
+    {
+     "title": "Aggiungere un tuo plug-in audio",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Sul canale premi [[+ Plug-in]] e scegline uno.",
+      "Compare sotto [[Plug-in]] con un interruttore per spegnerlo e riaccenderlo e fare un confronto."
+     ]
+    },
+    {
+     "title": "Rimuovere un canale",
+     "steps": [
+      "Sul canale premi [[Rimuovi canale]].",
+      "Il suo audio esce subito dal programma, quindi rimuovi un canale solo quando non serve in onda. Per zittirlo un momento, usa invece [[Muto]]."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Nulla nel mixer richiede un piano.",
+    {
+     "text": "Nessun microfono viene aperto, e nessun permesso viene chiesto, finché a un canale non viene assegnato un ingresso o non si attiva Segui il parlato.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Un iPhone o un iPad ascolta un solo dispositivo di ingresso alla volta. Per più persone serve un dispositivo con più prese.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Solo e le mandate in cuffia vengono riprodotti soltanto in cuffia o su un’altra uscita privata, mai sull’altoparlante integrato, perché il microfono aperto lo sentirebbe.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "L’ascolto in cuffia è in ritardo di una frazione di secondo. Va bene per controllare i livelli e seguire un ospite, non per chi canta e vuole sentire la propria voce.",
+    "La pulizia è fatta per i rumori costanti come fruscio, ventole e ronzio. Fa poco contro persone che parlano vicino, clic o musica di sottofondo.",
+    "Un canale il cui dispositivo è stato scollegato lo segnala, e riprende il dispositivo quando torna.",
+    "Un telefono abbinato e una clip con audio ricevono automaticamente canali propri. Hanno livello, muto, pan e solo, ma non la pulizia, e spariscono quando sparisce la loro sorgente.",
+    "Il progetto di esempio porta voci e musica di esempio, così gli indicatori si muovono senza nulla di collegato.",
+    {
+     "text": "I plug-in funzionano così come sono, con le loro impostazioni abituali. La versione dell’App Store non può usare i tuoi plug-in audio; sono disponibili nella versione che scarichi dal sito web.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Il mixer di questo dispositivo non ha un interruttore che abbassi la musica quando qualcuno parla. Imposta a mano il livello della musica."
+   ],
+   "tryThis": [
+    "Carica il progetto di esempio, apri [[Audio]] e metti in muto ogni canale a turno per imparare quale indicatore appartiene a quale suono. Poi indossa le cuffie e premi [[Solo]] su un canale in muto: tu lo senti, il pubblico non lo sentirebbe."
+   ],
+   "related": [
+    "media",
+    "phone-camera",
+    "outputs",
+    "recording"
+   ]
+  },
+  {
+   "id": "effects",
+   "title": "Effetti: ruotare, specchiare e ritagliare",
+   "summary": "Correggi una sorgente una volta, ed è corretta ovunque venga usata.",
+   "panels": [
+    "effects"
+   ],
+   "why": [
+    "Le videocamere finiscono montate dove ci stanno: di lato su un morsetto, capovolte sotto una mensola, un po’ storte su un supporto. E ogni stanza ha qualcosa al bordo dell’inquadratura che non dovrebbe esserci. Effetti corregge la sorgente stessa, prima che venga messa in qualsiasi scena, così la correzione segue quella videocamera in ogni scena, ogni layout, nella registrazione e nella diretta.",
+    "Ritagliare è anche un secondo obiettivo. Un ritaglio stretto di una videocamera in campo largo ti dà un’inquadratura più ravvicinata senza spostare nulla."
+   ],
+   "how": [
+    {
+     "title": "Raddrizzare una sorgente",
+     "steps": [
+      "Apri il pannello [[Effetti]].",
+      "Scegli la videocamera o la clip da regolare.",
+      "Premi [[Ruota a sinistra]] o [[Ruota a destra]] per una videocamera montata di lato o capovolta. Ogni pressione è un quarto di giro.",
+      "Usa il controllo fine dell’angolo per mettere in bolla una videocamera leggermente inclinata.",
+      "Attiva [[Specchio]] per scambiare sinistra e destra."
+     ]
+    },
+    {
+     "title": "Ritagliare una sorgente",
+     "steps": [
+      "In [[Effetti]], scegli la sorgente.",
+      "Taglia i bordi che non vuoi. Il pannello mostra quanta parte dell’immagine viene mantenuta.",
+      "Controlla il risultato nell’immagine del programma o in quella successiva.",
+      "Usa il controllo di ripristino per riportare la sorgente a come la invia la videocamera."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Effetti è gratis.",
+    "Una modifica ha effetto nel momento in cui rilasci un controllo, anche in onda. Se puoi, regola una sorgente mentre non è in onda.",
+    "La modifica appartiene alla sorgente, non a una singola scena, e viene salvata con il progetto.",
+    "Un ritaglio lascia sempre almeno una piccola parte dell’immagine.",
+    "Se non c’è ancora nulla da regolare, Effetti lo dice. Aggiungi prima una videocamera o una clip.",
+    "La rimozione di uno sfondo verde o blu non è disponibile su questo dispositivo."
+   ],
+   "tryThis": [
+    "Scegli una videocamera, premi una volta [[Ruota a destra]] e guarda il suo riquadro ruotare nella striscia. Premi [[Ruota a sinistra]] per rimetterla a posto."
+   ],
+   "related": [
+    "sources",
+    "scenes",
+    "media"
+   ]
+  },
+  {
+   "id": "media",
+   "title": "Clip multimediali",
+   "summary": "File video riprodotti dentro lo show, con il proprio audio, al tuo segnale.",
+   "panels": [
+    "media"
+   ],
+   "why": [
+    "Un video di apertura di dieci secondi, un filmato del prodotto a metà di una dimostrazione, il replay di un gol, un loop dietro il conto alla rovescia prima di cominciare: le clip danno a uno show un inizio, una parte centrale e una fine. Riprodotte da dentro Studio escono a piena qualità e con il loro audio nel mix, invece di essere riprese da uno schermo.",
+    "Una clip è una scena come qualsiasi videocamera. Ci passi allo stesso modo, e può partire da sola nell’istante in cui va in onda, così il tempismo è giusto ogni volta."
+   ],
+   "how": [
+    {
+     "title": "Aggiungere una clip allo show",
+     "steps": [
+      {
+       "text": "Apri il pannello [[Media]] e tocca [[Da File]] oppure [[Da Foto]]. Scegli un video.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Apri il pannello [[Media]] e premi [[Aggiungi video…]]. Puoi scegliere più file insieme.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Sulla sua riga premi [[Aggiungi allo show]]. La riga indica [[Nello show]] e la clip riceve un riquadro nella striscia."
+     ]
+    },
+    {
+     "title": "Riprodurla",
+     "steps": [
+      "Ogni clip nello show ha un proprio riquadro con un contrassegno del suo stato: pronta, in riproduzione, in pausa o terminata.",
+      "Premi riproduci. Trascina il cursore di posizione per saltare a un momento. Usa i pulsanti per tornare all’inizio e per fermare, così da riavvolgerla o chiuderla.",
+      "Lascia attivo [[Riproduci quando va in onda]] così la clip parte da sola ogni volta che la sua scena va in onda.",
+      "Attiva [[Ripeti]] per qualcosa che deve girare in continuazione.",
+      "Imposta [[Volume]] per una clip con audio."
+     ]
+    },
+    {
+     "title": "Usare una registrazione dello schermo di questo dispositivo come clip",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Apri [[Cattura]] e tocca [[Registra schermo]]. Scegli SnapEye Broadcast e avvia.",
+      "Fai ciò che vuoi mostrare in qualsiasi app, poi ferma la registrazione.",
+      "Tornato in Studio, apri il pannello [[Media]], tocca [[Da File]] e scegli la registrazione dalla cartella di SnapEye.",
+      "Premi [[Aggiungi allo show]]."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Aggiungere e riprodurre clip è gratis.",
+    "Mentre una clip viene preparata vedi [[Preparazione…]] sul suo riquadro e sopra l’immagine, e un indicatore di attività sul suo riquadro nella striscia. Se non può essere riprodotta, un avviso rosso ne dà il motivo.",
+    {
+     "text": "Il video viene copiato dentro SnapEye, quindi continua a funzionare se l’originale viene spostato o eliminato.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Il file resta dov’è. Se sposti o elimini l’originale, la clip smette di funzionare.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Un cue della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e far partire il video.",
+    "Uno schermo dal vivo non può essere una sorgente. Per portare in uno show il contenuto di uno schermo, registra prima lo schermo e aggiungi la registrazione come clip."
+   ],
+   "tryThis": [
+    "Aggiungi un video breve, assicurati che parta quando va in onda, poi con [[Prima l’anteprima]] attivo scegli il suo riquadro e premi [[In onda]]. Parte dal primo fotogramma, esattamente mentre va in onda."
+   ],
+   "related": [
+    "rundown",
+    "scenes",
+    "audio",
+    "stage"
+   ]
+  },
+  {
+   "id": "rundown",
+   "title": "La scaletta e i cue",
+   "summary": "I passaggi del tuo show in ordine, così che tutto si svolga da un solo pulsante.",
+   "panels": [
+    "rundown"
+   ],
+   "why": [
+    "A metà di uno show è il momento sbagliato per decidere che cosa viene dopo. Una scaletta è il piano scritto lì dove hai il dito: video di apertura, benvenuto, primo ospite, dimostrazione, saluti. Ogni passaggio è un cue, e [[Cue successivo]] esegue il successivo. Smetti di cercare il riquadro giusto e cominci a guardare lo show.",
+    "Conta soprattutto quando sei da solo. Se presenti e gestisci i comandi insieme, alla regia non puoi dedicare quasi nessuna attenzione. Un unico grande pulsante che fa sempre la cosa giusta successiva è la differenza tra condurre uno show ed esserne trascinato.",
+    "Un cue può fare più che cambiare l’immagine. Può far partire una clip nella stessa pressione, così il taglio e il video sono sempre a tempo."
+   ],
+   "how": [
+    {
+     "title": "Costruire una scaletta dalle tue scene",
+     "steps": [
+      "Apri il pannello [[Scaletta]] e premi [[Modifica]].",
+      "Scegli la scena per il primo passaggio in modo che sia la scena successiva, in verde.",
+      "Scrivi un nome per il passaggio, poi premi [[Aggiungi cue dalla scena successiva]].",
+      "Ripeti per ogni passaggio dello show.",
+      "Usa i pulsanti sposta su e sposta giù di una riga per cambiare l’ordine, e il cestino per rimuovere un cue.",
+      "Premi [[Fine]]."
+     ]
+    },
+    {
+     "title": "Far partire una clip da un cue",
+     "steps": [
+      "Prima metti la clip nello show, nel pannello [[Media]]. Finché una clip non è nello show, un cue non ha nulla da far partire.",
+      "Nel pannello [[Scaletta]] premi [[Modifica]].",
+      "Sulla riga del cue apri [[Media]], scegli la clip, poi scegli [[Riproduci]]. Ci sono anche [[Pausa]], [[Stop]] e [[Riavvia]]."
+     ]
+    },
+    {
+     "title": "Durante lo show",
+     "steps": [
+      "Apri il pannello [[Scaletta]]. Il cue in cui ti trovi è segnato in rosso, il successivo in verde.",
+      "Premi [[Cue successivo]] a ogni passaggio.",
+      "Tocca un cue qualsiasi per saltarci direttamente. [[Cue precedente]] esegue di nuovo quello precedente."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "La scaletta è gratis.",
+    "Eseguire un cue manda la sua scena in onda direttamente. Non aspetta [[In onda]].",
+    "[[Aggiungi cue dalla scena successiva]] aspetta finché una scena non viene scelta come successiva.",
+    "All’ultimo cue la scaletta si ferma. Non ricomincia dall’inizio.",
+    "Scrivi un nome per ogni cue. Se non ne scrivi nessuno, il cue viene etichettato con il nome interno della scena, che potrebbe non essere chiaro.",
+    "Il nome e la scena di un cue vengono impostati quando lo aggiungi. Per cambiarne uno, rimuovi il cue e aggiungilo di nuovo.",
+    "La scaletta viene salvata come parte del progetto.",
+    "Il riquadro Segui il parlato muove le diapositive, non i cue."
+   ],
+   "tryThis": [
+    "Nel progetto di esempio, costruisci tre cue da tre scene, chiudi l’editor e fai andare tutto con il solo [[Cue successivo]]."
+   ],
+   "related": [
+    "stage",
+    "media",
+    "slides",
+    "projects",
+    "keys"
+   ]
+  },
+  {
+   "id": "recording",
+   "title": "Registrazione",
+   "summary": "Salva lo show finito, e ogni videocamera come file a sé, su questo dispositivo.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "[[Registra]] conserva due cose. La prima è il programma: esattamente ciò che era in onda, con audio, titoli e tutto il resto, pronto da condividere così com’è. La seconda è ogni videocamera dello show come file a sé, insieme a un registro di ogni cambio che hai fatto.",
+    "Questa seconda parte è ciò che ti permette di smettere di temere gli errori. Se hai tagliato sulla persona sbagliata, o con due secondi di ritardo, l’altra angolazione veniva comunque conservata per tutto il tempo. Dopo, lo show si può rimontare come si deve invece di doverselo tenere così.",
+    "Una registrazione non dipende da una connessione. Anche quando lo scopo principale è una diretta, premere anche [[Registra]] significa che lo show esiste qualunque cosa succeda alla rete."
+   ],
+   "how": [
+    {
+     "title": "Registrare uno show",
+     "steps": [
+      "Premi [[Registra]] sotto l’immagine.",
+      "Il pulsante diventa [[Interrompi registrazione]] e la barra superiore mostra [[Registrazione]] con il tempo che scorre.",
+      "Fai il tuo show.",
+      "Premi [[Interrompi registrazione]]."
+     ]
+    },
+    {
+     "title": "Trovare i file",
+     "steps": [
+      "Ogni registrazione è una nuova cartella chiamata SnapEye Studio seguita da un numero lungo. La più recente ha il numero più alto.",
+      "Dentro ci sono il programma come un unico video, un video per ogni videocamera e l’elenco dei cambi.",
+      {
+       "text": "Apri l’app File e guarda nella cartella di SnapEye, dentro la cartella SnapEye Studio.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Nel menu SnapEye scegli [[Rivedi una registrazione…]]. Apre la cartella in cui Studio tiene le sue registrazioni e ti permette di riprodurle, accorciarle o ricavarne fermi immagine. Nella versione che scarichi dal sito web quella cartella è Filmati, dentro SnapEye Studio.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Avviare una registrazione richiede un piano Studio. Senza, il pulsante mostra un lucchetto e apre il piano. L’arresto non viene mai rifiutato.",
+    "Registrare e andare in diretta sono cose separate. Fai l’una o l’altra, o entrambe insieme.",
+    "È attiva una sola registrazione alla volta.",
+    "Una videocamera che porta il proprio audio, come un telefono abbinato, mantiene quell’audio nel proprio file. Il file del programma ha sempre il mix completo.",
+    "Il pannello Uscite mostra se una registrazione è in corso."
+   ],
+   "tryThis": [
+    "Registra trenta secondi mentre passi da una scena all’altra, ferma e apri la cartella. Riproduci il file del programma, poi uno dei file delle videocamere, e nota che il file della videocamera non stacca mai."
+   ],
+   "related": [
+    "live",
+    "plans",
+    "sources",
+    "projects"
+   ]
+  },
+  {
+   "id": "live",
+   "title": "Andare in diretta",
+   "summary": "Invia lo show a un servizio di streaming o a più di uno, con un solo pulsante.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "Andare in diretta dovrebbe essere il momento meno interessante dello show: una pressione, e funziona. Studio ci arriva facendoti configurare una volta, in anticipo, ogni posto verso cui trasmetti. Una destinazione ricorda il suo indirizzo e la sua chiave, così il giorno della diretta non c’è nulla da digitare.",
+    "Poiché ogni destinazione ha il proprio interruttore, la stessa pressione può raggiungere più posti insieme, e una destinazione privata di prova può restare nell’elenco per le prove senza mai uscire per sbaglio.",
+    "Mentre sei in diretta, ogni destinazione riferisce come sta andando con parole e numeri semplici, così una connessione in difficoltà si fa notare prima che te lo dicano gli spettatori."
+   ],
+   "how": [
+    {
+     "title": "Aggiungere una destinazione",
+     "paid": false,
+     "steps": [
+      "Apri il pannello [[Uscite]] e trova il riquadro [[Aggiungi una destinazione]].",
+      "Sotto [[Dove vuoi trasmettere?]], scegli il tuo servizio di streaming, oppure una delle voci personalizzate per qualsiasi altro server.",
+      "Studio compila ciò che può. Una breve riga ti dice dove quel servizio mostra il suo indirizzo e la sua chiave.",
+      "Incolla in [[Chiave]] la chiave che ti dà il servizio, controlla il nome e premi [[Salva]]."
+     ]
+    },
+    {
+     "title": "Andare in diretta",
+     "steps": [
+      "Controlla che [[Includi in Vai in diretta]] sia attivo per ogni destinazione che vuoi.",
+      "Premi [[Vai in diretta]]. Indica [[Avvio…]], poi [[Termina lo streaming]], e la barra superiore mostra [[Live]] con il tempo che scorre.",
+      "Fai il tuo show.",
+      "Premi [[Termina lo streaming]].",
+      "Studio prima chiede conferma. [[Continua]] ti lascia in diretta."
+     ]
+    },
+    {
+     "title": "Tenere d’occhio la connessione",
+     "steps": [
+      "Apri il pannello [[Uscite]] mentre sei in diretta.",
+      "Ogni destinazione indica [[In onda]], [[Riconnessione…]] oppure [[Problema]], con un messaggio quando qualcosa non va.",
+      "I numeri accanto dicono a che velocità viene inviato lo stream e quanti fotogrammi sono stati scartati. Un conteggio di scarti che continua a salire significa che la connessione non regge lo stream.",
+      "[[Interrompi questa]] chiude una singola destinazione e lascia attive le altre."
+     ]
+    },
+    {
+     "title": "Tenere una copia di sicurezza",
+     "paid": false,
+     "steps": [
+      "Nel pannello [[Uscite]], trova [[Backup e rete]].",
+      "Lascia attivo [[Conserva una copia su questo dispositivo durante lo streaming]]."
+     ]
+    },
+    {
+     "title": "Cambiare una destinazione",
+     "paid": false,
+     "steps": [
+      "Usa il pulsante con i tre puntini sulla sua riga e scegli [[Rimuovi…]], poi aggiungila di nuovo con i nuovi dati."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Configurare le destinazioni è gratis. Avviare uno stream richiede un piano Studio. La chiusura di uno stream non viene mai rifiutata.",
+    "Una chiave di streaming è la password del tuo canale. Studio la conserva nell’archivio sicuro del sistema e non la mostra più. Su un dispositivo senza un archivio sicuro che Studio possa usare, la chiave viene conservata solo finché SnapEye non viene chiuso; il modulo ti dice quale caso si applica. Rimuovere una destinazione ne elimina la chiave.",
+    "Senza nessuna destinazione configurata, [[Vai in diretta]] apre il pannello [[Uscite]] e ti chiede di aggiungerne prima una.",
+    "Se una connessione cade, Studio si ricollega da solo e il pulsante indica [[Riconnessione…]].",
+    "Cambiare [[Includi in Vai in diretta]] mentre sei in diretta non cambia nulla fino alla prossima volta che vai in diretta.",
+    "Chiudere lo stream non ferma una registrazione.",
+    "Ogni destinazione in più è altro lavoro per il dispositivo e altri dati per la tua connessione. Fai le prove con il numero che intendi usare.",
+    {
+     "text": "La copia di sicurezza viene conservata alla qualità dello stream nello spazio privato dell’app, non con le tue registrazioni, e nessuna schermata la elenca. Per una copia che puoi aprire e condividere, premi anche [[Registra]].",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "La copia di sicurezza è alla qualità dello stream e viene conservata nella cartella di supporto di SnapEye, non con le tue registrazioni. Per una copia che puoi trovare e condividere, premi anche [[Registra]].",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    "Aggiungi una destinazione per il tuo servizio di streaming usando la sua impostazione privata o non in elenco, vai in diretta per un minuto e osserva i numeri nel pannello [[Uscite]]. Saprai che aspetto ha una diretta in salute prima del giorno in cui conta."
+   ],
+   "related": [
+    "recording",
+    "outputs",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "outputs",
+   "title": "Inviare l’immagine altrove",
+   "summary": "Anche altre app, altri schermi e altri computer possono ricevere lo show finito.",
+   "panels": [
+    "outputs"
+   ],
+   "why": [
+    "Non tutti gli show finiscono con una registrazione o una diretta. A volte nella sala c’è uno schermo che deve mostrare ciò che sta uscendo. A volte un’altra app o un altro computer della rete si occupa del mix finale o della proiezione, e ha bisogno della tua immagine o del tuo audio finiti.",
+    "Ognuna di queste possibilità è un interruttore nel pannello [[Uscite]]. Possono funzionare insieme a [[Registra]] e [[Vai in diretta]], così uno show può alimentare più posti contemporaneamente."
+   ],
+   "how": [
+    {
+     "title": "Apparire come videocamera nella tua app per videochiamate",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "In [[Altre uscite]], attiva [[Fotocamera virtuale]].",
+      "Nell’altra app, scegli la videocamera SnapEye."
+     ]
+    },
+    {
+     "title": "Inviare l’audio del programma come microfono",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "In [[Altre uscite]], attiva [[Microfono virtuale]].",
+      "Sotto [[Invia il suo audio a]], scegli il dispositivo audio da usare.",
+      "Nell’altra app, scegli quel dispositivo come microfono. Ora sente tutto il tuo mix."
+     ],
+     "paid": true
+    },
+    {
+     "title": "Mostrare su un altro schermo ciò che sta uscendo",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "In [[Altre uscite]], attiva [[Finestra del monitor del programma]].",
+      "Sotto [[Mostra su]], lasciala come finestra oppure scegli uno schermo da riempire."
+     ],
+     "paid": true
+    },
+    {
+     "title": "Offrire l’immagine ad altre app della tua rete",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      {
+       "text": "Serve la versione di SnapEye che scarichi dal sito web; la versione dell’App Store non mostra l’interruttore. Serve anche un runtime gratuito separato che installi tu.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Nel pannello [[Uscite]], trova [[Backup e rete]].",
+      "Attiva [[Invia l’immagine ad altre app su questa rete]].",
+      "Nell’altra app, scegli SnapEye Studio dal suo elenco di sorgenti video di rete."
+     ]
+    },
+    {
+     "title": "Scegliere che cosa porta ogni uscita",
+     "steps": [
+      "Modifica un titolo o il logo del brand e apri i suoi interruttori [[Appare su]].",
+      "Disattiva le uscite che devono restare pulite. Un conto alla rovescia può andare nella diretta e restare fuori dalla registrazione, per esempio."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    {
+     "text": "Su un iPhone o un iPad le vie d’uscita sono [[Registra]], [[Vai in diretta]] e un secondo schermo per le diapositive. Il sistema non permette alle app di aggiungere videocamere su telefoni e tablet.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "La videocamera virtuale, il microfono virtuale, la finestra di monitor del programma e il video di rete fanno parte dell’andare in diretta e richiedono un piano Studio. Disattivarne uno qualsiasi non viene mai rifiutato.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Il microfono virtuale suona in un dispositivo audio. Se non ne viene trovato nessuno, Studio ti chiede di installare prima un cavo audio virtuale.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Il monitor del programma mostra solo l’immagine. Non porta audio e non invia nulla sulla rete.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "La versione dell’App Store non può usare il video di rete da e verso altre app. È disponibile nella versione che scarichi dal sito web.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Il video di rete richiede un runtime gratuito separato che installi tu. Studio lo dice se manca.",
+     "only": [
+      "mac"
+     ]
+    },
+    "I secondi schermi per le diapositive sono trattati nell’argomento sulle diapositive."
+   ],
+   "tryThis": [
+    {
+     "text": "Attiva [[Finestra del monitor del programma]], trascinala su un secondo schermo se ne hai uno, e cambia scena. Quello è il tuo schermo di controllo.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Modifica un titolo qualsiasi, apri [[Posizione]] e guarda i suoi interruttori [[Appare su]]. Decidi su quali uscite deve stare.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
+   ],
+   "related": [
+    "live",
+    "slides",
+    "titles",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "remote",
+   "title": "Telecomando",
+   "summary": "Gestisci SnapEye su un computer dal telefono o dal tablet che hai in mano.",
+   "panels": [
+    "remote"
+   ],
+   "why": [
+    "Il computer che fa andare lo show raramente è dove vuoi stare tu. Con un telefono abbinato puoi avviare tutto alla scrivania, andare in fondo alla sala o a bordo campo, e continuare a cambiare da lì. Per chi lavora da solo è la cosa più vicina a un secondo paio di mani.",
+    "L’abbinamento è rigoroso di proposito, perché un telecomando è una porta d’ingresso nel tuo show. Il computer mostra un codice che vale una volta, il telefono mostra un numero che deve coincidere, e qualcuno al computer deve premere [[Consenti]]. Ogni dispositivo riceve una chiave propria e può essere rimosso singolarmente."
+   ],
+   "how": [
+    {
+     "title": "Abbinare questo dispositivo a un computer",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Sul computer, apri le impostazioni di SnapEye, attiva il telecomando da telefono e premi [[Abbina un telefono]]. Compare un codice. Vale una volta, per due minuti.",
+      "Qui, apri [[Telecomando]] e tocca [[Scansiona codice]], oppure incolla il link in [[Incolla il link di abbinamento]] e tocca [[Associa]].",
+      "Questo dispositivo mostra un numero e aspetta. Controlla che il computer mostri lo stesso numero e lì scegli [[Consenti]]."
+     ]
+    },
+    {
+     "title": "Gestire da qui lo show del computer",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Prima apri Studio sul computer.",
+      "Qui, apri [[Telecomando]] e tocca [[Apri lo Studio del computer]].",
+      "Ottieni la schermata di Studio che comanda il computer: le immagini, la striscia, [[In onda]] e [[Taglio]], i cue, i titoli, i livelli, le clip, [[Registra]] e [[Vai in diretta]]. Il pannello Diapositive resta sul computer.",
+      "Tocca [[Fine]] per tornare."
+     ]
+    },
+    {
+     "title": "Imparare il telecomando prima di abbinare",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Apri [[Telecomando]] e tocca [[Prova senza computer]].",
+      "Ottieni la stessa schermata con uno show di esempio. Non è collegato nulla."
+     ]
+    },
+    {
+     "title": "Lasciare che un telefono controlli questo Mac",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Nel menu SnapEye scegli [[Impostazioni…]] e, sotto Generali, attiva [[Telecomando dal telefono (la tua rete locale)]].",
+      "Premi [[Abbina un telefono]] e inquadra il codice con l’app SnapEye sul telefono.",
+      "Quando il Mac chiede [[Consentire questo telefono?]], controlla che il numero coincida con quello sul telefono e scegli [[Consenti]].",
+      "Apri Studio qui, poi apri lo Studio del computer dal telefono."
+     ]
+    },
+    {
+     "title": "Rimuovere un dispositivo",
+     "steps": [
+      {
+       "text": "In [[Telecomando]], tocca [[Dissocia]]. Questo dispositivo viene rimosso dal computer e lo dimentica.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Nelle stesse impostazioni, premi [[Rimuovi]] accanto a un dispositivo, oppure [[Rimuovi tutti]]. [[Reimposta abbinamento]] costringe ogni dispositivo ad abbinarsi di nuovo.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Il telecomando è spento finché non lo attivi sul computer, e funziona solo sulla tua rete.",
+    "Il collegamento è cifrato, e il telefono parla solo con il computer di cui ha inquadrato il codice.",
+    "Un telecomando gestisce lo show ma non può configurare il computer. Tutto ciò che indica un file o una cartella, aggiunge una videocamera o un dispositivo, tocca destinazioni e chiavi di streaming, o apre e salva progetti risponde che si configura sul computer.",
+    "Il telecomando funziona solo dall’app SnapEye, non da un browser web.",
+    {
+     "text": "Il pulsante per aprire lo Studio del computer compare solo se Studio è già aperto sul computer quando ti colleghi.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Le immagini sul telecomando si aggiornano circa una volta al secondo, più lentamente che sul computer. Usale per vedere che cosa c’è e dove, non per giudicare i tempi.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "È abbinato un solo computer alla volta. Abbinarne un altro lo sostituisce.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Se nessuno risponde entro un minuto, la risposta è no.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "[[Rifiuta]] rifiuta un telefono che non riconosci. Se SnapEye avverte che qualcuno ha provato un codice già usato, guarda l’elenco dei telefoni e rimuovi quelli che non conosci.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Registrare e andare in diretta dal telecomando usano il piano del computer."
+   ],
+   "tryThis": [
+    {
+     "text": "Tocca [[Prova senza computer]] e cambia qualche scena. È esattamente ciò che terrai in mano durante uno show vero.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Abbina un telefono, apri Studio qui e cambia scena dall’altra parte della stanza.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "phone-camera",
+    "privacy",
+    "rundown"
+   ]
+  },
+  {
+   "id": "projects",
+   "title": "I progetti e gli esempi",
+   "summary": "Salva un intero studio con un nome e riportalo con un tocco.",
+   "panels": [
+    "settings",
+    "welcome",
+    "scenes"
+   ],
+   "why": [
+    "Uno show che si fa ogni settimana non dovrebbe essere ricostruito ogni settimana. Un progetto contiene tutto l’allestimento: scene, sorgenti, titoli e sovrimpressioni, cue, il logo del brand, media, canali audio e uscite. Aprilo, e lo studio è come l’avevi lasciato.",
+    "I progetti permettono anche a un solo dispositivo di fare più lavori. L’intervista del lunedì e la dimostrazione del venerdì possono avere un aspetto del tutto diverso senza mai intralciarsi.",
+    "Il progetto di esempio è un posto sicuro in cui imparare. Le sue scene si muovono e i suoi suoni vengono riprodotti senza nulla di collegato, così puoi premere ogni pulsante prima che uno show vero ne dipenda."
+   ],
+   "how": [
+    {
+     "title": "Iniziare con gli esempi, o da zero",
+     "steps": [
+      "La prima volta che Studio si apre chiede come iniziare.",
+      "[[Carica il progetto di esempio]] riempie lo studio di scene, titoli e suoni con cui esercitarti.",
+      "[[Inizia con uno studio vuoto]] ti dà uno studio vuoto tutto tuo."
+     ]
+    },
+    {
+     "title": "Eliminare gli esempi",
+     "steps": [
+      "Apri il pannello [[Scene]]. Nel riquadro [[Studio di esempio]], premi [[Rimuovi esempi]].",
+      "Tutti gli esempi spariscono in una sola azione. Nulla di tuo viene modificato."
+     ]
+    },
+    {
+     "title": "Salvare un progetto",
+     "steps": [
+      "Apri il pannello [[Impostazioni]] e trova [[Progetti]].",
+      "Scrivi un nome e premi [[Salva progetto]].",
+      "Senza un nome, [[Salva progetto]] salva sopra il progetto aperto."
+     ]
+    },
+    {
+     "title": "Aprire, rinominare o eliminare un progetto",
+     "steps": [
+      "Sotto [[Progetti salvati]], premi [[Apri]] accanto a un nome. L’intero studio passa a quel progetto.",
+      "Usa la matita per rinominarne uno e il cestino per eliminarlo.",
+      "[[Nuovo progetto vuoto]] sostituisce lo studio sullo schermo con uno vuoto. I tuoi progetti salvati non vengono toccati."
+     ]
+    },
+    {
+     "title": "Scegliere che cosa si apre all’avvio",
+     "steps": [
+      "Trova [[All'avvio di Studio]].",
+      "Scegli [[Quello aperto per ultimo]], [[Uno studio vuoto]] oppure un progetto salvato, per nome."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "I progetti sono gratis, e sono file su questo dispositivo. Non c’è nessun account.",
+    "Un progetto non contiene le tue registrazioni né le tue chiavi di streaming, e non ricorda che cosa era in onda.",
+    "Un progetto non può essere aperto o sostituito mentre registri o trasmetti. Prima ferma.",
+    "Gli esempi eliminati restano eliminati; non tornano all’avvio successivo.",
+    "Se una scena di esempio è in onda quando elimini gli esempi, Studio passa prima a una delle tue scene.",
+    "Eliminare un progetto salvato non cambia ciò che è sullo schermo.",
+    "Per un dispositivo che fa uno show regolare, imposta [[All'avvio di Studio]] su quel progetto e si aprirà sempre pronto."
+   ],
+   "tryThis": [
+    "Salva con un nome ciò che hai ora. Premi [[Nuovo progetto vuoto]], guarda lo studio vuoto, poi riapri il progetto salvato e osserva tutto tornare."
+   ],
+   "related": [
+    "start",
+    "rundown",
+    "plans"
+   ]
+  },
+  {
+   "id": "keys",
+   "title": "Scorciatoie da tastiera",
+   "summary": "I tasti che gestiscono lo show, così come sono impostati su questo dispositivo.",
+   "panels": [
+    "stage",
+    "settings"
+   ],
+   "only": [
+    "ipad",
+    "mac"
+   ],
+   "why": [
+    "Un tasto è più veloce di un puntatore e si trova senza guardare. Durante uno show i tuoi occhi devono stare sulle immagini, e una mano appoggiata sulla tastiera può mandare in onda la scena successiva, eseguire il cue successivo o nascondere i titoli mentre continui a guardare.",
+    {
+     "text": "L’elenco qui sotto viene letto da Studio stesso, quindi mostra sempre i tasti come sono davvero su questo dispositivo.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "how": [
+    {
+     "title": "I tasti in questo momento",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Fai clic sulla finestra di Studio in modo che riceva la tastiera.",
+      "Premi un tasto dell’elenco qui sotto. I tasti non fanno nulla mentre scrivi in un campo di testo."
+     ],
+     "insert": "keys"
+    },
+    {
+     "title": "Con una tastiera su un iPad",
+     "only": [
+      "ipad"
+     ],
+     "steps": [
+      "Comando, Maiuscole e L premono il pulsante [[Vai in diretta]].",
+      "Comando con un numero da 1 a 5 passa da una schermata dell’app all’altra."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    {
+     "text": "I tasti numerici scelgono una scena come successiva. Anche con [[Prima l’anteprima]] disattivato si limitano a scegliere; usa il tasto di [[In onda]] per mandare la scena in onda.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Su un iPad lo show si gestisce con il tocco. Una tastiera aggiunge le scorciatoie qui sopra e, mentre presenti le diapositive, le muove anche: i tasti freccia vanno avanti e indietro, B oscura lo schermo ed Esc ferma.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Dove l’elenco mostra Ctrl, usa il tasto Control.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Comando, Maiuscole e L premono il pulsante [[Vai in diretta]].",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    {
+     "text": "Trova nell’elenco il tasto di [[In onda]], scegli una scena come successiva con il suo tasto numerico e mandala in onda senza toccare il puntatore.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "stage",
+    "rundown"
+   ]
+  },
+  {
+   "id": "plans",
+   "title": "I piani e ciò che è gratis",
+   "summary": "Studio è gratis da configurare e da provare. Registrare e andare in diretta richiedono un piano Studio.",
+   "panels": [
+    "plan",
+    "settings"
+   ],
+   "why": [
+    "Dovresti sapere che uno strumento fa per te prima di pagarlo. Perciò tutto ciò che serve per costruire e provare uno show è gratis, senza nulla di nascosto e nulla in grigio: videocamere, scene e layout, titoli, diapositive, la scaletta, il mixer, i progetti, perfino la configurazione delle tue destinazioni di streaming.",
+    "Il piano copre il momento in cui lo show esce dallo studio: avviare una registrazione e andare in diretta. I comandi che lo richiedono portano un piccolo lucchetto, e la barra superiore indica [[Anteprima gratuita]] finché non ne hai uno."
+   ],
+   "how": [
+    {
+     "title": "Vedere che cosa sbloccherebbe un piano",
+     "steps": [
+      "Cerca il lucchetto. Segna i comandi che richiedono un piano.",
+      "Tocca [[Anteprima gratuita]] nella barra superiore (su uno schermo stretto c’è solo il lucchetto), oppure apri il pannello [[Impostazioni]] e, nel riquadro [[Piano Studio]], tocca [[Anteprima gratuita]]."
+     ]
+    },
+    {
+     "title": "Ottenere un piano",
+     "steps": [
+      "Scegli [[Mensile]], [[Annuale]] oppure [[A vita]]. Il prezzo mostrato è quello attuale.",
+      "Il piano annuale inizia con una prova gratuita, se non ne hai già avuta una.",
+      "Premi [[Abbonati]]. Dopo che un piano è terminato il pulsante indica [[Rinnova]].",
+      {
+       "text": "Nella versione scaricata dal sito web, l’acquisto si conclude nel tuo browser e Studio si sblocca quando è fatto.",
+       "only": [
+        "mac"
+       ]
+      },
+      "[[Continua a provare il resto]] chiude il piano senza acquistare."
+     ]
+    },
+    {
+     "title": "Recuperare un piano che hai già",
+     "steps": [
+      "Apri il piano e premi [[Ripristina acquisti]].",
+      {
+       "text": "Nella versione scaricata dal sito web, copia prima la tua chiave di licenza, poi premi [[Ripristina acquisti]].",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Cambiare o disdire un piano",
+     "steps": [
+      "Apri il piano e premi [[Gestisci abbonamento]].",
+      "La disdetta ferma il rinnovo successivo. Ciò che hai pagato continua a funzionare fino alla sua data di fine."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Gratis: ogni videocamera e sorgente, scene e layout, titoli e sovrimpressioni, il logo del brand, le diapositive dentro l’app, la scaletta, Segui il parlato, il mixer e la pulizia, gli effetti, le clip multimediali, i progetti e la configurazione delle destinazioni.",
+    {
+     "text": "Richiede un piano: avviare una registrazione e avviare uno stream.",
+     "paid": true
+    },
+    {
+     "text": "Fanno parte dell’andare in diretta anche: la videocamera virtuale e il microfono virtuale, la finestra di monitor del programma e l’invio dell’immagine ad altre app della tua rete.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    "Studio fa parte anche degli abbonamenti Miller Suite e Miller Ultimate. Se ne hai già uno, Studio è sbloccato con quello.",
+    "L’arresto non viene mai rifiutato. Puoi sempre fermare una registrazione, chiudere uno stream o disattivare un’uscita.",
+    "Nulla di ciò che hai creato ti viene mai tolto. Registrazioni e progetti restano tuoi qualunque cosa succeda al piano.",
+    "Se un abbonamento scade, tutto continua a funzionare per altri sette giorni prima che registrare e andare in diretta tornino bloccati. Una registrazione o uno stream già in corso non viene mai interrotto.",
+    "Aprire Studio non richiede mai la rete né un account.",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "tryThis": [
+    "Costruisci e prova un intero show prima di decidere. Se non premi mai [[Registra]] o [[Vai in diretta]], non ti serve mai un piano."
+   ],
+   "related": [
+    "recording",
+    "live",
+    "outputs"
+   ]
+  },
+  {
+   "id": "privacy",
+   "title": "Privacy",
+   "summary": "Dove vanno la tua immagine e il tuo audio, e dove non vanno.",
+   "panels": [
+    "settings",
+    "camera",
+    "remote"
+   ],
+   "why": [
+    "Uno studio tratta il materiale più personale che ci sia: il tuo viso, la tua voce, la tua stanza. Dovresti poter dire esattamente dove va. La risposta breve è che nulla della tua immagine o del tuo audio viene mai inviato a noi, e che esce da questo dispositivo solo attraverso un’uscita che attivi tu."
+   ],
+   "how": [
+    {
+     "title": "Sapere che cosa esce da questo dispositivo",
+     "steps": [
+      "[[Registra]] scrive file su questo dispositivo. Non vanno da nessuna parte a meno che tu non li condivida.",
+      "[[Vai in diretta]] invia il programma alle destinazioni che hai aggiunto, e da nessun’altra parte.",
+      "Qualsiasi altra uscita, come un secondo schermo o un’immagine offerta a un’altra app, invia solo mentre il suo interruttore è attivo.",
+      "Un telefono o un computer abbinato riceve solo ciò a cui serve quell’abbinamento."
+     ]
+    },
+    {
+     "title": "Controllare che cosa è attivo",
+     "steps": [
+      "La barra superiore mostra [[Live]] e [[Registrazione]] mentre sono in corso.",
+      "Il pannello Uscite mostra lo stato di ogni destinazione e di ogni altra uscita."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "I progetti sono file su questo dispositivo. Non c’è nessun account da creare.",
+    "Le chiavi di streaming sono conservate nell’archivio sicuro del sistema dove ce n’è uno, altrimenti solo finché SnapEye non viene chiuso. Non vengono più mostrate.",
+    "Il riconoscimento vocale di Segui il parlato funziona su questo dispositivo, e il microfono che usa è aperto solo mentre il suo interruttore è attivo.",
+    {
+     "text": "Nessun microfono viene aperto finché a un canale del mixer non viene assegnato un ingresso o non si attiva Segui il parlato.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Usato come videocamera, questo dispositivo invia la sua immagine e il suo audio solo al computer che abbini, che può registrarli o trasmetterli.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Il telecomando da telefono è spento finché non lo attivi. È cifrato, ogni dispositivo deve essere consentito sul computer, e ognuno può essere rimosso singolarmente.",
+    "Un telecomando abbinato non può leggere file, chiavi di streaming o nomi di cartelle sul computer.",
+    {
+     "text": "Le registrazioni dello schermo fatte in [[Cattura]] restano nella cartella di SnapEye finché non le condividi o le salvi in Foto.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Inviare un feedback apre un’email che invii tu. Include la versione dell’app.",
+    {
+     "text": "Se hai un piano, SnapEye verifica la licenza con il servizio delle licenze. Quella verifica trasporta la licenza, mai il tuo show.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    "Apri il pannello [[Uscite]] e leggilo dall’alto in basso. Ogni via da cui la tua immagine può uscire da questo dispositivo è in quell’unica pagina, e ognuna ha un interruttore."
+   ],
+   "related": [
+    "outputs",
+    "remote",
+    "phone-camera",
+    "live"
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Un programma di una sola persona con un solo telefono",
+   "situation": "Fai da solo un breve aggiornamento, con un telefono su un treppiede. Vuoi che sembri pianificato: tu davanti alla camera, un breve video di ciò di cui parli, il tuo nome sullo schermo e un audio chiaro anche in una stanza rumorosa.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Appoggia il telefono all’altezza degli occhi e attiva la sua camera sotto [[Aggiungi una videocamera]], nel pannello [[Scene]]. Una camera basta: la seconda immagine sarà un video.",
+    "Nel pannello [[Media]] tocca [[Da File]] o [[Da Foto]], scegli un breve video di ciò di cui parlerai e tocca [[Aggiungi allo show]] su di esso, così ottiene un riquadro.",
+    "Nel pannello [[Audio]], aggiungi un canale per il tuo microfono e dagli il tuo nome. Attiva [[Pulisci questo microfono]], poi premi [[Impara la stanza]] e parla normalmente per dieci secondi.",
+    "Nel pannello [[Titoli]], aggiungi una sottopancia con il nome, scrivi il tuo nome e che cosa fai, e imposta [[Tempo in onda]] su circa sei secondi, così se ne va da sola.",
+    "Attiva [[Prima l’anteprima]]. Ora toccare un riquadro lo sceglie soltanto come prossimo."
+   ],
+   "show": [
+    "Premi [[Registra]] con la tua camera in onda. Saluta e di’ di che cosa parla l’aggiornamento.",
+    "Mostra una volta la sottopancia con il tuo nome. Si nasconde da sola.",
+    "Tocca il riquadro del video, controllalo nell’immagine [[Successiva]], poi premi [[In onda]]. Il video parte appena appare. Parlaci sopra, oppure lascia andare il suo audio.",
+    "Tocca il riquadro della tua camera e premi [[In onda]] per tornare a te per la chiusura.",
+    "Premi [[Interrompi registrazione]]."
+   ],
+   "why": [
+    {
+     "feature": "Una camera, due immagini",
+     "topic": "media",
+     "text": "Un video girato prima fa il lavoro di una seconda camera, così un telefono e una persona possono comunque fare un programma con immagini che cambiano."
+    },
+    {
+     "feature": "[[Prima l’anteprima]]",
+     "topic": "stage",
+     "text": "Vedi il video nell’immagine [[Successiva]] prima di chiunque altro, così la clip sbagliata non va mai in onda."
+    },
+    {
+     "feature": "Pulizia per il microfono di un telefono",
+     "topic": "audio",
+     "text": "Il microfono di un telefono in una stanza con un ventilatore o con il traffico è il punto debole abituale. Imparare la stanza una volta sola rende la voce più chiara per tutta la registrazione."
+    },
+    {
+     "feature": "Un nome che si nasconde da solo",
+     "topic": "titles",
+     "text": "Il tuo nome è sullo schermo quando le persone ti conoscono, e dopo non resta nulla sullo schermo."
+    }
+   ]
+  },
+  {
+   "id": "interview",
+   "title": "Un’intervista a due con una seconda angolazione",
+   "situation": "Conduci una conversazione con un ospite a un tavolo. Vuoi che sembri una vera trasmissione: entrambe le persone insieme, ognuna da sola quando parla, i loro nomi sullo schermo e la possibilità di sistemare i tagli in seguito.",
+   "uses": [
+    "sources",
+    "phone-camera",
+    "scenes",
+    "titles",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    {
+     "text": "Accendi due videocamere sotto [[Aggiungi una videocamera]] nel pannello [[Scene]]: un campo largo su entrambi, un primo piano sull’ospite. Una videocamera collegata via cavo, o un iPhone che il Mac propone come videocamera, è una buona seconda angolazione.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Accendi una videocamera sotto [[Aggiungi una videocamera]] nel pannello [[Scene]] per il campo largo su entrambi. Aggiungi una videocamera collegata per il primo piano dell’ospite. Se la sua immagine resta bloccata, questo dispositivo non può usarle entrambe insieme: spegnine una.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Accendi una videocamera sotto [[Aggiungi una videocamera]] nel pannello [[Scene]] per il campo largo su entrambi. Un iPhone potrebbe non riuscire a usare due delle proprie videocamere insieme. Per una seconda angolazione affidabile, usa Studio su un computer e questo iPhone come sua seconda videocamera.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Nel pannello [[Audio]], aggiungi un canale per ogni microfono e dagli il nome della persona. Attiva la pulizia per entrambi e lasciale imparare la stanza mentre chiacchierate.",
+    "Sposta chi conduce un po’ a sinistra e l’ospite un po’ a destra.",
+    "Nel pannello [[Titoli]], aggiungi un sottopancia con il nome per ciascuno di voi. Scrivi il nome e il ruolo, e imposta [[Tempo in onda]] su circa sei secondi così ogni sottopancia se ne va da solo.",
+    "Attiva [[Prima l’anteprima]]."
+   ],
+   "show": [
+    "Premi [[Registra]].",
+    "Parti dal campo largo. Quando l’ospite comincia una risposta più lunga, tocca il primo piano e premi [[In onda]].",
+    "Mostra il sottopancia dell’ospite la prima volta che parla, e di nuovo dopo ogni tratto lungo. Si nasconde da solo.",
+    "Premi di nuovo [[In onda]] per tornare al campo largo: le due scene si scambiano ogni volta.",
+    "Premi [[Interrompi registrazione]] alla fine."
+   ],
+   "why": [
+    {
+     "feature": "[[Prima l’anteprima]]",
+     "topic": "stage",
+     "text": "Vedi il primo piano prima del pubblico, così un ospite che si sporge fuori dall’inquadratura non va mai in onda."
+    },
+    {
+     "feature": "Titoli che si nascondono da soli",
+     "topic": "titles",
+     "text": "Un nome costa un tocco, e la tua attenzione resta sulla conversazione."
+    },
+    {
+     "feature": "Pulizia e pan",
+     "topic": "audio",
+     "text": "Due voci a un livello uniforme, ognuna al proprio posto, sono molto più facili da ascoltare per mezz’ora."
+    },
+    {
+     "feature": "Un file per ogni videocamera",
+     "topic": "recording",
+     "text": "Un taglio in ritardo si può spostare in seguito, perché l’altra angolazione è stata conservata per tutto il tempo."
+    }
+   ]
+  },
+  {
+   "id": "product-demo",
+   "title": "Una dimostrazione di prodotto con riprese dello schermo e il tuo viso nell’angolo",
+   "situation": "Stai mostrando come funziona un prodotto. Gli spettatori devono vedere bene lo schermo, ma si fidano di più di una dimostrazione quando vedono anche la persona che la fa.",
+   "uses": [
+    "media",
+    "scenes",
+    "sources",
+    "titles",
+    "rundown",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Registra prima, come registrazione dello schermo, i passaggi che vuoi mostrare. Una dimostrazione già registrata non può andare storta in diretta.",
+    {
+     "text": "[[Cattura]] ha [[Registra schermo]] per questo.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Aggiungi la registrazione nel pannello [[Media]] e mettila nello show, così ha un riquadro tutto suo.",
+    "Parti da uno studio vuoto o elimina gli esempi, e aggiungi la tua videocamera prima di qualsiasi altra videocamera o clip: l’angolo mostra la prima altra sorgente che hai aggiunto.",
+    "Aggiungi la tua videocamera così che abbia anche lei un riquadro.",
+    "Manda in onda la scena della clip e scegli il layout immagine nell’immagine nel pannello [[Scene]]: la registrazione riempie l’inquadratura e un’immagine piccola sta nell’angolo.",
+    "Assicurati che la clip parta quando la sua scena va in onda.",
+    "Guarda l’immagine prima dello show. Se l’angolo mostra la sorgente sbagliata, rimuovi le sorgenti che non ti servono.",
+    "Nel pannello [[Titoli]], aggiungi un segnacapitolo o un banner per ogni parte della dimostrazione.",
+    "Nel pannello [[Scaletta]], costruisci tre cue: la tua videocamera a tutto schermo per il benvenuto, la scena della dimostrazione, di nuovo la tua videocamera per la chiusura."
+   ],
+   "show": [
+    "Premi [[Registra]], poi [[Cue successivo]]. Sei in video: di’ che cosa le persone stanno per vedere.",
+    "Premi [[Cue successivo]]. La registrazione parte dal primo fotogramma con te nell’angolo. Parlaci sopra.",
+    "Mostra un titolo di capitolo all’inizio di ogni parte.",
+    "Usa la pausa sul riquadro della clip nel pannello [[Media]] quando vuoi restare su un momento e spiegarlo.",
+    "Premi [[Cue successivo]] per la chiusura, poi [[Interrompi registrazione]]."
+   ],
+   "why": [
+    {
+     "feature": "Una clip al posto di uno schermo dal vivo",
+     "topic": "media",
+     "text": "La registrazione è nitida, ha il suo audio e mostra sempre il prodotto che funziona."
+    },
+    {
+     "feature": "[[Immagine nell’immagine]]",
+     "topic": "scenes",
+     "text": "Gli spettatori vedono il prodotto e la persona insieme, ed è questo che fa sembrare onesta una dimostrazione."
+    },
+    {
+     "feature": "Avvio alla messa in onda",
+     "topic": "media",
+     "text": "La clip comincia esattamente quando appare, senza un secondo morto all’inizio."
+    },
+    {
+     "feature": "Una pressione per ogni parte",
+     "topic": "rundown",
+     "text": "Ogni parte della dimostrazione è una sola pressione, così non cerchi mai un riquadro a metà di una frase."
+    }
+   ]
+  },
+  {
+   "id": "lecture",
+   "title": "Una lezione o una conferenza con diapositive e una registrazione",
+   "situation": "Insegni da solo. L’aula guarda le diapositive su uno schermo grande, e tu preferisci guardare le persone che hai davanti invece di un telecomando.",
+   "uses": [
+    "slides",
+    "sources",
+    "audio",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Apri la tua presentazione e mettila sullo schermo dell’aula come descritto nell’argomento Diapositive.",
+    "Aggiungi una videocamera su di te e un canale per il tuo microfono con la pulizia attiva.",
+    "Aggiungi nel pannello [[Titoli]] un conto alla rovescia che dica qualcosa come: si inizia tra cinque minuti."
+   ],
+   "show": [
+    "Mostra il conto alla rovescia mentre le persone si sistemano. Nascondilo quando cominci.",
+    "Premi [[Registra]].",
+    "Inizia la lezione e premi via via [[Successiva]] nel pannello [[Diapositive]]. Con una tastiera, i tasti freccia fanno lo stesso.",
+    "Per tornare indietro per una domanda, premi [[Indietro]].",
+    "Usa [[Nero]] nel pannello [[Diapositive]] quando vuoi tutti gli occhi su di te."
+   ],
+   "why": [
+    {
+     "feature": "Diapositive e videocamere su un solo schermo",
+     "topic": "slides",
+     "text": "Muovi le diapositive e cambi l’immagine dallo stesso posto, quindi insegnare da soli non richiede un secondo paio di mani."
+    },
+    {
+     "feature": "La diapositiva sullo schermo e la successiva",
+     "topic": "slides",
+     "text": "Un’occhiata ti dice che cosa vede l’aula e che cosa sta per arrivare."
+    },
+    {
+     "feature": "Un conto alla rovescia",
+     "topic": "titles",
+     "text": "Chi arriva sa che la sessione non è iniziata e quando inizierà."
+    },
+    {
+     "feature": "[[Registrazione]]",
+     "topic": "recording",
+     "text": "Chi ha perso la sessione riceve la lezione intera."
+    }
+   ]
+  },
+  {
+   "id": "podcast",
+   "title": "Un podcast con video e microfoni puliti",
+   "situation": "Due o tre persone parlano attorno a un tavolo. L’audio è il prodotto; il video c’è perché la conversazione si possa anche guardare. La stanza è una stanza qualunque, con la ventola di un computer e un po’ di eco.",
+   "uses": [
+    "audio",
+    "sources",
+    "scenes",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Aggiungi un canale per microfono nel pannello [[Audio]] e dai a ciascuno il nome di chi parla.",
+    "Attiva la pulizia su ogni microfono. Con tutti in silenzio per un momento e poi parlando normalmente, lascia che ciascuno impari la stanza.",
+    "In [[Dettaglio della pulizia]], attiva il trattamento del ronzio se senti il ronzio di rete e il trattamento della stanza se una voce sembra lontana. Confronta con l’originale prima di tenere l’uno o l’altro.",
+    "Bilancia i livelli in modo che ogni indicatore si muova più o meno allo stesso modo quando parla ciascuna persona.",
+    "Aggiungi una videocamera per il tavolo, e una per persona se le hai.",
+    "Aggiungi un cartello di titolo con il nome della puntata e un sottopancia per ogni persona."
+   ],
+   "show": [
+    "Metti le cuffie e premi [[Solo]] su ogni microfono, uno dopo l’altro, per un ultimo controllo. Il programma non ne risente.",
+    "Mostra il cartello di titolo, premi [[Registra]] e nascondi il cartello quando chi conduce comincia.",
+    "Passa a chi sta parlando quando è facile, e resta sul campo largo quando la conversazione è veloce.",
+    "Se qualcuno tossisce o ha bisogno di un momento, premi [[Muto]] sul suo canale e di nuovo per riportarlo.",
+    "Premi [[Interrompi registrazione]]."
+   ],
+   "why": [
+    {
+     "feature": "Un canale per persona",
+     "topic": "audio",
+     "text": "Una voce bassa si può alzare senza rendere più forte quella alta."
+    },
+    {
+     "feature": "Pulizia",
+     "topic": "audio",
+     "text": "Toglie la ventola e il ronzio e stabilizza ogni voce, senza nessuno ai comandi."
+    },
+    {
+     "feature": "[[Solo]]",
+     "topic": "audio",
+     "text": "Trovi il microfono morto prima che lo trovi la registrazione."
+    },
+    {
+     "feature": "File separati per le videocamere",
+     "topic": "recording",
+     "text": "Il montaggio video si può stringere dopo, senza che sia dovuto essere perfetto dal vivo."
+    }
+   ]
+  },
+  {
+   "id": "conference-talk",
+   "title": "Un intervento a un convegno registrato per il montaggio successivo",
+   "situation": "Una persona tiene un intervento di quaranta minuti. Non si trasmette nulla. L’obiettivo è un video curato la settimana prossima, e hai una sola possibilità di catturarlo.",
+   "uses": [
+    "sources",
+    "effects",
+    "audio",
+    "recording",
+    "titles"
+   ],
+   "paid": true,
+   "setup": [
+    "Usa due videocamere: un campo largo su palco e schermo, un primo piano su chi parla.",
+    {
+     "text": "Un iPhone potrebbe non riuscire a usare due delle proprie videocamere insieme. Per una seconda angolazione affidabile, usa Studio su un computer e questo iPhone come sua seconda videocamera.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Se una videocamera è stata montata di lato o inclinata, raddrizzala nel pannello [[Effetti]] prima dell’intervento. Ritaglia via il cartello dell’uscita sul bordo.",
+    "Aggiungi un canale per il microfono di chi parla. Se la sala ti dà un segnale dal suo banco audio, collegalo al tuo ingresso audio e usa quello.",
+    "Attiva la pulizia e lasciale imparare la stanza mentre la sala si riempie.",
+    "Prepara un sottopancia con il nome per chi parla e un cartello di titolo con il nome dell’intervento.",
+    "Registra dieci secondi di prova, trova la cartella e riproduci i file. Controlla che ce ne sia uno per ogni videocamera."
+   ],
+   "show": [
+    "Premi [[Registra]] prima che chi parla venga presentato. È più facile tagliare l’inizio che recuperarlo.",
+    "Apri con il cartello di titolo sopra il campo largo, poi nascondilo.",
+    "Passa al primo piano quando chi parla si è sistemato, e mostra il sottopancia con il nome.",
+    "Vai sul campo largo ogni volta che indica lo schermo.",
+    "Non preoccuparti di un taglio mancato. Lascialo e vai avanti.",
+    "Premi [[Interrompi registrazione]] dopo l’applauso."
+   ],
+   "why": [
+    {
+     "feature": "Ogni videocamera come file a sé",
+     "topic": "recording",
+     "text": "Il taglio dal vivo è una prima bozza. Ogni angolazione è conservata per intero per il montaggio."
+    },
+    {
+     "feature": "[[Effetti]]",
+     "topic": "effects",
+     "text": "Una videocamera fissata dove c’era posto dà comunque un’immagine dritta e ordinata, in ogni file."
+    },
+    {
+     "feature": "Una registrazione di prova",
+     "topic": "recording",
+     "text": "Dieci secondi prima dimostrano che i file vengono creati e dove si trovano."
+    },
+    {
+     "feature": "[[Titoli]]",
+     "topic": "titles",
+     "text": "Il file del programma è pronto da condividere il giorno stesso, per chi non può aspettare il montaggio."
+    }
+   ]
+  },
+  {
+   "id": "game-stream",
+   "title": "Una diretta di gioco con una videocamera sul viso e avvisi come titoli",
+   "situation": "Giochi, parli e le persone guardano in diretta. Vogliono il gioco in grande, il tuo viso in un angolo e qualcosa che succede sullo schermo quando il momento lo richiede.",
+   "uses": [
+    "sources",
+    "scenes",
+    "titles",
+    "audio",
+    "live"
+   ],
+   "only": [
+    "ipad",
+    "mac"
+   ],
+   "paid": true,
+   "setup": [
+    "Porta dentro il gioco con una scheda di acquisizione. Compare sotto [[Aggiungi una videocamera]] nel pannello [[Scene]] come qualsiasi videocamera.",
+    "Accendi la videocamera rivolta verso di te.",
+    "Parti da uno studio vuoto o elimina gli esempi, e aggiungi la videocamera sul tuo viso prima di qualsiasi altra videocamera o clip: l’angolo mostra la prima altra sorgente che hai aggiunto. Guarda l’immagine prima dello show.",
+    "Manda in onda la scena del gioco e scegli il layout immagine nell’immagine: il gioco riempie l’inquadratura, il tuo viso sta nell’angolo.",
+    "Nel pannello [[Audio]], aggiungi un canale per il tuo microfono con la pulizia attiva, e uno per l’audio del gioco se arriva su un ingresso audio. Tieni il gioco più basso della tua voce.",
+    "Nel pannello [[Titoli]], aggiungi qualche banner per i momenti che sai che arriveranno, come un nuovo record o una breve pausa. Dai a ciascuno un’entrata vivace e un [[Tempo in onda]] di pochi secondi.",
+    "Aggiungi una sovrimpressione con il commento di uno spettatore per leggere un messaggio ad alta voce, un nome utente social e il tuo logo come logo del brand con [[Solo durante la diretta]] attivo.",
+    "Aggiungi un conto alla rovescia per l’inizio della diretta.",
+    "Nel pannello [[Uscite]], aggiungi il tuo servizio di streaming come destinazione."
+   ],
+   "show": [
+    "Mostra il conto alla rovescia, premi [[Vai in diretta]] e lascialo arrivare a zero.",
+    "Nascondi il conto alla rovescia e inizia a giocare.",
+    "Quando succede qualcosa, premi [[Mostra]] sul banner corrispondente. Viene riprodotto e se ne va da solo.",
+    "Per rispondere a uno spettatore, scrivi il suo nome e il suo messaggio nella sovrimpressione del commento e mostrala mentre rispondi.",
+    "Dai ogni tanto un’occhiata alla destinazione nel pannello [[Uscite]]. Un conteggio di immagini perse che sale significa che la connessione è in difficoltà.",
+    "Mostra un banner che dice che torni subito se ti serve una pausa, e premi [[Termina lo streaming]] quando hai finito."
+   ],
+   "why": [
+    {
+     "feature": "[[Immagine nell’immagine]]",
+     "topic": "scenes",
+     "text": "Il gioco resta grande e le tue reazioni restano visibili."
+    },
+    {
+     "feature": "Banner preparati in anticipo",
+     "topic": "titles",
+     "text": "Un avviso è un tocco nel mezzo della partita, e sparisce da solo."
+    },
+    {
+     "feature": "Il logo del brand",
+     "topic": "titles",
+     "text": "Ogni clip che uno spettatore condivide porta il tuo nome."
+    },
+    {
+     "feature": "Stato della destinazione",
+     "topic": "live",
+     "text": "Vieni a sapere di una connessione debole dai numeri, non dalla chat."
+    }
+   ]
+  },
+  {
+   "id": "sideline",
+   "title": "Una partita da bordo campo con una videocamera mobile",
+   "situation": "Una partita locale. Una videocamera fissa vede tutto il campo. Una seconda, tenuta in mano, segue il gioco vicino alla porta. Gli spettatori vogliono il punteggio e il tempo.",
+   "uses": [
+    "phone-camera",
+    "sources",
+    "titles",
+    "media",
+    "live",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    {
+     "text": "Accendi la videocamera fissa sotto [[Aggiungi una videocamera]]. Accendi l’iPhone che il Mac propone come videocamera e dallo a qualcuno che ti aiuta lì vicino.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Monta questo dispositivo per la vista larga e accendi la sua videocamera posteriore. Aggiungi una videocamera collegata per la seconda angolazione. Se la sua immagine resta bloccata, questo dispositivo non può usarle entrambe insieme: spegnine una.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Monta questo dispositivo per la vista larga e accendi la sua videocamera posteriore. Per una seconda angolazione, usa invece Studio su un computer e questo iPhone come sua videocamera mobile.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Aggiungi un conto alla rovescia impostato sulla durata di un tempo. Scegli [[Inizia a contare solo quando premo Avvia]] così aspetta il calcio d’inizio.",
+    "Aggiungi un banner per il punteggio e un testo scorrevole di notizie per altri risultati o per i ringraziamenti agli sponsor.",
+    "Aggiungi un breve video di apertura nel pannello [[Media]].",
+    "Premi [[Aggiungi allo show]] sul video così che abbia un riquadro.",
+    "Aggiungi il tuo servizio di streaming come destinazione e tieni attivo [[Conserva una copia su questo dispositivo durante lo streaming]]."
+   ],
+   "show": [
+    "Premi [[Vai in diretta]] e [[Registra]]. Manda in onda il video di apertura; parte appena appare.",
+    "Passa alla videocamera larga. Mostra il conto alla rovescia e avvialo al calcio d’inizio.",
+    "Quando il gioco si avvicina alla videocamera tenuta in mano, sceglila e premi [[In onda]].",
+    "Dopo un gol, nascondi il banner del punteggio, aprilo con [[Modifica]], cambia il numero, controllalo nell’anteprima e mostralo di nuovo.",
+    "Fai scorrere il testo nei momenti tranquilli.",
+    "All’intervallo usa [[Ripristina]] sul conto alla rovescia, pronto per il secondo tempo."
+   ],
+   "why": [
+    {
+     "feature": "Una seconda videocamera in mano a qualcuno",
+     "topic": "phone-camera",
+     "text": "Va dove c’è l’azione, senza nessun cavo attraverso l’erba."
+    },
+    {
+     "feature": "Un conto alla rovescia che aspetta l’avvio",
+     "topic": "titles",
+     "text": "L’orologio sullo schermo parte con il fischio, non con il tuo allestimento."
+    },
+    {
+     "feature": "Modificare un titolo mentre è nascosto",
+     "topic": "titles",
+     "text": "Il nuovo punteggio viene controllato prima che qualcuno lo veda. Se modifichi un titolo mentre è in onda, gli spettatori ti guardano scrivere."
+    },
+    {
+     "feature": "Registrare oltre che trasmettere",
+     "topic": "recording",
+     "text": "Le connessioni all’aperto cadono. La partita viene conservata in ogni caso, e ogni angolazione è lì per i momenti salienti."
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "title": "Un’esibizione musicale con titoli e musica prima dell’inizio",
+   "situation": "Una band suona una breve scaletta per le persone in sala e per chi guarda in diretta. Una volta partita la musica non c’è nessuno che avanzi per i comandi.",
+   "uses": [
+    "audio",
+    "media",
+    "titles",
+    "slides",
+    "rundown",
+    "live"
+   ],
+   "paid": true,
+   "setup": [
+    "Porta l’audio della band dal banco di missaggio al tuo ingresso audio e aggiungi un canale per quello nel pannello [[Audio]]. Lascia la pulizia disattivata per la musica: è fatta per le voci.",
+    "Aggiungi un secondo canale per un microfono d’ambiente e mescolane un po’, così si sentono gli applausi.",
+    "Per il tempo che precede l’esibizione, aggiungi un video con musica nel pannello [[Media]], impostalo in loop e tieni basso il suo [[Volume]]. Quello è il tuo sottofondo musicale.",
+    "Premi [[Aggiungi allo show]] sul video così che abbia un riquadro.",
+    "Aggiungi un sottopancia per ogni brano, con il titolo e chi l’ha scritto, e imposta ciascuno perché se ne vada da solo.",
+    "Costruisci una scaletta: il video in loop, il campo largo, un’inquadratura più stretta, di nuovo il campo largo."
+   ],
+   "show": [
+    "Parti dal video in loop con sopra un conto alla rovescia. Premi [[Vai in diretta]].",
+    "Quando la band entra, premi [[Cue successivo]] per il campo largo.",
+    "Mostra il sottopancia del primo brano quando comincia.",
+    "Premi [[Cue successivo]] lungo l’esibizione per cambiare inquadratura.",
+    "Tra un brano e l’altro, mostra il sottopancia successivo mentre la band parla.",
+    "Premi [[Termina lo streaming]] dopo che l’ultima nota si è spenta."
+   ],
+   "why": [
+    {
+     "feature": "Una clip in loop con il proprio volume",
+     "topic": "media",
+     "text": "La diretta ha immagine e audio dal primo secondo, così chi arriva presto sa che funziona."
+    },
+    {
+     "feature": "Un microfono d’ambiente",
+     "topic": "audio",
+     "text": "Il solo segnale dal banco suona come se non ci fosse stato nessuno."
+    },
+    {
+     "feature": "Sottopancia che si nascondono da soli",
+     "topic": "titles",
+     "text": "Ogni brano viene indicato con un tocco."
+    },
+    {
+     "feature": "Inquadrature decise in anticipo",
+     "topic": "rundown",
+     "text": "Cambiare inquadratura è un solo pulsante che si può premere senza guardare."
+    }
+   ]
+  },
+  {
+   "id": "town-hall",
+   "title": "Un’assemblea cittadina per la sala e la diretta insieme",
+   "situation": "Un incontro pubblico in una sala. Le persone presenti seguono le diapositive su uno schermo grande. Le persone a casa guardano i relatori in diretta e mandano domande.",
+   "uses": [
+    "slides",
+    "outputs",
+    "titles",
+    "live",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Apri la presentazione e inviala allo schermo della sala come vista per il pubblico.",
+    {
+     "text": "Imposta un secondo schermo rivolto ai relatori su [[Vista relatore]], così vedono che cosa viene dopo.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Per una sala aggiuntiva, attiva [[Finestra del monitor del programma]] e inviala a un altro schermo: mostra esattamente ciò che mostra la diretta.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Aggiungi una videocamera sul tavolo dei relatori e una sul microfono del pubblico.",
+    {
+     "text": "Un iPhone potrebbe non riuscire a usare due delle proprie videocamere insieme. Per una seconda angolazione affidabile, usa Studio su un computer e questo iPhone come sua seconda videocamera.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Aggiungi un canale per ogni microfono, oppure uno per il banco audio della sala.",
+    "Aggiungi un banner che dice che le domande si fanno alla fine, un sottopancia con il nome per ogni relatore e una sovrimpressione con il commento di uno spettatore per le domande da casa.",
+    "Aggiungi il tuo servizio di streaming come destinazione."
+   ],
+   "show": [
+    "Premi [[Vai in diretta]] e [[Registra]].",
+    "Fai avanzare le diapositive dal pannello [[Diapositive]] mentre cambi videocamera sullo stesso schermo.",
+    "Mostra il sottopancia con il nome di ogni relatore la prima volta che parla.",
+    "Mostra il banner sulle domande durante la presentazione.",
+    "Al momento delle domande, passa al microfono del pubblico quando parla qualcuno in sala.",
+    "Per una domanda da casa, scrivila nella sovrimpressione del commento e mostrala mentre viene letta ad alta voce.",
+    "Premi [[Termina lo streaming]], poi [[Interrompi registrazione]]."
+   ],
+   "why": [
+    {
+     "feature": "Diapositive e videocamere su un solo schermo",
+     "topic": "slides",
+     "text": "Una persona fa ciò che di solito ne richiede due, e le diapositive e l’immagine restano allineate."
+    },
+    {
+     "feature": "Un secondo schermo",
+     "topic": "slides",
+     "text": "La sala riceve una diapositiva pulita, senza comandi sopra."
+    },
+    {
+     "feature": "Una sovrimpressione con il commento",
+     "topic": "titles",
+     "text": "Le persone a casa fanno visibilmente parte dell’incontro."
+    },
+    {
+     "feature": "Diretta e registrazione insieme",
+     "topic": "recording",
+     "text": "La documentazione pubblica esiste anche se la connessione della sala non regge."
+    }
+   ]
+  },
+  {
+   "id": "solo-rundown",
+   "title": "Uno show di una sola persona gestito interamente dalla scaletta",
+   "situation": "Presenti e gestisci tutto da solo: un aggiornamento settimanale con un video di apertura, qualche parola in camera, una dimostrazione a una seconda videocamera e un saluto finale. Durante lo show hai un dito libero.",
+   "uses": [
+    "rundown",
+    "media",
+    "titles",
+    "projects",
+    "remote",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Aggiungi le tue due videocamere e il tuo video di apertura, e premi [[Aggiungi allo show]] sul video, così ognuno ha un riquadro.",
+    "Imposta il video di apertura perché parta quando la sua scena va in onda.",
+    "Dai a ogni titolo un [[Tempo in onda]], così ognuno si nasconde da solo.",
+    "Apri il pannello [[Scaletta]] e premi [[Modifica]]. Scegli la scena del video come successiva e aggiungi un cue chiamato Apertura.",
+    "Su quel cue, imposta [[Media]] perché riproduca il video di apertura.",
+    "Aggiungi i cue per Benvenuto sulla videocamera principale, Dimostrazione sulla seconda videocamera e Saluti sulla videocamera principale.",
+    "Salva tutto come progetto nel pannello [[Impostazioni]], e imposta [[All'avvio di Studio]] su quel progetto.",
+    {
+     "text": "Se vuoi stare lontano dal computer, abbina il tuo telefono come telecomando e tienilo in mano.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "show": [
+    "Premi [[Registra]].",
+    "Premi [[Cue successivo]]. Parte il video di apertura.",
+    "Quando finisce, premi [[Cue successivo]] e inizia a parlare. Mostra il tuo sottopancia con il nome.",
+    "Vai alla dimostrazione e premi [[Cue successivo]].",
+    "Premi [[Cue successivo]] per i saluti, poi [[Interrompi registrazione]].",
+    "La settimana prossima, apri Studio. È tutto lì."
+   ],
+   "why": [
+    {
+     "feature": "[[Cue]]",
+     "topic": "rundown",
+     "text": "Lo show è deciso in anticipo. Quel giorno c’è un solo pulsante, ed è sempre quello giusto."
+    },
+    {
+     "feature": "Un cue che riproduce una clip",
+     "topic": "media",
+     "text": "L’immagine e il video partono insieme, ogni settimana, senza una seconda pressione."
+    },
+    {
+     "feature": "Titoli che si nascondono da soli",
+     "topic": "titles",
+     "text": "Nulla resta sullo schermo perché te ne sei dimenticato."
+    },
+    {
+     "feature": "Un progetto che si apre all’avvio",
+     "topic": "projects",
+     "text": "Preparare lo show della settimana prossima richiede il tempo di aprire l’app."
+    }
+   ]
+  }
+ ],
+ "glossary": [
+  {
+   "term": "[[Programma]]",
+   "text": "L’immagine e l’audio finiti che il pubblico riceve. È ciò che viene registrato e ciò che va in diretta.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[In onda]]",
+   "text": "Ciò che è visibile nel programma in questo momento. Segnato in rosso.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Successiva]]",
+   "text": "La scena che andrebbe in onda se cambiassi adesso. Segnata in verde. È chiamata anche anteprima.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Prima l’anteprima]]",
+   "text": "L’interruttore che fa sì che un riquadro scelga la scena successiva invece di andare subito in onda.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[In onda]]",
+   "text": "Manda in onda la scena successiva con la transizione scelta.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Taglio]]",
+   "text": "Manda in onda la scena successiva subito, senza transizione. È anche il nome di qualsiasi cambio istantaneo di immagine.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Transizione]]",
+   "text": "Come un’immagine lascia il posto a un’altra: subito, con una dissolvenza, passando per il nero, con uno scorrimento o una tendina.",
+   "topic": "stage"
+  },
+  {
+   "term": "Scena",
+   "text": "Un’immagine completa a cui puoi passare: una videocamera, una clip o più sorgenti disposte insieme. Ogni scena ha un riquadro.",
+   "topic": "scenes"
+  },
+  {
+   "term": "Striscia",
+   "text": "La fila di riquadri delle scene sotto le immagini.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Sorgente]]",
+   "text": "Qualsiasi cosa fornisca un’immagine o un suono: una videocamera, un telefono abbinato, una clip, un microfono.",
+   "topic": "sources"
+  },
+  {
+   "term": "[[Layout]]",
+   "text": "Come stanno le sorgenti dentro una scena: una che riempie l’inquadratura, una piccola in un angolo di un’altra, due affiancate o quattro in griglia.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Immagine nell’immagine]]",
+   "text": "Un layout con una sorgente che riempie l’inquadratura e una seconda, più piccola, sopra un angolo.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[In attesa]]",
+   "text": "Una scena di attesa a cui lo show può passare subito, e da cui torna alla scena che aveva lasciato.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Regia automatica]]",
+   "text": "Un aiuto che passa da una sorgente all’altra in base a chi sta parlando.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Titolo]]",
+   "text": "Parole disegnate sopra l’immagine, come un nome. Un titolo grafico è fatto di livelli a cui puoi cambiare stile.",
+   "topic": "titles"
+  },
+  {
+   "term": "Sovrimpressione",
+   "text": "Qualsiasi cosa disegnata sopra l’immagine: un titolo, un banner, un testo scorrevole, un conto alla rovescia, un’immagine.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Sottopancia]]",
+   "text": "Un titolo nella parte bassa dell’immagine, di solito un nome e un ruolo.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Logo del brand]]",
+   "text": "Il tuo logo in un angolo, che resta a ogni cambio di scena.",
+   "topic": "titles"
+  },
+  {
+   "term": "Preimpostazione",
+   "text": "Un aspetto salvato per un titolo, pronto come punto di partenza per il successivo.",
+   "topic": "titles"
+  },
+  {
+   "term": "Presentazione",
+   "text": "Un insieme di diapositive.",
+   "topic": "slides"
+  },
+  {
+   "term": "Vista relatore",
+   "text": "Lo schermo riservato a chi parla: la diapositiva attuale, la successiva, le note e un orologio.",
+   "topic": "slides"
+  },
+  {
+   "term": "[[Segui il parlato]]",
+   "text": "Il pilota automatico che ascolta le parole che gli hai dato e tiene il segno mentre vengono pronunciate.",
+   "topic": "slides"
+  },
+  {
+   "term": "Canale",
+   "text": "Una sorgente sonora nel mixer, con il proprio livello, il proprio indicatore e il proprio muto.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Master]]",
+   "text": "Tutti i canali sommati: l’audio del programma.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Muto]]",
+   "text": "Toglie un canale dal programma senza spostarne il livello.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Solo]]",
+   "text": "Ascoltare un canale da solo in cuffia. Il programma non cambia.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Pan]]",
+   "text": "Dove sta un canale tra sinistra e destra.",
+   "topic": "audio"
+  },
+  {
+   "term": "Pulizia",
+   "text": "Un trattamento che si regola da solo per un microfono: meno rumore e ronzio, un livello più stabile, una voce più chiara.",
+   "topic": "audio"
+  },
+  {
+   "term": "Clip video",
+   "text": "Un file video che viene riprodotto dentro lo show.",
+   "topic": "media"
+  },
+  {
+   "term": "[[Scaletta]]",
+   "text": "I passaggi di uno show, in ordine.",
+   "topic": "rundown"
+  },
+  {
+   "term": "[[Cue]]",
+   "text": "Un passaggio della scaletta. Eseguirlo manda in onda la sua scena e può avviare una clip.",
+   "topic": "rundown"
+  },
+  {
+   "term": "Destinazione",
+   "text": "Un posto a cui viene inviato uno show in diretta, come il tuo canale su un servizio di streaming.",
+   "topic": "live"
+  },
+  {
+   "term": "Chiave di streaming",
+   "text": "La password che un servizio di streaming ti dà per il tuo canale. Tienila riservata.",
+   "topic": "live"
+  },
+  {
+   "term": "Uscita",
+   "text": "Qualsiasi via da cui lo show esce da Studio: una registrazione, una diretta, un secondo schermo, un’immagine offerta a un’altra app.",
+   "topic": "outputs"
+  },
+  {
+   "term": "Progetto",
+   "text": "Un intero studio salvato con un nome.",
+   "topic": "projects"
+  },
+  {
+   "term": "Esempio",
+   "text": "Una scena, un titolo o un suono già pronti con cui esercitarsi. Gli esempi sono contrassegnati come tali e si possono eliminare in una sola azione.",
+   "topic": "projects"
+  },
+  {
+   "term": "[[Anteprima gratuita]]",
+   "text": "Studio senza un piano. Puoi configurare e provare tutto; avviare una registrazione, andare in diretta e le altre uscite in diretta sono bloccati.",
+   "topic": "plans",
+   "insert": "supportNote"
+  },
+  {
+   "term": "Piano Studio",
+   "text": "Ciò che sblocca la registrazione e la diretta. Andare in diretta comprende le uscite che inviano lo show ad altre app e ad altri schermi.",
+   "topic": "plans",
+   "insert": "supportNote"
+  },
+  {
+   "term": "Abbinamento",
+   "text": "Collegare un telefono e un computer, tramite un codice, così che uno possa fare da videocamera o da telecomando all’altro.",
+   "topic": "remote"
+  }
+ ],
+ "troubleshooting": [
+  {
+   "id": "camera-cannot-run",
+   "question": "L’immagine di una seconda videocamera è bloccata",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "cause": "Un telefono o un tablet non sempre può usare più videocamere proprie nello stesso momento, e quali dipende dal dispositivo.",
+   "fix": [
+    "Apri il pannello [[Scene]] e guarda [[Aggiungi una videocamera]]. Spegni una videocamera di cui puoi fare a meno.",
+    {
+     "text": "Per più angolazioni di quante questo dispositivo ne possa gestire, aggiungi una videocamera collegata.",
+     "only": [
+      "ipad"
+     ]
+    },
+    "Oppure usa questo dispositivo come videocamera per Studio su un computer, e cambia inquadratura lì."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "camera-will-not-turn-on",
+   "question": "L’interruttore di una videocamera non resta acceso",
+   "cause": "A SnapEye non è stato consentito di usare la videocamera.",
+   "fix": [
+    "Apri le impostazioni del sistema, trova SnapEye e consenti la videocamera.",
+    "Torna a Studio e accendi di nuovo la videocamera."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "camera-will-not-turn-off",
+   "question": "Una videocamera non si spegne",
+   "cause": "La sua scena è in onda o scelta come successiva, oppure un’altra scena la usa. Studio non toglie un’immagine da sotto lo show.",
+   "fix": [
+    "Manda in onda un’altra scena, e scegli un’altra scena come successiva.",
+    "Spegni la videocamera."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "no-sound",
+   "question": "Non c’è audio",
+   "cause": "L’audio deve passare per quattro punti: un ingresso, un canale, il livello e il muto del canale, e [[Master]]. Gli indicatori mostrano fin dove arriva.",
+   "fix": [
+    "Apri il pannello [[Audio]] e parla. Se l’indicatore del canale non si muove, l’audio non sta arrivando: controlla che il canale abbia un ingresso e che non indichi che il suo dispositivo è mancante.",
+    "Se il sistema ha chiesto il microfono ed è stato negato, consentilo nelle impostazioni del sistema.",
+    "Se l’indicatore del canale si muove, controlla che il canale non sia in muto e che il suo livello sia alzato.",
+    "Controlla che [[Master]] non sia in muto e che il suo livello sia alzato.",
+    {
+     "text": "Se l’audio manca solo nelle tue cuffie: l’ascolto funziona con le cuffie o con un’altra uscita privata, mai con l’altoparlante integrato.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Per una clip, controlla il suo [[Volume]] nel pannello [[Media]]. Una clip indicata come priva di audio non ha nulla da riprodurre."
+   ],
+   "topic": "audio"
+  },
+  {
+   "id": "sideways",
+   "question": "L’immagine è di lato, capovolta o speculare",
+   "cause": "La videocamera è montata così, oppure è una videocamera frontale che ti mostra come farebbe uno specchio.",
+   "fix": [
+    "Apri il pannello [[Effetti]] e scegli la sorgente.",
+    "Premi [[Ruota a sinistra]] o [[Ruota a destra]] finché non è dritta.",
+    "Attiva [[Specchio]] se sinistra e destra sono scambiate.",
+    "La correzione segue quella sorgente in ogni scena e nella registrazione."
+   ],
+   "topic": "effects"
+  },
+  {
+   "id": "lock",
+   "question": "[[Registra]] o [[Vai in diretta]] mostra un lucchetto",
+   "cause": "Avviare una registrazione e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. Tutto il resto funziona senza.",
+   "fix": [
+    "Premi il pulsante. Si apre il piano e mostra le scelte.",
+    "Se hai già un piano, premi [[Ripristina acquisti]].",
+    {
+     "text": "Se stai gestendo lo Studio di un computer da questo dispositivo, il piano è quello del computer. Ottienilo o ripristinalo sul computer.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Per continuare senza, premi [[Continua a provare il resto]].",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "topic": "plans"
+  },
+  {
+   "id": "pairing",
+   "question": "Il telefono non si abbina",
+   "cause": "L’abbinamento richiede un codice nuovo, la stessa rete a entrambi i capi e, per il telecomando, qualcuno che lo consenta sul computer.",
+   "fix": [
+    "Controlla che il telefono e il computer siano sulla stessa rete.",
+    "Mostra un nuovo codice sul computer. Un codice funziona una volta sola, e il codice di un telecomando dura solo due minuti.",
+    "Assicurati di usare il tipo di codice giusto: il telecomando e la videocamera del telefono hanno ciascuno il proprio.",
+    "Per il telecomando, guarda il computer: sta chiedendo se consentire il telefono. Controlla che il numero corrisponda e consentilo.",
+    "Se il telefono dice che ciò che hai incollato è la risposta di un telefono, incolla invece il codice mostrato dal computer."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "title-missing",
+   "question": "Un titolo non compare",
+   "cause": "Aggiungere un titolo non lo manda in onda, e un titolo può essere disattivato per una singola uscita.",
+   "fix": [
+    "Apri il pannello [[Titoli]] e premi [[Mostra]] sulla sua riga. Il pallino si accende quando è in onda.",
+    "Se è comparso e poi sparito, guarda [[Tempo in onda]] in [[Tempi]]. Trascinalo su [[Finché non viene nascosto]] per farlo restare.",
+    "Se manca solo dalla registrazione o dalla diretta, apri [[Posizione]] e controlla i suoi interruttori [[Appare su]].",
+    "Una sovrimpressione con immagine non mostra nulla finché non si sceglie un’immagine in [[Aspetto]].",
+    "Un conto alla rovescia impostato per nascondersi a zero è sparito perché è terminato."
+   ],
+   "topic": "titles"
+  },
+  {
+   "id": "stream-will-not-start",
+   "question": "La diretta non parte",
+   "cause": "Studio ha bisogno di almeno una destinazione con un indirizzo e una chiave funzionanti, e il servizio di streaming deve essere pronto a ricevere.",
+   "fix": [
+    {
+     "text": "Se [[Vai in diretta]] mostra un lucchetto, andare in diretta richiede un piano Studio: vedi la voce sul lucchetto.",
+     "paid": true
+    },
+    "Apri il pannello [[Uscite]] e leggi il messaggio sotto la destinazione. Dice con parole semplici che cosa non va.",
+    "Se chiede una chiave di streaming, la destinazione non ne ha nessuna salvata. Aggiungi di nuovo la destinazione con la sua chiave.",
+    "Se il servizio non ha accettato la chiave, copiala di nuovo dal servizio e controlla lì che lo streaming sia attivo per il tuo canale.",
+    "Controlla che [[Includi in Vai in diretta]] sia attivo per la destinazione.",
+    "Controlla che questo dispositivo sia online."
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "stream-stutters",
+   "question": "La diretta va a scatti o continua a riconnettersi",
+   "cause": "La connessione non riesce a trasportare la diretta alla velocità con cui viene inviata.",
+   "fix": [
+    "Apri il pannello [[Uscite]] mentre sei in diretta. Un conteggio di perdite che continua a salire lo conferma.",
+    "Usa un cavo o avvicinati al punto di accesso della rete, e ferma gli altri caricamenti sulla stessa rete.",
+    "Invia a meno destinazioni alla volta.",
+    {
+     "text": "Premi anche [[Registra]], così lo show viene conservato qualunque cosa faccia la connessione.",
+     "paid": true
+    }
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "clip-will-not-play",
+   "question": "Una clip non viene riprodotta",
+   "cause": "Non è stato possibile aprire il file, oppure non è più dov’era.",
+   "fix": [
+    "Leggi l’avviso rosso sul riquadro della clip nel pannello [[Media]]. Ne indica il motivo.",
+    {
+     "text": "Se il file è stato spostato o eliminato, rimettilo a posto o aggiungilo di nuovo dalla nuova posizione.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Se indica [[Preparazione…]], aspetta un momento. Parte appena è pronta."
+   ],
+   "topic": "media"
+  },
+  {
+   "id": "slides-not-following",
+   "question": "Segui il parlato non avanza, o avanza nel momento sbagliato",
+   "cause": "Avanza solo quando è sicuro, e può essere sicuro solo quanto glielo permettono l’audio e le parole.",
+   "fix": [
+    "Controlla che le parole siano caricate e che l’interruttore sia attivo.",
+    "Alza [[Sensibilità]] se aspetta troppo; abbassala se salta in anticipo.",
+    "Dai a ogni diapositiva parole diverse da quelle delle vicine.",
+    "Parla verso il microfono. Una musica forte sotto la voce rende molto più difficile seguirla.",
+    "Premi [[Diapositiva successiva]] o [[Indietro di uno]] ogni volta che ti serve. Riprende da lì."
+   ],
+   "topic": "slides"
+  },
+  {
+   "id": "remote-studio-missing",
+   "question": "Il telecomando non propone lo Studio del computer",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "cause": "Il pulsante compare solo se Studio è già aperto sul computer nel momento in cui questo dispositivo si connette.",
+   "fix": [
+    "Apri Studio sul computer.",
+    "Esci da [[Telecomando]] su questo dispositivo e aprilo di nuovo."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "remote-refused",
+   "question": "Il telecomando dice di configurare qualcosa sul computer",
+   "cause": "Un telecomando gestisce lo show. La configurazione del computer, come scegliere file, aggiungere videocamere e destinazioni e salvare progetti, resta sul computer per sicurezza.",
+   "fix": [
+    "Fai quel passaggio sul computer.",
+    "Continua a gestire lo show dal telecomando."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "recording-where",
+   "question": "Non trovo la mia registrazione",
+   "cause": "Ogni registrazione è una nuova cartella a sé, e dove viene tenuta dipende dal dispositivo.",
+   "fix": [
+    {
+     "text": "Apri l’app File, vai nella cartella di SnapEye e apri la cartella SnapEye Studio. Ogni registrazione è una cartella chiamata SnapEye Studio seguita da un numero lungo; la più recente ha il numero più grande. Le registrazioni di uno show non sono nell’elenco in [[Cattura]], che è per le registrazioni dello schermo.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Nel menu SnapEye scegli [[Rivedi una registrazione…]]. Apre la cartella in cui Studio tiene le sue registrazioni. Nella versione che scarichi dal sito web quella cartella è Filmati, dentro SnapEye Studio.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "topic": "recording"
+  },
+  {
+   "id": "code-reused",
+   "only": [
+    "mac"
+   ],
+   "topic": "remote",
+   "question": "SnapEye dice che qualcuno ha provato un codice già usato",
+   "cause": "Un codice di abbinamento funziona una volta sola. Un secondo tentativo con lo stesso codice vuol dire che hai inquadrato due volte oppure che qualcun altro sta cercando di entrare, e SnapEye lo rifiuta in entrambi i casi.",
+   "fix": [
+    "Apri il telecomando da telefono nelle impostazioni di SnapEye e leggi l’elenco dei telefoni.",
+    "Premi [[Rimuovi]] accanto a ogni telefono che non riconosci.",
+    "Se non sei sicuro, premi [[Reimposta abbinamento]]. Ogni telefono dovrà allora abbinarsi di nuovo, con te al computer per consentirlo."
+   ]
+  }
+ ]
+}

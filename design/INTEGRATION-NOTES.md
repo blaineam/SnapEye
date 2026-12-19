@@ -42,3 +42,12 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 - `apple/iOS/App/SnapEyeApp.swift` `AppEnvironment`: samples added the `-SNAPEYE_NO_DECK` presentation; the paid-outputs lane
   added `presentPaywall`. Independent; kept both (the second-screen gate is set in `init` for either deck).
 - `CHANGELOG.md`: kept every line.
+
+## studio-help
+- `.github/workflows/apple.yml`, kit test job: effects (`SNAPEYE_EFFECTS_GALLERY`) and help (`SNAPEYE_HELP_GALLERY`) each add an
+  env var and an upload step after `swift test`. One `swift test` with both env vars, both uploads kept.
+- `.github/workflows/apple.yml`, iOS job: camera gallery, Effects gallery and Studio guide gallery uploads all kept, in that order.
+- `StudioShell.swift`, phone panel sheet: help edited the sheet's toolbar (a help button), panels removed the sheet. Took the
+  removal; the help button now lives in the floating panel's header (`panelHelpButton(p)` before the close cross, the header
+  help had on the wide layout), and help, plan and paywall are presented by the root, as the panels lane already arranged.
+- `CHANGELOG.md`: kept every line.

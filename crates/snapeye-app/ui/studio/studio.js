@@ -8,7 +8,8 @@ import { esc, openMenu } from "./ui-lib.js";
 import { syncCanvas } from "./titles.js";
 import { openPaywall, lockEl, locked, planOf } from "./plan.js";
 import { installPlanHost } from "./plan-host.js";
-import { chordOf, bound, what } from "./keys.js";
+import { chordOf, bound } from "./keys.js";
+import { openGuide } from "./help.js";
 import { start as startI18n } from "./i18n/i18n.js";
 
 // The person's language before anything is drawn, so English never flashes (tables: ./i18n/<lang>.json).
@@ -266,6 +267,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#panel-close")) { closePanel(); return; }
   if (e.target.closest("#previewmode")) { ui.previewMode = !ui.previewMode; keep("previewMode", ui.previewMode ? "1" : "0"); render(true); return; }
   if (e.target.closest("#helpbtn")) { showHelp(); return; }
+  if (e.target.closest("#panel-help")) { showHelp(panel, tab); return; }
   if (e.target.closest("#freemark")) { openPaywall(engine.state(), "recording"); return; }
   // Without Preview first a click on a scene goes straight to air.
   const tile = !ui.previewMode && e.target.closest("#stage .sourcestrip .scene"); if (tile && !tile.disabled) { send("set_preview", tile.dataset.sceneId); send("cut"); return; }
@@ -307,12 +309,8 @@ document.addEventListener("keydown", (e) => {
   else if (k === "S") send("standby_now");
   else if (k === "R" && e.shiftKey) send("record");
 });
-const showHelp = () => { const d = $("#help"); d.innerHTML = helpHtml() + `<form method="dialog" class="row end"><button class="btn quiet">Close</button></form>`; d.showModal(); };
-const howTo = `<h2>How Studio works</h2><dl class="howto" data-testid="howto"><dt>On air and next</dt><dd>The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the scene picked next; it is not on air yet.</dd>
-  <dt>Take and Cut</dt><dd>Turn on Preview first to pick the next scene before it goes on air. Take brings it on air with the transition you chose. Cut does it at once, with no transition.</dd>
-  <dt>Cues</dt><dd>A cue is one step of your show, such as "Welcome" or "Interview". It can change the scene, show a title or start a clip. Press Space, or Next cue in the Rundown, to run the next cue. Red marks the cue you are on, green the next one.</dd>
-  <dt>Record and Go Live</dt><dd>Record saves the show to a file on this device. Go Live sends it to the destinations you set up. Use both to do both. Nothing leaves this device until you press one.</dd></dl>`;
-const helpHtml = () => last?.keys ? howTo + `<h2>Shortcuts</h2><table>${last.keys.bindings.map((b) => `<tr><td><kbd>${esc(b.chord)}</kbd></td><td>${esc(what(b))}</td></tr>`).join("")}<tr><td><kbd>Alt+1–9</kbd></td><td>Open a panel</td></tr></table><p class="muted small">Change these in Setup.</p>` : howTo + `<h2>Shortcuts</h2><table>${[["Enter", "Take (the next scene goes on air)"], ["C", "Cut"], ["1–9", "Choose the next scene"], ["Space", "Next cue"], ["B", "Previous cue"], ["Shift+S", "Go to the standby card (you can undo it)"], ["Shift+1–9", "Switch to that layout"], ["Shift+R", "Start or stop recording"], ["Alt+1–9", "Switch section"]].map(([a, b]) => `<tr><td><kbd>${a}</kbd></td><td>${b}</td></tr>`).join("")}</table>`;
+// The guide (help.js). The Help button and "?" open its first page; a panel's "?" opens that panel's topic.
+const showHelp = (forPanel = null, forTab = null) => openGuide({ dialog: $("#help"), panel: forPanel, tab: forTab, keys: () => last?.keys ?? null });
 
 engine.subscribe(() => render());
 document.addEventListener("focusout", (e) => { if (!e.relatedTarget || !$("#studio").contains(e.relatedTarget)) setTimeout(() => render(), 0); });

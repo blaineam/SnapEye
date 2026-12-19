@@ -1,0 +1,2783 @@
+{
+ "schema": 1,
+ "language": "fr",
+ "side": "apple",
+ "generated": "by scripts/help_build.py from design/help/studio-guide.fr.json: edit that file, not this one",
+ "title": "Le guide de SnapEye Studio",
+ "labels": {
+  "paid": "Nécessite un forfait Studio",
+  "why": "Pourquoi c’est utile",
+  "how": "Comment s’en servir",
+  "goodToKnow": "Bon à savoir",
+  "tryThis": "À essayer",
+  "related": "Sujets liés",
+  "setup": "Préparation",
+  "show": "Pendant l’émission",
+  "whyEach": "Pourquoi chaque élément mérite sa place",
+  "cause": "Pourquoi cela arrive",
+  "fix": "Que faire",
+  "start": "Commencer ici",
+  "topics": "Rubriques",
+  "examples": "Exemples concrets",
+  "glossary": "Les mots de Studio",
+  "troubleshooting": "En cas de problème",
+  "search": "Rechercher dans le guide"
+ },
+ "start": {
+  "id": "start",
+  "title": "Commencer ici",
+  "summary": "À quoi sert Studio, l’idée qui le fonde et une première émission en quelques étapes.",
+  "panels": [
+   "welcome",
+   "stage"
+  ],
+  "sections": [
+   {
+    "title": "À quoi sert Studio",
+    "body": [
+     "SnapEye Studio réunit vos caméras, micros, vidéos, titres et diapositives en une émission aboutie.",
+     "Vous décidez à chaque instant de ce que le public voit et entend, et Studio l’enregistre, le diffuse en direct, ou les deux.",
+     {
+      "text": "Tout peut être préparé et répété gratuitement. Enregistrer et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans ; la rubrique sur les forfaits en donne la liste.",
+      "paid": true
+     },
+     {
+      "insert": "supportNote"
+     }
+    ]
+   },
+   {
+    "title": "Deux images, une idée",
+    "body": [
+     "Studio est construit autour de deux images. La grande, marquée [[À l’antenne]] en rouge, est ce que votre public reçoit en ce moment. L’autre, marquée [[Suivant]] en vert, est ce qu’il recevrait si vous basculiez.",
+     "L’idée est la suivante : choisissez ce qui vient ensuite, regardez-le, puis appuyez sur [[Prendre]]. Comme vous voyez l’image suivante avant tout le monde, une caméra pointée vers le sol ou un titre avec une faute n’arrivent jamais jusqu’au public. Le rouge signifie toujours à l’antenne. Le vert signifie toujours suivant. Tout le reste de Studio sert à préparer ce qui entre dans ces deux images."
+    ]
+   },
+   {
+    "title": "Votre première émission en quelques étapes",
+    "steps": [
+     "Donnez-vous de quoi basculer. À la première ouverture de Studio, choisissez [[Charger le projet d'exemple]] : vous obtenez des scènes, des titres et des sons qui bougent et se lisent sans aucune caméra branchée.",
+     "Ou apportez votre propre image : ouvrez le panneau [[Scènes]] et activez une caméra sous [[Ajouter une caméra]]. Elle apparaît sous forme de vignette sous l’image.",
+     "Activez [[Aperçu d’abord]] dans la barre supérieure. Désormais, toucher une vignette la choisit seulement comme suivante.",
+     "Touchez une vignette. Elle prend un contour vert et s’affiche dans l’image [[Suivant]]. Appuyez sur [[Prendre]]. Elle est maintenant à l’antenne, en rouge, et la scène qui était à l’antenne est devenue la suivante.",
+     "Ouvrez le panneau [[Titres]] et touchez un bandeau de nom sous [[Ajouter un titre ou une incrustation]]. Son éditeur s’ouvre. Dans l’onglet [[Texte]], saisissez le nom de la personne, puis appuyez sur [[Afficher]]. Appuyez sur [[Masquer]] pour le retirer.",
+     {
+      "text": "Appuyez sur [[Enregistrer]], passez d’une scène à l’autre pendant une minute, puis appuyez sur [[Arrêter l'enregistrement]]. Vous avez réalisé une émission.",
+      "paid": true
+     }
+    ]
+   },
+   {
+    "title": "Et ensuite",
+    "body": [
+     "Personne ne lit un manuel du début à la fin. Ouvrez la rubrique du panneau où vous vous trouvez, ou choisissez l’exemple concret le plus proche de l’émission que vous voulez faire et suivez-le. Chaque rubrique se termine par un petit exercice d’une minute ou deux."
+    ]
+   }
+  ],
+  "related": [
+   "stage",
+   "sources",
+   "titles",
+   "plans"
+  ]
+ },
+ "topics": [
+  {
+   "id": "stage",
+   "title": "Le plateau : à l’antenne, suivant, Prendre et Coupe",
+   "summary": "Les deux images, les vignettes de scène en dessous et les boutons qui changent ce que voit le public.",
+   "panels": [
+    "stage",
+    "scenes"
+   ],
+   "why": [
+    "Une émission en direct ne se rattrape pas. Dès qu’une image est à l’antenne, les gens l’ont vue. Le plateau existe pour que vous sachiez toujours deux choses sans réfléchir : ce que le public a maintenant, et ce qu’il aura après votre prochain appui. C’est toute la différence entre une émission qui respire le calme et une émission où chaque bascule est un petit pari.",
+    "Le plateau garde aussi vos gestes simples. Quel que soit le nombre de caméras, de clips et de titres d’une émission, basculer reste le même geste : toucher une vignette, vérifier, appuyer sur [[Prendre]]. Une personne qui n’a jamais mené d’émission y arrive en une minute, et celle qui en a mené cent fait toujours de même."
+   ],
+   "how": [
+    {
+     "title": "Lire le plateau",
+     "steps": [
+      "La plus grande image est le programme : ce qui part vers l’enregistrement, la diffusion et toutes les autres sorties. Quand [[Aperçu d’abord]] est activé, elle porte un contour rouge et la marque [[À l’antenne]].",
+      "L’image [[Suivant]] a un contour vert et la marque [[Suivant]]. Elle n’est pas à l’antenne.",
+      "Sur un iPhone tenu à la verticale, l’image [[Suivant]] se trouve sous l’image [[À l’antenne]]. Sur un iPad, un Mac ou un iPhone tourné à l’horizontale, activez [[Aperçu d’abord]] pour voir les deux côte à côte.",
+      "Sous les images se trouve la bande des scènes : une vignette par scène, chacune avec une petite image en direct et son nom. Un contour rouge sur une vignette signifie que cette scène est à l’antenne, un contour vert qu’elle est la suivante.",
+      "La barre supérieure affiche [[En direct]] et [[Enregistrement]] avec le temps écoulé tant qu’ils sont en cours."
+     ]
+    },
+    {
+     "title": "Basculer après vérification",
+     "steps": [
+      "Activez [[Aperçu d’abord]] dans la barre supérieure. Son aide dit tout : les vignettes choisissent la scène suivante, et [[Prendre]] la met à l’antenne.",
+      "Touchez une vignette. Elle passe au vert et apparaît dans l’image [[Suivant]].",
+      "Regardez-la. Le cadrage est-il bon ? La bonne personne est-elle à l’image ?",
+      "Appuyez sur [[Prendre]] pour la mettre à l’antenne avec la transition choisie, ou sur [[Coupe]] pour la mettre à l’antenne immédiatement.",
+      "La scène qui vient de quitter l’antenne devient la suivante : appuyer de nouveau sur [[Prendre]] y ramène donc directement. Une conversation à deux caméras tient ainsi en un seul bouton."
+     ]
+    },
+    {
+     "title": "Basculer d’un seul geste",
+     "steps": [
+      "Laissez [[Aperçu d’abord]] désactivé.",
+      "Touchez une vignette. Elle passe à l’antenne avec la transition choisie.",
+      "À utiliser quand la rapidité compte plus que la vérification, par exemple pour des allers-retours rapides entre des personnes que vous voyez déjà."
+     ]
+    },
+    {
+     "title": "Choisir comment Prendre change l’image",
+     "steps": [
+      "Ouvrez le panneau [[Scènes]] et repérez la carte [[Transition]].",
+      "Sous [[Prendre avec]], choisissez [[Coupe]], [[Fondu]], [[Fondu au noir]], [[Glissement]] ou [[Volet]].",
+      "Faites glisser [[Durée de la transition]] pour régler sa durée.",
+      "[[Coupe]] ignore toujours la transition et bascule immédiatement."
+     ]
+    },
+    {
+     "title": "Modifier ou supprimer une scène depuis sa vignette",
+     "steps": [
+      {
+       "text": "Maintenez le doigt sur une vignette, ou touchez le bouton à trois points de la vignette qui est à l’antenne ou suivante.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Faites un clic droit sur une vignette.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Choisissez [[Modifier la scène]] pour ouvrir le panneau [[Scènes]] sur cette scène, ou [[Supprimer la scène…]] pour la retirer. Studio demande confirmation avant de supprimer."
+     ]
+    },
+    {
+     "title": "Mettre l’émission en attente sur un carton",
+     "steps": [
+      "La mise en attente a besoin d’une scène d’attente vers laquelle couper. Un studio vierge en a une. Le projet d’exemple n’en a pas : avec les exemples chargés, la mise en attente répond donc par une erreur. Pour l’essayer, ouvrez le panneau [[Réglages]] et démarrez un nouveau projet vierge.",
+      "Ouvrez le panneau [[Scènes]], repérez la carte [[Aide à la commutation]] et appuyez sur [[En attente]]. Le programme coupe vers la scène d’attente et le bouton indique [[Sortir de l’attente]]. Appuyez dessus pour revenir à la scène que vous avez quittée."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "[[Prendre]] et [[Coupe]] ne s’affichent que lorsque [[Aperçu d’abord]] est activé, et [[Prendre]] a besoin qu’une scène suivante soit choisie.",
+    "[[Aperçu d’abord]] est désactivé à chaque ouverture de Studio.",
+    "La toute première scène placée sur un programme vide apparaît toujours immédiatement, quelle que soit la transition.",
+    {
+     "text": "Les neuf premières vignettes portent un numéro. Appuyer sur cette touche numérique choisit la scène comme suivante.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Les neuf premières vignettes portent un numéro. Il indique la place de la scène dans la bande ; sur cet appareil, les touches numériques ne changent pas de scène.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Le rouge sur le contour d’une image ou d’une vignette signifie à l’antenne. Le rouge signale aussi un problème, par exemple un clip qui n’a pas pu être lu, et le message à côté précise lequel.",
+    "La mise en attente ne fonctionne que dans un projet qui a une scène d’attente. Un studio vierge en a une ; le projet d’exemple n’en a pas.",
+    "Une vignette affiche un indicateur de chargement pendant qu’un clip se prépare et un signe d’avertissement s’il n’a pas pu être lu : un clip défaillant n’est donc jamais une image noire et muette."
+   ],
+   "tryThis": [
+    "Chargez le projet d’exemple, activez [[Aperçu d’abord]] et touchez trois vignettes différentes sans appuyer sur [[Prendre]]. Regardez l’image [[Suivant]] changer pendant que l’image [[À l’antenne]] ne bouge pas.",
+    "Appuyez maintenant deux fois de suite sur [[Prendre]] et regardez les deux scènes échanger leurs places."
+   ],
+   "related": [
+    "scenes",
+    "sources",
+    "rundown",
+    "keys"
+   ]
+  },
+  {
+   "id": "sources",
+   "title": "Caméras et autres sources",
+   "summary": "Comment une caméra entre dans l’émission et devient une vignette vers laquelle basculer.",
+   "panels": [
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "Une caméra montre ce qui s’est passé. Deux permettent de le mettre en scène : un plan large pour montrer où l’on est, un plan serré quand quelqu’un dit quelque chose d’important. Studio traite toutes les caméras de la même façon : en ajouter une se fait d’un seul interrupteur, et chaque caméra activée devient sa propre scène, prête dans la bande sans rien à construire.",
+    {
+     "text": "Quand vous enregistrez (l’enregistrement demande un forfait Studio), chaque caméra est aussi conservée dans son propre fichier : un second angle est donc une assurance peu coûteuse. Même si vous n’y basculez jamais en direct, il est là après coup.",
+     "paid": true
+    }
+   ],
+   "how": [
+    {
+     "title": "Activer une caméra",
+     "steps": [
+      "Ouvrez le panneau [[Scènes]], ou touchez la vignette plus intitulée [[Ajouter une caméra]] au bout de la bande.",
+      "Dans la carte [[Ajouter une caméra]], activez l’interrupteur qui porte le nom de la caméra.",
+      "Autorisez l’accès à la caméra la première fois que le système le demande.",
+      "La vignette de la caméra apparaît dans la bande. Touchez-la pour la mettre à l’antenne ou, avec [[Aperçu d’abord]] activé, touchez-la puis appuyez sur [[Prendre]].",
+      "Désactivez l’interrupteur pour retirer la caméra de l’émission."
+     ]
+    },
+    {
+     "title": "Utiliser une caméra branchée ou une carte d’acquisition",
+     "only": [
+      "ipad",
+      "mac"
+     ],
+     "steps": [
+      "Branchez la caméra ou la carte d’acquisition.",
+      "Ouvrez le panneau [[Scènes]]. Elle apparaît sous [[Ajouter une caméra]] avec le nom que le système lui donne.",
+      {
+       "text": "Si vous l’avez branchée alors que Studio était ouvert et qu’elle ne figure pas dans la liste, quittez Studio puis revenez-y.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "La liste se met à jour toute seule quand une caméra est branchée ou retirée, et une caméra qui était activée se réactive à son retour.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Activez-la comme n’importe quelle autre caméra."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Ajouter et utiliser des caméras est gratuit.",
+    "Une caméra ne peut pas être désactivée tant que sa scène est à l’antenne ou choisie comme suivante. Basculez d’abord vers une autre scène.",
+    {
+     "text": "Un téléphone ou une tablette ne peut pas toujours faire fonctionner plusieurs de ses propres caméras en même temps. Si la vignette d’une caméra reste figée après son activation, désactivez d’abord une autre caméra.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "L’image est redressée pour vous, quelle que soit la façon dont l’appareil est tenu. Si elle paraît encore incorrecte, consultez la rubrique sur les effets.",
+    "Une image fixe ou un écran en direct ne peuvent pas être ajoutés comme source à part entière. Utilisez une diapositive pour une image fixe plein écran, une incrustation d’image pour un logo et un clip enregistré pour un contenu d’écran."
+   ],
+   "tryThis": [
+    "Activez une caméra, puis touchez tour à tour sa vignette et celle d’une scène d’exemple. Vous basculez maintenant une image en direct."
+   ],
+   "related": [
+    "phone-camera",
+    "scenes",
+    "effects",
+    "recording"
+   ]
+  },
+  {
+   "id": "phone-camera",
+   "title": "Un téléphone comme caméra",
+   "summary": "Transformez un téléphone ou une tablette en caméra et micro sans fil pour SnapEye sur un ordinateur.",
+   "panels": [
+    "camera",
+    "scenes",
+    "effects"
+   ],
+   "why": [
+    "La meilleure seconde caméra est celle que vous avez déjà dans la poche. Un téléphone a un meilleur objectif que la plupart des webcams, se passe de câble et va là où un ordinateur ne va pas : sur une étagère derrière l’invité, dans une main au bord d’un terrain, sur un petit pied au-dessus d’un établi. L’association prend une minute et ne coûte rien.",
+    "La liaison passe directement entre le téléphone et l’ordinateur, sur votre propre réseau. Il n’y a ni compte ni serveur entre les deux, et c’est aussi pourquoi ils doivent être sur le même réseau."
+   ],
+   "how": [
+    {
+     "title": "Envoyer la caméra de cet appareil à un ordinateur",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Sur votre ordinateur, ouvrez la caméra téléphone de SnapEye pour qu’elle affiche son lien ou son code QR.",
+      "Ici, ouvrez [[Caméra]] et touchez [[Scanner le code]], puis visez le code de l’ordinateur. Ou collez-le dans [[Collez le lien ou le code]] et touchez [[Démarrer la caméra]].",
+      "Une carte intitulée [[Renvoyez ce code à votre ordinateur]] apparaît. Laissez l’ordinateur le scanner, ou utilisez [[Copier]] ou [[Partager]] et collez-le là-bas.",
+      "Quand l’état indique [[Diffusion en cours]], l’ordinateur reçoit votre image et votre son.",
+      "Utilisez [[Micro]] pour activer ou couper le son de cet appareil, [[Changer de caméra]] pour passer de la caméra avant à la caméra arrière, et [[Arrêter]] pour terminer."
+     ]
+    },
+    {
+     "title": "Voir ce que cela donne avant d’associer",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Ouvrez [[Caméra]] et touchez [[Essayer sans ordinateur]].",
+      "Vous voyez la caméra de cet appareil avec une marque indiquant qu’il s’agit d’un exemple. Rien n’est envoyé ni enregistré."
+     ]
+    },
+    {
+     "title": "Utiliser un iPhone comme caméra dans Studio sur ce Mac",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Approchez l’iPhone pour que le Mac le propose comme caméra.",
+      "Ouvrez le panneau [[Scènes]]. L’iPhone figure sous [[Ajouter une caméra]] avec son propre nom.",
+      "Activez-le. Il devient une scène comme n’importe quelle autre caméra."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Utiliser un téléphone comme caméra est gratuit.",
+    "Le téléphone et l’ordinateur doivent être sur le même réseau. Un code ne sert qu’une fois ; après une coupure, associez de nouveau avec un nouveau code.",
+    {
+     "text": "L’image et le son ne vont qu’à l’ordinateur que vous associez, qui peut les enregistrer ou les diffuser.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "[[Atténuer l'écran pendant la diffusion]] éteint l’affichage de cet appareil pour économiser la batterie pendant une longue émission. Touchez l’écran pour le réveiller.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
+   ],
+   "tryThis": [
+    {
+     "text": "Touchez [[Essayer sans ordinateur]], changez de caméra et posez l’appareil là où un second angle sur votre bureau rendrait bien.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Activez l’iPhone sous [[Ajouter une caméra]], posez-le sur le côté et basculez entre lui et la caméra du Mac.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "sources",
+    "audio",
+    "remote",
+    "privacy"
+   ]
+  },
+  {
+   "id": "scenes",
+   "title": "Scènes et dispositions",
+   "summary": "Une scène est une image complète. Une disposition décide de la place des sources à l’intérieur.",
+   "panels": [
+    "scenes"
+   ],
+   "why": [
+    "Le public comprend mieux quand il voit deux choses à la fois : la personne et ce dont elle parle, les deux côtés d’une conversation, l’intervenant et la diapositive. Une disposition fait cet agencement pour vous et amène les images à leur place en douceur, pour que le changement paraisse voulu.",
+    "Une scène retient sa disposition. Préparez une fois une scène côte à côte pour la conversation et une scène plein écran pour le plan serré : pour le reste de l’émission, chacune est à un geste. L’habillage se construit avant l’émission ; pendant, il ne reste qu’à choisir."
+   ],
+   "how": [
+    {
+     "title": "Agencer la scène qui est à l’antenne",
+     "steps": [
+      "Mettez à l’antenne la scène que vous voulez agencer.",
+      "Ouvrez le panneau [[Scènes]] et repérez la carte [[Disposition]].",
+      "Touchez l’un des quatre schémas : une source qui remplit le cadre, une petite image dans le coin d’une grande, deux côte à côte, ou quatre en grille.",
+      "Les images se mettent en place. La disposition choisie est mise en évidence."
+     ]
+    },
+    {
+     "title": "Se faire aider pour basculer",
+     "steps": [
+      "Dans le panneau [[Scènes]], repérez la carte [[Aide à la commutation]] et activez [[Réalisation auto]].",
+      "Elle est conçue pour couper vers la personne qui parle, garde chaque plan au moins quelques secondes et se met en retrait un moment quand vous basculez à la main. Aujourd’hui, elle ne suit que les micros et les scènes d’un studio monté de façon standard : répétez donc d’abord avec vos propres caméras. Si elle ne suit pas, laissez-la désactivée et basculez à la main."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Une disposition agit toujours sur la scène qui est à l’antenne, et le public voit le mouvement. Pour préparer une disposition à l’abri des regards, faites-le avant d’enregistrer ou de passer en direct.",
+    "Chaque caméra que vous activez et chaque clip que vous ajoutez à l’émission reçoit sa propre scène : il n’y a donc rien à construire avant de pouvoir basculer.",
+    "Sur cet appareil, une scène ne peut pas être construite à la main à partir de sources de votre choix. Chaque caméra et chaque clip apporte sa propre scène, et les quatre dispositions les agencent.",
+    "Si l’émission n’a encore ni caméra ni autre source, le choix d’une disposition est refusé, et Studio vous demande d’ajouter d’abord une caméra ou une source.",
+    "Les quatre dispositions remplissent leurs emplacements d’abord avec les sources de la scène, puis avec les autres sources de l’émission."
+   ],
+   "tryThis": [
+    "Avec le projet d’exemple chargé, mettez une scène à l’antenne et choisissez la disposition image dans l’image, puis la disposition côte à côte. Observez comment les images se déplacent au lieu de sauter."
+   ],
+   "related": [
+    "stage",
+    "sources",
+    "media",
+    "slides"
+   ]
+  },
+  {
+   "id": "titles",
+   "title": "Titres et incrustations",
+   "summary": "Noms, bannières, comptes à rebours, bandeaux défilants, images et votre logo, dessinés par-dessus l’image.",
+   "panels": [
+    "titles"
+   ],
+   "why": [
+    "Un titre répond à la question que se pose tout spectateur qui vient d’arriver : qui est-ce, et qu’est-ce que je regarde ? Un nom et une fonction sous un invité, le sujet dans un coin, un compte à rebours avant le début. C’est le moyen le moins coûteux de donner à une émission l’air d’avoir été pensée.",
+    "Dans Studio, un titre se modifie par-dessus l’image en direct, mais hors de la vue du public. Vous pouvez corriger le nom d’un invité pendant qu’il parle, voir exactement comment le titre se place, lire son entrée, et seulement alors l’afficher. Un titre peut aussi se masquer tout seul après quelques secondes : pendant une émission chargée, il vous coûte alors un geste au lieu de deux.",
+    "Tous les types figurent dans une seule liste, [[Dans cette émission]], et fonctionnent tous de la même façon : [[Édition]], [[Afficher]], [[Masquer]]."
+   ],
+   "how": [
+    {
+     "title": "Ajouter un titre et l’afficher",
+     "steps": [
+      "Ouvrez le panneau [[Titres]].",
+      "Sous [[Ajouter un titre ou une incrustation]], touchez un modèle. Chacun montre une petite image animée de lui-même.",
+      "Il rejoint [[Dans cette émission]] et son éditeur s’ouvre. Rien n’est encore à l’antenne.",
+      "Saisissez le texte dans l’onglet [[Texte]].",
+      "Appuyez sur [[Afficher]]. Le point de sa ligne s’allume et le bouton devient [[Masquer]].",
+      "[[Tout masquer]] retire toutes les incrustations d’un coup."
+     ]
+    },
+    {
+     "title": "Modifier sans que le public le voie",
+     "steps": [
+      "Appuyez sur [[Édition]] dans une ligne.",
+      "Le titre est dessiné par-dessus l’image du programme avec la marque [[Aperçu : pas à l’antenne]]. Vous seul le voyez.",
+      "Changez le texte, l’apparence, la position ou le minutage. L’aperçu suit au fur et à mesure.",
+      "Appuyez sur le bouton de lecture pour le regarder entrer, rester et sortir.",
+      "Appuyez sur [[Afficher]] quand il vous convient."
+     ]
+    },
+    {
+     "title": "Changer l’apparence",
+     "steps": [
+      "Dans l’éditeur, choisissez [[Apparence]].",
+      "Pour une bannière, un bandeau défilant, un compte à rebours ou un bandeau simple : réglez la couleur du texte, la couleur du fond et la taille du texte.",
+      "Pour un titre habillé : choisissez l’un de ses calques, par exemple le nom ou le fond, et mettez ce calque en forme. Vous pouvez aussi faire glisser le calque dans l’aperçu et tirer sa poignée pour le redimensionner.",
+      "Dans [[Calques]], vous pouvez ajouter du texte, un cadre, une ligne ou une image, par exemple votre logo à côté d’un nom."
+     ]
+    },
+    {
+     "title": "Le placer et choisir où il s’affiche",
+     "steps": [
+      "Dans l’éditeur, choisissez [[Position]].",
+      "Touchez un emplacement sur la grille, ou faites glisser un titre habillé dans l’aperçu pour le poser où vous voulez.",
+      "Réglez [[Taille]], [[Distance au bord]] et [[Opacité]].",
+      "Sous [[S'affiche sur]], désactivez toute sortie qui ne doit pas porter cette incrustation."
+     ]
+    },
+    {
+     "title": "Le faire entrer et sortir tout seul",
+     "steps": [
+      "Dans l’éditeur, choisissez [[Minutage]].",
+      "Choisissez un mouvement et une durée pour [[Entrée]] et [[Sortie]].",
+      "Faites glisser [[Durée à l’antenne]] jusqu’au nombre de secondes pendant lequel il doit rester. Tout en bas, à zéro, il indique [[Jusqu’au masquage]] et reste jusqu’à ce que vous appuyiez sur [[Masquer]]."
+     ]
+    },
+    {
+     "title": "Lancer un compte à rebours",
+     "steps": [
+      "Ajoutez [[Compte à rebours]].",
+      "Dans [[Texte]], réglez la durée en minutes et secondes, un libellé et le texte à afficher à zéro.",
+      "Dans [[Minutage]], choisissez [[Masquer à zéro]] ou [[Ne lancer le décompte que lorsque j’appuie sur Démarrer]].",
+      "Appuyez sur [[Afficher]]. Il commence à compter, sauf si vous lui avez demandé d’attendre."
+     ]
+    },
+    {
+     "title": "Garder votre propre style",
+     "steps": [
+      "Modifiez un titre habillé jusqu’à ce qu’il ressemble à votre émission.",
+      "Appuyez sur [[Enregistrer comme mon préréglage]] et donnez-lui un nom.",
+      "Il apparaît désormais en premier sous [[Ajouter un titre ou une incrustation]], prêt pour le prochain invité ou le prochain épisode."
+     ]
+    },
+    {
+     "title": "Placer votre logo dans un coin",
+     "steps": [
+      "Dans le panneau [[Titres]], faites défiler jusqu’à la carte [[Logo de marque]] et appuyez sur [[Choisir un logo…]].",
+      "Choisissez un coin et réglez la taille.",
+      "Parmi les sorties où il s’affiche, désactivez celles qui doivent rester sans habillage.",
+      "Activez [[Seulement en direct]] pour qu’il n’apparaisse pas pendant les répétitions.",
+      "Appuyez sur [[Afficher]]. Il apparaît en fondu et reste à travers tous les changements de scène."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Les titres, les incrustations et le logo de marque sont gratuits.",
+    "[[Afficher]] met une incrustation à l’antenne immédiatement. Il n’y a pas d’étape « suivant » pour les incrustations, et c’est pourquoi l’éditeur a son propre aperçu privé.",
+    "Si vous modifiez un titre déjà à l’antenne, les spectateurs voient chaque changement au moment où vous le faites. Studio vous prévient par une note rouge et un bouton [[Masquer]].",
+    "Plusieurs incrustations peuvent être à l’antenne en même temps.",
+    "Les types sont : les titres habillés, comme les bandeaux, les bandeaux de nom, les cartons de titre, les cartons de fin et les citations ; et les incrustations simples : bandeau, bannière, bandeau d’actualités défilant, compte à rebours, identifiant de réseau social, commentaire de spectateur et image.",
+    "Un commentaire de spectateur est saisi à la main. Studio ne va chercher de commentaires nulle part.",
+    "Le logo doit être un fichier PNG, SVG ou WebP à fond transparent.",
+    "La duplication et l’enregistrement de préréglages concernent les titres habillés. Un préréglage supprimé ne peut pas être récupéré.",
+    "[[Réduire pour ajuster]], sur un calque de texte, réduit un nom long au lieu de le laisser déborder de son cadre.",
+    "Les textes en arabe, dans les langues indiennes et en thaï ne sont pas encore dessinés correctement dans les titres."
+   ],
+   "tryThis": [
+    "Ajoutez un bandeau de nom, réglez [[Durée à l’antenne]] sur six secondes, appuyez sur lecture dans l’éditeur pour tout regarder, puis appuyez sur [[Afficher]] et ne touchez plus à rien. Il s’en va tout seul."
+   ],
+   "related": [
+    "stage",
+    "rundown",
+    "outputs",
+    "slides"
+   ]
+  },
+  {
+   "id": "slides",
+   "title": "Les diapositives et le présentateur",
+   "summary": "Ouvrez un diaporama, parcourez-le depuis Studio et affichez-le sur un second écran pour la salle.",
+   "panels": [
+    "slides",
+    "rundown"
+   ],
+   "why": [
+    "Un exposé avec diapositives demande en général deux personnes : une qui parle et une qui appuie sur le bouton. Studio ramène la télécommande sur le même écran que les caméras, avec la diapositive affichée et la suivante côte à côte : une seule personne peut mener les deux sans jamais être surprise par la diapositive suivante.",
+    "Le présentateur dispose lui aussi d’une vraie vue : la diapositive en cours, la suivante, ses notes et une horloge, alors que l’écran du public ne montre que la diapositive.",
+    "Suivre la parole garde votre place dans un texte. Vous collez le texte, un bloc par diapositive ; la fonction écoute et montre quel bloc l’orateur a atteint, et ne bouge pas quand elle n’est pas sûre. Sur cet appareil, elle indique sa position dans sa propre carte. Elle ne tourne pas les pages d’un diaporama que vous avez ouvert ni celles d’un second écran : gardez donc une main sur [[Suivant]]."
+   ],
+   "how": [
+    {
+     "title": "Ouvrir un diaporama",
+     "steps": [
+      {
+       "text": "Dans l’onglet [[Studio]], placez le sélecteur du haut sur [[Diapositives]] et touchez [[Ouvrir le diaporama]]. Choisissez un fichier de présentation ou un PDF.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Ouvrez le panneau [[Diapositives]] et appuyez sur [[Ouvrir des diapositives…]]. Choisissez un fichier de présentation ou un PDF.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Si vous venez d’un autre logiciel de présentation, exportez d’abord le diaporama en PDF ou dans un format de présentation standard."
+     ]
+    },
+    {
+     "title": "Parcourir les diapositives depuis Studio",
+     "steps": [
+      "Ouvrez le panneau [[Diapositives]].",
+      "Vous voyez la position, par exemple 3 / 12, et deux petites images : [[À l'écran]] et [[Suivant]].",
+      "Appuyez sur [[Suivant]] pour afficher la première diapositive, puis de nouveau pour avancer. [[Retour]] va dans l’autre sens.",
+      "[[Noir]] met l’écran du public au noir sans vous faire perdre votre place."
+     ]
+    },
+    {
+     "title": "Afficher les diapositives sur un second écran",
+     "steps": [
+      {
+       "text": "Dans l’onglet [[Studio]], placez le sélecteur sur [[Diapositives]], touchez le bouton AirPlay, choisissez l’écran, puis touchez [[Présenter]]. Un écran relié par câble fonctionne de la même façon.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Le second écran ne montre que la diapositive. Cet appareil devient la vue du présentateur, avec la diapositive suivante, vos notes, une horloge et une bande de toutes les diapositives pour aller directement à l’une d’elles.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Branchez l’écran. Dans le panneau [[Sorties]], repérez [[Écrans]] et réglez cet écran sur [[Public]]. Réglez-en un second, tourné vers l’orateur, sur [[Vue du présentateur]].",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Ouvrez le diaporama et appuyez sur [[Présenter]] dans la fenêtre du présentateur. Cette fenêtre montre la diapositive en cours, la suivante, les notes et une horloge.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Suivre un texte pendant qu’il est dit",
+     "steps": [
+      "Ouvrez le panneau [[Conducteur]] et repérez la carte [[Suivre la parole]]. Ouvrez [[Texte à suivre]].",
+      "Choisissez [[Paroles prononcées]] ou [[Paroles chantées]].",
+      "Collez votre texte, un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Charger ces diapositives]].",
+      "Activez [[Faire avancer les diapositives au fil des paroles]]. La première fois, autorisez le micro et la reconnaissance vocale si on vous le demande.",
+      "Parlez. La carte montre le bloc où elle pense que vous êtes, la ligne en cours en gros caractères et son degré de certitude.",
+      "Appuyez sur [[Un en arrière]] ou [[Diapositive suivante]] à tout moment pour la corriger. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensibilité]] règle la facilité avec laquelle elle avance.",
+      "La carte indique pourquoi elle a bougé en dernier. Si elle a bougé alors qu’elle ne le devait pas, touchez [[Annuler le dernier changement]] ; le bouton s’affiche un court moment après chaque déplacement.",
+      "Les diapositives d’un diaporama que vous avez ouvert avancent avec [[Suivant]] dans le panneau [[Diapositives]]. Suivre la parole ne les fait pas avancer."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "L’ouverture d’un diaporama, le panneau [[Diapositives]] et Suivre la parole sont gratuits.",
+    "L’écoute pour Suivre la parole se fait sur cet appareil, et seulement tant que son interrupteur est activé.",
+    "Si cet appareil n’a pas de reconnaissance vocale pour sa langue, l’interrupteur est indisponible et la carte le signale.",
+    "Suivre la parole travaille à partir du texte que vous collez dans sa carte et y indique sa position. C’est un repère pour la personne qui lit, pas une télécommande pour le diaporama.",
+    "Une parole claire est bien mieux suivie qu’un chant sur des instruments forts. En cas de doute, elle reste où elle est.",
+    {
+     "text": "Ici, les seconds écrans portent les diapositives. Pour envoyer l’image du programme sur un autre écran, utilisez [[Fenêtre du moniteur du programme]] dans le panneau [[Sorties]].",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Sans second écran, la diapositive remplit cet appareil : touchez le côté droit ou gauche pour avancer ou reculer, et le milieu pour les commandes.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Les touches habituelles des télécommandes de présentation fonctionnent dans la vue du présentateur, une télécommande à main aussi."
+   ],
+   "tryThis": [
+    "Collez trois courts paragraphes dans Suivre la parole, chargez-les, activez l’interrupteur et lisez-les à voix haute à votre rythme habituel. Relisez ensuite le deuxième paragraphe et voyez si elle reste en place."
+   ],
+   "related": [
+    "rundown",
+    "outputs",
+    "titles",
+    "privacy"
+   ]
+  },
+  {
+   "id": "audio",
+   "title": "Audio : la table de mixage et le nettoyage",
+   "summary": "Un niveau, un indicateur et une coupure pour chaque son de l’émission, et un interrupteur qui améliore le son d’un micro.",
+   "panels": [
+    "audio"
+   ],
+   "why": [
+    "On pardonne une image un peu floue bien avant de pardonner un mauvais son. Si une voix est deux fois plus forte que l’autre, ou si un ventilateur bourdonne sous tout le reste, les spectateurs s’en vont. La table de mixage donne à chaque personne et à chaque son son propre niveau : vous les équilibrez une fois, puis vous n’y pensez plus.",
+    "La plupart des gens qui mènent une émission ne sont pas ingénieurs du son : le nettoyage tient donc en un seul interrupteur. Il écoute le micro et se règle tout seul : moins de souffle et de ronflement, un niveau plus régulier, une voix plus claire. Une courte passe d’apprentissage lui donne une dizaine de secondes pour étudier votre pièce, et il se stabilise vite.",
+    "Solo et les départs casque vous permettent de vérifier un micro avant que le public l’entende : c’est l’équivalent audio de l’image [[Suivant]]."
+   ],
+   "how": [
+    {
+     "title": "Équilibrer l’émission",
+     "steps": [
+      "Ouvrez le panneau [[Audio]]. Chaque source sonore a sa propre voie, et toutes s’additionnent dans [[Master]], le son du programme.",
+      "Demandez à chaque personne de parler comme elle le fera pendant l’émission et regardez son indicateur. Il doit bien bouger sans rester dans le rouge, tout en haut.",
+      "Faites glisser le niveau d’une voie pour la rendre plus forte ou plus douce. Zéro signifie inchangé.",
+      "Appuyez sur [[Couper le son]] pour sortir une voie sans perdre son niveau. Appuyez de nouveau pour la rétablir.",
+      "Le niveau de [[Master]] monte ou baisse toute l’émission."
+     ]
+    },
+    {
+     "title": "Ajouter un micro",
+     "steps": [
+      "Dans le panneau [[Audio]], appuyez sur [[Ajouter une voie]].",
+      "Saisissez le nom de la personne dans [[Nom (par exemple Animateur)]], choisissez le périphérique d’entrée et touchez le numéro de la prise sur laquelle cette personne est branchée. Appuyez sur [[Ajouter]].",
+      "Autorisez le micro la première fois que le système le demande.",
+      "Pour changer le nom plus tard, utilisez le crayon de la voie."
+     ]
+    },
+    {
+     "title": "Nettoyer un micro",
+     "steps": [
+      "Sur la voie, activez [[Nettoyer ce micro]].",
+      "Avec la pièce telle qu’elle sera pendant l’émission et la personne parlant normalement, appuyez sur [[Analyser la pièce]] et attendez une dizaine de secondes.",
+      "Ouvrez [[Détail du nettoyage]] pour activer ou désactiver chaque traitement et régler sa force : bruit, niveau, timbre, ronflement, une porte entre les mots, des « s » adoucis et un son plus proche pour une voix lointaine.",
+      "Activez [[Comparer avec l’original (bypass)]] pour entendre le micro non traité et juger la différence."
+     ]
+    },
+    {
+     "title": "Écouter avant le public",
+     "steps": [
+      "Branchez un casque.",
+      "Appuyez sur [[Solo]] sur une voie pour n’entendre que celle-ci. Le programme ne change pas, et vous entendez la voie même lorsqu’elle est coupée.",
+      "Activez [[Envoyer au casque]] sur une voie pour continuer à l’entendre pendant toute l’émission, par exemple l’invité ou la musique."
+     ]
+    },
+    {
+     "title": "Placer les voix à gauche et à droite",
+     "steps": [
+      "Faites glisser [[Panoramique]] sur la voie.",
+      "Une voix un peu à gauche et l’autre un peu à droite : la conversation devient plus facile à suivre."
+     ]
+    },
+    {
+     "title": "Ajouter votre propre plug-in audio",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Sur la voie, appuyez sur [[+ Module]] et choisissez-en un.",
+      "Il apparaît sous [[Modules externes]] avec un interrupteur pour le désactiver et le réactiver afin de comparer."
+     ]
+    },
+    {
+     "title": "Retirer une voie",
+     "steps": [
+      "Sur la voie, appuyez sur [[Supprimer la voie]].",
+      "Son audio quitte aussitôt le programme : ne retirez donc une voie que lorsqu’elle n’est pas utile à l’antenne. Pour la faire taire un instant, utilisez plutôt [[Couper le son]]."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Rien dans la table de mixage ne demande de forfait.",
+    {
+     "text": "Aucun micro n’est ouvert et aucune autorisation n’est demandée tant qu’une voie n’a pas reçu d’entrée ou que Suivre la parole n’est pas activé.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Un iPhone ou un iPad écoute un seul périphérique d’entrée à la fois. Pour plusieurs personnes, il faut un périphérique à plusieurs prises.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Solo et les départs casque ne sont joués que dans un casque ou sur une autre sortie privée, jamais sur le haut-parleur intégré, car le micro ouvert l’entendrait.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "L’écoute au casque a une fraction de seconde de retard. Elle convient pour vérifier des niveaux et suivre un invité, pas pour une personne qui chante et veut entendre sa propre voix.",
+    "Le nettoyage est conçu pour les bruits constants comme le souffle, les ventilateurs et le ronflement. Il agit peu sur des gens qui parlent à proximité, des clics ou une musique de fond.",
+    "Une voie dont le périphérique a été débranché le signale, et reprend le périphérique quand il revient.",
+    "Un téléphone associé et un clip avec du son reçoivent automatiquement leurs propres voies. Elles ont un niveau, une coupure, un panoramique et un solo, mais pas de nettoyage, et elles disparaissent avec leur source.",
+    "Le projet d’exemple apporte des voix et une musique d’exemple pour que les indicateurs bougent sans que rien soit branché.",
+    {
+     "text": "Les plug-ins fonctionnent tels quels, avec leurs propres réglages habituels. La version de l’App Store ne peut pas utiliser vos propres plug-ins audio ; ils sont pris en charge dans la version que vous téléchargez depuis le site web.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Le mixeur de cet appareil n’a pas de commutateur qui baisse la musique quand quelqu’un parle. Réglez le niveau de la musique à la main."
+   ],
+   "tryThis": [
+    "Chargez le projet d’exemple, ouvrez [[Audio]] et coupez chaque voie tour à tour pour apprendre quel indicateur correspond à quel son. Mettez ensuite un casque et appuyez sur [[Solo]] sur une voie coupée : vous l’entendez, le public ne l’entendrait pas."
+   ],
+   "related": [
+    "media",
+    "phone-camera",
+    "outputs",
+    "recording"
+   ]
+  },
+  {
+   "id": "effects",
+   "title": "Effets : pivoter, inverser et recadrer",
+   "summary": "Corrigez une source une fois, et elle est corrigée partout où elle est utilisée.",
+   "panels": [
+    "effects"
+   ],
+   "why": [
+    "Les caméras finissent là où elles tiennent : de côté sur une pince, à l’envers sous une étagère, un peu de travers sur un pied. Et toute pièce a, au bord du cadre, quelque chose qui ne devrait pas y être. Effets corrige la source elle-même, avant qu’elle soit placée dans une scène : la correction suit donc cette caméra dans chaque scène, chaque disposition, l’enregistrement et la diffusion.",
+    "Recadrer, c’est aussi disposer d’un second objectif. Un recadrage serré d’une caméra en plan large vous donne un plan plus rapproché sans rien déplacer."
+   ],
+   "how": [
+    {
+     "title": "Redresser une source",
+     "steps": [
+      "Ouvrez le panneau [[Effets]].",
+      "Choisissez la caméra ou le clip à ajuster.",
+      "Appuyez sur [[Pivoter à gauche]] ou [[Pivoter à droite]] pour une caméra montée de côté ou à l’envers. Chaque appui fait un quart de tour.",
+      "Utilisez le réglage fin de l’angle pour mettre de niveau une caméra légèrement penchée.",
+      "Activez [[Miroir]] pour inverser la gauche et la droite."
+     ]
+    },
+    {
+     "title": "Recadrer une source",
+     "steps": [
+      "Dans [[Effets]], choisissez la source.",
+      "Rognez les bords dont vous ne voulez pas. Le panneau indique quelle part de l’image est conservée.",
+      "Vérifiez le résultat dans l’image du programme ou dans l’image suivante.",
+      "Utilisez la commande de réinitialisation pour remettre la source telle que la caméra l’envoie."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Effets est gratuit.",
+    "Un changement s’applique dès que vous relâchez une commande, y compris à l’antenne. Si possible, ajustez une source pendant qu’elle n’est pas à l’antenne.",
+    "Le changement appartient à la source, pas à une seule scène, et il est enregistré avec le projet.",
+    "Un recadrage laisse toujours au moins une petite partie de l’image.",
+    "S’il n’y a encore rien à ajuster, Effets l’indique. Ajoutez d’abord une caméra ou un clip.",
+    "La suppression d’un fond vert ou bleu n’est pas disponible sur cet appareil."
+   ],
+   "tryThis": [
+    "Choisissez une caméra, appuyez une fois sur [[Pivoter à droite]] et regardez sa vignette pivoter dans la bande. Appuyez sur [[Pivoter à gauche]] pour la remettre en place."
+   ],
+   "related": [
+    "sources",
+    "scenes",
+    "media"
+   ]
+  },
+  {
+   "id": "media",
+   "title": "Clips média",
+   "summary": "Des fichiers vidéo lus dans l’émission, avec leur propre son, à votre signal.",
+   "panels": [
+    "media"
+   ],
+   "why": [
+    "Une vidéo d’ouverture de dix secondes, un film produit au milieu d’une démonstration, le ralenti d’un but, une boucle derrière le compte à rebours avant de commencer : les clips donnent à une émission un début, un milieu et une fin. Lus depuis Studio, ils partent en pleine qualité et avec leur son dans le mixage, au lieu d’être filmés sur un écran.",
+    "Un clip est une scène comme n’importe quelle caméra. Vous y basculez de la même façon, et il peut démarrer tout seul à l’instant où il passe à l’antenne : le démarrage tombe juste à chaque fois."
+   ],
+   "how": [
+    {
+     "title": "Ajouter un clip à l’émission",
+     "steps": [
+      {
+       "text": "Ouvrez le panneau [[Médias]] et touchez [[Depuis Fichiers]] ou [[Depuis Photos]]. Choisissez une vidéo.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Ouvrez le panneau [[Médias]] et appuyez sur [[Ajouter une vidéo…]]. Vous pouvez choisir plusieurs fichiers à la fois.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Sur sa ligne, appuyez sur [[Ajouter à l’émission]]. La ligne indique [[Dans l’émission]] et le clip reçoit une vignette dans la bande."
+     ]
+    },
+    {
+     "title": "Le lire",
+     "steps": [
+      "Chaque clip de l’émission a sa propre carte avec une marque indiquant son état : prêt, en lecture, en pause ou terminé.",
+      "Appuyez sur lecture. Faites glisser le curseur de position pour aller à un moment précis. Utilisez les boutons de retour au début et d’arrêt pour le rembobiner ou y mettre fin.",
+      "Laissez [[Lire à la prise]] activé pour que le clip démarre tout seul chaque fois que sa scène passe à l’antenne.",
+      "Activez [[Boucle]] pour un élément qui doit tourner en boucle.",
+      "Réglez [[Volume]] pour un clip qui a du son."
+     ]
+    },
+    {
+     "title": "Utiliser un enregistrement de l’écran de cet appareil comme clip",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Ouvrez [[Capture]] et touchez [[Enregistrer l'écran]]. Choisissez SnapEye Broadcast et lancez.",
+      "Faites ce que vous voulez montrer dans n’importe quelle app, puis arrêtez l’enregistrement.",
+      "De retour dans Studio, ouvrez le panneau [[Médias]], touchez [[Depuis Fichiers]] et choisissez l’enregistrement dans le dossier de SnapEye.",
+      "Appuyez sur [[Ajouter à l’émission]]."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "L’ajout et la lecture de clips sont gratuits.",
+    "Pendant la préparation d’un clip, vous voyez [[Préparation…]] sur sa carte et par-dessus l’image, et un indicateur d’activité sur sa vignette. S’il ne peut pas être lu, un avis rouge en donne la raison.",
+    {
+     "text": "La vidéo est copiée dans SnapEye : elle continue donc de fonctionner si l’original est déplacé ou supprimé.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Le fichier reste où il est. Si vous déplacez ou supprimez l’original, le clip cesse de fonctionner.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Un cue du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut ainsi changer l’image et démarrer la vidéo.",
+    "Un écran en direct ne peut pas être une source. Pour amener le contenu d’un écran dans une émission, enregistrez d’abord l’écran, puis ajoutez l’enregistrement comme clip."
+   ],
+   "tryThis": [
+    "Ajoutez une courte vidéo, vérifiez qu’elle démarre au passage à l’antenne, puis, avec [[Aperçu d’abord]] activé, choisissez sa vignette et appuyez sur [[Prendre]]. Elle démarre à la première image, exactement au moment où elle passe à l’antenne."
+   ],
+   "related": [
+    "rundown",
+    "scenes",
+    "audio",
+    "stage"
+   ]
+  },
+  {
+   "id": "rundown",
+   "title": "Le conducteur et les cues",
+   "summary": "Les étapes de votre émission dans l’ordre, pour que tout se déroule à partir d’un seul bouton.",
+   "panels": [
+    "rundown"
+   ],
+   "why": [
+    "Le milieu d’une émission est le mauvais moment pour décider de la suite. Un conducteur, c’est le plan écrit là où se trouve votre doigt : vidéo d’ouverture, accueil, premier invité, démonstration, au revoir. Chaque étape est un cue, et [[Cue suivant]] exécute le suivant. Vous cessez de chercher la bonne vignette et vous regardez enfin l’émission.",
+    "C’est quand vous êtes seul que cela compte le plus. Si vous présentez et pilotez en même temps, vous ne pouvez presque rien accorder d’attention à la régie. Un seul grand bouton qui fait toujours ce qu’il faut ensuite, c’est toute la différence entre mener une émission et la subir.",
+    "Un cue peut faire plus que changer l’image. Il peut lancer un clip dans le même appui : la coupe et la vidéo sont toujours synchrones."
+   ],
+   "how": [
+    {
+     "title": "Construire un conducteur à partir de vos scènes",
+     "steps": [
+      "Ouvrez le panneau [[Conducteur]] et appuyez sur [[Édition]].",
+      "Choisissez la scène de la première étape pour qu’elle soit la scène suivante, en vert.",
+      "Saisissez un nom pour l’étape, puis appuyez sur [[Ajouter un cue à partir de la scène suivante]].",
+      "Répétez pour chaque étape de l’émission.",
+      "Utilisez les boutons monter et descendre d’une ligne pour changer l’ordre, et la corbeille pour retirer un cue.",
+      "Appuyez sur [[Terminé]]."
+     ]
+    },
+    {
+     "title": "Faire démarrer un clip par un cue",
+     "steps": [
+      "Mettez d’abord le clip dans l’émission, dans le panneau [[Médias]]. Tant qu’un clip n’est pas dans l’émission, un cue n’a rien à lancer.",
+      "Dans le panneau [[Conducteur]], appuyez sur [[Édition]].",
+      "Sur la ligne du cue, ouvrez [[Médias]], choisissez le clip, puis choisissez [[Lire]]. [[Pause]], [[Arrêter]] et [[Redémarrer]] s’y trouvent aussi."
+     ]
+    },
+    {
+     "title": "Pendant l’émission",
+     "steps": [
+      "Ouvrez le panneau [[Conducteur]]. Le cue en cours est marqué en rouge, le suivant en vert.",
+      "Appuyez sur [[Cue suivant]] à chaque étape.",
+      "Touchez n’importe quel cue pour y aller directement. [[Cue précédent]] exécute de nouveau le précédent."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Le conducteur est gratuit.",
+    "Exécuter un cue met sa scène à l’antenne directement. Il n’attend pas [[Prendre]].",
+    "[[Ajouter un cue à partir de la scène suivante]] attend qu’une scène soit choisie comme suivante.",
+    "Au dernier cue, le conducteur s’arrête. Il ne reprend pas depuis le début.",
+    "Saisissez un nom pour chaque cue. Sans nom, le cue est étiqueté avec le nom interne de la scène, qui risque d’être peu lisible.",
+    "Le nom et la scène d’un cue sont fixés au moment où vous l’ajoutez. Pour changer l’un des deux, retirez le cue et ajoutez-le de nouveau.",
+    "Le conducteur est enregistré avec le projet.",
+    "La carte Suivre la parole fait avancer des diapositives, pas des cues."
+   ],
+   "tryThis": [
+    "Dans le projet d’exemple, construisez trois cues à partir de trois scènes, fermez l’éditeur et déroulez le tout avec le seul bouton [[Cue suivant]]."
+   ],
+   "related": [
+    "stage",
+    "media",
+    "slides",
+    "projects",
+    "keys"
+   ]
+  },
+  {
+   "id": "recording",
+   "title": "Enregistrement",
+   "summary": "Enregistrez l’émission terminée, et chaque caméra dans son propre fichier, sur cet appareil.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "[[Enregistrer]] conserve deux choses. La première est le programme : exactement ce qui était à l’antenne, avec son audio, ses titres et tout le reste, prêt à être partagé tel quel. La seconde est chaque caméra de l’émission dans un fichier séparé, accompagnée d’un journal de chaque bascule que vous avez faite.",
+    "C’est cette seconde partie qui vous libère de la peur de l’erreur. Si vous avez coupé vers la mauvaise personne, ou deux secondes trop tard, l’autre angle était conservé pendant tout ce temps. Après coup, l’émission peut être remontée proprement au lieu d’être subie.",
+    "Un enregistrement ne dépend d’aucune connexion. Même quand le but principal est une diffusion en direct, appuyer aussi sur [[Enregistrer]] garantit que l’émission existe, quoi qu’il arrive au réseau."
+   ],
+   "how": [
+    {
+     "title": "Enregistrer une émission",
+     "steps": [
+      "Appuyez sur [[Enregistrer]] sous l’image.",
+      "Le bouton devient [[Arrêter l'enregistrement]] et la barre supérieure affiche [[Enregistrement]] avec le temps écoulé.",
+      "Déroulez votre émission.",
+      "Appuyez sur [[Arrêter l'enregistrement]]."
+     ]
+    },
+    {
+     "title": "Retrouver les fichiers",
+     "steps": [
+      "Chaque enregistrement est un nouveau dossier nommé SnapEye Studio suivi d’un long nombre. Le plus récent porte le plus grand nombre.",
+      "Il contient le programme en une seule vidéo, une vidéo par caméra et la liste des bascules.",
+      {
+       "text": "Ouvrez l’app Fichiers et regardez dans le dossier de SnapEye, à l’intérieur du dossier SnapEye Studio.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Dans le menu SnapEye, choisissez [[Revoir un enregistrement…]]. Il ouvre le dossier où Studio range ses enregistrements et vous permet de les lire, de les raccourcir ou d’en extraire des images fixes. Dans la version que vous téléchargez depuis le site web, ce dossier est Vidéos, à l’intérieur de SnapEye Studio.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Démarrer un enregistrement demande un forfait Studio. Sans forfait, le bouton affiche un cadenas et ouvre la présentation du forfait. L’arrêt n’est jamais refusé.",
+    "Enregistrer et passer en direct sont deux choses distinctes. Faites l’une, ou les deux à la fois.",
+    "Un seul enregistrement tourne à la fois.",
+    "Une caméra qui apporte son propre son, comme un téléphone associé, garde ce son dans son propre fichier. Le fichier du programme contient toujours le mixage complet.",
+    "Le panneau Sorties indique si un enregistrement est en cours."
+   ],
+   "tryThis": [
+    "Enregistrez trente secondes en basculant entre deux scènes, arrêtez, puis ouvrez le dossier. Lisez le fichier du programme, puis l’un des fichiers de caméra, et remarquez que le fichier de caméra ne change jamais de plan."
+   ],
+   "related": [
+    "live",
+    "plans",
+    "sources",
+    "projects"
+   ]
+  },
+  {
+   "id": "live",
+   "title": "Passer en direct",
+   "summary": "Envoyez l’émission vers un service de diffusion ou plusieurs, avec un seul bouton.",
+   "panels": [
+    "stage",
+    "outputs"
+   ],
+   "paid": true,
+   "why": [
+    "Passer en direct devrait être le moment le moins intéressant de l’émission : un appui, et tout fonctionne. Studio y parvient en vous faisant configurer une fois, à l’avance, chaque endroit vers lequel vous diffusez. Une destination retient son adresse et sa clé : le jour venu, il n’y a rien à saisir.",
+    "Comme chaque destination a son propre interrupteur, le même appui peut atteindre plusieurs endroits à la fois, et une destination privée de test peut rester dans la liste pour les répétitions sans jamais partir par accident.",
+    "Pendant le direct, chaque destination indique son état en mots simples et en chiffres : une connexion en difficulté se révèle avant que vos spectateurs vous le disent."
+   ],
+   "how": [
+    {
+     "title": "Ajouter une destination",
+     "paid": false,
+     "steps": [
+      "Ouvrez le panneau [[Sorties]] et repérez la carte [[Ajouter une destination]].",
+      "Sous [[Où voulez-vous diffuser ?]], choisissez votre service de diffusion, ou l’une des entrées personnalisées pour tout autre serveur.",
+      "Studio remplit ce qu’il peut. Une courte ligne vous indique où ce service affiche son adresse et sa clé.",
+      "Collez la clé fournie par le service dans [[Clé]], vérifiez le nom et appuyez sur [[Enregistrer]]."
+     ]
+    },
+    {
+     "title": "Passer en direct",
+     "steps": [
+      "Vérifiez que [[Inclure dans le direct]] est activé pour chaque destination voulue.",
+      "Appuyez sur [[Passer en direct]]. Le bouton indique [[Démarrage…]], puis [[Terminer la diffusion]], et la barre supérieure affiche [[En direct]] avec le temps écoulé.",
+      "Déroulez votre émission.",
+      "Appuyez sur [[Terminer la diffusion]].",
+      "Studio demande d’abord confirmation. [[Continuer]] vous laisse en direct."
+     ]
+    },
+    {
+     "title": "Surveiller la connexion",
+     "steps": [
+      "Ouvrez le panneau [[Sorties]] pendant le direct.",
+      "Chaque destination indique [[À l’antenne]], [[Reconnexion…]] ou [[Problème]], avec un message quand quelque chose ne va pas.",
+      "Les chiffres à côté donnent le débit d’envoi de la diffusion et le nombre d’images abandonnées. Un nombre d’images abandonnées qui ne cesse de grimper signifie que la connexion ne peut pas porter la diffusion.",
+      "[[Arrêter celle-ci]] arrête une seule destination et laisse les autres tourner."
+     ]
+    },
+    {
+     "title": "Garder une copie de sécurité",
+     "paid": false,
+     "steps": [
+      "Dans le panneau [[Sorties]], repérez [[Sauvegarde et réseau]].",
+      "Laissez [[Conserver une copie sur cet appareil pendant la diffusion]] activé."
+     ]
+    },
+    {
+     "title": "Modifier une destination",
+     "paid": false,
+     "steps": [
+      "Utilisez le bouton à trois points de sa ligne et choisissez [[Retirer…]], puis ajoutez-la de nouveau avec les nouvelles informations."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Configurer des destinations est gratuit. Démarrer une diffusion demande un forfait Studio. L’arrêt d’une diffusion n’est jamais refusé.",
+    "Une clé de diffusion est le mot de passe de votre chaîne. Studio la conserve dans le coffre sécurisé du système et ne l’affiche plus jamais. Sur un appareil sans coffre sécurisé utilisable par Studio, la clé n’est conservée que jusqu’à la fermeture de SnapEye ; le formulaire vous indique votre cas. Retirer une destination supprime sa clé.",
+    "Sans aucune destination configurée, [[Passer en direct]] ouvre le panneau [[Sorties]] et vous demande d’en ajouter une d’abord.",
+    "Si une connexion tombe, Studio se reconnecte tout seul et le bouton indique [[Reconnexion…]].",
+    "Modifier [[Inclure dans le direct]] pendant le direct ne change rien jusqu’à votre prochain passage en direct.",
+    "Arrêter la diffusion n’arrête pas un enregistrement.",
+    "Chaque destination supplémentaire représente plus de travail pour l’appareil et plus de données pour votre connexion. Répétez avec le nombre que vous comptez utiliser.",
+    {
+     "text": "La copie de sécurité est conservée à la qualité de la diffusion dans le stockage privé de l’app, pas avec vos enregistrements, et aucun écran ne la répertorie. Pour une copie que vous pouvez ouvrir et partager, appuyez aussi sur [[Enregistrer]].",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "La copie de sécurité est à la qualité de la diffusion et se trouve dans le dossier de support de SnapEye, pas avec vos enregistrements. Pour une copie que vous pouvez retrouver et partager, appuyez aussi sur [[Enregistrer]].",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    "Ajoutez une destination pour votre service de diffusion en utilisant son réglage privé ou non répertorié, passez en direct une minute et observez les chiffres dans le panneau [[Sorties]]. Vous saurez à quoi ressemble une diffusion saine avant le jour où cela comptera."
+   ],
+   "related": [
+    "recording",
+    "outputs",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "outputs",
+   "title": "Envoyer l’image ailleurs",
+   "summary": "D’autres apps, d’autres écrans et d’autres ordinateurs peuvent aussi recevoir l’émission terminée.",
+   "panels": [
+    "outputs"
+   ],
+   "why": [
+    "Toutes les émissions ne s’arrêtent pas à un enregistrement ou à une diffusion. Parfois, un écran dans la salle doit montrer ce qui part à l’antenne. Parfois, une autre app ou un autre ordinateur du réseau assure le mixage final ou la projection, et a besoin de votre image ou de votre son terminés.",
+    "Chacune de ces possibilités est un interrupteur dans le panneau [[Sorties]]. Elles peuvent fonctionner en même temps que [[Enregistrer]] et [[Passer en direct]] : une même émission peut ainsi alimenter plusieurs endroits à la fois."
+   ],
+   "how": [
+    {
+     "title": "Apparaître comme caméra dans votre app d’appel vidéo",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      "Dans [[Autres sorties]], activez [[Caméra virtuelle]].",
+      "Dans l’autre app, choisissez la caméra SnapEye."
+     ]
+    },
+    {
+     "title": "Envoyer le son du programme comme micro",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Dans [[Autres sorties]], activez [[Micro virtuel]].",
+      "Sous [[Envoyer son audio vers]], choisissez le périphérique audio à utiliser.",
+      "Dans l’autre app, choisissez ce périphérique comme micro. Elle entend maintenant tout votre mixage."
+     ],
+     "paid": true
+    },
+    {
+     "title": "Montrer sur un autre écran ce qui part à l’antenne",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Dans [[Autres sorties]], activez [[Fenêtre du moniteur du programme]].",
+      "Sous [[Afficher sur]], gardez-la en fenêtre ou choisissez un écran à remplir."
+     ],
+     "paid": true
+    },
+    {
+     "title": "Proposer l’image à d’autres apps de votre réseau",
+     "only": [
+      "mac"
+     ],
+     "paid": true,
+     "steps": [
+      {
+       "text": "Cela demande la version de SnapEye que vous téléchargez depuis le site web ; la version de l’App Store n’affiche pas l’interrupteur. Il faut aussi un composant d’exécution gratuit distinct, que vous installez vous-même.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Dans le panneau [[Sorties]], repérez [[Sauvegarde et réseau]].",
+      "Activez [[Envoyer l’image à d’autres apps sur ce réseau]].",
+      "Dans l’autre app, choisissez SnapEye Studio dans sa liste de sources vidéo réseau."
+     ]
+    },
+    {
+     "title": "Choisir ce que porte chaque sortie",
+     "steps": [
+      "Modifiez un titre ou le logo de marque et ouvrez ses interrupteurs [[S'affiche sur]].",
+      "Désactivez les sorties qui doivent rester sans habillage. Un compte à rebours peut par exemple partir dans la diffusion sans figurer dans l’enregistrement."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    {
+     "text": "Sur un iPhone ou un iPad, les sorties sont [[Enregistrer]], [[Passer en direct]] et un second écran pour les diapositives. Le système ne permet pas aux apps d’ajouter des caméras sur les téléphones et les tablettes.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "La caméra virtuelle, le micro virtuel, la fenêtre de moniteur du programme et la vidéo réseau font partie du passage en direct et demandent un forfait Studio. Désactiver l’un d’eux n’est jamais refusé.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Le micro virtuel joue dans un périphérique audio. Si aucun n’est trouvé, Studio vous demande d’installer d’abord un câble audio virtuel.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Le moniteur du programme ne montre que l’image. Il ne porte aucun son et n’envoie rien sur le réseau.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "La version de l’App Store ne peut pas utiliser la vidéo réseau depuis et vers d’autres apps. Elle est prise en charge dans la version que vous téléchargez depuis le site web.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "La vidéo réseau demande un composant d’exécution gratuit distinct, que vous installez vous-même. Studio le signale s’il manque.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Les seconds écrans pour les diapositives sont traités dans la rubrique consacrée aux diapositives."
+   ],
+   "tryThis": [
+    {
+     "text": "Activez [[Fenêtre du moniteur du programme]], faites-la glisser sur un second écran si vous en avez un, et changez de scène. C’est votre écran de contrôle.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Modifiez n’importe quel titre, ouvrez [[Position]] et regardez ses interrupteurs [[S'affiche sur]]. Décidez sur quelles sorties il a sa place.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
+   ],
+   "related": [
+    "live",
+    "slides",
+    "titles",
+    "plans",
+    "privacy"
+   ]
+  },
+  {
+   "id": "remote",
+   "title": "Télécommande",
+   "summary": "Pilotez SnapEye sur un ordinateur depuis le téléphone ou la tablette que vous avez en main.",
+   "panels": [
+    "remote"
+   ],
+   "why": [
+    "L’ordinateur qui fait tourner l’émission est rarement là où vous voulez vous tenir. Avec un téléphone associé, vous pouvez tout lancer au bureau, aller à l’avant de la salle ou au bord du terrain, et continuer à basculer de là. Pour une personne qui travaille seule, c’est ce qui se rapproche le plus d’une deuxième paire de mains.",
+    "L’association est volontairement stricte, car une télécommande est une porte d’entrée dans votre émission. L’ordinateur affiche un code qui ne sert qu’une fois, le téléphone affiche un nombre qui doit correspondre, et quelqu’un devant l’ordinateur doit appuyer sur [[Autoriser]]. Chaque appareil reçoit sa propre clé et peut être retiré séparément."
+   ],
+   "how": [
+    {
+     "title": "Associer cet appareil à un ordinateur",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Sur l’ordinateur, ouvrez les réglages de SnapEye, activez la télécommande par téléphone et appuyez sur [[Associer un téléphone]]. Un code apparaît. Il sert une fois, pendant deux minutes.",
+      "Ici, ouvrez [[Télécommande]] et touchez [[Scanner le code]], ou collez le lien dans [[Collez le lien d'association]] et touchez [[Associer]].",
+      "Cet appareil affiche un nombre et attend. Vérifiez que l’ordinateur affiche le même nombre et choisissez-y [[Autoriser]]."
+     ]
+    },
+    {
+     "title": "Mener d’ici l’émission de l’ordinateur",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Ouvrez d’abord Studio sur l’ordinateur.",
+      "Ici, ouvrez [[Télécommande]] et touchez [[Ouvrir le Studio de l'ordinateur]].",
+      "Vous obtenez l’écran Studio qui pilote l’ordinateur : les images, la bande, [[Prendre]] et [[Coupe]], les cues, les titres, les niveaux, les clips, [[Enregistrer]] et [[Passer en direct]]. Le panneau Diapositives reste sur l’ordinateur.",
+      "Touchez [[Terminé]] pour revenir."
+     ]
+    },
+    {
+     "title": "Découvrir la télécommande avant d’associer",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Ouvrez [[Télécommande]] et touchez [[Essayer sans ordinateur]].",
+      "Vous obtenez le même écran avec une émission d’exemple. Rien n’est connecté."
+     ]
+    },
+    {
+     "title": "Laisser un téléphone contrôler ce Mac",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Dans le menu SnapEye, choisissez [[Réglages…]] et, sous Général, activez [[Télécommande depuis le téléphone (votre réseau local)]].",
+      "Appuyez sur [[Associer un téléphone]] et scannez le code avec l’app SnapEye du téléphone.",
+      "Quand le Mac demande [[Autoriser ce téléphone ?]], vérifiez que le nombre correspond à celui du téléphone et choisissez [[Autoriser]].",
+      "Ouvrez Studio ici, puis ouvrez le Studio de l’ordinateur depuis le téléphone."
+     ]
+    },
+    {
+     "title": "Retirer un appareil",
+     "steps": [
+      {
+       "text": "Dans [[Télécommande]], touchez [[Dissocier]]. Cet appareil est retiré de l’ordinateur et l’oublie.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Dans les mêmes réglages, appuyez sur [[Retirer]] à côté d’un appareil, ou sur [[Tout retirer]]. [[Réinitialiser l’association]] oblige tous les appareils à s’associer de nouveau.",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "La télécommande est désactivée tant que vous ne l’activez pas sur l’ordinateur, et elle ne fonctionne que sur votre propre réseau.",
+    "La liaison est chiffrée, et le téléphone ne parle qu’à l’ordinateur dont il a scanné le code.",
+    "Une télécommande mène l’émission mais ne peut pas configurer l’ordinateur. Tout ce qui désigne un fichier ou un dossier, ajoute une caméra ou un périphérique, touche aux destinations et aux clés de diffusion, ou ouvre et enregistre des projets répond que cela se configure sur l’ordinateur.",
+    "La télécommande fonctionne uniquement depuis l’app SnapEye, pas depuis un navigateur web.",
+    {
+     "text": "Le bouton qui ouvre le Studio de l’ordinateur n’apparaît que si Studio est déjà ouvert sur l’ordinateur au moment où vous vous connectez.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Les images de la télécommande se rafraîchissent environ une fois par seconde, moins vite que sur l’ordinateur. Servez-vous-en pour voir ce qui se trouve où, pas pour juger du minutage.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Un seul ordinateur est associé à la fois. En associer un autre le remplace.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Si personne ne répond dans la minute, la réponse est non.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "[[Refuser]] refuse un téléphone que vous ne reconnaissez pas. Si SnapEye vous avertit que quelqu’un a essayé un code déjà utilisé, consultez la liste des téléphones et retirez ceux que vous ne connaissez pas.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Enregistrer et passer en direct depuis la télécommande utilisent le forfait de l’ordinateur."
+   ],
+   "tryThis": [
+    {
+     "text": "Touchez [[Essayer sans ordinateur]] et changez quelques scènes. C’est exactement ce que vous aurez en main pendant une vraie émission.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Associez un téléphone, ouvrez Studio ici et changez de scène depuis l’autre bout de la pièce.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "phone-camera",
+    "privacy",
+    "rundown"
+   ]
+  },
+  {
+   "id": "projects",
+   "title": "Les projets et les exemples",
+   "summary": "Enregistrez un studio entier sous un nom, et retrouvez-le d’un geste.",
+   "panels": [
+    "settings",
+    "welcome",
+    "scenes"
+   ],
+   "why": [
+    "Une émission qui a lieu chaque semaine ne devrait pas être reconstruite chaque semaine. Un projet contient toute l’installation : scènes, sources, titres et incrustations, cues, logo de marque, médias, voies audio et sorties. Ouvrez-le, et le studio est tel que vous l’avez laissé.",
+    "Les projets permettent aussi à un même appareil d’assurer plusieurs rôles. L’interview du lundi et la démonstration du vendredi peuvent avoir une allure totalement différente sans jamais se gêner.",
+    "Le projet d’exemple est un endroit sûr pour apprendre. Ses scènes bougent et ses sons sont joués sans que rien soit connecté : vous pouvez appuyer sur tous les boutons avant qu’une vraie émission en dépende."
+   ],
+   "how": [
+    {
+     "title": "Commencer avec les exemples, ou à vide",
+     "steps": [
+      "À sa première ouverture, Studio demande comment commencer.",
+      "[[Charger le projet d'exemple]] remplit le studio de scènes, de titres et de sons pour s’exercer.",
+      "[[Commencer avec un studio vierge]] vous donne un studio vide, bien à vous."
+     ]
+    },
+    {
+     "title": "Effacer les exemples",
+     "steps": [
+      "Ouvrez le panneau [[Scènes]]. Dans la carte [[Studio d’exemple]], appuyez sur [[Supprimer les exemples]].",
+      "Tous les exemples disparaissent en une seule action. Rien de ce qui est à vous n’est modifié."
+     ]
+    },
+    {
+     "title": "Enregistrer un projet",
+     "steps": [
+      "Ouvrez le panneau [[Réglages]] et repérez [[Projets]].",
+      "Saisissez un nom et appuyez sur [[Enregistrer le projet]].",
+      "Sans nom saisi, [[Enregistrer le projet]] écrase le projet ouvert."
+     ]
+    },
+    {
+     "title": "Ouvrir, renommer ou supprimer un projet",
+     "steps": [
+      "Sous [[Projets enregistrés]], appuyez sur [[Ouvrir]] à côté d’un nom. Tout le studio bascule sur ce projet.",
+      "Utilisez le crayon pour en renommer un et la corbeille pour le supprimer.",
+      "[[Nouveau projet vierge]] remplace le studio affiché par un studio vide. Vos projets enregistrés ne sont pas touchés."
+     ]
+    },
+    {
+     "title": "Choisir ce qui s’ouvre au démarrage",
+     "steps": [
+      "Repérez [[Au démarrage de Studio]].",
+      "Choisissez [[Celui que j'avais ouvert en dernier]], [[Un studio vierge]] ou un projet enregistré, par son nom."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Les projets sont gratuits, et ce sont des fichiers sur cet appareil. Il n’y a pas de compte.",
+    "Un projet ne contient ni vos enregistrements ni vos clés de diffusion, et il ne retient pas ce qui était à l’antenne.",
+    "Un projet ne peut pas être ouvert ni remplacé pendant que vous enregistrez ou diffusez. Arrêtez d’abord.",
+    "Les exemples effacés le restent ; ils ne reviennent pas au démarrage suivant.",
+    "Si une scène d’exemple est à l’antenne quand vous effacez les exemples, Studio bascule d’abord sur l’une de vos propres scènes.",
+    "Supprimer un projet enregistré ne change pas ce qui est à l’écran.",
+    "Pour un appareil qui assure une émission régulière, réglez [[Au démarrage de Studio]] sur ce projet : il s’ouvrira toujours prêt."
+   ],
+   "tryThis": [
+    "Enregistrez sous un nom ce que vous avez maintenant. Appuyez sur [[Nouveau projet vierge]], regardez le studio vide, puis rouvrez votre projet enregistré et voyez tout revenir."
+   ],
+   "related": [
+    "start",
+    "rundown",
+    "plans"
+   ]
+  },
+  {
+   "id": "keys",
+   "title": "Raccourcis clavier",
+   "summary": "Les touches qui mènent l’émission, telles qu’elles sont réglées sur cet appareil.",
+   "panels": [
+    "stage",
+    "settings"
+   ],
+   "only": [
+    "ipad",
+    "mac"
+   ],
+   "why": [
+    "Une touche est plus rapide qu’un pointeur et se trouve sans regarder. Pendant une émission, vos yeux doivent rester sur les images, et une main posée sur le clavier peut prendre la scène suivante, exécuter le cue suivant ou masquer les titres pendant que vous continuez à regarder.",
+    {
+     "text": "La liste ci-dessous est lue dans Studio lui-même : elle montre donc toujours les touches telles qu’elles sont réellement sur cet appareil.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "how": [
+    {
+     "title": "Les touches en ce moment",
+     "only": [
+      "mac"
+     ],
+     "steps": [
+      "Cliquez dans la fenêtre Studio pour qu’elle reçoive le clavier.",
+      "Appuyez sur une touche de la liste ci-dessous. Les touches ne font rien pendant que vous saisissez du texte dans un champ."
+     ],
+     "insert": "keys"
+    },
+    {
+     "title": "Avec un clavier sur un iPad",
+     "only": [
+      "ipad"
+     ],
+     "steps": [
+      "Commande, Majuscule et L actionnent le bouton [[Passer en direct]].",
+      "Commande avec un chiffre de 1 à 5 passe d’un écran de l’app à l’autre."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    {
+     "text": "Les touches numériques choisissent une scène comme suivante. Même avec [[Aperçu d’abord]] désactivé, elles ne font que choisir ; utilisez la touche de [[Prendre]] pour mettre la scène à l’antenne.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Sur un iPad, l’émission se mène au doigt. Un clavier ajoute les raccourcis ci-dessus et, pendant que vous présentez des diapositives, il les fait aussi avancer : les touches fléchées avancent et reculent, B met l’écran au noir et Échap arrête.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Là où la liste indique Ctrl, utilisez la touche Contrôle.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Commande, Majuscule et L actionnent le bouton [[Passer en direct]].",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    {
+     "text": "Repérez dans la liste la touche de [[Prendre]], choisissez une scène comme suivante avec sa touche numérique et prenez-la sans toucher au pointeur.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "related": [
+    "stage",
+    "rundown"
+   ]
+  },
+  {
+   "id": "plans",
+   "title": "Les forfaits et ce qui est gratuit",
+   "summary": "Studio est gratuit à configurer et à essayer. Enregistrer et passer en direct demandent un forfait Studio.",
+   "panels": [
+    "plan",
+    "settings"
+   ],
+   "why": [
+    "Vous devez savoir qu’un outil vous convient avant de le payer. Tout ce qu’il faut pour construire et répéter une émission est donc gratuit, sans rien de caché ni de grisé : caméras, scènes et dispositions, titres, diapositives, conducteur, table de mixage, projets, et même la configuration de vos destinations de diffusion.",
+    "Le forfait couvre le moment où l’émission quitte le studio : démarrer un enregistrement et passer en direct. Les commandes qui en ont besoin portent un petit cadenas, et la barre supérieure indique [[Aperçu gratuit]] tant que vous n’en avez pas."
+   ],
+   "how": [
+    {
+     "title": "Voir ce qu’un forfait débloquerait",
+     "steps": [
+      "Cherchez le cadenas. Il signale les commandes qui demandent un forfait.",
+      "Touchez [[Aperçu gratuit]] dans la barre supérieure (sur un écran étroit, il n’y a que le cadenas), ou ouvrez le panneau [[Réglages]] et, dans la carte [[Forfait Studio]], touchez [[Aperçu gratuit]]."
+     ]
+    },
+    {
+     "title": "Prendre un forfait",
+     "steps": [
+      "Choisissez [[Mensuel]], [[Annuel]] ou [[À vie]]. Le prix affiché est le prix actuel.",
+      "Le forfait annuel commence par un essai gratuit si vous n’en avez pas encore eu.",
+      "Appuyez sur [[S’abonner]]. Une fois un forfait terminé, le bouton indique [[Renouveler]].",
+      {
+       "text": "Dans la version téléchargée depuis le site web, l’achat se termine dans votre navigateur et Studio se débloque une fois qu’il est fait.",
+       "only": [
+        "mac"
+       ]
+      },
+      "[[Continuer à tout essayer]] ferme la présentation du forfait sans acheter."
+     ]
+    },
+    {
+     "title": "Retrouver un forfait que vous avez déjà",
+     "steps": [
+      "Ouvrez la présentation du forfait et appuyez sur [[Restaurer les achats]].",
+      {
+       "text": "Dans la version téléchargée depuis le site web, copiez d’abord votre clé de licence, puis appuyez sur [[Restaurer les achats]].",
+       "only": [
+        "mac"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Modifier ou résilier un forfait",
+     "steps": [
+      "Ouvrez la présentation du forfait et appuyez sur [[Gérer l’abonnement]].",
+      "La résiliation empêche le prochain renouvellement. Ce que vous avez payé continue de fonctionner jusqu’à sa date de fin."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Gratuit : toutes les caméras et sources, les scènes et dispositions, les titres et incrustations, le logo de marque, les diapositives dans l’app, le conducteur, Suivre la parole, la table de mixage et le nettoyage, les effets, les clips média, les projets et la configuration des destinations.",
+    {
+     "text": "Demande un forfait : démarrer un enregistrement et démarrer une diffusion.",
+     "paid": true
+    },
+    {
+     "text": "Font aussi partie du passage en direct : la caméra virtuelle et le micro virtuel, la fenêtre de moniteur du programme et l’envoi de l’image à d’autres apps de votre réseau.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    "Studio fait aussi partie des abonnements Miller Suite et Miller Ultimate. Si vous avez déjà l’un des deux, Studio est débloqué avec lui.",
+    "L’arrêt n’est jamais refusé. Vous pouvez toujours arrêter un enregistrement, mettre fin à une diffusion ou désactiver une sortie.",
+    "Rien de ce que vous avez créé ne vous est jamais retiré. Les enregistrements et les projets restent à vous, quoi qu’il arrive au forfait.",
+    "Si un abonnement arrive à son terme, tout continue de fonctionner sept jours de plus avant que l’enregistrement et le direct soient de nouveau verrouillés. Un enregistrement ou une diffusion déjà en cours n’est jamais coupé.",
+    "Ouvrir Studio ne demande jamais le réseau ni un compte.",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "tryThis": [
+    "Construisez et répétez une émission entière avant de décider. Si vous n’appuyez jamais sur [[Enregistrer]] ni sur [[Passer en direct]], vous n’avez jamais besoin d’un forfait."
+   ],
+   "related": [
+    "recording",
+    "live",
+    "outputs"
+   ]
+  },
+  {
+   "id": "privacy",
+   "title": "Confidentialité",
+   "summary": "Où vont votre image et votre son, et où ils ne vont pas.",
+   "panels": [
+    "settings",
+    "camera",
+    "remote"
+   ],
+   "why": [
+    "Un studio traite ce qu’il y a de plus personnel : votre visage, votre voix, votre pièce. Vous devez pouvoir dire exactement où cela va. En bref : rien de votre image ni de votre son ne nous est jamais envoyé, et ils ne quittent cet appareil que par une sortie que vous activez vous-même."
+   ],
+   "how": [
+    {
+     "title": "Savoir ce qui quitte cet appareil",
+     "steps": [
+      "[[Enregistrer]] écrit des fichiers sur cet appareil. Ils ne vont nulle part tant que vous ne les partagez pas.",
+      "[[Passer en direct]] envoie le programme vers les destinations que vous avez ajoutées, et nulle part ailleurs.",
+      "Toute autre sortie, comme un second écran ou une image proposée à une autre app, n’envoie que tant que son interrupteur est activé.",
+      "Un téléphone ou un ordinateur associé ne reçoit que ce à quoi sert cette association."
+     ]
+    },
+    {
+     "title": "Vérifier ce qui est activé",
+     "steps": [
+      "La barre supérieure affiche [[En direct]] et [[Enregistrement]] tant qu’ils sont en cours.",
+      "Le panneau Sorties montre l’état de chaque destination et de chacune des autres sorties."
+     ]
+    }
+   ],
+   "goodToKnow": [
+    "Les projets sont des fichiers sur cet appareil. Il n’y a aucun compte à créer.",
+    "Les clés de diffusion sont conservées dans le coffre sécurisé du système lorsqu’il y en a un, sinon seulement jusqu’à la fermeture de SnapEye. Elles ne sont plus jamais affichées.",
+    "La reconnaissance vocale de Suivre la parole fonctionne sur cet appareil, et le micro qu’elle utilise n’est ouvert que tant que son interrupteur est activé.",
+    {
+     "text": "Aucun micro n’est ouvert tant qu’une voie de la table de mixage n’a pas reçu d’entrée ou que Suivre la parole n’est pas activé.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Utilisé comme caméra, cet appareil n’envoie son image et son audio qu’à l’ordinateur que vous associez, qui peut les enregistrer ou les diffuser.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "La télécommande par téléphone est désactivée tant que vous ne l’activez pas. Elle est chiffrée, chaque appareil doit être autorisé sur l’ordinateur, et chacun peut être retiré séparément.",
+    "Une télécommande associée ne peut lire ni les fichiers, ni les clés de diffusion, ni les noms de dossiers de l’ordinateur.",
+    {
+     "text": "Les enregistrements d’écran réalisés dans [[Capture]] restent dans le dossier de SnapEye jusqu’à ce que vous les partagiez ou les enregistriez dans Photos.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "L’envoi d’un commentaire ouvre un e-mail que vous envoyez vous-même. Il contient la version de l’app.",
+    {
+     "text": "Si vous avez un forfait, SnapEye vérifie la licence auprès du service de licences. Cette vérification transporte la licence, jamais votre émission.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "tryThis": [
+    "Ouvrez le panneau [[Sorties]] et parcourez-le de haut en bas. Toutes les façons dont votre image peut quitter cet appareil figurent sur cette seule page, et chacune a un interrupteur."
+   ],
+   "related": [
+    "outputs",
+    "remote",
+    "phone-camera",
+    "live"
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "solo-phone",
+   "title": "Une émission en solo avec un seul téléphone",
+   "situation": "Vous faites seul une courte mise à jour, avec un téléphone sur un trépied. Vous voulez qu’elle ait l’air préparée : vous face caméra, une courte vidéo de ce dont vous parlez, votre nom à l’écran et un son clair même dans une pièce bruyante.",
+   "uses": [
+    "sources",
+    "media",
+    "titles",
+    "audio",
+    "stage",
+    "recording"
+   ],
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "paid": true,
+   "setup": [
+    "Placez le téléphone à hauteur d’yeux et activez sa caméra sous [[Ajouter une caméra]], dans le panneau [[Scènes]]. Une seule caméra suffit : la deuxième image sera une vidéo.",
+    "Dans le panneau [[Médias]], touchez [[Depuis Fichiers]] ou [[Depuis Photos]], choisissez une courte vidéo de ce dont vous allez parler et touchez [[Ajouter à l’émission]] dessus pour qu’elle ait sa vignette.",
+    "Dans le panneau [[Audio]], ajoutez une voie pour votre micro et nommez-la d’après vous. Activez [[Nettoyer ce micro]], puis appuyez sur [[Analyser la pièce]] et parlez normalement pendant dix secondes.",
+    "Dans le panneau [[Titres]], ajoutez un bandeau de nom, saisissez votre nom et ce que vous faites, et réglez [[Durée à l’antenne]] sur six secondes environ pour qu’il disparaisse tout seul.",
+    "Activez [[Aperçu d’abord]]. Désormais, toucher une vignette ne fait que la choisir comme suivante."
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]] avec votre caméra à l’antenne. Dites bonjour et de quoi parle cette mise à jour.",
+    "Affichez une fois votre bandeau de nom. Il se masque tout seul.",
+    "Touchez la vignette de la vidéo, vérifiez-la dans l’image [[Suivant]], puis appuyez sur [[Prendre]]. La vidéo démarre dès qu’elle apparaît. Parlez par-dessus, ou laissez jouer son propre son.",
+    "Touchez la vignette de votre caméra et appuyez sur [[Prendre]] pour revenir à vous pour la conclusion.",
+    "Appuyez sur [[Arrêter l'enregistrement]]."
+   ],
+   "why": [
+    {
+     "feature": "Une caméra, deux images",
+     "topic": "media",
+     "text": "Une vidéo tournée plus tôt fait le travail d’une deuxième caméra : un téléphone et une personne suffisent pour une émission où l’image change."
+    },
+    {
+     "feature": "[[Aperçu d’abord]]",
+     "topic": "stage",
+     "text": "Vous voyez la vidéo dans l’image [[Suivant]] avant tout le monde : le mauvais clip ne part jamais à l’antenne."
+    },
+    {
+     "feature": "Nettoyage pour un micro de téléphone",
+     "topic": "audio",
+     "text": "Le micro d’un téléphone dans une pièce avec un ventilateur ou de la circulation est le point faible habituel. Apprendre la pièce une fois rend la voix plus claire sur tout l’enregistrement."
+    },
+    {
+     "feature": "Un nom qui se masque tout seul",
+     "topic": "titles",
+     "text": "Votre nom est à l’écran quand les gens font votre connaissance, puis plus rien ne reste à l’écran."
+    }
+   ]
+  },
+  {
+   "id": "interview",
+   "title": "Une interview à deux avec un second angle",
+   "situation": "Vous animez une conversation avec un invité autour d’une table. Vous voulez que cela ressemble à une vraie émission : les deux personnes ensemble, chacune seule quand elle parle, leurs noms à l’écran, et la possibilité de corriger le montage après coup.",
+   "uses": [
+    "sources",
+    "phone-camera",
+    "scenes",
+    "titles",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    {
+     "text": "Activez deux caméras sous [[Ajouter une caméra]] dans le panneau [[Scènes]] : un plan large sur vous deux, un plan serré sur l’invité. Une caméra reliée par câble, ou un iPhone que le Mac propose comme caméra, fait un bon second angle.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Activez une caméra sous [[Ajouter une caméra]] dans le panneau [[Scènes]] pour le plan large sur vous deux. Ajoutez une caméra branchée pour le plan serré sur l’invité. Si son image reste figée, cet appareil ne peut pas faire fonctionner les deux à la fois : désactivez-en une.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Activez une caméra sous [[Ajouter une caméra]] dans le panneau [[Scènes]] pour le plan large sur vous deux. Un iPhone ne peut pas toujours faire fonctionner deux de ses propres caméras à la fois. Pour un second angle fiable, faites tourner Studio sur un ordinateur et utilisez cet iPhone comme sa seconde caméra.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Dans le panneau [[Audio]], ajoutez une voie pour chaque micro et donnez-lui le nom de la personne. Activez le nettoyage pour les deux et laissez-le apprendre la pièce pendant que vous bavardez.",
+    "Placez l’animateur un peu à gauche et l’invité un peu à droite.",
+    "Dans le panneau [[Titres]], ajoutez un bandeau de nom pour chacun de vous. Saisissez le nom et la fonction, et réglez [[Durée à l’antenne]] sur six secondes environ pour que chaque bandeau s’en aille tout seul.",
+    "Activez [[Aperçu d’abord]]."
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]].",
+    "Commencez par le plan large. Quand l’invité entame une réponse plus longue, touchez le plan serré et appuyez sur [[Prendre]].",
+    "Affichez le bandeau de nom de l’invité la première fois qu’il parle, puis de nouveau après tout long passage. Il se masque tout seul.",
+    "Appuyez de nouveau sur [[Prendre]] pour revenir au plan large : les deux scènes s’échangent à chaque fois.",
+    "Appuyez sur [[Arrêter l'enregistrement]] à la fin."
+   ],
+   "why": [
+    {
+     "feature": "[[Aperçu d’abord]]",
+     "topic": "stage",
+     "text": "Vous voyez le plan serré avant le public : un invité qui se penche hors du cadre ne passe jamais à l’antenne."
+    },
+    {
+     "feature": "Des titres qui se masquent tout seuls",
+     "topic": "titles",
+     "text": "Un nom coûte un seul geste, ce qui laisse votre attention sur la conversation."
+    },
+    {
+     "feature": "Nettoyage et panoramique",
+     "topic": "audio",
+     "text": "Deux voix à un niveau égal, chacune à sa place, sont bien plus agréables à écouter pendant une demi-heure."
+    },
+    {
+     "feature": "Un fichier par caméra",
+     "topic": "recording",
+     "text": "Une coupe tardive peut être déplacée après coup, car l’autre angle a été conservé pendant tout ce temps."
+    }
+   ]
+  },
+  {
+   "id": "product-demo",
+   "title": "Une démonstration de produit avec une capture d’écran et votre visage dans le coin",
+   "situation": "Vous montrez comment fonctionne un produit. Les spectateurs doivent voir clairement l’écran, mais ils font davantage confiance à une démonstration quand ils voient aussi la personne qui la fait.",
+   "uses": [
+    "media",
+    "scenes",
+    "sources",
+    "titles",
+    "rundown",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Enregistrez d’abord, sous forme d’enregistrement d’écran, les étapes que vous voulez montrer. Une démonstration déjà enregistrée ne peut pas mal tourner en direct.",
+    {
+     "text": "[[Capture]] propose [[Enregistrer l'écran]] pour cela.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Ajoutez l’enregistrement dans le panneau [[Médias]] et mettez-le dans l’émission, pour qu’il ait sa propre vignette.",
+    "Partez d’un studio vide ou effacez les exemples, et ajoutez votre caméra avant toute autre caméra ou tout autre clip : le coin affiche la première autre source que vous avez ajoutée.",
+    "Ajoutez votre caméra pour qu’elle ait elle aussi une vignette.",
+    "Mettez la scène du clip à l’antenne et choisissez la disposition image dans l’image dans le panneau [[Scènes]] : l’enregistrement remplit le cadre et une petite image se place dans le coin.",
+    "Vérifiez que le clip démarre quand sa scène passe à l’antenne.",
+    "Regardez l’image avant l’émission. Si le coin affiche la mauvaise source, retirez les sources dont vous n’avez pas besoin.",
+    "Dans le panneau [[Titres]], ajoutez un marqueur de chapitre ou une bannière pour chaque partie de la démonstration.",
+    "Dans le panneau [[Conducteur]], construisez trois cues : votre caméra en plein écran pour l’accueil, la scène de démonstration, puis de nouveau votre caméra pour la conclusion."
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]], puis sur [[Cue suivant]]. Vous êtes à l’image : dites ce que les gens vont voir.",
+    "Appuyez sur [[Cue suivant]]. L’enregistrement démarre à sa première image, avec vous dans le coin. Commentez-le.",
+    "Affichez un titre de chapitre au début de chaque partie.",
+    "Utilisez la pause sur la carte du clip, dans le panneau [[Médias]], quand vous voulez rester sur un moment et l’expliquer.",
+    "Appuyez sur [[Cue suivant]] pour la conclusion, puis sur [[Arrêter l'enregistrement]]."
+   ],
+   "why": [
+    {
+     "feature": "Un clip plutôt qu’un écran en direct",
+     "topic": "media",
+     "text": "L’enregistrement est net, il a son propre son et il montre toujours le produit en état de marche."
+    },
+    {
+     "feature": "[[Image dans l’image]]",
+     "topic": "scenes",
+     "text": "Les spectateurs voient le produit et la personne en même temps, et c’est ce qui rend une démonstration honnête."
+    },
+    {
+     "feature": "Le démarrage au passage à l’antenne",
+     "topic": "media",
+     "text": "Le clip commence exactement au moment où il apparaît, sans seconde morte au début."
+    },
+    {
+     "feature": "Un appui pour chaque partie",
+     "topic": "rundown",
+     "text": "Chaque partie de la démonstration tient en un seul appui : vous ne cherchez jamais une vignette au milieu d’une phrase."
+    }
+   ]
+  },
+  {
+   "id": "lecture",
+   "title": "Un cours ou une conférence avec des diapositives et un enregistrement",
+   "situation": "Vous enseignez seul. La salle regarde les diapositives sur un grand écran, et vous préférez regarder les personnes devant vous plutôt qu’une télécommande.",
+   "uses": [
+    "slides",
+    "sources",
+    "audio",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Ouvrez votre diaporama et mettez-le sur l’écran de la salle comme indiqué dans la rubrique Diapositives.",
+    "Ajoutez une caméra sur vous, et une voie pour votre micro avec le nettoyage activé.",
+    "Ajoutez dans le panneau [[Titres]] un compte à rebours qui annonce par exemple un début dans cinq minutes."
+   ],
+   "show": [
+    "Affichez le compte à rebours pendant que les gens s’installent. Masquez-le quand vous commencez.",
+    "Appuyez sur [[Enregistrer]].",
+    "Commencez votre cours, et appuyez sur [[Suivant]] dans le panneau [[Diapositives]] au fur et à mesure. Avec un clavier, les touches fléchées font la même chose.",
+    "Pour revenir en arrière le temps d’une question, appuyez sur [[Retour]].",
+    "Utilisez [[Noir]] dans le panneau [[Diapositives]] quand vous voulez tous les regards sur vous."
+   ],
+   "why": [
+    {
+     "feature": "Diapositives et caméras sur un seul écran",
+     "topic": "slides",
+     "text": "Vous faites avancer les diapositives et changez d’image au même endroit : enseigner seul ne demande pas une seconde paire de mains."
+    },
+    {
+     "feature": "La diapositive affichée et la suivante",
+     "topic": "slides",
+     "text": "Un coup d’œil vous dit ce que voit la salle et ce qui arrive."
+    },
+    {
+     "feature": "Un compte à rebours",
+     "topic": "titles",
+     "text": "Les personnes qui arrivent savent que la séance n’a pas commencé, et quand elle commencera."
+    },
+    {
+     "feature": "[[Enregistrement]]",
+     "topic": "recording",
+     "text": "Toute personne qui a manqué la séance reçoit le cours en entier."
+    }
+   ]
+  },
+  {
+   "id": "podcast",
+   "title": "Un podcast avec vidéo et des micros propres",
+   "situation": "Deux ou trois personnes discutent autour d’une table. Le son est le produit ; la vidéo est là pour que la conversation puisse aussi se regarder. La pièce est une pièce ordinaire, avec un ventilateur d’ordinateur et un peu d’écho.",
+   "uses": [
+    "audio",
+    "sources",
+    "scenes",
+    "titles",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Ajoutez une voie par micro dans le panneau [[Audio]] et donnez à chacune le nom de la personne qui parle.",
+    "Activez le nettoyage sur chaque micro. Avec tout le monde silencieux un instant, puis parlant normalement, laissez chacun apprendre la pièce.",
+    "Dans [[Détail du nettoyage]], activez le traitement du ronflement si vous entendez un ronflement secteur, et le traitement de la pièce si une voix paraît lointaine. Comparez avec l’original avant de garder l’un ou l’autre.",
+    "Équilibrez les niveaux pour que tous les indicateurs bougent à peu près autant quand chaque personne parle.",
+    "Ajoutez une caméra pour la table, et une par personne si vous en avez.",
+    "Ajoutez un carton de titre avec le nom de l’épisode et un bandeau pour chaque personne."
+   ],
+   "show": [
+    "Mettez un casque et appuyez sur [[Solo]] sur chaque micro, l’un après l’autre, pour une dernière vérification. Le programme n’est pas affecté.",
+    "Affichez le carton de titre, appuyez sur [[Enregistrer]] et masquez le carton quand l’animateur commence.",
+    "Passez sur la personne qui parle quand c’est facile, et restez en plan large quand la conversation va vite.",
+    "Si quelqu’un tousse ou a besoin d’un instant, appuyez sur [[Couper le son]] sur sa voie, puis de nouveau pour le faire revenir.",
+    "Appuyez sur [[Arrêter l'enregistrement]]."
+   ],
+   "why": [
+    {
+     "feature": "Une voie par personne",
+     "topic": "audio",
+     "text": "Une voix discrète peut être remontée sans rendre plus forte celle qui porte."
+    },
+    {
+     "feature": "Nettoyage",
+     "topic": "audio",
+     "text": "Il retire le ventilateur et le ronflement et stabilise chaque voix, sans personne aux commandes."
+    },
+    {
+     "feature": "[[Solo]]",
+     "topic": "audio",
+     "text": "Vous trouvez le micro muet avant que l’enregistrement ne le fasse."
+    },
+    {
+     "feature": "Des fichiers de caméra séparés",
+     "topic": "recording",
+     "text": "Le montage vidéo peut être resserré plus tard sans avoir dû être parfait en direct."
+    }
+   ]
+  },
+  {
+   "id": "conference-talk",
+   "title": "Une conférence enregistrée pour être montée plus tard",
+   "situation": "Une personne donne une conférence de quarante minutes. Rien n’est diffusé. Le but est une vidéo soignée la semaine prochaine, et vous n’avez qu’une chance de la capter.",
+   "uses": [
+    "sources",
+    "effects",
+    "audio",
+    "recording",
+    "titles"
+   ],
+   "paid": true,
+   "setup": [
+    "Utilisez deux caméras : un plan large sur la scène et l’écran, un plan serré sur la personne qui parle.",
+    {
+     "text": "Un iPhone ne peut pas toujours faire fonctionner deux de ses propres caméras à la fois. Pour un second angle fiable, faites tourner Studio sur un ordinateur et utilisez cet iPhone comme sa seconde caméra.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Si une caméra a dû être fixée de côté ou de travers, redressez-la dans le panneau [[Effets]] avant la conférence. Recadrez pour retirer le panneau de sortie au bord de l’image.",
+    "Ajoutez une voie pour le micro de la personne qui parle. Si la salle vous fournit un signal de sa console son, branchez-le sur votre entrée audio et utilisez celui-là.",
+    "Activez le nettoyage et laissez-le apprendre la pièce pendant que la salle se remplit.",
+    "Préparez un bandeau de nom pour la personne qui parle et un carton de titre avec le nom de la conférence.",
+    "Enregistrez dix secondes pour tester, trouvez le dossier et lisez les fichiers. Vérifiez qu’il y en a un par caméra."
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]] avant la présentation de la personne qui parle. Il est plus facile de couper le début que de le récupérer.",
+    "Ouvrez sur le carton de titre par-dessus le plan large, puis masquez-le.",
+    "Passez au plan serré quand la personne est installée, et affichez le bandeau de nom.",
+    "Passez en plan large chaque fois qu’elle montre l’écran.",
+    "Ne vous inquiétez pas d’une coupe manquée. Laissez-la et continuez.",
+    "Appuyez sur [[Arrêter l'enregistrement]] après les applaudissements."
+   ],
+   "why": [
+    {
+     "feature": "Chaque caméra dans son propre fichier",
+     "topic": "recording",
+     "text": "Le montage en direct est un premier jet. Chaque angle est conservé en entier pour le montage."
+    },
+    {
+     "feature": "[[Effets]]",
+     "topic": "effects",
+     "text": "Une caméra fixée là où il y avait de la place donne quand même une image droite et propre, dans chaque fichier."
+    },
+    {
+     "feature": "Un enregistrement de test",
+     "topic": "recording",
+     "text": "Dix secondes à l’avance prouvent que les fichiers sont bien créés, et où ils se trouvent."
+    },
+    {
+     "feature": "[[Titres]]",
+     "topic": "titles",
+     "text": "Le fichier du programme est prêt à être partagé le jour même, pour qui ne peut pas attendre le montage."
+    }
+   ]
+  },
+  {
+   "id": "game-stream",
+   "title": "Une diffusion de jeu avec une caméra sur le visage et des alertes sous forme de titres",
+   "situation": "Vous jouez, vous parlez, et des gens regardent en direct. Ils veulent le jeu en grand, votre visage dans un coin, et qu’il se passe quelque chose à l’écran quand le moment s’y prête.",
+   "uses": [
+    "sources",
+    "scenes",
+    "titles",
+    "audio",
+    "live"
+   ],
+   "only": [
+    "ipad",
+    "mac"
+   ],
+   "paid": true,
+   "setup": [
+    "Faites entrer le jeu par une carte d’acquisition. Il apparaît sous [[Ajouter une caméra]] dans le panneau [[Scènes]], comme n’importe quelle caméra.",
+    "Activez la caméra tournée vers vous.",
+    "Partez d’un studio vide ou effacez les exemples, et ajoutez votre caméra de visage avant toute autre caméra ou tout autre clip : le coin affiche la première autre source que vous avez ajoutée. Regardez l’image avant l’émission.",
+    "Mettez la scène du jeu à l’antenne et choisissez la disposition image dans l’image : le jeu remplit le cadre, votre visage se place dans le coin.",
+    "Dans le panneau [[Audio]], ajoutez une voie pour votre micro avec le nettoyage activé, et une pour le son du jeu s’il arrive par une entrée audio. Gardez le jeu moins fort que votre voix.",
+    "Dans le panneau [[Titres]], ajoutez quelques bannières pour les moments que vous savez devoir arriver, comme un nouveau record ou une courte pause. Donnez à chacune une entrée vivante et un [[Durée à l’antenne]] de quelques secondes.",
+    "Ajoutez une incrustation de commentaire de spectateur pour lire un message à voix haute, un identifiant de réseau social, et votre logo comme logo de marque avec [[Seulement en direct]] activé.",
+    "Ajoutez un compte à rebours pour le début de la diffusion.",
+    "Dans le panneau [[Sorties]], ajoutez votre service de diffusion comme destination."
+   ],
+   "show": [
+    "Affichez le compte à rebours, appuyez sur [[Passer en direct]] et laissez-le s’écouler.",
+    "Masquez le compte à rebours et commencez à jouer.",
+    "Quand quelque chose se produit, appuyez sur [[Afficher]] sur la bannière correspondante. Elle se joue et s’en va toute seule.",
+    "Pour répondre à un spectateur, saisissez son nom et son message dans l’incrustation de commentaire et affichez-la pendant que vous répondez.",
+    "Jetez de temps en temps un œil à la destination dans le panneau [[Sorties]]. Un nombre d’images perdues qui grimpe signifie que la connexion peine.",
+    "Affichez une bannière annonçant que vous revenez tout de suite si vous avez besoin d’une pause, et appuyez sur [[Terminer la diffusion]] quand vous avez terminé."
+   ],
+   "why": [
+    {
+     "feature": "[[Image dans l’image]]",
+     "topic": "scenes",
+     "text": "Le jeu reste en grand et vos réactions restent visibles."
+    },
+    {
+     "feature": "Des bannières préparées à l’avance",
+     "topic": "titles",
+     "text": "Une alerte, c’est un seul geste en pleine partie, et elle s’efface toute seule."
+    },
+    {
+     "feature": "Le logo de marque",
+     "topic": "titles",
+     "text": "Chaque extrait qu’un spectateur partage porte votre nom."
+    },
+    {
+     "feature": "L’état de la destination",
+     "topic": "live",
+     "text": "Vous apprenez qu’une connexion est faible par les chiffres, pas par le chat."
+    }
+   ]
+  },
+  {
+   "id": "sideline",
+   "title": "Un match au bord du terrain avec une caméra mobile",
+   "situation": "Un match local. Une caméra fixe voit tout le terrain. Une seconde, tenue à la main, suit le jeu près du but. Les spectateurs veulent le score et le temps.",
+   "uses": [
+    "phone-camera",
+    "sources",
+    "titles",
+    "media",
+    "live",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    {
+     "text": "Activez la caméra fixe sous [[Ajouter une caméra]]. Activez l’iPhone que le Mac propose comme caméra et confiez-le à une personne qui vous aide tout près.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Fixez cet appareil pour la vue large et activez sa caméra arrière. Ajoutez une caméra branchée pour le second angle. Si son image reste figée, cet appareil ne peut pas faire fonctionner les deux à la fois : désactivez-en une.",
+     "only": [
+      "ipad"
+     ]
+    },
+    {
+     "text": "Fixez cet appareil pour la vue large et activez sa caméra arrière. Pour un second angle, faites plutôt tourner Studio sur un ordinateur et utilisez cet iPhone comme sa caméra mobile.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Ajoutez un compte à rebours réglé sur la durée d’une mi-temps. Choisissez [[Ne lancer le décompte que lorsque j’appuie sur Démarrer]] pour qu’il attende le coup d’envoi.",
+    "Ajoutez une bannière pour le score et un bandeau d’actualités défilant pour les autres résultats ou les remerciements aux sponsors.",
+    "Ajoutez une courte vidéo d’ouverture dans le panneau [[Médias]].",
+    "Appuyez sur [[Ajouter à l’émission]] sur la vidéo pour qu’elle ait une vignette.",
+    "Ajoutez votre service de diffusion comme destination, et laissez [[Conserver une copie sur cet appareil pendant la diffusion]] activé."
+   ],
+   "show": [
+    "Appuyez sur [[Passer en direct]] et sur [[Enregistrer]]. Prenez la vidéo d’ouverture ; elle démarre dès qu’elle apparaît.",
+    "Passez sur la caméra large. Affichez le compte à rebours et lancez-le au coup d’envoi.",
+    "Quand le jeu s’approche de la caméra tenue à la main, choisissez-la et appuyez sur [[Prendre]].",
+    "Après un but, masquez la bannière du score, ouvrez-la avec [[Édition]], changez le chiffre, vérifiez-le dans l’aperçu et affichez-la de nouveau.",
+    "Faites défiler le bandeau pendant les moments calmes.",
+    "À la mi-temps, utilisez [[Réinitialiser]] sur le compte à rebours, prêt pour la seconde période."
+   ],
+   "why": [
+    {
+     "feature": "Une seconde caméra dans la main de quelqu’un",
+     "topic": "phone-camera",
+     "text": "Elle va là où se passe l’action, sans câble en travers de la pelouse."
+    },
+    {
+     "feature": "Un compte à rebours qui attend le départ",
+     "topic": "titles",
+     "text": "L’horloge à l’écran démarre au coup de sifflet, pas pendant votre installation."
+    },
+    {
+     "feature": "Modifier un titre pendant qu’il est masqué",
+     "topic": "titles",
+     "text": "Le nouveau score est vérifié avant que quiconque le voie. Modifiez un titre pendant qu’il est à l’antenne, et les spectateurs vous regardent taper."
+    },
+    {
+     "feature": "Enregistrer en plus de diffuser",
+     "topic": "recording",
+     "text": "Les connexions en extérieur lâchent. Le match est conservé dans tous les cas, et chaque angle est là pour les temps forts."
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "title": "Un concert avec des titres et de la musique avant le début",
+   "situation": "Un groupe joue un court programme pour les personnes dans la salle et pour celles qui regardent en direct. Une fois la musique lancée, il n’y a plus personne de disponible pour les commandes.",
+   "uses": [
+    "audio",
+    "media",
+    "titles",
+    "slides",
+    "rundown",
+    "live"
+   ],
+   "paid": true,
+   "setup": [
+    "Faites venir le son du groupe depuis la console de mixage dans votre entrée audio, et ajoutez une voie pour lui dans le panneau [[Audio]]. Laissez le nettoyage désactivé pour la musique : il est fait pour les voix.",
+    "Ajoutez une seconde voie pour un micro d’ambiance et mélangez-en un peu, pour que l’on entende les applaudissements.",
+    "Pour l’attente avant le concert, ajoutez une vidéo avec de la musique dans le panneau [[Médias]], réglez-la en boucle et réglez son [[Volume]] bas. C’est votre fond musical.",
+    "Appuyez sur [[Ajouter à l’émission]] sur la vidéo pour qu’elle ait une vignette.",
+    "Ajoutez un bandeau pour chaque morceau, avec son titre et le nom de la personne qui l’a écrit, et réglez chacun pour qu’il s’en aille tout seul.",
+    "Construisez un conducteur : la vidéo en boucle, le plan large, un plan plus serré, retour au plan large."
+   ],
+   "show": [
+    "Commencez sur la vidéo en boucle avec un compte à rebours par-dessus. Appuyez sur [[Passer en direct]].",
+    "Quand le groupe entre en scène, appuyez sur [[Cue suivant]] pour le plan large.",
+    "Affichez le bandeau du premier morceau quand il commence.",
+    "Appuyez sur [[Cue suivant]] tout au long du concert pour changer de plan.",
+    "Entre les morceaux, affichez le bandeau suivant pendant que le groupe parle.",
+    "Appuyez sur [[Terminer la diffusion]] une fois la dernière note éteinte."
+   ],
+   "why": [
+    {
+     "feature": "Un clip en boucle avec son propre volume",
+     "topic": "media",
+     "text": "La diffusion a de l’image et du son dès la première seconde : les premiers spectateurs savent que cela fonctionne."
+    },
+    {
+     "feature": "Un micro d’ambiance",
+     "topic": "audio",
+     "text": "Le signal de la console seul donne l’impression qu’il n’y avait personne."
+    },
+    {
+     "feature": "Des bandeaux qui se masquent tout seuls",
+     "topic": "titles",
+     "text": "Chaque morceau est nommé d’un seul geste."
+    },
+    {
+     "feature": "Des plans décidés à l’avance",
+     "topic": "rundown",
+     "text": "Changer de plan tient en un bouton, que l’on peut presser sans regarder."
+    }
+   ]
+  },
+  {
+   "id": "town-hall",
+   "title": "Une réunion publique pour la salle et la diffusion à la fois",
+   "situation": "Une réunion publique dans une salle. Les personnes présentes suivent les diapositives sur un grand écran. Les personnes chez elles regardent les intervenants en direct et envoient des questions.",
+   "uses": [
+    "slides",
+    "outputs",
+    "titles",
+    "live",
+    "audio",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Ouvrez le diaporama et envoyez-le sur l’écran de la salle en tant que vue du public.",
+    {
+     "text": "Réglez un second écran tourné vers les intervenants sur [[Vue du présentateur]], pour qu’ils voient ce qui vient ensuite.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Pour une salle annexe, activez [[Fenêtre du moniteur du programme]] et envoyez-la sur un autre écran : elle montre exactement ce que montre la diffusion.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Ajoutez une caméra sur la table des intervenants et une sur le micro du public.",
+    {
+     "text": "Un iPhone ne peut pas toujours faire fonctionner deux de ses propres caméras à la fois. Pour un second angle fiable, faites tourner Studio sur un ordinateur et utilisez cet iPhone comme sa seconde caméra.",
+     "only": [
+      "iphone"
+     ]
+    },
+    "Ajoutez une voie pour chaque micro, ou une seule pour la console son de la salle.",
+    "Ajoutez une bannière indiquant que les questions viennent à la fin, un bandeau de nom pour chaque intervenant, et une incrustation de commentaire de spectateur pour les questions venues de chez soi.",
+    "Ajoutez votre service de diffusion comme destination."
+   ],
+   "show": [
+    "Appuyez sur [[Passer en direct]] et sur [[Enregistrer]].",
+    "Faites avancer les diapositives depuis le panneau [[Diapositives]] tout en changeant de caméra sur le même écran.",
+    "Affichez le bandeau de nom de chaque intervenant la première fois qu’il parle.",
+    "Affichez la bannière sur les questions pendant la présentation.",
+    "Au moment des questions, passez sur le micro du public quand quelqu’un dans la salle prend la parole.",
+    "Pour une question venue de chez soi, saisissez-la dans l’incrustation de commentaire et affichez-la pendant qu’elle est lue à voix haute.",
+    "Appuyez sur [[Terminer la diffusion]], puis sur [[Arrêter l'enregistrement]]."
+   ],
+   "why": [
+    {
+     "feature": "Diapositives et caméras sur un seul écran",
+     "topic": "slides",
+     "text": "Une seule personne fait ce qui en demande habituellement deux, et les diapositives et l’image restent synchrones."
+    },
+    {
+     "feature": "Un second écran",
+     "topic": "slides",
+     "text": "La salle reçoit une diapositive propre, sans aucune commande dessus."
+    },
+    {
+     "feature": "Une incrustation de commentaire",
+     "topic": "titles",
+     "text": "Les personnes chez elles font visiblement partie de la réunion."
+    },
+    {
+     "feature": "Diffusion et enregistrement ensemble",
+     "topic": "recording",
+     "text": "La trace publique existe même si la connexion de la salle ne tient pas."
+    }
+   ]
+  },
+  {
+   "id": "solo-rundown",
+   "title": "Une émission en solo menée entièrement depuis le conducteur",
+   "situation": "Vous présentez et pilotez seul : un point hebdomadaire avec une vidéo d’ouverture, quelques mots face caméra, une démonstration devant une seconde caméra, et un au revoir. Pendant l’émission, vous avez un doigt de libre.",
+   "uses": [
+    "rundown",
+    "media",
+    "titles",
+    "projects",
+    "remote",
+    "recording"
+   ],
+   "paid": true,
+   "setup": [
+    "Ajoutez vos deux caméras et votre vidéo d’ouverture, et appuyez sur [[Ajouter à l’émission]] sur la vidéo, pour que chacune ait une vignette.",
+    "Réglez la vidéo d’ouverture pour qu’elle démarre quand sa scène passe à l’antenne.",
+    "Donnez à chaque titre un [[Durée à l’antenne]], pour que tous se masquent tout seuls.",
+    "Ouvrez le panneau [[Conducteur]] et appuyez sur [[Édition]]. Choisissez la scène de la vidéo comme suivante et ajoutez un cue nommé Ouverture.",
+    "Sur ce cue, réglez [[Médias]] pour lire la vidéo d’ouverture.",
+    "Ajoutez des cues pour Accueil sur la caméra principale, Démonstration sur la seconde caméra et Au revoir sur la caméra principale.",
+    "Enregistrez le tout comme projet dans le panneau [[Réglages]], et réglez [[Au démarrage de Studio]] sur ce projet.",
+    {
+     "text": "Si vous voulez vous tenir loin de l’ordinateur, associez votre téléphone comme télécommande et gardez-le en main.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "show": [
+    "Appuyez sur [[Enregistrer]].",
+    "Appuyez sur [[Cue suivant]]. La vidéo d’ouverture est lue.",
+    "Quand elle se termine, appuyez sur [[Cue suivant]] et commencez à parler. Affichez votre bandeau de nom.",
+    "Allez jusqu’à la démonstration et appuyez sur [[Cue suivant]].",
+    "Appuyez sur [[Cue suivant]] pour l’au revoir, puis sur [[Arrêter l'enregistrement]].",
+    "La semaine prochaine, ouvrez Studio. Tout est là."
+   ],
+   "why": [
+    {
+     "feature": "[[Cues]]",
+     "topic": "rundown",
+     "text": "L’émission est décidée à l’avance. Le jour même, il n’y a qu’un bouton, et c’est toujours le bon."
+    },
+    {
+     "feature": "Un cue qui lit un clip",
+     "topic": "media",
+     "text": "L’image et la vidéo démarrent ensemble, chaque semaine, sans second appui."
+    },
+    {
+     "feature": "Des titres qui se masquent tout seuls",
+     "topic": "titles",
+     "text": "Rien ne reste à l’écran parce que vous l’avez oublié."
+    },
+    {
+     "feature": "Un projet qui s’ouvre au démarrage",
+     "topic": "projects",
+     "text": "Préparer l’émission de la semaine prochaine prend le temps d’ouvrir l’app."
+    }
+   ]
+  }
+ ],
+ "glossary": [
+  {
+   "term": "[[Programme]]",
+   "text": "L’image et le son finis que reçoit le public. C’est ce qui est enregistré et ce qui part en direct.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[À l’antenne]]",
+   "text": "Ce qui est affiché dans le programme en ce moment. Marqué en rouge.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Suivant]]",
+   "text": "La scène qui passerait à l’antenne si vous basculiez maintenant. Marquée en vert. On l’appelle aussi l’aperçu.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Aperçu d’abord]]",
+   "text": "L’interrupteur qui fait qu’une vignette choisit la scène suivante au lieu de passer directement à l’antenne.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Prendre]]",
+   "text": "Met la scène suivante à l’antenne avec la transition choisie.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Coupe]]",
+   "text": "Met la scène suivante à l’antenne immédiatement, sans transition. C’est aussi le nom de tout changement d’image instantané.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Transition]]",
+   "text": "La façon dont une image laisse place à une autre : immédiatement, par un fondu, en passant par le noir, par un glissement ou par un volet.",
+   "topic": "stage"
+  },
+  {
+   "term": "Scène",
+   "text": "Une image complète sur laquelle vous pouvez basculer : une caméra, un clip, ou plusieurs sources disposées ensemble. Chaque scène a une vignette.",
+   "topic": "scenes"
+  },
+  {
+   "term": "Bande",
+   "text": "La rangée de vignettes de scène sous les images.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Source]]",
+   "text": "Tout ce qui fournit une image ou un son : une caméra, un téléphone associé, un clip, un micro.",
+   "topic": "sources"
+  },
+  {
+   "term": "[[Disposition]]",
+   "text": "La façon dont les sources se placent dans une scène : une seule plein cadre, une petite dans un coin d’une autre, deux côte à côte, ou quatre en grille.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Image dans l’image]]",
+   "text": "Une disposition où une source remplit le cadre et une seconde, plus petite, se place sur un coin.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[En attente]]",
+   "text": "Une scène d’attente sur laquelle l’émission peut basculer immédiatement, et d’où elle revient à la scène qu’elle a quittée.",
+   "topic": "stage"
+  },
+  {
+   "term": "[[Réalisation auto]]",
+   "text": "Une aide qui bascule entre les sources selon la personne qui parle.",
+   "topic": "scenes"
+  },
+  {
+   "term": "[[Titre]]",
+   "text": "Du texte dessiné par-dessus l’image, comme un nom. Un titre habillé est fait de calques dont vous pouvez changer le style.",
+   "topic": "titles"
+  },
+  {
+   "term": "Incrustation",
+   "text": "Tout ce qui est dessiné par-dessus l’image : un titre, une bannière, un bandeau défilant, un compte à rebours, une image.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Bandeau]]",
+   "text": "Un titre dans la partie basse de l’image, en général un nom et une fonction.",
+   "topic": "titles"
+  },
+  {
+   "term": "[[Logo de marque]]",
+   "text": "Votre logo dans un coin, qui reste en place à chaque changement de scène.",
+   "topic": "titles"
+  },
+  {
+   "term": "Préréglage",
+   "text": "Une apparence enregistrée pour un titre, prête à servir de point de départ au suivant.",
+   "topic": "titles"
+  },
+  {
+   "term": "Diaporama",
+   "text": "Un ensemble de diapositives.",
+   "topic": "slides"
+  },
+  {
+   "term": "Vue du présentateur",
+   "text": "L’écran réservé à la personne qui parle : la diapositive en cours, la suivante, les notes et une horloge.",
+   "topic": "slides"
+  },
+  {
+   "term": "[[Suivre la parole]]",
+   "text": "Le pilote automatique qui écoute les mots que vous lui avez donnés et suit où vous en êtes à mesure qu’ils sont prononcés.",
+   "topic": "slides"
+  },
+  {
+   "term": "Voie",
+   "text": "Une source sonore dans la table de mixage, avec son propre niveau, son indicateur et sa coupure.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Master]]",
+   "text": "Toutes les voies additionnées : le son du programme.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Couper le son]]",
+   "text": "Retire une voie du programme sans toucher à son niveau.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Solo]]",
+   "text": "Écouter une voie seule dans votre casque. Le programme ne change pas.",
+   "topic": "audio"
+  },
+  {
+   "term": "[[Panoramique]]",
+   "text": "L’endroit où se place une voie entre la gauche et la droite.",
+   "topic": "audio"
+  },
+  {
+   "term": "Nettoyage",
+   "text": "Un traitement à réglage automatique pour un micro : moins de bruit et de ronflement, un niveau plus stable, une voix plus claire.",
+   "topic": "audio"
+  },
+  {
+   "term": "Clip vidéo",
+   "text": "Un fichier vidéo qui est lu à l’intérieur de l’émission.",
+   "topic": "media"
+  },
+  {
+   "term": "[[Conducteur]]",
+   "text": "Les étapes d’une émission, dans l’ordre.",
+   "topic": "rundown"
+  },
+  {
+   "term": "[[Cue]]",
+   "text": "Une étape du conducteur. L’exécuter met sa scène à l’antenne et peut lancer un clip.",
+   "topic": "rundown"
+  },
+  {
+   "term": "Destination de diffusion",
+   "text": "Un endroit vers lequel une émission en direct est envoyée, comme votre chaîne sur un service de diffusion.",
+   "topic": "live"
+  },
+  {
+   "term": "Clé de diffusion",
+   "text": "Le mot de passe qu’un service de diffusion vous donne pour votre chaîne. Gardez-le secret.",
+   "topic": "live"
+  },
+  {
+   "term": "Sortie",
+   "text": "Toute façon dont l’émission quitte Studio : un enregistrement, une diffusion, un second écran, une image proposée à une autre app.",
+   "topic": "outputs"
+  },
+  {
+   "term": "Projet",
+   "text": "Un studio entier enregistré sous un nom.",
+   "topic": "projects"
+  },
+  {
+   "term": "Exemple",
+   "text": "Une scène, un titre ou un son tout prêts pour s’exercer. Les exemples sont signalés comme tels et peuvent être effacés en une seule action.",
+   "topic": "projects"
+  },
+  {
+   "term": "[[Aperçu gratuit]]",
+   "text": "Studio sans forfait. Vous pouvez tout configurer et tout essayer ; démarrer un enregistrement, passer en direct et utiliser les autres sorties en direct sont verrouillés.",
+   "topic": "plans",
+   "insert": "supportNote"
+  },
+  {
+   "term": "Forfait Studio",
+   "text": "Ce qui débloque l’enregistrement et le direct. Le direct comprend les sorties qui envoient l’émission vers d’autres apps et d’autres écrans.",
+   "topic": "plans",
+   "insert": "supportNote"
+  },
+  {
+   "term": "Association",
+   "text": "Relier un téléphone et un ordinateur, par un code, pour que l’un puisse servir de caméra ou de télécommande à l’autre.",
+   "topic": "remote"
+  }
+ ],
+ "troubleshooting": [
+  {
+   "id": "camera-cannot-run",
+   "question": "L’image d’une seconde caméra est figée",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "cause": "Un téléphone ou une tablette ne peut pas toujours faire fonctionner plusieurs de ses propres caméras en même temps, et lesquelles dépend de l’appareil.",
+   "fix": [
+    "Ouvrez le panneau [[Scènes]] et regardez [[Ajouter une caméra]]. Désactivez une caméra dont vous pouvez vous passer.",
+    {
+     "text": "Pour plus d’angles que cet appareil ne peut en gérer, ajoutez une caméra branchée.",
+     "only": [
+      "ipad"
+     ]
+    },
+    "Ou utilisez cet appareil comme caméra pour Studio sur un ordinateur, et basculez là-bas."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "camera-will-not-turn-on",
+   "question": "L’interrupteur d’une caméra ne reste pas activé",
+   "cause": "SnapEye n’a pas été autorisé à utiliser la caméra.",
+   "fix": [
+    "Ouvrez les réglages du système, trouvez SnapEye et autorisez la caméra.",
+    "Revenez dans Studio et activez de nouveau la caméra."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "camera-will-not-turn-off",
+   "question": "Une caméra ne veut pas se désactiver",
+   "cause": "Sa scène est à l’antenne ou choisie comme suivante, ou une autre scène l’utilise. Studio ne retire pas une image dont l’émission a besoin.",
+   "fix": [
+    "Mettez une autre scène à l’antenne, et choisissez une autre scène comme suivante.",
+    "Désactivez la caméra."
+   ],
+   "topic": "sources"
+  },
+  {
+   "id": "no-sound",
+   "question": "Il n’y a pas de son",
+   "cause": "Le son doit franchir quatre points : une entrée, une voie, le niveau et la coupure de la voie, puis [[Master]]. Les indicateurs montrent jusqu’où il arrive.",
+   "fix": [
+    "Ouvrez le panneau [[Audio]] et parlez. Si l’indicateur de la voie ne bouge pas, le son n’arrive pas : vérifiez que la voie a une entrée, et qu’elle n’indique pas que son appareil est manquant.",
+    "Si le système a demandé l’accès au micro et que cela a été refusé, autorisez-le dans les réglages du système.",
+    "Si l’indicateur de la voie bouge, vérifiez que la voie n’est pas coupée et que son niveau est monté.",
+    "Vérifiez que [[Master]] n’est pas coupé et que son niveau est monté.",
+    {
+     "text": "Si le son ne manque que dans votre casque : l’écoute passe par un casque ou une autre sortie privée, jamais par le haut-parleur intégré.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Pour un clip, vérifiez son [[Volume]] dans le panneau [[Médias]]. Un clip signalé comme sans son n’a rien à faire entendre."
+   ],
+   "topic": "audio"
+  },
+  {
+   "id": "sideways",
+   "question": "L’image est de côté, à l’envers ou inversée",
+   "cause": "La caméra est fixée ainsi, ou c’est une caméra avant qui vous montre comme le ferait un miroir.",
+   "fix": [
+    "Ouvrez le panneau [[Effets]] et choisissez la source.",
+    "Appuyez sur [[Pivoter à gauche]] ou sur [[Pivoter à droite]] jusqu’à ce qu’elle soit droite.",
+    "Activez [[Miroir]] si la gauche et la droite sont inversées.",
+    "La correction suit cette source dans chaque scène et dans l’enregistrement."
+   ],
+   "topic": "effects"
+  },
+  {
+   "id": "lock",
+   "question": "[[Enregistrer]] ou [[Passer en direct]] affiche un cadenas",
+   "cause": "Démarrer un enregistrement et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Tout le reste fonctionne sans.",
+   "fix": [
+    "Appuyez sur le bouton. La présentation du forfait s’ouvre et montre les choix.",
+    "Si vous avez déjà un forfait, appuyez sur [[Restaurer les achats]].",
+    {
+     "text": "Si vous pilotez le Studio d’un ordinateur depuis cet appareil, le forfait est celui de l’ordinateur. Prenez-le ou restaurez-le sur l’ordinateur.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    "Pour continuer sans forfait, appuyez sur [[Continuer à tout essayer]].",
+    {
+     "insert": "supportNote"
+    }
+   ],
+   "topic": "plans"
+  },
+  {
+   "id": "pairing",
+   "question": "Le téléphone ne s’associe pas",
+   "cause": "L’association demande un code récent, le même réseau des deux côtés et, pour la télécommande, quelqu’un pour l’autoriser sur l’ordinateur.",
+   "fix": [
+    "Vérifiez que le téléphone et l’ordinateur sont sur le même réseau.",
+    "Affichez un nouveau code sur l’ordinateur. Un code ne sert qu’une fois, et le code d’une télécommande ne dure que deux minutes.",
+    "Assurez-vous d’utiliser le bon type de code : la télécommande et la caméra du téléphone ont chacune le leur.",
+    "Pour la télécommande, regardez l’ordinateur : il demande s’il faut autoriser le téléphone. Vérifiez que le numéro correspond et autorisez-le.",
+    "Si le téléphone indique que ce que vous avez collé est la réponse d’un téléphone, collez à la place le code affiché par l’ordinateur."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "title-missing",
+   "question": "Un titre ne s’affiche pas",
+   "cause": "Ajouter un titre ne le met pas à l’antenne, et un titre peut être désactivé pour une seule sortie.",
+   "fix": [
+    "Ouvrez le panneau [[Titres]] et appuyez sur [[Afficher]] sur sa ligne. Le point s’allume quand il est à l’antenne.",
+    "S’il est apparu puis reparti, regardez [[Durée à l’antenne]] dans [[Minutage]]. Faites-le glisser jusqu’à [[Jusqu’au masquage]] pour qu’il reste affiché.",
+    "S’il ne manque que dans l’enregistrement ou dans la diffusion, ouvrez [[Position]] et vérifiez ses interrupteurs [[S'affiche sur]].",
+    "Une incrustation d’image n’affiche rien tant qu’aucune image n’est choisie dans [[Apparence]].",
+    "Un compte à rebours réglé pour se masquer à zéro a disparu parce qu’il est arrivé au bout."
+   ],
+   "topic": "titles"
+  },
+  {
+   "id": "stream-will-not-start",
+   "question": "La diffusion ne démarre pas",
+   "cause": "Studio a besoin d’au moins une destination dont l’adresse et la clé fonctionnent, et le service de diffusion doit être prêt à recevoir.",
+   "fix": [
+    {
+     "text": "Si [[Passer en direct]] affiche un cadenas, le direct demande un forfait Studio : voyez l’entrée consacrée au cadenas.",
+     "paid": true
+    },
+    "Ouvrez le panneau [[Sorties]] et lisez le message sous la destination. Il dit en mots simples ce qui ne va pas.",
+    "S’il demande une clé de diffusion, la destination n’en a aucune d’enregistrée. Ajoutez de nouveau la destination avec sa clé.",
+    "Si le service n’a pas accepté la clé, copiez-la de nouveau depuis le service, et vérifiez là-bas que la diffusion est activée pour votre chaîne.",
+    "Vérifiez que [[Inclure dans le direct]] est activé pour la destination.",
+    "Vérifiez que cet appareil est en ligne."
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "stream-stutters",
+   "question": "La diffusion saccade ou se reconnecte sans cesse",
+   "cause": "La connexion ne peut pas transporter la diffusion au débit auquel elle est envoyée.",
+   "fix": [
+    "Ouvrez le panneau [[Sorties]] pendant le direct. Un compteur de pertes qui ne cesse de grimper le confirme.",
+    "Utilisez un câble ou rapprochez-vous du point d’accès du réseau, et arrêtez les autres envois sur le même réseau.",
+    "Envoyez vers moins de destinations à la fois.",
+    {
+     "text": "Appuyez aussi sur [[Enregistrer]], pour que l’émission soit conservée quoi que fasse la connexion.",
+     "paid": true
+    }
+   ],
+   "topic": "live"
+  },
+  {
+   "id": "clip-will-not-play",
+   "question": "Un clip ne se lit pas",
+   "cause": "Le fichier n’a pas pu être ouvert, ou il n’est plus là où il était.",
+   "fix": [
+    "Lisez l’avis rouge sur la carte du clip dans le panneau [[Médias]]. Il en donne la raison.",
+    {
+     "text": "Si le fichier a été déplacé ou supprimé, remettez-le en place ou ajoutez-le de nouveau depuis son nouvel emplacement.",
+     "only": [
+      "mac"
+     ]
+    },
+    "S’il indique [[Préparation…]], attendez un instant. Il démarre dès qu’il est prêt."
+   ],
+   "topic": "media"
+  },
+  {
+   "id": "slides-not-following",
+   "question": "Suivre la parole n’avance pas, ou avance au mauvais moment",
+   "cause": "Il n’avance que lorsqu’il est sûr, et il ne peut être sûr qu’autant que le son et les mots le permettent.",
+   "fix": [
+    "Vérifiez que les mots sont chargés et que l’interrupteur est activé.",
+    "Augmentez [[Sensibilité]] s’il attend trop longtemps ; diminuez-la s’il saute trop tôt.",
+    "Donnez à chaque diapositive des mots différents de ceux de ses voisines.",
+    "Parlez en direction du micro. Une musique forte sous la voix rend le suivi bien plus difficile.",
+    "Appuyez sur [[Diapositive suivante]] ou sur [[Un en arrière]] chaque fois que nécessaire. Il reprend à partir de là."
+   ],
+   "topic": "slides"
+  },
+  {
+   "id": "remote-studio-missing",
+   "question": "La télécommande ne propose pas le Studio de l’ordinateur",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "cause": "Le bouton n’apparaît que si Studio est déjà ouvert sur l’ordinateur au moment où cet appareil se connecte.",
+   "fix": [
+    "Ouvrez Studio sur l’ordinateur.",
+    "Quittez [[Télécommande]] sur cet appareil et ouvrez-le de nouveau."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "remote-refused",
+   "question": "La télécommande indique qu’il faut configurer quelque chose sur l’ordinateur",
+   "cause": "Une télécommande mène l’émission. La configuration de l’ordinateur, comme choisir des fichiers, ajouter des caméras et des destinations ou enregistrer des projets, reste sur l’ordinateur par sécurité.",
+   "fix": [
+    "Faites cette étape sur l’ordinateur.",
+    "Continuez à mener l’émission depuis la télécommande."
+   ],
+   "topic": "remote"
+  },
+  {
+   "id": "recording-where",
+   "question": "Je ne trouve pas mon enregistrement",
+   "cause": "Chaque enregistrement est un nouveau dossier à part entière, et son emplacement dépend de l’appareil.",
+   "fix": [
+    {
+     "text": "Ouvrez l’app Fichiers, allez dans le dossier de SnapEye et ouvrez le dossier SnapEye Studio. Chaque enregistrement est un dossier nommé SnapEye Studio suivi d’un long nombre ; le plus récent porte le plus grand. Les enregistrements d’une émission ne figurent pas dans la liste de [[Capture]], qui sert aux enregistrements d’écran.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Dans le menu SnapEye, choisissez [[Revoir un enregistrement…]]. Cela ouvre le dossier où Studio conserve ses enregistrements. Dans la version téléchargée depuis le site web, ce dossier est Vidéos, puis SnapEye Studio.",
+     "only": [
+      "mac"
+     ]
+    }
+   ],
+   "topic": "recording"
+  },
+  {
+   "id": "code-reused",
+   "only": [
+    "mac"
+   ],
+   "topic": "remote",
+   "question": "SnapEye indique que quelqu’un a essayé un code déjà utilisé",
+   "cause": "Un code d’association ne sert qu’une fois. Un second essai avec le même code vient soit de vous, qui avez scanné deux fois, soit de quelqu’un d’autre qui tente d’entrer, et SnapEye le refuse dans les deux cas.",
+   "fix": [
+    "Ouvrez la télécommande par téléphone dans les réglages de SnapEye et lisez la liste des téléphones.",
+    "Appuyez sur [[Retirer]] à côté de tout téléphone que vous ne reconnaissez pas.",
+    "En cas de doute, appuyez sur [[Réinitialiser l’association]]. Chaque téléphone doit alors s’associer de nouveau, avec vous devant l’ordinateur pour l’autoriser."
+   ]
+  }
+ ]
+}

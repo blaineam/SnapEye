@@ -375,7 +375,7 @@ extension StudioView {
 
     /// Help: how Studio works, and the keys.
     var helpButton: some View {
-        Button { showHow = true } label: {
+        Button { openGuide(.resume) } label: {
             if isWide { Label("Help", systemImage: "questionmark.circle") } else { Image(systemName: "questionmark") }
         }
         .buttonStyle(StudioButtonStyle(.quiet, height: isWide ? 32 : StudioTheme.iconButton))
@@ -447,6 +447,7 @@ extension StudioView {
                 Text(p.title).font(StudioTheme.panelTitle).foregroundStyle(StudioTheme.text).lineLimit(1).minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
+                panelHelpButton(p)
                 closePanelButton(phone: phone != nil)
             }
             .padding(.horizontal, StudioTheme.s2).frame(height: StudioTheme.panelHeaderHeight)
@@ -837,8 +838,8 @@ extension StudioView {
     @ViewBuilder var settingsPanel: some View {
         projectsCard
         StudioCard(tr("Help")) {
-            Text("What red and green mean, Take and Cut, cues, Record and Go Live.").studioHelper()
-            Button { showHow = true } label: { Label("How Studio works", systemImage: "questionmark.circle") }
+            Text("Every panel explained, with worked examples and what to do when something is wrong.").studioHelper()
+            Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
         if plan != nil {

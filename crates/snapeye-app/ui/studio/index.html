@@ -37,13 +37,13 @@ window.__studioErrors = [];
   <main id="stage" tabindex="-1" aria-label="The picture"></main>
   <nav id="rail" class="rail glass" aria-label="Studio panels"></nav>
   <aside id="panel" class="panel" hidden aria-label="Panel">
-    <header class="panel-head"><svg class="ic" id="panel-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><h2 id="panel-title"></h2><button class="btn quiet icon" id="panel-close" aria-label="Close the panel" title="Close (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <header class="panel-head"><svg class="ic" id="panel-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><h2 id="panel-title"></h2><button class="btn quiet icon" id="panel-help" data-testid="panel-help" aria-label="Help for this panel" title="Help for this panel">?</button><button class="btn quiet icon" id="panel-close" aria-label="Close the panel" title="Close (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div id="subtabs" class="subtabs" role="tablist" aria-label="Views in this panel"></div>
     <div id="main" class="panel-body" tabindex="-1"></div>
   </aside>
 </div>
 <footer class="controls" id="controls"><div class="rec-controls" id="recctl"></div></footer>
-<dialog id="help" aria-label="Keyboard shortcuts"></dialog>
+<dialog id="help" aria-label="Help"></dialog>
 <dialog id="confirm" aria-label="Confirm"></dialog>
 <dialog id="paywall" aria-label="SnapEye Studio" data-testid="paywall"></dialog>
 <dialog id="firstrun" aria-label="Welcome"></dialog>
