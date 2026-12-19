@@ -347,13 +347,14 @@ So a control in the guide can never be called anything but what the app calls it
 
 For the owner:
 
-- **The Mac's virtual camera, virtual microphone and program monitor window are labelled as needing a Studio plan**,
-  on the owner's decision of 2026-12-18 ("those should all be paid", recorded in `design/studio-paid.md`). The code
-  that gates them is on the `mac-paid-outputs` branch, not on main yet: re-check the labels after it merges (the
-  guide says "Turning any of them off is never refused", which that branch implements).
-- **The two subscriptions** (Miller Suite and Miller Ultimate) are named in `plans`, from `StudioPlan.swift` and the
-  web's plan tab. The Apple app has no screen of its own that names them (the Suite screens sell them), so say if the
-  guide should stop naming them.
+- **Closed (owner, 2026-12-19): the Mac's virtual camera and virtual microphone, the program monitor window, second
+  displays and the program on other displays, and an iPhone or iPad's Present on a second screen are all paid.** The
+  guide labels each of them (Slides, Sending the picture elsewhere, Live and Plans topics, the Output and Presenter
+  view glossary entries and the lock troubleshooting entry) in all nine languages. Showing slides on the device's own
+  screen is free and says so. The code that gates them is merged (`mac-paid-outputs`); the guide says "Turning any of
+  them off is never refused", which that gate implements.
+- **Closed: the wider subscription bundle stays unnamed.** `plans` names only the two subscriptions that include
+  Studio, from `StudioPlan.swift` and the web's plan tab, and nothing else about what they hold or cost.
 - **Building cues on the web Studio** has no working screen (the page's rundown editor does not reach the engine).
   The guide gives the web the task "use the rundown a project brings" (with the sample project, which brings a cue for each
   sample scene, as the way to get one) and keeps building cues Apple only. The

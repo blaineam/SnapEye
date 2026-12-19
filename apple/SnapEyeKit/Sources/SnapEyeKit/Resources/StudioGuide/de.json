@@ -563,7 +563,8 @@
        "only": [
         "iphone",
         "ipad"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Der zweite Bildschirm zeigt nur die Folie. Dieses Gerät wird zur Ansicht für die vortragende Person, mit der nächsten Folie, deinen Notizen, einer Uhr und einer Leiste aller Folien zum Springen.",
@@ -576,7 +577,8 @@
        "text": "Schließe den Bildschirm an. Such im Bereich [[Ausgänge]] den Punkt [[Bildschirme]] und stell diesen Bildschirm auf [[Publikum]]. Einen zweiten, der zur sprechenden Person zeigt, stellst du auf [[Referentenansicht]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Öffne den Foliensatz und drücke im Moderatorfenster auf [[Präsentieren]]. Das Moderatorfenster zeigt die aktuelle Folie, die nächste, Notizen und eine Uhr.",
@@ -602,6 +604,10 @@
    ],
    "goodToKnow": [
     "Einen Foliensatz zu öffnen, der Bereich [[Folien]] und „Sprache folgen“ sind kostenlos.",
+    {
+     "text": "Folien an einen anderen Bildschirm oder ein anderes Display zu senden braucht einen Studio-Tarif. Sie auf dem eigenen Bildschirm dieses Geräts zu zeigen ist kostenlos.",
+     "paid": true
+    },
     "Das Zuhören für „Sprache folgen“ geschieht auf diesem Gerät und nur, solange der Schalter an ist.",
     "Hat dieses Gerät keine Spracherkennung für seine Sprache, ist der Schalter nicht verfügbar, und die Karte sagt das.",
     "„Sprache folgen“ arbeitet mit dem Text, den du in die Karte einfügst, und zeigt dort seine Position. Es ist ein Lesezeichen für die lesende Person, kein Klicker für den Foliensatz.",
@@ -610,7 +616,8 @@
      "text": "Die zweiten Bildschirme hier zeigen Folien. Um das Programmbild auf einen anderen Bildschirm zu bringen, nutze [[Programm-Monitorfenster]] im Bereich [[Ausgänge]].",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Ohne zweiten Bildschirm füllt die Folie dieses Gerät: Tippe rechts oder links, um zu blättern, und in die Mitte für die Bedienelemente.",
@@ -1070,6 +1077,10 @@
    ],
    "goodToKnow": [
     "Ziele einzurichten ist kostenlos. Einen Stream zu starten braucht einen Studio-Tarif. Das Beenden eines Streams wird nie verweigert.",
+    {
+     "text": "Weitere Ausgänge, die die Show an eine andere App oder einen anderen Bildschirm senden, gehören zum Live-Gehen und brauchen ebenfalls einen Studio-Tarif.",
+     "paid": true
+    },
     "Ein Streamschlüssel ist das Passwort zu deinem Kanal. Studio bewahrt ihn im sicheren Speicher des Systems auf und zeigt ihn nie wieder an. Auf einem Gerät ohne sicheren Speicher, den Studio nutzen kann, wird der Schlüssel nur aufbewahrt, bis SnapEye geschlossen wird; das Formular sagt dir, was zutrifft. Wird ein Ziel entfernt, wird sein Schlüssel gelöscht.",
     "Ist kein Ziel eingerichtet, öffnet [[Live gehen]] den Bereich [[Ausgänge]] und bittet dich, zuerst eines hinzuzufügen.",
     "Bricht eine Verbindung ab, verbindet Studio sich von selbst neu, und auf der Taste steht [[Verbindet neu…]].",
@@ -1181,7 +1192,22 @@
      ]
     },
     {
+     "text": "Ein zweiter Bildschirm für Folien braucht einen Studio-Tarif. Folien auf dem Gerät selbst zu zeigen ist kostenlos.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
      "text": "Die virtuelle Kamera, das virtuelle Mikrofon, das Programm-Monitor-Fenster und Netzwerkvideo gehören zum Live-Gehen und brauchen einen Studio-Tarif. Das Ausschalten wird bei keinem davon je verweigert.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Folien auf einem anderen Display, als Publikumsansicht oder als Referentenansicht, brauchen ebenfalls einen Studio-Tarif.",
      "only": [
       "mac"
      ],
@@ -1595,6 +1621,21 @@
     },
     {
      "text": "Gehört ebenfalls zum Live-Gehen: die virtuelle Kamera und das virtuelle Mikrofon, das Programm-Monitor-Fenster und das Senden des Bilds an andere Apps in deinem Netzwerk.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Gehört ebenfalls zum Live-Gehen: Folien, die von einem iPhone oder iPad an einen zweiten Bildschirm gesendet werden. Sie auf dem Gerät selbst zu zeigen ist kostenlos.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Gehört ebenfalls zum Live-Gehen: Folien, die auf einem anderen Display gezeigt werden.",
      "only": [
       "mac"
      ],
@@ -2443,7 +2484,7 @@
   },
   {
    "term": "Referentenansicht",
-   "text": "Der eigene Bildschirm der vortragenden Person: die aktuelle Folie, die nächste, Notizen und eine Uhr.",
+   "text": "Der eigene Bildschirm der vortragenden Person: die aktuelle Folie, die nächste, Notizen und eine Uhr. Folien an einen zweiten Bildschirm zu senden braucht einen Studio-Tarif.",
    "topic": "slides"
   },
   {
@@ -2508,7 +2549,7 @@
   },
   {
    "term": "Ausgang",
-   "text": "Jeder Weg, auf dem die Show Studio verlässt: eine Aufnahme, ein Stream, ein zweiter Bildschirm, ein Bild, das einer anderen App angeboten wird.",
+   "text": "Jeder Weg, auf dem die Show Studio verlässt: eine Aufnahme, ein Stream, ein zweiter Bildschirm, ein Bild, das einer anderen App angeboten wird. Aufnahme, Streaming und die Ausgänge an andere Apps und Bildschirme brauchen einen Studio-Tarif.",
    "topic": "outputs"
   },
   {
@@ -2615,7 +2656,7 @@
   {
    "id": "lock",
    "question": "[[Aufnehmen]] oder [[Live gehen]] zeigt ein Schloss",
-   "cause": "Eine Aufnahme zu starten und live zu gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Alles andere funktioniert ohne.",
+   "cause": "Eine Aufnahme zu starten und live zu gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Zum Live-Gehen gehören die Ausgänge, die die Show an andere Apps und Bildschirme senden, etwa die virtuelle Kamera und das virtuelle Mikrofon, das Programm-Monitorfenster und Folien auf einem zweiten Bildschirm. Alles andere funktioniert ohne.",
    "fix": [
     "Drücke die Taste. Die Tarifübersicht öffnet sich und zeigt die Möglichkeiten.",
     "Wenn du bereits einen Tarif hast, drücke [[Käufe wiederherstellen]].",

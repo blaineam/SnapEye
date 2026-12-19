@@ -982,7 +982,8 @@
        "text": "In the [[Studio]] tab, switch the picker to [[Slides]], tap the AirPlay button and choose the screen, then tap [[Present]]. A screen on a cable works the same way.",
        "only": [
         "touch"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "The second screen shows only the slide. This device becomes the presenter view, with the next slide, your notes, a clock and a strip of every slide to jump to.",
@@ -994,7 +995,8 @@
        "text": "Connect the display. In the [[Outputs]] panel, find [[Displays]] and set that display to [[Audience]]. Set a second one facing the speaker to [[Presenter]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Open the deck and press [[Present]] in the Presenter window. The Presenter window shows the current slide, the next one, notes and a clock.",
@@ -1068,10 +1070,7 @@
    "goodToKnow": [
     "Opening a deck, the [[Slides]] panel and Follow speech are free.",
     {
-     "text": "Sending slides to another screen needs a Studio plan.",
-     "only": [
-      "web"
-     ],
+     "text": "Sending slides to another screen or display needs a Studio plan. Showing them on this device's own screen is free.",
      "paid": true
     },
     "Listening for Follow speech happens on this device, and only while its switch is on.",
@@ -1104,7 +1103,8 @@
      "text": "The second screens here carry slides. To put the program picture on another display, use [[Program monitor window]] in the [[Outputs]] panel.",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "With no second screen, the slide fills this device: tap the right or left side to move, and the middle for controls.",
@@ -2019,6 +2019,10 @@
    ],
    "goodToKnow": [
     "Setting up destinations is free. Starting a stream needs a Studio plan. Ending a stream is never refused.",
+    {
+     "text": "Other outputs that send the show to another app or screen are part of going live and need a Studio plan too.",
+     "paid": true
+    },
     "A stream key is the password to your channel. Studio keeps it in the system's secure store and never shows it again. On a device with no secure store Studio can use, the key is kept only until SnapEye closes; the form tells you which applies. Removing a destination deletes its key.",
     {
      "text": "With no destination set up, [[Go Live]] opens the [[Outputs]] panel and asks you to add one first.",
@@ -2210,6 +2214,13 @@
      ]
     },
     {
+     "text": "A second screen for slides needs a Studio plan. Showing slides on the device itself is free.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
      "text": "The virtual camera, the virtual microphone, network video and slides sent to another screen are part of going live and need a Studio plan. Turning any of them off is never refused.",
      "only": [
       "web"
@@ -2218,6 +2229,13 @@
     },
     {
      "text": "The virtual camera, the virtual microphone, the program monitor window and network video are part of going live and need a Studio plan. Turning any of them off is never refused.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Slides on another display, as audience or as presenter, also need a Studio plan.",
      "only": [
       "mac"
      ],
@@ -2759,6 +2777,20 @@
     },
     {
      "text": "Also part of going live: the virtual camera and microphone, the program monitor window, and sending the picture to other apps on your network.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Also part of going live: slides sent to a second screen from an iPhone or iPad. Showing them on the device itself is free.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Also part of going live: slides shown on another display.",
      "only": [
       "mac"
      ],
@@ -3842,7 +3874,7 @@
   },
   {
    "term": "Presenter view",
-   "text": "The speaker's own screen: the current slide, the next one, notes and a clock.",
+   "text": "The speaker's own screen: the current slide, the next one, notes and a clock. Sending slides to a second screen needs a Studio plan.",
    "topic": "slides"
   },
   {
@@ -3907,7 +3939,7 @@
   },
   {
    "term": "Output",
-   "text": "Any way the show leaves Studio: a recording, a stream, a second screen, a picture offered to another app.",
+   "text": "Any way the show leaves Studio: a recording, a stream, a second screen, a picture offered to another app. Recording, streaming and the outputs to other apps and screens need a Studio plan.",
    "topic": "outputs"
   },
   {
@@ -4018,7 +4050,7 @@
   {
    "id": "lock",
    "question": "[[Record]] or [[Go Live]] shows a lock",
-   "cause": "Starting a recording and going live are the paid parts of Studio and need a Studio plan. Everything else works without one.",
+   "cause": "Starting a recording and going live are the paid parts of Studio and need a Studio plan. Going live includes the outputs that send the show to other apps and screens, such as the virtual camera and microphone, the program monitor window and slides on a second screen. Everything else works without one.",
    "fix": [
     "Press the button. The plan opens and shows the choices.",
     "If you already have a plan, press [[Restore purchases]].",

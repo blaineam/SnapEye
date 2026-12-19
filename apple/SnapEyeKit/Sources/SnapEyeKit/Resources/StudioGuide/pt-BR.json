@@ -563,7 +563,8 @@
        "only": [
         "iphone",
         "ipad"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "A segunda tela mostra apenas o slide. Este dispositivo vira a visão do apresentador, com o próximo slide, as suas anotações, um relógio e uma faixa com todos os slides para pular direto.",
@@ -576,7 +577,8 @@
        "text": "Conecte a tela. No painel [[Saídas]], encontre [[Telas]] e defina essa tela como [[Plateia]]. Defina uma segunda, virada para quem fala, como [[Modo apresentador]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Abra a apresentação e pressione [[Apresentar]] na janela do apresentador. Essa janela mostra o slide atual, o próximo, as anotações e um relógio.",
@@ -602,6 +604,10 @@
    ],
    "goodToKnow": [
     "Abrir uma apresentação, o painel [[Slides]] e Seguir a fala são gratuitos.",
+    {
+     "text": "Enviar slides para outra tela ou outro monitor exige um plano Studio. Mostrá-los na tela do próprio dispositivo é grátis.",
+     "paid": true
+    },
     "A escuta de Seguir a fala acontece neste dispositivo, e só enquanto a chave dela está ligada.",
     "Se este dispositivo não tiver reconhecimento de fala para o idioma dele, a chave fica indisponível e o cartão informa isso.",
     "Seguir a fala trabalha com o texto que você cola no cartão e mostra ali a posição. É um marcador de lugar para quem lê, não um passador para a apresentação.",
@@ -610,7 +616,8 @@
      "text": "Aqui as segundas telas levam slides. Para colocar a imagem do programa em outra tela, use [[Janela do monitor do programa]] no painel [[Saídas]].",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Sem uma segunda tela, o slide ocupa este dispositivo: toque no lado direito ou esquerdo para passar, e no meio para ver os controles.",
@@ -1070,6 +1077,10 @@
    ],
    "goodToKnow": [
     "Configurar destinos é gratuito. Iniciar uma transmissão exige um plano Studio. Encerrar uma transmissão nunca é recusado.",
+    {
+     "text": "As outras saídas que enviam o programa para outro app ou outra tela fazem parte de entrar ao vivo e também exigem um plano Studio.",
+     "paid": true
+    },
     "Uma chave de transmissão é a senha do seu canal. O Studio a guarda no armazenamento seguro do sistema e nunca mais a mostra. Em um dispositivo sem armazenamento seguro que o Studio possa usar, a chave é guardada só até o SnapEye ser fechado; o formulário informa qual é o seu caso. Remover um destino apaga a chave dele.",
     "Sem nenhum destino configurado, [[Entrar ao vivo]] abre o painel [[Saídas]] e pede que você adicione um antes.",
     "Se uma conexão cair, o Studio reconecta sozinho e o botão mostra [[Reconectando…]].",
@@ -1181,7 +1192,22 @@
      ]
     },
     {
+     "text": "Uma segunda tela para slides exige um plano Studio. Mostrar slides no próprio dispositivo é grátis.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
      "text": "A câmera virtual, o microfone virtual, a janela do monitor do programa e o vídeo em rede fazem parte de entrar ao vivo e exigem um plano Studio. Desativar qualquer um deles nunca é recusado.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Slides em outro monitor, como visão do público ou como visão do apresentador, também exigem um plano Studio.",
      "only": [
       "mac"
      ],
@@ -1595,6 +1621,21 @@
     },
     {
      "text": "Também fazem parte de entrar ao vivo: a câmera virtual e o microfone virtual, a janela do monitor do programa e o envio da imagem para outros apps da sua rede.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Também fazem parte de entrar ao vivo: os slides enviados de um iPhone ou iPad para uma segunda tela. Mostrá-los no próprio dispositivo é grátis.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Também faz parte de entrar ao vivo: os slides mostrados em outro monitor.",
      "only": [
       "mac"
      ],
@@ -2443,7 +2484,7 @@
   },
   {
    "term": "Visão do apresentador",
-   "text": "A tela própria de quem fala: o slide atual, o próximo, as anotações e um relógio.",
+   "text": "A tela própria de quem fala: o slide atual, o próximo, as anotações e um relógio. Enviar os slides para uma segunda tela exige um plano Studio.",
    "topic": "slides"
   },
   {
@@ -2508,7 +2549,7 @@
   },
   {
    "term": "Saída",
-   "text": "Qualquer caminho pelo qual o programa sai do Studio: uma gravação, uma transmissão, uma segunda tela, uma imagem oferecida a outro app.",
+   "text": "Qualquer caminho pelo qual o programa sai do Studio: uma gravação, uma transmissão, uma segunda tela, uma imagem oferecida a outro app. Gravação, transmissão e as saídas para outros apps e telas exigem um plano Studio.",
    "topic": "outputs"
   },
   {
@@ -2615,7 +2656,7 @@
   {
    "id": "lock",
    "question": "[[Gravar]] ou [[Entrar ao vivo]] mostra um cadeado",
-   "cause": "Iniciar uma gravação e entrar ao vivo são as partes pagas do Studio e exigem um plano Studio. Todo o resto funciona sem ele.",
+   "cause": "Iniciar uma gravação e entrar ao vivo são as partes pagas do Studio e exigem um plano Studio. Entrar ao vivo inclui as saídas que enviam o programa para outros apps e telas, como a câmera e o microfone virtuais, a janela de monitor do programa e os slides em uma segunda tela. Todo o resto funciona sem ele.",
    "fix": [
     "Pressione o botão. O plano abre e mostra as opções.",
     "Se você já tem um plano, pressione [[Restaurar compras]].",

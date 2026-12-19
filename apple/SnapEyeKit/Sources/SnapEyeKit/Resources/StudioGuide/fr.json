@@ -563,7 +563,8 @@
        "only": [
         "iphone",
         "ipad"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Le second écran ne montre que la diapositive. Cet appareil devient la vue du présentateur, avec la diapositive suivante, vos notes, une horloge et une bande de toutes les diapositives pour aller directement à l’une d’elles.",
@@ -576,7 +577,8 @@
        "text": "Branchez l’écran. Dans le panneau [[Sorties]], repérez [[Écrans]] et réglez cet écran sur [[Public]]. Réglez-en un second, tourné vers l’orateur, sur [[Vue du présentateur]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Ouvrez le diaporama et appuyez sur [[Présenter]] dans la fenêtre du présentateur. Cette fenêtre montre la diapositive en cours, la suivante, les notes et une horloge.",
@@ -602,6 +604,10 @@
    ],
    "goodToKnow": [
     "L’ouverture d’un diaporama, le panneau [[Diapositives]] et Suivre la parole sont gratuits.",
+    {
+     "text": "Envoyer les diapositives vers un autre écran ou un autre moniteur demande un forfait Studio. Les afficher sur l’écran de cet appareil est gratuit.",
+     "paid": true
+    },
     "L’écoute pour Suivre la parole se fait sur cet appareil, et seulement tant que son interrupteur est activé.",
     "Si cet appareil n’a pas de reconnaissance vocale pour sa langue, l’interrupteur est indisponible et la carte le signale.",
     "Suivre la parole travaille à partir du texte que vous collez dans sa carte et y indique sa position. C’est un repère pour la personne qui lit, pas une télécommande pour le diaporama.",
@@ -610,7 +616,8 @@
      "text": "Ici, les seconds écrans portent les diapositives. Pour envoyer l’image du programme sur un autre écran, utilisez [[Fenêtre du moniteur du programme]] dans le panneau [[Sorties]].",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Sans second écran, la diapositive remplit cet appareil : touchez le côté droit ou gauche pour avancer ou reculer, et le milieu pour les commandes.",
@@ -1070,6 +1077,10 @@
    ],
    "goodToKnow": [
     "Configurer des destinations est gratuit. Démarrer une diffusion demande un forfait Studio. L’arrêt d’une diffusion n’est jamais refusé.",
+    {
+     "text": "Les autres sorties qui envoient l’émission vers une autre app ou un autre écran font partie du passage en direct et demandent aussi un forfait Studio.",
+     "paid": true
+    },
     "Une clé de diffusion est le mot de passe de votre chaîne. Studio la conserve dans le coffre sécurisé du système et ne l’affiche plus jamais. Sur un appareil sans coffre sécurisé utilisable par Studio, la clé n’est conservée que jusqu’à la fermeture de SnapEye ; le formulaire vous indique votre cas. Retirer une destination supprime sa clé.",
     "Sans aucune destination configurée, [[Passer en direct]] ouvre le panneau [[Sorties]] et vous demande d’en ajouter une d’abord.",
     "Si une connexion tombe, Studio se reconnecte tout seul et le bouton indique [[Reconnexion…]].",
@@ -1181,7 +1192,22 @@
      ]
     },
     {
+     "text": "Un second écran pour les diapositives demande un forfait Studio. Afficher les diapositives sur l’appareil lui-même est gratuit.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
      "text": "La caméra virtuelle, le micro virtuel, la fenêtre de moniteur du programme et la vidéo réseau font partie du passage en direct et demandent un forfait Studio. Désactiver l’un d’eux n’est jamais refusé.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Les diapositives sur un autre moniteur, en vue du public ou en vue du présentateur, demandent aussi un forfait Studio.",
      "only": [
       "mac"
      ],
@@ -1595,6 +1621,21 @@
     },
     {
      "text": "Font aussi partie du passage en direct : la caméra virtuelle et le micro virtuel, la fenêtre de moniteur du programme et l’envoi de l’image à d’autres apps de votre réseau.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Font aussi partie du passage en direct : les diapositives envoyées d’un iPhone ou d’un iPad vers un second écran. Les afficher sur l’appareil lui-même est gratuit.",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Fait aussi partie du passage en direct : les diapositives affichées sur un autre moniteur.",
      "only": [
       "mac"
      ],
@@ -2443,7 +2484,7 @@
   },
   {
    "term": "Vue du présentateur",
-   "text": "L’écran réservé à la personne qui parle : la diapositive en cours, la suivante, les notes et une horloge.",
+   "text": "L’écran réservé à la personne qui parle : la diapositive en cours, la suivante, les notes et une horloge. Envoyer les diapositives vers un second écran demande un forfait Studio.",
    "topic": "slides"
   },
   {
@@ -2508,7 +2549,7 @@
   },
   {
    "term": "Sortie",
-   "text": "Toute façon dont l’émission quitte Studio : un enregistrement, une diffusion, un second écran, une image proposée à une autre app.",
+   "text": "Toute voie par laquelle l’émission quitte Studio : un enregistrement, une diffusion, un second écran, une image proposée à une autre app. L’enregistrement, la diffusion et les sorties vers d’autres apps et écrans demandent un forfait Studio.",
    "topic": "outputs"
   },
   {
@@ -2615,7 +2656,7 @@
   {
    "id": "lock",
    "question": "[[Enregistrer]] ou [[Passer en direct]] affiche un cadenas",
-   "cause": "Démarrer un enregistrement et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Tout le reste fonctionne sans.",
+   "cause": "Démarrer un enregistrement et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Le passage en direct comprend les sorties qui envoient l’émission vers d’autres apps et écrans, comme la caméra et le micro virtuels, la fenêtre du moniteur du programme et les diapositives sur un second écran. Tout le reste fonctionne sans.",
    "fix": [
     "Appuyez sur le bouton. La présentation du forfait s’ouvre et montre les choix.",
     "Si vous avez déjà un forfait, appuyez sur [[Restaurer les achats]].",

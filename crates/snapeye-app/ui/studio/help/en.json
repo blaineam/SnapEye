@@ -545,7 +545,7 @@
    "goodToKnow": [
     "Opening a deck, the [[Slides]] panel and Follow speech are free.",
     {
-     "text": "Sending slides to another screen needs a Studio plan.",
+     "text": "Sending slides to another screen or display needs a Studio plan. Showing them on this device's own screen is free.",
      "paid": true
     },
     "Listening for Follow speech happens on this device, and only while its switch is on.",
@@ -1009,6 +1009,10 @@
    ],
    "goodToKnow": [
     "Setting up destinations is free. Starting a stream needs a Studio plan. Ending a stream is never refused.",
+    {
+     "text": "Other outputs that send the show to another app or screen are part of going live and need a Studio plan too.",
+     "paid": true
+    },
     "A stream key is the password to your channel. Studio keeps it in the system's secure store and never shows it again. On a device with no secure store Studio can use, the key is kept only until SnapEye closes; the form tells you which applies. Removing a destination deletes its key.",
     "With no destination set up, [[Go Live]] cannot start. Add one in the [[Outputs]] panel first.",
     "If a connection drops, Studio reconnects by itself and the destination reads [[Reconnecting…]].",
@@ -1899,7 +1903,7 @@
   },
   {
    "term": "Presenter view",
-   "text": "The speaker's own screen: the current slide, the next one, notes and a clock.",
+   "text": "The speaker's own screen: the current slide, the next one, notes and a clock. Sending slides to a second screen needs a Studio plan.",
    "topic": "slides"
   },
   {
@@ -1964,7 +1968,7 @@
   },
   {
    "term": "Output",
-   "text": "Any way the show leaves Studio: a recording, a stream, a second screen, a picture offered to another app.",
+   "text": "Any way the show leaves Studio: a recording, a stream, a second screen, a picture offered to another app. Recording, streaming and the outputs to other apps and screens need a Studio plan.",
    "topic": "outputs"
   },
   {
@@ -2024,7 +2028,7 @@
   {
    "id": "lock",
    "question": "[[Record]] or [[Go Live]] shows a lock",
-   "cause": "Starting a recording and going live are the paid parts of Studio and need a Studio plan. Everything else works without one.",
+   "cause": "Starting a recording and going live are the paid parts of Studio and need a Studio plan. Going live includes the outputs that send the show to other apps and screens, such as the virtual camera and microphone, the program monitor window and slides on a second screen. Everything else works without one.",
    "fix": [
     "Press the button. The plan opens and shows the choices.",
     "If you already have a plan, press [[Restore purchases]].",

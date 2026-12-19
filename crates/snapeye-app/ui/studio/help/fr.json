@@ -545,7 +545,7 @@
    "goodToKnow": [
     "L’ouverture d’un diaporama, le panneau [[Diapositives]] et Suivre la parole sont gratuits.",
     {
-     "text": "Envoyer les diapositives vers un autre écran demande un forfait Studio.",
+     "text": "Envoyer les diapositives vers un autre écran ou un autre moniteur demande un forfait Studio. Les afficher sur l’écran de cet appareil est gratuit.",
      "paid": true
     },
     "L’écoute pour Suivre la parole se fait sur cet appareil, et seulement tant que son interrupteur est activé.",
@@ -1009,6 +1009,10 @@
    ],
    "goodToKnow": [
     "Configurer des destinations est gratuit. Démarrer une diffusion demande un forfait Studio. L’arrêt d’une diffusion n’est jamais refusé.",
+    {
+     "text": "Les autres sorties qui envoient l’émission vers une autre app ou un autre écran font partie du passage en direct et demandent aussi un forfait Studio.",
+     "paid": true
+    },
     "Une clé de diffusion est le mot de passe de votre chaîne. Studio la conserve dans le coffre sécurisé du système et ne l’affiche plus jamais. Sur un appareil sans coffre sécurisé utilisable par Studio, la clé n’est conservée que jusqu’à la fermeture de SnapEye ; le formulaire vous indique votre cas. Retirer une destination supprime sa clé.",
     "Sans aucune destination configurée, [[Passer en direct]] ne peut pas démarrer. Ajoutez-en une d’abord dans le panneau [[Sorties]].",
     "Si une connexion tombe, Studio se reconnecte tout seul et la destination indique [[Reconnexion…]].",
@@ -1899,7 +1903,7 @@
   },
   {
    "term": "Vue du présentateur",
-   "text": "L’écran réservé à la personne qui parle : la diapositive en cours, la suivante, les notes et une horloge.",
+   "text": "L’écran réservé à la personne qui parle : la diapositive en cours, la suivante, les notes et une horloge. Envoyer les diapositives vers un second écran demande un forfait Studio.",
    "topic": "slides"
   },
   {
@@ -1964,7 +1968,7 @@
   },
   {
    "term": "Sortie",
-   "text": "Toute façon dont l’émission quitte Studio : un enregistrement, une diffusion, un second écran, une image proposée à une autre app.",
+   "text": "Toute voie par laquelle l’émission quitte Studio : un enregistrement, une diffusion, un second écran, une image proposée à une autre app. L’enregistrement, la diffusion et les sorties vers d’autres apps et écrans demandent un forfait Studio.",
    "topic": "outputs"
   },
   {
@@ -2024,7 +2028,7 @@
   {
    "id": "lock",
    "question": "[[Enregistrer]] ou [[Passer en direct]] affiche un cadenas",
-   "cause": "Démarrer un enregistrement et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Tout le reste fonctionne sans.",
+   "cause": "Démarrer un enregistrement et passer en direct sont les parties payantes de Studio et demandent un forfait Studio. Le passage en direct comprend les sorties qui envoient l’émission vers d’autres apps et écrans, comme la caméra et le micro virtuels, la fenêtre du moniteur du programme et les diapositives sur un second écran. Tout le reste fonctionne sans.",
    "fix": [
     "Appuyez sur le bouton. La présentation du forfait s’ouvre et montre les choix.",
     "Si vous avez déjà un forfait, appuyez sur [[Restaurer les achats]].",

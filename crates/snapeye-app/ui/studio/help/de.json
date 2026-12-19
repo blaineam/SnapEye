@@ -545,7 +545,7 @@
    "goodToKnow": [
     "Einen Foliensatz zu öffnen, der Bereich [[Folien]] und „Sprache folgen“ sind kostenlos.",
     {
-     "text": "Folien an einen anderen Bildschirm zu senden braucht einen Studio-Tarif.",
+     "text": "Folien an einen anderen Bildschirm oder ein anderes Display zu senden braucht einen Studio-Tarif. Sie auf dem eigenen Bildschirm dieses Geräts zu zeigen ist kostenlos.",
      "paid": true
     },
     "Das Zuhören für „Sprache folgen“ geschieht auf diesem Gerät und nur, solange der Schalter an ist.",
@@ -1009,6 +1009,10 @@
    ],
    "goodToKnow": [
     "Ziele einzurichten ist kostenlos. Einen Stream zu starten braucht einen Studio-Tarif. Das Beenden eines Streams wird nie verweigert.",
+    {
+     "text": "Weitere Ausgänge, die die Show an eine andere App oder einen anderen Bildschirm senden, gehören zum Live-Gehen und brauchen ebenfalls einen Studio-Tarif.",
+     "paid": true
+    },
     "Ein Streamschlüssel ist das Passwort zu deinem Kanal. Studio bewahrt ihn im sicheren Speicher des Systems auf und zeigt ihn nie wieder an. Auf einem Gerät ohne sicheren Speicher, den Studio nutzen kann, wird der Schlüssel nur aufbewahrt, bis SnapEye geschlossen wird; das Formular sagt dir, was zutrifft. Wird ein Ziel entfernt, wird sein Schlüssel gelöscht.",
     "Ist kein Ziel eingerichtet, kann [[Live gehen]] nicht starten. Füge zuerst eines im Bereich [[Ausgänge]] hinzu.",
     "Bricht eine Verbindung ab, verbindet Studio sich von selbst neu, und beim Ziel steht [[Verbindet erneut …]].",
@@ -1899,7 +1903,7 @@
   },
   {
    "term": "Referentenansicht",
-   "text": "Der eigene Bildschirm der vortragenden Person: die aktuelle Folie, die nächste, Notizen und eine Uhr.",
+   "text": "Der eigene Bildschirm der vortragenden Person: die aktuelle Folie, die nächste, Notizen und eine Uhr. Folien an einen zweiten Bildschirm zu senden braucht einen Studio-Tarif.",
    "topic": "slides"
   },
   {
@@ -1964,7 +1968,7 @@
   },
   {
    "term": "Ausgang",
-   "text": "Jeder Weg, auf dem die Show Studio verlässt: eine Aufnahme, ein Stream, ein zweiter Bildschirm, ein Bild, das einer anderen App angeboten wird.",
+   "text": "Jeder Weg, auf dem die Show Studio verlässt: eine Aufnahme, ein Stream, ein zweiter Bildschirm, ein Bild, das einer anderen App angeboten wird. Aufnahme, Streaming und die Ausgänge an andere Apps und Bildschirme brauchen einen Studio-Tarif.",
    "topic": "outputs"
   },
   {
@@ -2024,7 +2028,7 @@
   {
    "id": "lock",
    "question": "[[Aufnahme]] oder [[Live gehen]] zeigt ein Schloss",
-   "cause": "Eine Aufnahme zu starten und live zu gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Alles andere funktioniert ohne.",
+   "cause": "Eine Aufnahme zu starten und live zu gehen sind die kostenpflichtigen Teile von Studio und brauchen einen Studio-Tarif. Zum Live-Gehen gehören die Ausgänge, die die Show an andere Apps und Bildschirme senden, etwa die virtuelle Kamera und das virtuelle Mikrofon, das Programm-Monitorfenster und Folien auf einem zweiten Bildschirm. Alles andere funktioniert ohne.",
    "fix": [
     "Drücke die Taste. Die Tarifübersicht öffnet sich und zeigt die Möglichkeiten.",
     "Wenn du bereits einen Tarif hast, drücke [[Käufe wiederherstellen]].",

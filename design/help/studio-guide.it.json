@@ -982,7 +982,8 @@
        "text": "Nella scheda [[Studio]], porta il selettore su [[Slides]], tocca il pulsante AirPlay, scegli lo schermo e poi tocca [[Present]]. Uno schermo collegato via cavo funziona allo stesso modo.",
        "only": [
         "touch"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Il secondo schermo mostra solo la diapositiva. Questo dispositivo diventa la vista del relatore, con la diapositiva successiva, le tue note, un orologio e una striscia di tutte le diapositive a cui saltare.",
@@ -994,7 +995,8 @@
        "text": "Collega lo schermo. Nel pannello [[Outputs]], trova [[Displays]] e imposta quello schermo su [[Audience]]. Impostane un secondo, rivolto verso chi parla, su [[Presenter]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Apri la presentazione e premi [[Present]] nella finestra del relatore. La finestra del relatore mostra la diapositiva attuale, la successiva, le note e un orologio.",
@@ -1068,10 +1070,7 @@
    "goodToKnow": [
     "Aprire una presentazione, il pannello [[Slides]] e Segui il parlato sono gratis.",
     {
-     "text": "Inviare le diapositive a un altro schermo richiede un piano Studio.",
-     "only": [
-      "web"
-     ],
+     "text": "Inviare le diapositive a un altro schermo o a un altro display richiede un piano Studio. Mostrarle sullo schermo di questo dispositivo è gratuito.",
      "paid": true
     },
     "L’ascolto per Segui il parlato avviene su questo dispositivo, e solo mentre il suo interruttore è attivo.",
@@ -1104,7 +1103,8 @@
      "text": "Qui i secondi schermi portano le diapositive. Per mettere l’immagine del programma su un altro schermo, usa [[Program monitor window]] nel pannello [[Outputs]].",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Senza un secondo schermo, la diapositiva riempie questo dispositivo: tocca il lato destro o sinistro per spostarti, e il centro per i comandi.",
@@ -2019,6 +2019,10 @@
    ],
    "goodToKnow": [
     "Configurare le destinazioni è gratis. Avviare uno stream richiede un piano Studio. La chiusura di uno stream non viene mai rifiutata.",
+    {
+     "text": "Le altre uscite che inviano lo show a un’altra app o a un altro schermo fanno parte dell’andare in diretta e richiedono anch’esse un piano Studio.",
+     "paid": true
+    },
     "Una chiave di streaming è la password del tuo canale. Studio la conserva nell’archivio sicuro del sistema e non la mostra più. Su un dispositivo senza un archivio sicuro che Studio possa usare, la chiave viene conservata solo finché SnapEye non viene chiuso; il modulo ti dice quale caso si applica. Rimuovere una destinazione ne elimina la chiave.",
     {
      "text": "Senza nessuna destinazione configurata, [[Go Live]] apre il pannello [[Outputs]] e ti chiede di aggiungerne prima una.",
@@ -2210,6 +2214,13 @@
      ]
     },
     {
+     "text": "Un secondo schermo per le diapositive richiede un piano Studio. Mostrare le diapositive sul dispositivo stesso è gratuito.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
      "text": "La videocamera virtuale, il microfono virtuale, il video di rete e le diapositive inviate a un altro schermo fanno parte dell’andare in diretta e richiedono un piano Studio. Disattivarne uno qualsiasi non viene mai rifiutato.",
      "only": [
       "web"
@@ -2218,6 +2229,13 @@
     },
     {
      "text": "La videocamera virtuale, il microfono virtuale, la finestra di monitor del programma e il video di rete fanno parte dell’andare in diretta e richiedono un piano Studio. Disattivarne uno qualsiasi non viene mai rifiutato.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Anche le diapositive su un altro display, come vista del pubblico o come vista relatore, richiedono un piano Studio.",
      "only": [
       "mac"
      ],
@@ -2759,6 +2777,20 @@
     },
     {
      "text": "Fanno parte dell’andare in diretta anche: la videocamera virtuale e il microfono virtuale, la finestra di monitor del programma e l’invio dell’immagine ad altre app della tua rete.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Fanno parte dell’andare in diretta anche: le diapositive inviate da un iPhone o da un iPad a un secondo schermo. Mostrarle sul dispositivo stesso è gratuito.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Fa parte dell’andare in diretta anche: le diapositive mostrate su un altro display.",
      "only": [
       "mac"
      ],
@@ -3842,7 +3874,7 @@
   },
   {
    "term": "Vista relatore",
-   "text": "Lo schermo riservato a chi parla: la diapositiva attuale, la successiva, le note e un orologio.",
+   "text": "Lo schermo riservato a chi parla: la diapositiva attuale, la successiva, le note e un orologio. Inviare le diapositive a un secondo schermo richiede un piano Studio.",
    "topic": "slides"
   },
   {
@@ -3907,7 +3939,7 @@
   },
   {
    "term": "Uscita",
-   "text": "Qualsiasi via da cui lo show esce da Studio: una registrazione, una diretta, un secondo schermo, un’immagine offerta a un’altra app.",
+   "text": "Qualsiasi via con cui lo show lascia Studio: una registrazione, una trasmissione, un secondo schermo, un’immagine offerta a un’altra app. Registrazione, trasmissione e uscite verso altre app e schermi richiedono un piano Studio.",
    "topic": "outputs"
   },
   {
@@ -4018,7 +4050,7 @@
   {
    "id": "lock",
    "question": "[[Record]] o [[Go Live]] mostra un lucchetto",
-   "cause": "Avviare una registrazione e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. Tutto il resto funziona senza.",
+   "cause": "Avviare una registrazione e andare in diretta sono le parti a pagamento di Studio e richiedono un piano Studio. Andare in diretta comprende le uscite che inviano lo show ad altre app e schermi, come la videocamera e il microfono virtuali, la finestra del monitor del programma e le diapositive su un secondo schermo. Tutto il resto funziona senza.",
    "fix": [
     "Premi il pulsante. Si apre il piano e mostra le scelte.",
     "Se hai già un piano, premi [[Restore purchases]].",

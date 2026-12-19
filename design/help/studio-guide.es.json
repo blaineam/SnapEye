@@ -982,7 +982,8 @@
        "text": "En la pestaña [[Studio]], cambia el selector a [[Slides]], toca el botón de AirPlay, elige la pantalla y toca [[Present]]. Una pantalla conectada por cable funciona igual.",
        "only": [
         "touch"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "La segunda pantalla muestra solo la diapositiva. Este dispositivo se convierte en la vista de quien presenta, con la diapositiva siguiente, tus notas, un reloj y una tira con todas las diapositivas para saltar a cualquiera.",
@@ -994,7 +995,8 @@
        "text": "Conecta la pantalla. En el panel [[Outputs]], busca [[Displays]] y pon esa pantalla en [[Audience]]. Pon una segunda, orientada hacia quien habla, en [[Presenter]].",
        "only": [
         "mac"
-       ]
+       ],
+       "paid": true
       },
       {
        "text": "Abre la presentación y pulsa [[Present]] en la ventana del presentador. Esa ventana muestra la diapositiva actual, la siguiente, las notas y un reloj.",
@@ -1068,10 +1070,7 @@
    "goodToKnow": [
     "Abrir una presentación, el panel [[Slides]] y Seguir la voz son gratis.",
     {
-     "text": "Enviar las diapositivas a otra pantalla requiere un plan Studio.",
-     "only": [
-      "web"
-     ],
+     "text": "Enviar las diapositivas a otra pantalla o a otro monitor requiere un plan Studio. Mostrarlas en la pantalla de este dispositivo es gratis.",
      "paid": true
     },
     "La escucha de Seguir la voz se hace en este dispositivo, y solo mientras su interruptor está activado.",
@@ -1104,7 +1103,8 @@
      "text": "Aquí las segundas pantallas llevan diapositivas. Para poner la imagen del programa en otra pantalla, usa [[Program monitor window]] en el panel [[Outputs]].",
      "only": [
       "mac"
-     ]
+     ],
+     "paid": true
     },
     {
      "text": "Sin segunda pantalla, la diapositiva llena este dispositivo: toca el lado derecho o el izquierdo para moverte, y el centro para ver los controles.",
@@ -2019,6 +2019,10 @@
    ],
    "goodToKnow": [
     "Configurar destinos es gratis. Empezar una emisión requiere un plan Studio. Terminar una emisión nunca se rechaza.",
+    {
+     "text": "Las demás salidas que envían el programa a otra app o a otra pantalla forman parte de salir en directo y también requieren un plan Studio.",
+     "paid": true
+    },
     "Una clave de transmisión es la contraseña de tu canal. Studio la guarda en el almacén seguro del sistema y no vuelve a mostrarla. En un dispositivo sin un almacén seguro que Studio pueda usar, la clave se guarda solo hasta que se cierra SnapEye; el formulario te dice cuál es tu caso. Quitar un destino elimina su clave.",
     {
      "text": "Sin ningún destino configurado, [[Go Live]] abre el panel [[Outputs]] y te pide que añadas uno antes.",
@@ -2210,6 +2214,13 @@
      ]
     },
     {
+     "text": "Una segunda pantalla para las diapositivas requiere un plan Studio. Mostrar las diapositivas en el propio dispositivo es gratis.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
      "text": "La cámara virtual, el micrófono virtual, el vídeo en red y las diapositivas enviadas a otra pantalla forman parte de salir en directo y requieren un plan Studio. Desactivar cualquiera de ellos nunca se rechaza.",
      "only": [
       "web"
@@ -2218,6 +2229,13 @@
     },
     {
      "text": "La cámara virtual, el micrófono virtual, la ventana de monitor del programa y el vídeo en red forman parte de salir en directo y requieren un plan Studio. Desactivar cualquiera de ellos nunca se rechaza.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "Las diapositivas en otro monitor, como vista del público o como vista del presentador, también requieren un plan Studio.",
      "only": [
       "mac"
      ],
@@ -2759,6 +2777,20 @@
     },
     {
      "text": "También forman parte de salir en directo: la cámara virtual y el micrófono virtual, la ventana de monitor del programa y el envío de la imagen a otras apps de tu red.",
+     "only": [
+      "mac"
+     ],
+     "paid": true
+    },
+    {
+     "text": "También forman parte de salir en directo: las diapositivas enviadas desde un iPhone o un iPad a una segunda pantalla. Mostrarlas en el propio dispositivo es gratis.",
+     "only": [
+      "touch"
+     ],
+     "paid": true
+    },
+    {
+     "text": "También forma parte de salir en directo: las diapositivas mostradas en otro monitor.",
      "only": [
       "mac"
      ],
@@ -3842,7 +3874,7 @@
   },
   {
    "term": "Vista del presentador",
-   "text": "La pantalla propia de quien habla: la diapositiva actual, la siguiente, las notas y un reloj.",
+   "text": "La pantalla propia de quien habla: la diapositiva actual, la siguiente, las notas y un reloj. Enviar las diapositivas a una segunda pantalla requiere un plan Studio.",
    "topic": "slides"
   },
   {
@@ -3907,7 +3939,7 @@
   },
   {
    "term": "Salida",
-   "text": "Cualquier vía por la que el programa sale de Studio: una grabación, una emisión, una segunda pantalla, una imagen ofrecida a otra app.",
+   "text": "Cualquier vía por la que el programa sale de Studio: una grabación, una emisión, una segunda pantalla, una imagen ofrecida a otra app. La grabación, la emisión y las salidas a otras apps y pantallas requieren un plan Studio.",
    "topic": "outputs"
   },
   {
@@ -4018,7 +4050,7 @@
   {
    "id": "lock",
    "question": "[[Record]] o [[Go Live]] muestra un candado",
-   "cause": "Empezar una grabación y salir en directo son las partes de pago de Studio y requieren un plan Studio. Todo lo demás funciona sin él.",
+   "cause": "Empezar una grabación y salir en directo son las partes de pago de Studio y requieren un plan Studio. Salir en directo incluye las salidas que envían el programa a otras apps y pantallas, como la cámara y el micrófono virtuales, la ventana de monitor del programa y las diapositivas en una segunda pantalla. Todo lo demás funciona sin él.",
    "fix": [
     "Pulsa el botón. Se abre el plan y muestra las opciones.",
     "Si ya tienes un plan, pulsa [[Restore purchases]].",
