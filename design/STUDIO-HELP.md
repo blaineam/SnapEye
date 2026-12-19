@@ -2,7 +2,7 @@
 
 Status 2026-12-18: the content is written, fact-checked against the code, and translated into all nine languages.
 The checker and the generator are in `scripts/`. The Apple reader is built (see "The Apple reader" below); the web
-one is the Studio page's own. Both follow "How the apps load it".
+one too (see "The web reader"). Both follow "How the apps load it".
 
 The guide replaces the four-paragraph "How Studio works" sheet. The owner's report: "This help is no where near
 comprehensive enough to be the final form. It needs to cover everything included best use case examples like really
@@ -115,6 +115,35 @@ shows), `openGuide(_:)` and `panelHelpButton(_:)`.
   draws the Mac's sheet (kept when `SNAPEYE_HELP_GALLERY` names a folder); `StudioHelpUITests` on the iPhone and iPad
   simulators, which also take the gallery pictures into `/tmp/snapeye-help-gallery`. `apple.yml` uploads them as
   `help-gallery-mac`, `help-gallery-iPhone` and `help-gallery-iPad`.
+
+### The web reader (the Studio page)
+
+`crates/snapeye-app/ui/studio/help.js` loads and draws the guide in the page's `<dialog id="help">`; `help.css` is
+its look (the module adds the stylesheet itself). Existing files change only where help opens: `studio.js` calls
+`openGuide` for the Help button, the `?` key and `#panel-help`, the one new button in `index.html`'s panel header.
+
+- **Layout.** Over 1000 px a wide sheet with the list of everything on the left and the page on the right; to 700 px
+  the same with a narrower list; under 700 px the whole window, the list first and then one page with Back.
+- **Where it opens.** Help and `?` open the list with "Start here". A panel's `?` opens `routeFor(panel, view)`: the
+  view's closer topic where there is one (Cameras: `sources`, Captions: `captions`, Presentation and Follow speech:
+  `slides`, Edit: `recording`, Plan: `plans`, Setup: `keys`, Support: `privacy`), else the panel's own topic (the
+  page's `destinations` panel is `outputs`), else the first topic that lists the panel.
+- **Search.** Topics, each task, examples, glossary words and troubleshooting entries; every word asked for must be
+  there, case and accents ignored, title matches first. A hit on a task, a word or a problem opens the page at that
+  place. `/` goes to the field; Escape clears a search that holds words and otherwise closes the guide.
+- **Paid.** `labels.paid` with a lock beside a paid topic, task, example or line; in a paid topic every task carries
+  it except one with `paid: false`, which carries "Free". `optionalSupport` from `plan.js` stands where the guide
+  asks and at the foot of any page that showed a paid part.
+- **Keys.** `keyRows` puts the engine's key map (`state.keys.bindings`) where the guide says `{ "insert": "keys" }`,
+  or the page's own keys when the engine brings no map, then the keys the page always answers.
+- **Translation.** Every element that holds guide text is marked `data-no-i18n`. The reader's own few words (Back,
+  Close, Free, the key list's actions, the support note, "Nothing found") are English in the page and translated by
+  `i18n.js` from `i18n/fragments/studio-guide.json`; no guide text is ever put in an attribute.
+- **Tests.** The `help` block of `web-tests/studio/studio.test.mjs` (list, search, a topic, related links, plan
+  labels, keys with and without a key map, a panel's `?` from nine views, three window sizes, the keyboard, every
+  page of every language against the checker's word lists, English when a file is missing, nothing asked of another
+  host). Its pictures are `help-*.png` in the `studio-ui-screens` artifact. `npm run i18n` runs `help_check.py` and
+  `help_build.py --check --side web`.
 
 ### In CI and before a commit
 
