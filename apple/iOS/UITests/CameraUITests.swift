@@ -53,10 +53,11 @@ extension SnapEyeUITests {
         // 2. The picture is the window.
         let picture = element(pictureID)
         XCTAssertTrue(picture.exists, "\(what): the picture", file: file, line: line)
-        XCTAssertEqual(picture.frame.minX, w.minX, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
-        XCTAssertEqual(picture.frame.minY, w.minY, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
-        XCTAssertEqual(picture.frame.width, w.width, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
-        XCTAssertEqual(picture.frame.height, w.height, accuracy: 1, "\(what): picture fills the window", file: file, line: line)
+        // It covers every point of the window (no band of another colour at any edge). It may bleed a few points past an edge,
+        // where the window clips it (an iPhone held sideways lays it out 3 pt above the top), but never more than 8.
+        let p = picture.frame
+        XCTAssertTrue(p.insetBy(dx: -1, dy: -1).contains(w), "\(what): picture \(p) covers the window \(w)", file: file, line: line)
+        XCTAssertTrue(w.insetBy(dx: -8, dy: -8).contains(p), "\(what): picture \(p) is the window \(w), not bigger", file: file, line: line)
         // 3. The round control and the side controls: there, hittable, big enough, inside the safe area.
         let safe = element("camera-safe-area").frame
         XCTAssertFalse(safe.isEmpty, "\(what): the safe area marker", file: file, line: line)
@@ -293,7 +294,8 @@ extension SnapEyeUITests {
             let about = app.buttons["open-settings"]
             XCTAssertTrue(about.waitForExistence(timeout: 5))
             about.tap()
-            XCTAssertTrue(element("settings-version").waitForExistence(timeout: 10))
+            // The sheet's Done button, not a row: on an iPhone held sideways the version row is below the fold of a lazy list.
+            XCTAssertTrue(app.buttons["settings-done"].waitForExistence(timeout: 10), "About opens")
             try shot("camera-about")
             app.buttons["settings-done"].tap()
 
