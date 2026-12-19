@@ -642,7 +642,8 @@ private struct StepEditor: View {
             }
             Button("Remove step", action: remove).buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-cue-remove-" + step.id)
             Spacer(minLength: 0)
-            Button("Done", action: done).buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-step-done")
+            // "Close", not "Done": the run bar's Done (leave edit mode) is a few rows above, and one word must not do two things.
+            Button("Close", action: done).buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-step-done")
         }
     }
 }

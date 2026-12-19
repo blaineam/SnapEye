@@ -227,7 +227,7 @@ drawn (no clips in the project: no Clip section).
 | Also does | read-only lines for `slides`, `host`, `standby`, `resume`, `record`, `note`: kept untouched | nothing |
 
 Footer: "Duplicate" (secondary: `cue_add` after this step with the same actions and time, named
-"%@ copy"), "Remove step" (destructive quiet), "Done" (quiet, closes the editor).
+"%@ copy"), "Remove step" (destructive quiet), "Close" (quiet, closes the editor; not "Done", which the run bar already uses for leaving edit mode).
 
 One helper builds the new action list for `cue_set_actions` so that every action the editor does not own
 survives an edit, in its place (unit tested: a step with a `host` and a `note` action keeps both through a
@@ -393,7 +393,7 @@ New (both platforms unless marked):
   "Add the words of your slides first." (web) · "Load the words on the computer first." (web remote)
 - Web remote: "Build the rundown on the computer, then run it from here."
 
-Reused as they are: "Rundown", "Edit", "Done", "Next", "No change", "Play", "Pause", "Stop", "Restart",
+Reused as they are: "Rundown", "Edit", "Done", "Close", "Next", "No change", "Play", "Pause", "Stop", "Restart",
 "Move up", "Move down", "Remove", "Cancel", `Remove "%@"?`, "Interview", "Welcome", "Follow speech",
 "Words to follow", "Load these slides", and every other Follow speech string.
 
