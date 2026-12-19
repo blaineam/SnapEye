@@ -51,7 +51,7 @@ export function stepSummary(cue, s, { last = false } = {}) {
   const titles = titlesOf(s);
   const scene = A.find((a) => a.type === "scene");
   // a step named like its scene does not say the name twice: its picture and this line say it puts the scene on air
-  if (scene) { const sc = s.scenes.find((x) => x.id === scene.scene); if (sc) { if (sc.name === cue.name) add("scene", "Puts this scene on air"); else add("scene", "{1}", sc.name); } }
+  if (scene) { const sc = s.scenes.find((x) => x.id === scene.scene); if (sc) { if (sc.name === cue.name) { add("scene", "Puts this scene on air"); out.at(-1).same = true; } else add("scene", "{1}", sc.name); } }
   const lay = A.find((a) => a.type === "layout"); if (lay) { const nm = layoutName(s, lay.layout); if (nm) add("layout", "Layout: {1}", nm); }
   const ov = A.filter((a) => a.type === "overlay"), shown = ov.filter((a) => a.on).map((a) => titles.find((t) => t.id === a.overlay)?.name).filter(Boolean);
   const old = A.find((a) => a.type === "title");
@@ -188,7 +188,7 @@ const stepsSig = (cues) => JSON.stringify(cues.map((c) => [c.id, c.name, c.actio
 
 /* ------------------------------------------------------------------ drawing */
 const fill = (key, args) => esc(key).replace(/\{(\d+)\}/g, (_, n) => { const v = args[+n - 1]; return typeof v === "number" ? String(v) : `<span data-no-i18n>${esc(v)}</span>`; });
-const whatHtml = (parts) => parts.map((p) => `<span class="what${p.empty ? " nothing" : ""}">${glyph(p.ic)}<span>${fill(p.key, p.args)}</span></span>`).join("");
+const whatHtml = (parts) => parts.map((p) => `<span class="what${p.empty ? " nothing" : ""}${p.same ? " same" : ""}">${glyph(p.ic)}<span>${fill(p.key, p.args)}</span></span>`).join("");
 function thumb(s, ctx, sceneId, cls = "step-thumb") {
   const sc = sceneId && s.scenes.find((x) => x.id === sceneId);
   if (!sc) return `<span class="${cls} none" aria-hidden="true"></span>`;

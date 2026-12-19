@@ -95,7 +95,7 @@ check((await texts("#panel-title"))[0] !== "Titles and overlays", "the panel tit
 await open("rundown"); await sub("rundown"); await render();
 check(/^Weiter: (Mixer|Titles|Cameras|Take|Record)$/.test((await texts("[data-testid=rd-go] .rd-nextname"))[0] || ""), "the rundown's Next button is German around the step's own name", `Next: ${await texts("[data-testid=rd-go] .rd-nextname")}`);
 await allNames("#main .step .step-name", "step names in the rundown");
-await allNames("#main .step-what .what:first-child", "the scene each step shows");
+await allNames("#main .step-what .what:first-child:not(.same)", "the scene each step shows");
 await page.locator("[data-testid=rd-edit]").click();   // what each step does is set in the rundown's edit mode
 await page.locator('[data-cueopen="0"]').click(); await render();
 const cueScenes = (await opts("[data-cuescene] [role=radio] > [data-no-i18n]")).filter((x) => x !== "Please stand by"); check(cueScenes.length > 0 && cueScenes.every((x) => KEYS.has(x)), `the step editor's scene tiles read in English: ${[...new Set(cueScenes)].join(", ")}`, `step scenes: ${cueScenes}`);
