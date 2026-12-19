@@ -541,7 +541,9 @@ class RecordingViewerTest {
                 await("delete-recording", 5_000)
                 compose.onNodeWithTag("delete-recording").performClick()
                 await("confirm-delete", 10_000)
-                assertTrue(text("delete-text"), text("delete-text").startsWith(words.getString(R.string.viewer_described_screen, "").trim()))
+                // The date goes where the language puts it (after the words in Japanese), so check the words either side of it.
+                val template = words.getString(R.string.viewer_described_screen, "\u0000").split('\u0000')
+                assertTrue(text("delete-text"), text("delete-text").startsWith(template[0]) && text("delete-text").contains(template[1].trim()))
                 save("viewer-$language-delete-confirm")
                 compose.onNodeWithTag("cancel-delete").performClick()
                 compose.waitUntil(5_000) { count("confirm-delete") == 0 }
