@@ -48,7 +48,8 @@ final class StudioEffectsUITests: XCTestCase {
             XCTAssertLessThanOrEqual(stage.frame.maxY, right.frame.minY + 1, "the stage is above the tools")
             let summary = studio.staticTexts["studio-picture-summary"]
             right.click()
-            let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'turned 90'"), object: summary)
+            // A Mac static text carries its words in value (iOS: label).
+            let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'turned 90' OR value CONTAINS 'turned 90'"), object: summary)
             XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: 15), .completed, "rotate right reaches the engine")
             Thread.sleep(forTimeInterval: 1)
             shot("effects-mac-app", studio)
