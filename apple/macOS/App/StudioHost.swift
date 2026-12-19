@@ -1,4 +1,5 @@
 import Foundation
+import SnapEyeKit
 
 /// The Studio engine (Rust, `crates/studio-host-ffi`) behind a small Swift face. Requests and replies are the JSON
 /// wire format of `design/STUDIO-PROTOCOL.md`, the same the Windows and Linux app speaks.
@@ -83,10 +84,28 @@ final class StudioHost: @unchecked Sendable {
 
     // MARK: Outputs
 
-    /// Start the virtual camera: the program picture goes into the ring file the camera extension reads.
-    @discardableResult func vcamStart(ringFile: URL) -> Bool {
+    /// How starting an output went: started, could not (a device or file problem), or refused by the Studio plan.
+    enum OutputStart: Equatable {
+        case started, failed, refused
+        init(_ code: Int32) { self = code == 1 ? .started : code == -2 ? .refused : .failed }
+    }
+
+    /// Whether the Studio plan lets this Mac start an output it runs itself: nil when it may, else the paywall to open. The
+    /// engine's own gate answers (`snapeye_studio_refusal`), the same one every press passes, so the app has no second truth.
+    /// `id` and `arg` are the press that would start it: `vcam_on`/`vmic_on`/`monitor_on` with `true`, `pres_output` with
+    /// `["on": true]`.
+    func refusal(_ id: String, _ arg: Any) -> StudioPaywallRequest? {
+        let text = (try? JSONSerialization.data(withJSONObject: arg, options: [.fragmentsAllowed])).map { String(decoding: $0, as: UTF8.self) } ?? "null"
         lock.lock(); defer { lock.unlock() }
-        return snapeye_studio_vcam_start(handle, ringFile.path) != 0
+        guard let p = snapeye_studio_refusal(handle, id, text) else { return nil }
+        defer { snapeye_studio_string_free(p) }
+        return StudioPaywallRequest(refusal: String(cString: p)) ?? StudioPaywallRequest(feature: "live", plan: "free")
+    }
+
+    /// Start the virtual camera: the program picture goes into the ring file the camera extension reads.
+    @discardableResult func vcamStart(ringFile: URL) -> OutputStart {
+        lock.lock(); defer { lock.unlock() }
+        return OutputStart(snapeye_studio_vcam_start(handle, ringFile.path))
     }
     func vcamStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_vcam_stop(handle) }
 
@@ -114,9 +133,9 @@ final class StudioHost: @unchecked Sendable {
         }
     }
     /// Play the program sound into the named output device (the virtual microphone other apps listen to).
-    @discardableResult func micStart(device: String, timeout: Double = 4) -> Bool {
+    @discardableResult func micStart(device: String, timeout: Double = 4) -> OutputStart {
         let h = SendableHandle(handle)
-        return Self.withinTime(timeout, fallback: false) { snapeye_studio_mic_start(h.p, device) != 0 }
+        return OutputStart(Self.withinTime(timeout, fallback: 0) { snapeye_studio_mic_start(h.p, device) })
     }
     private struct SendableHandle: @unchecked Sendable { let p: OpaquePointer?; init(_ p: OpaquePointer?) { self.p = p } }
     func micStop() { lock.lock(); defer { lock.unlock() }; snapeye_studio_mic_stop(handle) }

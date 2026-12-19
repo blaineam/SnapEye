@@ -99,6 +99,9 @@ final class StudioController: ObservableObject {
         host = StudioHost(recordingsDirectory: movies, keysFile: support?.appendingPathComponent("studio-keys.json"), monitor: monitorPlayer)
         model = StudioModel(transport: host)
         plan.start { [host] grant in host.setEntitlement(grant) }   // the gate is on from here, in both builds, even for no plan
+        // The Mac's own outputs ask the same gate before they start (the displays' gate is installed by AppModel, so the capture
+        // window's list asks it too).
+        programMonitor.gate = { [weak self] in self?.allowStart("monitor_on", true) ?? false }
         mic.onSamples = { [host] ints in host.pilotFeed(ints.map { Float($0) / 32768 }, rate: 16_000) }
         mic.onBuffer = { [speech] buffer in speech.append(buffer) }
         speech.onWords = { [model] words in Task { await model.hear(words) } }
@@ -217,18 +220,63 @@ final class StudioController: ObservableObject {
         return base.isEmpty ? "clip-" + UUID().uuidString.prefix(6).lowercased() : base
     }
 
+    /// Whether the Studio plan lets an output this Mac runs itself start (`id`/`arg`: the press that would start it). The engine's
+    /// gate answers, the same one Record and Go Live pass; when it refuses, the paywall opens (in the Studio window, which is
+    /// brought up when the press came from elsewhere, such as the capture window's display list) and the output stays off.
+    @discardableResult
+    func allowStart(_ id: String, _ arg: Any) -> Bool {
+        if Self.allowStart(id, arg, host: host, model: model) { return true }
+        showStudioForPaywall()
+        return false
+    }
+
+    /// The decision itself, apart from the window: asks `host`'s gate and, when refused, puts the paywall request on `model` (the
+    /// Studio's StudioPlanPresenter shows it). Unit tests call this with a host of their own.
+    static func allowStart(_ id: String, _ arg: Any, host: StudioHost, model: StudioModel) -> Bool {
+        guard let refused = host.refusal(id, arg) else { return true }
+        model.paywall = refused
+        return false
+    }
+
+    private func showPaywall(_ request: StudioPaywallRequest) {
+        model.paywall = request
+        showStudioForPaywall()
+    }
+    /// The paywall is a sheet of the Studio window: bring the window up when the refusal came from elsewhere (the capture window).
+    private func showStudioForPaywall() {
+        if !StudioWindowController.shared.isOpen, NSClassFromString("XCTestCase") == nil { StudioWindowController.shared.show() }
+    }
+
     func setVirtualCamera(_ on: Bool) {
         if on {
+            guard allowStart("vcam_on", true) else { vcamOn = false; return }
             let ring = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("SnapEye/vcam.ring")
-            guard let ring, host.vcamStart(ringFile: ring) else { outputMessage = tr("The virtual camera could not start."); vcamOn = false; return }
+            let started: StudioHost.OutputStart = ring.map { host.vcamStart(ringFile: $0) } ?? .failed
+            if started == .refused { vcamOn = false; showPaywall(StudioPaywallRequest(feature: "live", plan: model.state.entitlement?.plan ?? "free")); return }
+            guard started == .started else { outputMessage = tr("The virtual camera could not start."); vcamOn = false; return }
             outputMessage = nil; vcamOn = true
         } else { host.vcamStop(); vcamOn = false }
     }
 
+    /// Move the virtual microphone's sound to `device` (the device picker). While it is on this is a move, not a start: the old
+    /// device keeps playing until the new one is open, and if it cannot be opened the old one stays and the message says so.
+    func chooseMicDevice(_ device: String) {
+        guard device != micDevice else { return }
+        let old = micDevice
+        micDevice = device
+        guard micOn else { setVirtualMic(true); return }     // it could not start before: picking another device is a new start
+        if host.micStart(device: device) == .started { outputMessage = nil; micFailed = false; return }
+        micDevice = old; outputMessage = trf("Could not open %@.", device)
+    }
+
+    /// Turning it on asks the Studio plan; turning it off never does.
     func setVirtualMic(_ on: Bool) {
         if on {
-            guard !micDevice.isEmpty, host.micStart(device: micDevice) else {
+            guard allowStart("vmic_on", true) else { micOn = false; return }
+            let started: StudioHost.OutputStart = micDevice.isEmpty ? .failed : host.micStart(device: micDevice)
+            if started == .refused { micOn = false; showPaywall(StudioPaywallRequest(feature: "live", plan: model.state.entitlement?.plan ?? "free")); return }
+            guard started == .started else {
                 outputMessage = micDevices.isEmpty ? tr("No audio output device found. Install a virtual audio cable first.") : trf("Could not open %@.", micDevice)
                 micOn = false; micFailed = true; return
             }
@@ -262,40 +310,36 @@ struct StudioWindowContent: View {
     }
 }
 
-/// What only the Mac has: the virtual camera and microphone, the monitor window and the displays ("Other outputs").
+/// What only the Mac has: the virtual camera and microphone, the monitor window and the displays ("Other outputs"). Each is part
+/// of the Studio plan: without it the controls are all there, with the same lock as Go Live, and turning one on opens the paywall.
 struct MacOutputsCard: View {
     @ObservedObject var controller: StudioController
+    @ObservedObject var model: StudioModel
+    init(controller: StudioController) { self.controller = controller; self.model = controller.model }
+    private var locked: Bool { model.state.entitlement?.isLocked("live") == true }
     var body: some View {
         StudioCard(tr("Other outputs")) {
-            Toggle("Virtual camera", isOn: Binding(get: { controller.vcamOn }, set: controller.setVirtualCamera))
+            Text(StudioPaidLabel.note).studioHelper().accessibilityIdentifier("studio-outputs-paid-note")
+            Toggle(isOn: Binding(get: { controller.vcamOn }, set: controller.setVirtualCamera)) { StudioPaidLabel("Virtual camera", locked: locked && !controller.vcamOn) }
                 .accessibilityIdentifier("studio-vcam-toggle")
-            Toggle("Virtual microphone", isOn: Binding(get: { controller.micOn }, set: controller.setVirtualMic))
+            Toggle(isOn: Binding(get: { controller.micOn }, set: controller.setVirtualMic)) { StudioPaidLabel("Virtual microphone", locked: locked && !controller.micOn) }
                 .accessibilityIdentifier("studio-mic-toggle")
             // Where the virtual microphone's sound goes matters only while it is on, or when it could not start there (so another
             // device can be chosen).
             if controller.micOn || (controller.micFailed && !controller.micDevices.isEmpty) {
                 Text("Send its sound to").studioHelper()
                 // Choosing another device moves the sound there at once.
-                Picker("Send its sound to", selection: Binding(get: { controller.micDevice }, set: { d in
-                    guard d != controller.micDevice else { return }
-                    let old = controller.micDevice, wasOn = controller.micOn
-                    controller.setVirtualMic(false); controller.micDevice = d; controller.setVirtualMic(true)
-                    // The new device could not be opened: go back to the one that worked and say so.
-                    if !controller.micOn, wasOn {
-                        controller.micDevice = old; controller.setVirtualMic(true)
-                        if controller.micOn { controller.outputMessage = trf("Could not open %@.", d) }
-                    }
-                })) {
+                Picker("Send its sound to", selection: Binding(get: { controller.micDevice }, set: controller.chooseMicDevice)) {
                     ForEach(controller.micDevices, id: \.self) { Text($0).tag($0) }
                 }.labelsHidden().accessibilityLabel("Send its sound to").accessibilityIdentifier("studio-mic-device")
                 Text("Other apps then pick it as their microphone.").studioHelper()
             }
             Divider().overlay(StudioTheme.line)
-            ProgramMonitorSection(monitor: controller.programMonitor)
+            ProgramMonitorSection(monitor: controller.programMonitor, locked: locked)
             Divider().overlay(StudioTheme.line)
             // Slides and the picture to any connected display, several at once (the same list as in the main window).
             Text("Displays").font(StudioTheme.bodyStrong)
-            PresentationSection(controller: AppModel.shared.presentation, model: AppModel.shared.presentation.model)
+            PresentationSection(controller: AppModel.shared.presentation, model: AppModel.shared.presentation.model, locked: locked)
             if let m = controller.outputMessage { Text(m).studioHelper() }
             if let n = BuildFlavour.current.limitationsNote { Text(n).studioHelper().accessibilityIdentifier("studio-flavour-note") }
         }

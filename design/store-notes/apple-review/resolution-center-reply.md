@@ -48,7 +48,7 @@ Not a regulated industry. Third-party material:
 Sample graphics, sound and slides are ours. Open source: https://github.com/blaineam/SnapEye (AGPL-3.0).
 
 7. IN-APP PURCHASE
-One optional SnapEye Studio plan unlocks, in Studio, recording the program (and each camera) and going live. Everything else works without it, including the rest of Studio. Products: com.blainemiller.snapeye.studio.monthly, com.blainemiller.snapeye.studio.yearly (7-day free trial), com.blainemiller.snapeye.studio.lifetime; group "Miller Suite" (also includes Studio): com.blainemiller.snapeye.suite.suite.monthly, com.blainemiller.snapeye.suite.suite.yearly, com.blainemiller.snapeye.suite.ultimate.monthly, com.blainemiller.snapeye.suite.ultimate.yearly.
+One optional SnapEye Studio plan unlocks, in Studio, recording the program (and each camera) and going live, which includes sending the picture out: the virtual camera and microphone, the program monitor window, and the program or slides on another screen (each is labelled "Part of the Studio plan" and shows a lock without it). Everything else works without it, including the rest of Studio. Products: com.blainemiller.snapeye.studio.monthly, com.blainemiller.snapeye.studio.yearly (7-day free trial), com.blainemiller.snapeye.studio.lifetime; group "Miller Suite" (also includes Studio): com.blainemiller.snapeye.suite.suite.monthly, com.blainemiller.snapeye.suite.suite.yearly, com.blainemiller.snapeye.suite.ultimate.monthly, com.blainemiller.snapeye.suite.ultimate.yearly.
 Paywall: Studio tab, press Record or Go live. Restore Purchases is on the paywall and in settings. Review with a sandbox purchase; no demo account.
 
 Thank you,

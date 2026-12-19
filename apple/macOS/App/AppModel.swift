@@ -56,6 +56,9 @@ final class AppModel: ObservableObject {
         refreshPermission()
         if !fake { restoreFolderAccess() }
         presentation.start()
+        // A picture on a display is part of the Studio plan, from Studio's Outputs and from this window's list alike: the engine's
+        // gate answers (the Studio host starts if it has not yet, and its paywall opens when it refuses).
+        presentation.gate = { StudioController.shared.allowStart("pres_output", ["on": true]) }
         phone.onFrame = { [weak self] pb, pts in self?.recorder.submitExternalCamera(pb, at: pts) }
         if !fake { applySettings() }
     }

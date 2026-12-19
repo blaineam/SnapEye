@@ -43,6 +43,38 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["presentation-summary"].exists)
     }
 
+    /// Without the Studio plan the Mac's own outputs are all there, say they are part of the plan, and turning one on opens the
+    /// paywall instead of starting (the same as Go Live). With the plan (the default fixed plan of a UI test) the monitor opens.
+    func testTheMacsOwnOutputsOpenThePaywallWithoutThePlan() throws {
+        func studio(_ plan: String) -> XCUIApplication {
+            app.terminate()
+            let s = XCUIApplication()
+            s.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio", "-SNAPEYE_STUDIO_PLAN", plan]
+            s.launch(); app = s
+            XCTAssertTrue(s.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
+            let rail = s.descendants(matching: .any)["studio-rail-destinations"]
+            XCTAssertTrue(rail.waitForExistence(timeout: 20), "the rail"); rail.click()
+            return s
+        }
+        let free = studio("free")
+        XCTAssertTrue(free.descendants(matching: .any)["studio-outputs-paid-note"].waitForExistence(timeout: 20), "labelled as part of the plan")
+        for id in ["studio-mic-toggle", "studio-vcam-toggle", "program-monitor-toggle"] {
+            let toggle = free.descendants(matching: .any)[id]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 20), id)
+            toggle.click()
+            XCTAssertTrue(free.descendants(matching: .any)["studio-paywall-sentence"].waitForExistence(timeout: 15), "\(id) opens the paywall")
+            XCTAssertFalse(free.windows["program-monitor"].exists, "no monitor window without the plan")
+            let close = free.descendants(matching: .any)["studio-paywall-close"]
+            XCTAssertTrue(close.waitForExistence(timeout: 10)); close.click()
+            XCTAssertTrue(free.descendants(matching: .any)["studio-paywall-sentence"].waitForNonExistence(timeout: 10), "the paywall closes")
+        }
+        let paid = studio("active")
+        let monitor = paid.descendants(matching: .any)["program-monitor-toggle"]
+        XCTAssertTrue(monitor.waitForExistence(timeout: 20)); monitor.click()
+        XCTAssertTrue(paid.windows["program-monitor"].waitForExistence(timeout: 15), "with the plan the monitor opens")
+        XCTAssertFalse(paid.descendants(matching: .any)["studio-paywall-sentence"].exists)
+    }
+
     /// Studio mode: the native SwiftUI Studio (SnapEyeKit.StudioView) over the engine host. The launch is separate
     /// (`--studio`), so this test relaunches the app.
     func testStudioWindowIsNativeAndTheEngineAnswers() throws {

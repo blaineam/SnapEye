@@ -15,11 +15,17 @@ final class ProgramMonitorController: ObservableObject {
     private var view: NSImageView?
     private var timer: Timer?
 
+    /// Asked before the window opens: the Studio plan's gate (`monitor_on`), which opens the paywall when it refuses. Moving an
+    /// open window to another display and closing it are never asked (a plan that lapses never shuts a running monitor).
+    var gate: @MainActor () -> Bool = { true }
+
     init(source: PresentationFrameSource) { self.source = source }
 
     func toggle() { isOpen ? close() : show() }
 
     func show() {
+        // Opening it is a start; one already open is only brought to the front.
+        guard isOpen || gate() else { objectWillChange.send(); return }
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 360), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                              backing: .buffered, defer: false)
@@ -39,6 +45,7 @@ final class ProgramMonitorController: ObservableObject {
         }
         window?.makeKeyAndOrderFront(nil)
         isOpen = true
+        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.draw() } }
         draw()
     }
@@ -76,9 +83,11 @@ final class ProgramMonitorController: ObservableObject {
 /// Settings for the Mac's outputs in the Studio: where slides and the program go, and the monitor window.
 struct ProgramMonitorSection: View {
     @ObservedObject var monitor: ProgramMonitorController
+    /// The Studio plan is missing: the toggle carries the lock (turning it on opens the paywall).
+    var locked = false
     var body: some View {
         VStack(alignment: .leading, spacing: StudioTheme.s1) {
-            Toggle("Program monitor window", isOn: Binding(get: { monitor.isOpen }, set: { _ in monitor.toggle() }))
+            Toggle(isOn: Binding(get: { monitor.isOpen }, set: { _ in monitor.toggle() })) { StudioPaidLabel("Program monitor window", locked: locked && !monitor.isOpen) }
                 .accessibilityIdentifier("program-monitor-toggle")
             if monitor.isOpen {
                 Text("Show on").studioHelper()

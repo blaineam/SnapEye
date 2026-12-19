@@ -57,9 +57,17 @@ final class PresentationController: NSObject, ObservableObject {
         sync()
     }
 
+    /// Asked before a display that shows nothing starts showing a picture: the Studio plan's gate (`pres_output` on), which opens
+    /// the paywall when it refuses. Turning a display off, or switching one that is on between Audience and Presenter, is never
+    /// asked (a plan that lapses never blanks a display that is showing).
+    var gate: @MainActor () -> Bool = { true }
+
     /// Any number of displays can show the same picture at once (a projector and a monitor, two rooms): choosing it on one display
     /// does not take it off another.
-    func assign(_ feed: PresentationFeed?, to id: String) { model.assign(feed, to: id, allowDuplicates: true); sync() }
+    func assign(_ feed: PresentationFeed?, to id: String) {
+        if feed != nil, model.feed(on: id) == nil, !gate() { model.objectWillChange.send(); return }   // the picker goes back to Off
+        model.assign(feed, to: id, allowDuplicates: true); sync()
+    }
 
     /// Open, move or close windows to match the model.
     func sync() {
@@ -110,6 +118,8 @@ struct AirPlayRoutePicker: NSViewRepresentable {
 struct PresentationSection: View {
     @ObservedObject var controller: PresentationController
     @ObservedObject var model: PresentationOutputModel
+    /// The Studio plan is missing (known only inside Studio): each display that shows nothing carries the lock.
+    var locked = false
     var body: some View {
         GroupBox("Presentation output") {
             VStack(alignment: .leading, spacing: 8) {
@@ -118,6 +128,7 @@ struct PresentationSection: View {
                 ForEach(model.displays) { d in
                     HStack {
                         Text(d.isAirPlay ? trf("%@ (AirPlay)", d.name) : d.isBuiltIn ? trf("%@ (this screen)", d.name) : d.name).lineLimit(1)
+                        if locked && model.feed(on: d.id) == nil { StudioLockMark() }
                         Spacer()
                         Picker("", selection: Binding(get: { model.feed(on: d.id) }, set: { controller.assign($0, to: d.id) })) {
                             Text("Off").tag(PresentationFeed?.none)
@@ -126,6 +137,8 @@ struct PresentationSection: View {
                         }.labelsHidden().frame(width: 120).accessibilityIdentifier("presentation-display-\(d.id)")
                     }
                 }
+                // Guideline 2.3.2: a picture on a display is part of the paid plan, said beside the control (paid or not).
+                Text(StudioPaidLabel.note).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("presentation-paid-note")
             }
         }
     }
