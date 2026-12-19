@@ -1038,9 +1038,8 @@
     {
      "title": "Laisser les diapositives suivre l’orateur",
      "steps": [
-      "Ouvrez le panneau [[Rundown]] et choisissez l’onglet [[Follow speech]]. S’il indique qu’aucun moteur vocal n’est installé, appuyez une fois sur [[Install the speech engine]].",
-      "Choisissez [[Spoken words]] ou [[Sung words]].",
-      "Collez votre texte, un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Load these slides]].",
+      "Ouvrez le panneau [[Rundown]] et choisissez l’onglet [[Follow speech]]. Tant que les mots de vos diapositives ne sont pas chargés, il dit seulement quoi faire d’abord. S’il indique qu’aucun moteur vocal n’est installé, appuyez une fois sur [[Install the speech engine]].",
+      "Collez les mots de vos diapositives dans [[The words on your slides]], un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Load these slides]].",
       "Activez [[Advance slides as the words are spoken]]. La première fois, autorisez le micro si on vous le demande.",
       "Parlez. La carte montre la diapositive où elle pense que vous êtes, la ligne en cours et son degré de certitude. Passez à [[Teleprompter]] pour voir la ligne en très grand.",
       "Appuyez sur [[Back one]] ou [[Next slide]] à tout moment pour reprendre la main. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensitivity]] règle la facilité avec laquelle elle avance.",
@@ -1056,9 +1055,8 @@
       "apple"
      ],
      "steps": [
-      "Ouvrez le panneau [[Rundown]] et repérez la carte [[Follow speech]]. Ouvrez [[Words to follow]].",
-      "Choisissez [[Spoken words]] ou [[Sung words]].",
-      "Collez votre texte, un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Load these slides]].",
+      "Ouvrez le panneau [[Rundown]]. Sous le conducteur, [[Follow speech]] est une ligne fermée. Appuyez sur [[Set up]].",
+      "Collez les mots de vos diapositives dans [[The words on your slides]], un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Load these slides]].",
       "Activez [[Advance slides as the words are spoken]]. La première fois, autorisez le micro et la reconnaissance vocale si on vous le demande.",
       "Parlez. La carte montre le bloc où elle pense que vous êtes, la ligne en cours en gros caractères et son degré de certitude.",
       "Appuyez sur [[Back one]] ou [[Next slide]] à tout moment pour la corriger. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensitivity]] règle la facilité avec laquelle elle avance.",
@@ -1491,7 +1489,7 @@
   {
    "id": "media",
    "title": "Clips média",
-   "summary": "Des fichiers vidéo lus dans l’émission, avec leur propre son, à votre signal.",
+   "summary": "Des fichiers vidéo lus dans l’émission, avec leur propre son, quand une étape les lance.",
    "panels": [
     "media"
    ],
@@ -1574,7 +1572,7 @@
      ],
      "steps": [
       "Sélectionnez le clip et ouvrez [[When it ends]].",
-      "Choisissez de rester sur la dernière image, de passer au noir, de revenir à la scène précédente, de passer au cue suivant ou d’aller à une scène que vous désignez."
+      "Choisissez de rester sur la dernière image, de passer au noir, de revenir à la scène précédente, de passer à l’étape suivante ou d’aller à une scène que vous nommez."
      ]
     },
     {
@@ -1628,7 +1626,7 @@
       "web"
      ]
     },
-    "Un cue du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut ainsi changer l’image et démarrer la vidéo.",
+    "Une étape du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut changer l’image et démarrer la vidéo.",
     "Un écran en direct ne peut pas être une source. Pour amener le contenu d’un écran dans une émission, enregistrez d’abord l’écran, puis ajoutez l’enregistrement comme clip."
    ],
    "tryThis": [
@@ -1643,87 +1641,54 @@
   },
   {
    "id": "rundown",
-   "title": "Le conducteur et les cues",
+   "title": "Le conducteur",
    "summary": "Les étapes de votre émission dans l’ordre, pour que tout se déroule à partir d’un seul bouton.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "Le milieu d’une émission est le mauvais moment pour décider de la suite. Un conducteur, c’est le plan écrit là où se trouve votre doigt : vidéo d’ouverture, accueil, premier invité, démonstration, au revoir. Chaque étape est un cue, et [[Next cue]] exécute le suivant. Vous cessez de chercher la bonne vignette et vous regardez enfin l’émission.",
+    "En plein milieu d’une émission, ce n’est pas le moment de décider de la suite. Un conducteur est le plan écrit là où se trouve votre doigt : vidéo d’ouverture, accueil, premier invité, démonstration, au revoir. Chaque partie est une étape, et [[Next]] met la suivante à l’antenne. Vous cessez de chercher la bonne vignette et vous regardez l’émission.",
     "C’est quand vous êtes seul que cela compte le plus. Si vous présentez et pilotez en même temps, vous ne pouvez presque rien accorder d’attention à la régie. Un seul grand bouton qui fait toujours ce qu’il faut ensuite, c’est toute la différence entre mener une émission et la subir.",
-    "Un cue peut faire plus que changer l’image. Il peut lancer un clip dans le même appui : la coupe et la vidéo sont toujours synchrones."
+    "Une étape peut faire plus que changer l’image. Elle peut afficher des titres et lancer un clip en un seul appui : la coupe et la vidéo restent toujours synchronisées."
    ],
    "how": [
     {
-     "title": "Construire un conducteur à partir de vos scènes",
+     "title": "Commencer un conducteur",
      "steps": [
-      "Ouvrez le panneau [[Rundown]] et appuyez sur [[Edit]].",
-      "Choisissez la scène de la première étape pour qu’elle soit la scène suivante, en vert.",
-      "Saisissez un nom pour l’étape, puis appuyez sur [[Add cue from the next scene]].",
-      "Répétez pour chaque étape de l’émission.",
-      "Utilisez les boutons monter et descendre d’une ligne pour changer l’ordre, et la corbeille pour retirer un cue.",
-      "Appuyez sur [[Done]]."
-     ],
-     "only": [
-      "apple"
+      "Ouvrez le panneau [[Rundown]].",
+      "Réglez la scène comme doit apparaître la première partie de l’émission, puis appuyez sur [[Add the first step]]. L’étape enregistre ce qui est à l’antenne.",
+      "Ou choisissez un exemple sous [[Or start from an example]], comme [[Interview]] ou [[Product demo]]. Il ajoute des étapes vides et nommées, et vous choisissez ce que chacune montre."
      ]
     },
     {
-     "title": "Utiliser le conducteur fourni par un projet",
-     "only": [
-      "web"
-     ],
+     "title": "Choisir ce que montre une étape",
      "steps": [
-      "Pour vous entraîner, choisissez [[Load the sample project]] quand Studio vous demande pour la première fois comment commencer : il apporte un cue pour chacune de ses scènes d’exemple.",
-      "Ouvrez le panneau [[Rundown]]. Un projet, ou un conducteur que vous chargez depuis l’onglet [[Saved]], apporte ses cues avec lui.",
-      "Vous pouvez changer la scène d’un cue sur sa ligne à tout moment.",
-      "L’ajout, le renommage, le déplacement et la suppression de cues ne sont pas disponibles dans cette version."
+      "Appuyez sur [[Edit]] et touchez une étape pour l’ouvrir.",
+      "Choisissez sa [[Scene]] et sa [[Layout]], réglez les [[Titles]] affichés, choisissez un [[Clip]] à lire et affichez ou masquez le [[Brand mark]].",
+      "Activez [[Go on by itself]] pour que l’émission passe à l’étape suivante au bout de quelques secondes.",
+      "[[Add what is on air now]] ajoute une autre étape à partir de la scène, [[Add an empty step]] en ajoute une vide, et [[Duplicate]] copie une étape.",
+      "Faites glisser une étape par sa poignée, ou utilisez [[Move up]] et [[Move down]], pour changer l’ordre.",
+      "[[Remove step]] demande d’abord confirmation, et [[Undo]] rétablit l’étape.",
+      "Appuyez sur [[Finish editing]]."
      ]
     },
     {
-     "title": "Faire démarrer un clip par un cue",
+     "title": "Faire lancer un clip par une étape",
      "steps": [
-      "Mettez d’abord le clip dans l’émission, dans le panneau [[Media]]. Tant qu’un clip n’est pas dans l’émission, un cue n’a rien à lancer.",
-      "Dans le panneau [[Rundown]], appuyez sur [[Edit]].",
-      {
-       "text": "Sur la ligne du cue, ouvrez [[Media]], choisissez le clip, puis choisissez [[Play]]. [[Pause]], [[Stop]] et [[Restart]] s’y trouvent aussi.",
-       "only": [
-        "apple"
-       ]
-      },
-      {
-       "text": "Sur la ligne du cue, réglez [[Media]] sur [[Play]], puis choisissez le clip dans la liste qui apparaît à côté. [[Pause]], [[Stop]] et [[Restart]] s’y trouvent aussi.",
-       "only": [
-        "web"
-       ]
-      },
-      {
-       "text": "Un cue peut aussi changer la disposition et afficher ou masquer le logo de marque.",
-       "only": [
-        "web"
-       ]
-      }
+      "Mettez d’abord le clip dans l’émission, dans le panneau [[Media]]. Tant qu’aucun clip n’est dans l’émission, une étape n’a rien à lancer.",
+      "Dans le panneau [[Rundown]], appuyez sur [[Edit]] et ouvrez l’étape.",
+      "Sous [[Clip]], choisissez le clip, puis [[Play]]. [[Pause]], [[Stop]] et [[Restart]] y sont aussi."
      ]
     },
     {
-     "title": "Pendant l’émission",
+     "title": "Conduire l’émission",
      "steps": [
-      "Ouvrez le panneau [[Rundown]]. Le cue en cours est marqué en rouge, le suivant en vert.",
-      "Appuyez sur [[Next cue]] à chaque étape.",
+      "Ouvrez le panneau [[Rundown]]. L’étape lancée en dernier est marquée [[Now]], en rouge. La suivante est marquée « Suivant », en vert.",
+      "Appuyez sur [[Next]]. Le bouton nomme l’étape, qui passe à l’antenne aussitôt. Elle n’attend pas [[Take]].",
+      "[[Previous]] remet à l’antenne l’étape précédente.",
+      "Touchez n’importe quelle étape pour en faire la suivante. Rien ne change à l’antenne tant que vous n’appuyez pas sur [[Next]].",
       {
-       "text": "Touchez n’importe quel cue pour y aller directement. [[Previous cue]] exécute de nouveau le précédent.",
-       "only": [
-        "apple"
-       ]
-      },
-      {
-       "text": "Appuyez sur [[Run]] sur n’importe quel cue pour y aller directement. [[Previous cue]] exécute de nouveau le précédent.",
-       "only": [
-        "web"
-       ]
-      },
-      {
-       "text": "Le bouton situé sous l’image, qui nomme le cue suivant, fait la même chose sans ouvrir le panneau.",
+       "text": "Le bouton sous l’image qui nomme l’étape suivante fait la même chose sans ouvrir le panneau.",
        "only": [
         "web"
        ]
@@ -1744,48 +1709,35 @@
    ],
    "goodToKnow": [
     "Le conducteur est gratuit.",
-    "Exécuter un cue met sa scène à l’antenne directement. Il n’attend pas [[Take]].",
+    "Suivant met une étape directement à l’antenne. Il n’attend pas [[Take]].",
+    "Toucher une étape en fait seulement la suivante. Seul [[Next]] change ce qui est à l’antenne.",
+    "[[Add the first step]] enregistre ce qui est à l’antenne : la scène, sa disposition, les titres affichés et un clip en lecture. Si rien n’est à l’antenne, l’étape commence vide.",
+    "Un exemple ajoute des étapes vides. Une étape vide ne fait rien quand elle s’exécute, et sa ligne le dit jusqu’à ce que vous choisissiez ce qu’elle montre.",
+    "Retirer une étape ne retire pas sa scène, ses titres ni ses clips du projet.",
+    "À la dernière étape, le conducteur s’arrête et indique [[End of the rundown]]. [[Back to the start]] refait de la première étape la suivante.",
+    "Le conducteur est enregistré avec le projet.",
     {
-     "text": "[[Add cue from the next scene]] attend qu’une scène soit choisie comme suivante.",
-     "only": [
-      "apple"
-     ]
-    },
-    "Au dernier cue, le conducteur s’arrête. Il ne reprend pas depuis le début.",
-    {
-     "text": "Saisissez un nom pour chaque cue. Sans nom, le cue est étiqueté avec le nom interne de la scène, qui risque d’être peu lisible.",
-     "only": [
-      "apple"
-     ]
-    },
-    {
-     "text": "Le nom et la scène d’un cue sont fixés au moment où vous l’ajoutez. Pour changer l’un des deux, retirez le cue et ajoutez-le de nouveau.",
+     "text": "Suivre la parole reste sous le conducteur, en ligne fermée, tant que les mots de vos diapositives ne sont pas chargés. Il déplace des diapositives, pas des étapes.",
      "only": [
       "apple"
      ]
     },
     {
-     "text": "Vous pouvez changer la scène d’un cue sur sa ligne à tout moment.",
+     "text": "Suivre la parole a son propre onglet à côté du conducteur. Il déplace des diapositives, pas des étapes.",
      "only": [
       "web"
      ]
     },
-    "Le conducteur est enregistré avec le projet.",
-    "La carte Suivre la parole fait avancer des diapositives, pas des cues."
-   ],
-   "tryThis": [
     {
-     "text": "Dans le projet d’exemple, construisez trois cues à partir de trois scènes, fermez l’éditeur et déroulez le tout avec le seul bouton [[Next cue]].",
-     "only": [
-      "apple"
-     ]
-    },
-    {
-     "text": "Chargez le projet d’exemple, ouvrez le panneau [[Rundown]] et déroulez le tout avec le seul bouton [[Next cue]].",
+     "text": "Une page de téléphone utilisée comme télécommande ne fait qu’exécuter les étapes. Construisez le conducteur sur l’ordinateur, puis exécutez-le d’ici.",
      "only": [
       "web"
      ]
     }
+   ],
+   "tryThis": [
+    "Chargez le projet d’exemple, ouvrez le panneau [[Rundown]] et déroulez le tout avec le seul bouton [[Next]].",
+    "Appuyez sur [[Edit]], ouvrez une étape et changez sa scène, puis appuyez sur [[Finish editing]] et relancez le conducteur."
    ],
    "related": [
     "stage",
@@ -2323,7 +2275,7 @@
      "steps": [
       "Ouvrez d’abord Studio sur l’ordinateur.",
       "Ici, ouvrez [[Remote]] et touchez [[Open the computer's Studio]].",
-      "Vous obtenez l’écran Studio qui pilote l’ordinateur : les images, la bande, [[Take]] et [[Cut]], les cues, les titres, les niveaux, les clips, [[Record]] et [[Go Live]]. Le panneau Diapositives reste sur l’ordinateur.",
+      "Vous obtenez l’écran du Studio qui pilote l’ordinateur : les images, la bande, [[Take]] et [[Cut]], les étapes du conducteur, titres, niveaux, clips, [[Record]] et [[Go Live]]. Le panneau Slides reste sur l’ordinateur.",
       "Touchez [[Done]] pour revenir."
      ]
     },
@@ -2456,7 +2408,7 @@
     "scenes"
    ],
    "why": [
-    "Une émission qui a lieu chaque semaine ne devrait pas être reconstruite chaque semaine. Un projet contient toute l’installation : scènes, sources, titres et incrustations, cues, logo de marque, médias, voies audio et sorties. Ouvrez-le, et le studio est tel que vous l’avez laissé.",
+    "Une émission hebdomadaire ne devrait pas être reconstruite chaque semaine. Un projet conserve toute la mise en place : scènes, sources, titres et incrustations, le conducteur, le logo de marque, médias, canaux audio et sorties. Ouvrez-le, et le studio est comme vous l’avez laissé.",
     "Les projets permettent aussi à un même appareil d’assurer plusieurs rôles. L’interview du lundi et la démonstration du vendredi peuvent avoir une allure totalement différente sans jamais se gêner.",
     "Le projet d’exemple est un endroit sûr pour apprendre. Ses scènes bougent et ses sons sont joués sans que rien soit connecté : vous pouvez appuyer sur tous les boutons avant qu’une vraie émission en dépende."
    ],
@@ -2565,7 +2517,7 @@
     "ipad"
    ],
    "why": [
-    "Une touche est plus rapide qu’un pointeur et se trouve sans regarder. Pendant une émission, vos yeux doivent rester sur les images, et une main posée sur le clavier peut prendre la scène suivante, exécuter le cue suivant ou masquer les titres pendant que vous continuez à regarder.",
+    "Une touche est plus rapide qu’un pointeur et se trouve sans regarder. Pendant une émission, vos yeux appartiennent aux images, et une main posée sur le clavier peut prendre la scène suivante, lancer l’étape suivante ou masquer les titres pendant que vous continuez à regarder.",
     {
      "text": "La liste ci-dessous est lue dans Studio lui-même : elle montre donc toujours les touches telles qu’elles sont réellement sur cet appareil.",
      "only": [
@@ -3094,7 +3046,7 @@
     },
     "Dans le panneau [[Titles]], ajoutez un marqueur de chapitre ou une bannière pour chaque partie de la démonstration.",
     {
-     "text": "Dans le panneau [[Rundown]], construisez trois cues : votre caméra en plein écran pour l’accueil, la scène de démonstration, puis de nouveau votre caméra pour la conclusion.",
+     "text": "Dans le panneau [[Rundown]], ajoutez trois étapes : votre caméra en plein écran pour l’accueil, la scène de démonstration, votre caméra de nouveau pour la conclusion.",
      "only": [
       "apple"
      ]
@@ -3108,7 +3060,7 @@
    ],
    "show": [
     {
-     "text": "Appuyez sur [[Record]], puis sur [[Next cue]]. Vous êtes à l’image : dites ce que les gens vont voir.",
+     "text": "Appuyez sur [[Record]], puis sur [[Next]]. Vous êtes à l’image : dites ce que les gens vont voir.",
      "only": [
       "apple"
      ]
@@ -3120,7 +3072,7 @@
      ]
     },
     {
-     "text": "Appuyez sur [[Next cue]]. L’enregistrement démarre à sa première image, avec vous dans le coin. Commentez-le.",
+     "text": "Appuyez sur [[Next]]. L’enregistrement démarre à sa première image, avec vous dans le coin. Commentez-le.",
      "only": [
       "apple"
      ]
@@ -3134,7 +3086,7 @@
     "Affichez un titre de chapitre au début de chaque partie.",
     "Utilisez la pause sur la carte du clip, dans le panneau [[Media]], quand vous voulez rester sur un moment et l’expliquer.",
     {
-     "text": "Appuyez sur [[Next cue]] pour la conclusion, puis sur [[Stop recording]].",
+     "text": "Appuyez sur [[Next]] pour la conclusion, puis sur [[Stop recording]].",
      "only": [
       "apple"
      ]
@@ -3587,7 +3539,7 @@
    "show": [
     "Commencez sur la vidéo en boucle avec un compte à rebours par-dessus. Appuyez sur [[Go Live]].",
     {
-     "text": "Quand le groupe entre en scène, appuyez sur [[Next cue]] pour le plan large.",
+     "text": "Quand le groupe entre en scène, appuyez sur [[Next]] pour le plan large.",
      "only": [
       "apple"
      ]
@@ -3600,7 +3552,7 @@
     },
     "Affichez le bandeau du premier morceau quand il commence.",
     {
-     "text": "Appuyez sur [[Next cue]] tout au long du concert pour changer de plan.",
+     "text": "Appuyez sur [[Next]] tout au long du concert pour changer de plan.",
      "only": [
       "apple"
      ]
@@ -3724,9 +3676,9 @@
     "Ajoutez vos deux caméras et votre vidéo d’ouverture, et appuyez sur [[Add to show]] sur la vidéo, pour que chacune ait une vignette.",
     "Réglez la vidéo d’ouverture pour qu’elle démarre quand sa scène passe à l’antenne.",
     "Donnez à chaque titre un [[Time on air]], pour que tous se masquent tout seuls.",
-    "Ouvrez le panneau [[Rundown]] et appuyez sur [[Edit]]. Choisissez la scène de la vidéo comme suivante et ajoutez un cue nommé Ouverture.",
-    "Sur ce cue, réglez [[Media]] pour lire la vidéo d’ouverture.",
-    "Ajoutez des cues pour Accueil sur la caméra principale, Démonstration sur la seconde caméra et Au revoir sur la caméra principale.",
+    "Ouvrez le panneau [[Rundown]]. La scène de la vidéo d’ouverture à l’antenne, appuyez sur [[Add the first step]], puis sur [[Edit]] et nommez l’étape Opening.",
+    "Ouvrez cette étape et, sous [[Clip]], choisissez la vidéo d’ouverture et [[Play]].",
+    "Ajoutez des étapes pour Welcome sur la caméra principale, Demonstration sur la seconde caméra et Goodbye sur la caméra principale : mettez chaque caméra à l’antenne, appuyez sur [[Add what is on air now]] et nommez l’étape.",
     "Enregistrez le tout comme projet dans le panneau [[Settings]], et réglez [[When Studio starts]] sur ce projet.",
     {
      "text": "Si vous voulez vous tenir loin de l’ordinateur, associez votre téléphone comme télécommande et gardez-le en main.",
@@ -3738,20 +3690,20 @@
    ],
    "show": [
     "Appuyez sur [[Record]].",
-    "Appuyez sur [[Next cue]]. La vidéo d’ouverture est lue.",
-    "Quand elle se termine, appuyez sur [[Next cue]] et commencez à parler. Affichez votre bandeau de nom.",
-    "Allez jusqu’à la démonstration et appuyez sur [[Next cue]].",
-    "Appuyez sur [[Next cue]] pour l’au revoir, puis sur [[Stop recording]].",
+    "Appuyez sur [[Next]]. La vidéo d’ouverture est lue.",
+    "Quand elle se termine, appuyez sur [[Next]] et commencez à parler. Affichez votre bandeau de nom.",
+    "Allez jusqu’à la démonstration et appuyez sur [[Next]].",
+    "Appuyez sur [[Next]] pour l’au revoir, puis sur [[Stop recording]].",
     "La semaine prochaine, ouvrez Studio. Tout est là."
    ],
    "why": [
     {
-     "feature": "[[Cues]]",
+     "feature": "[[Rundown]]",
      "topic": "rundown",
      "text": "L’émission est décidée à l’avance. Le jour même, il n’y a qu’un bouton, et c’est toujours le bon."
     },
     {
-     "feature": "Un cue qui lit un clip",
+     "feature": "Une étape qui lit un clip",
      "topic": "media",
      "text": "L’image et la vidéo démarrent ensemble, chaque semaine, sans second appui."
     },
@@ -3923,8 +3875,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Une étape du conducteur. L’exécuter met sa scène à l’antenne et peut lancer un clip.",
+   "term": "Étape",
+   "text": "Une partie du conducteur. Suivant la met à l’antenne, et elle peut changer la scène, afficher des titres et lancer un clip.",
    "topic": "rundown"
   },
   {

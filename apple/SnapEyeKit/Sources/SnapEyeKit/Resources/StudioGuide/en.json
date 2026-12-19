@@ -591,9 +591,8 @@
     {
      "title": "Follow a script as it is spoken",
      "steps": [
-      "Open the [[Rundown]] panel and find the card [[Follow speech]]. Open [[Words to follow]].",
-      "Choose [[Spoken words]] or [[Sung words]].",
-      "Paste your text, one block per slide, with an empty line between slides. Press [[Load these slides]].",
+      "Open the [[Rundown]] panel. Under the rundown, [[Follow speech]] is a closed row. Press [[Set up]].",
+      "Paste the words of your slides into [[The words on your slides]], one block per slide, with an empty line between slides. Press [[Load these slides]].",
       "Turn on [[Advance slides as the words are spoken]]. The first time, allow the microphone and speech recognition if asked.",
       "Speak. The card shows the block it thinks you are on, the current line in large type, and how sure it is.",
       "Press [[Back one]] or [[Next slide]] at any time to correct it. It pauses, then carries on from where you put it. [[Sensitivity]] sets how readily it moves.",
@@ -810,7 +809,7 @@
   {
    "id": "media",
    "title": "Media clips",
-   "summary": "Video files that play inside the show, with their own sound, on your cue.",
+   "summary": "Video files that play inside the show, with their own sound, when a step starts them.",
    "panels": [
     "media"
    ],
@@ -878,7 +877,7 @@
       "mac"
      ]
     },
-    "A cue in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",
+    "A step in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",
     "A live screen cannot be a source. Recording the screen first and adding the recording as a clip is the way to bring screen content into a show."
    ],
    "tryThis": [
@@ -893,57 +892,69 @@
   },
   {
    "id": "rundown",
-   "title": "The rundown and cues",
+   "title": "The rundown",
    "summary": "The steps of your show in order, so that the whole thing runs from one button.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "Halfway through a show is the wrong time to be deciding what comes next. A rundown is the plan written down where your finger is: opening video, welcome, first guest, demonstration, goodbye. Each step is a cue, and [[Next cue]] runs the next one. You stop hunting for the right tile and start watching the show.",
+    "Halfway through a show is the wrong time to be deciding what comes next. A rundown is the plan written down where your finger is: opening video, welcome, first guest, demonstration, goodbye. Each part is a step, and [[Next]] puts the next one on air. You stop hunting for the right tile and start watching the show.",
     "It matters most when you are alone. If you are presenting and operating at once, you can give the show almost none of your attention. One large button that always does the right next thing is the difference between running a show and being run by it.",
-    "A cue can do more than change the picture. It can start a clip in the same press, so the cut and the video are always in step."
+    "A step can do more than change the picture. It can show titles and start a clip in the same press, so the cut and the video are always in step."
    ],
    "how": [
     {
-     "title": "Build a rundown from your scenes",
+     "title": "Start a rundown",
      "steps": [
-      "Open the [[Rundown]] panel and press [[Edit]].",
-      "Pick the scene for the first step so that it is the next scene, in green.",
-      "Type a name for the step, then press [[Add cue from the next scene]].",
-      "Repeat for each step of the show.",
-      "Use the move up and move down buttons on a row to change the order, and the bin to remove a cue.",
-      "Press [[Done]]."
+      "Open the [[Rundown]] panel.",
+      "Set up the stage the way the first part of the show should look, then press [[Add the first step]]. The step saves what is on air now.",
+      "Or choose an example under [[Or start from an example]], such as [[Interview]] or [[Product demo]]. It adds empty, named steps, and you choose what each one shows."
      ]
     },
     {
-     "title": "Make a cue start a clip",
+     "title": "Choose what a step shows",
      "steps": [
-      "Put the clip in the show first, in the [[Media]] panel. Until a clip is in the show, a cue has nothing to start.",
-      "In the [[Rundown]] panel press [[Edit]].",
-      "On the cue's row open [[Media]], pick the clip, then choose [[Play]]. [[Pause]], [[Stop]] and [[Restart]] are there too."
+      "Press [[Edit]] and tap a step to open it.",
+      "Choose its [[Scene]] and [[Layout]], set which [[Titles]] show, pick a [[Clip]] to play and show or hide the [[Brand mark]].",
+      "Turn on [[Go on by itself]] to make the show move on to the next step after a number of seconds.",
+      "[[Add what is on air now]] adds another step from the stage, [[Add an empty step]] adds a blank one, and [[Duplicate]] copies a step.",
+      "Drag a step by its handle, or use [[Move up]] and [[Move down]], to change the order.",
+      "[[Remove step]] asks first, and [[Undo]] brings the step back.",
+      "Press [[Finish editing]]."
+     ]
+    },
+    {
+     "title": "Make a step start a clip",
+     "steps": [
+      "Put the clip in the show first, in the [[Media]] panel. Until a clip is in the show, a step has nothing to start.",
+      "In the [[Rundown]] panel press [[Edit]] and open the step.",
+      "Under [[Clip]] pick the clip, then choose [[Play]]. [[Pause]], [[Stop]] and [[Restart]] are there too."
      ]
     },
     {
      "title": "Run the show",
      "steps": [
-      "Open the [[Rundown]] panel. The cue you are on is marked red, the next one green.",
-      "Press [[Next cue]] for each step.",
-      "Tap any cue to jump straight to it. [[Previous cue]] runs the one before again."
+      "Open the [[Rundown]] panel. The step that ran last is marked [[Now]], in red. The one after it is marked Next, in green.",
+      "Press [[Next]]. The button names the step, and it goes on air at once. It does not wait for [[Take]].",
+      "[[Previous]] puts the step before on air again.",
+      "Tap any step to make it next. Nothing changes on air until you press [[Next]]."
      ]
     }
    ],
    "goodToKnow": [
     "The rundown is free.",
-    "Running a cue puts its scene on air directly. It does not wait for [[Take]].",
-    "[[Add cue from the next scene]] waits until a scene is picked as next.",
-    "At the last cue the rundown stops. It does not start again from the top.",
-    "Type a name for every cue. With none typed, the cue is labeled with the scene's internal name, which may not read well.",
-    "A cue's name and scene are set when you add it. To change one, remove the cue and add it again.",
+    "Next puts a step on air directly. It does not wait for [[Take]].",
+    "Tapping a step only makes it next. Only [[Next]] changes what is on air.",
+    "[[Add the first step]] saves what is on air now: the scene, its layout, the titles that are up and a clip that is playing. With nothing on air, the step starts empty.",
+    "An example adds empty steps. An empty step does nothing when it runs, and its row says so until you choose what it shows.",
+    "Removing a step does not remove its scene, titles or clips from the project.",
+    "At the last step the rundown stops and says [[End of the rundown]]. [[Back to the start]] makes the first step next again.",
     "The rundown is saved as part of the project.",
-    "The Follow speech card moves slides, not cues."
+    "Follow speech stays under the rundown as a closed row until the words of your slides are loaded. It moves slides, not steps."
    ],
    "tryThis": [
-    "In the sample project, build three cues from three scenes, close the editor, and run the whole thing with nothing but [[Next cue]]."
+    "Load the sample project, open the [[Rundown]] panel and run the whole thing with nothing but [[Next]].",
+    "Press [[Edit]], open a step and change its scene, then press [[Finish editing]] and run the rundown again."
    ],
    "related": [
     "stage",
@@ -1296,7 +1307,7 @@
      "steps": [
       "Open Studio on the computer first.",
       "Here, open [[Remote]] and tap [[Open the computer's Studio]].",
-      "You get the Studio screen driving the computer: the pictures, the strip, [[Take]] and [[Cut]], cues, titles, levels, clips, [[Record]] and [[Go Live]]. The Slides panel stays on the computer.",
+      "You get the Studio screen driving the computer: the pictures, the strip, [[Take]] and [[Cut]], rundown steps, titles, levels, clips, [[Record]] and [[Go Live]]. The Slides panel stays on the computer.",
       "Tap [[Done]] to return."
      ]
     },
@@ -1413,7 +1424,7 @@
     "scenes"
    ],
    "why": [
-    "A show that happens every week should not be rebuilt every week. A project holds the whole set-up: scenes, sources, titles and overlays, cues, the brand mark, media, audio channels and outputs. Open it, and the studio is as you left it.",
+    "A show that happens every week should not be rebuilt every week. A project holds the whole set-up: scenes, sources, titles and overlays, the rundown, the brand mark, media, audio channels and outputs. Open it, and the studio is as you left it.",
     "Projects also let one device do several jobs. The Monday interview and the Friday demonstration can look completely different and never get in each other's way.",
     "The sample project is a safe place to learn. Its scenes move and its sounds play without anything connected, so you can press every button before a real show depends on it."
    ],
@@ -1488,7 +1499,7 @@
     "mac"
    ],
    "why": [
-    "A key is faster than a pointer and can be found without looking. During a show your eyes belong on the pictures, and a hand resting on the keyboard can take the next scene, run the next cue or hide the titles while you keep watching.",
+    "A key is faster than a pointer and can be found without looking. During a show your eyes belong on the pictures, and a hand resting on the keyboard can take the next scene, run the next step or hide the titles while you keep watching.",
     {
      "text": "The list below is read from Studio itself, so it always shows the keys as they really are on this device.",
      "only": [
@@ -1886,14 +1897,14 @@
     "Make sure the clip starts when its scene is taken.",
     "Look at the picture before the show. If the corner shows the wrong source, remove the sources you do not need.",
     "In the [[Titles]] panel, add a chapter marker or a banner for each part of the demo.",
-    "In the [[Rundown]] panel, build three cues: your camera full screen for the welcome, the demo scene, your camera again for the close."
+    "In the [[Rundown]] panel, add three steps: your camera full screen for the welcome, the demo scene, your camera again for the close."
    ],
    "show": [
-    "Press [[Record]], then [[Next cue]]. You are on camera: say what people are about to see.",
-    "Press [[Next cue]]. The footage starts from its first frame with you in the corner. Talk over it.",
+    "Press [[Record]], then [[Next]]. You are on camera: say what people are about to see.",
+    "Press [[Next]]. The footage starts from its first frame with you in the corner. Talk over it.",
     "Show a chapter title as each part begins.",
     "Use Pause on the clip's card in the [[Media]] panel when you want to stay on one moment and explain it.",
-    "Press [[Next cue]] for the close, then [[Stop recording]]."
+    "Press [[Next]] for the close, then [[Stop recording]]."
    ],
    "why": [
     {
@@ -2222,9 +2233,9 @@
    ],
    "show": [
     "Start on the looping video with a countdown over it. Press [[Go Live]].",
-    "As the band walks on, press [[Next cue]] for the wide shot.",
+    "As the band walks on, press [[Next]] for the wide shot.",
     "Show the lower third for the first piece as it begins.",
-    "Press [[Next cue]] through the set to change the shot.",
+    "Press [[Next]] through the set to change the shot.",
     "Between pieces, show the next lower third while the band talks.",
     "Press [[End stream]] after the last note has faded."
    ],
@@ -2338,9 +2349,9 @@
     "Add your two cameras and your opening video, and press [[Add to show]] on the video, so each has a tile.",
     "Set the opening video to start when its scene is taken.",
     "Give each title a [[Time on air]], so every one of them hides itself.",
-    "Open the [[Rundown]] panel and press [[Edit]]. Pick the video's scene as next and add a cue named Opening.",
-    "On that cue, set [[Media]] to play the opening video.",
-    "Add cues for Welcome on the main camera, Demonstration on the second camera, and Goodbye on the main camera.",
+    "Open the [[Rundown]] panel. With the opening video's scene on air, press [[Add the first step]], then press [[Edit]] and name the step Opening.",
+    "Open that step and, under [[Clip]], choose the opening video and [[Play]].",
+    "Add steps for Welcome on the main camera, Demonstration on the second camera, and Goodbye on the main camera: put each camera on air, press [[Add what is on air now]] and name the step.",
     "Save it all as a project in the [[Settings]] panel, and set [[When Studio starts]] to that project.",
     {
      "text": "If you want to stand away from the computer, pair your phone as a remote and hold it.",
@@ -2351,20 +2362,20 @@
    ],
    "show": [
     "Press [[Record]].",
-    "Press [[Next cue]]. The opening video plays.",
-    "As it ends, press [[Next cue]] and start talking. Show your name strap.",
-    "Walk to the demonstration and press [[Next cue]].",
-    "Press [[Next cue]] for the goodbye, then [[Stop recording]].",
+    "Press [[Next]]. The opening video plays.",
+    "As it ends, press [[Next]] and start talking. Show your name strap.",
+    "Walk to the demonstration and press [[Next]].",
+    "Press [[Next]] for the goodbye, then [[Stop recording]].",
     "Next week, open Studio. It is all there."
    ],
    "why": [
     {
-     "feature": "[[Cues]]",
+     "feature": "[[Rundown]]",
      "topic": "rundown",
      "text": "The show is decided in advance. On the day there is one button and it is always the right one."
     },
     {
-     "feature": "A cue that plays a clip",
+     "feature": "A step that plays a clip",
      "topic": "media",
      "text": "The picture and the video start together, every week, without a second press."
     },
@@ -2533,8 +2544,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "One step of the rundown. Running it puts its scene on air and can start a clip.",
+   "term": "Step",
+   "text": "One part of the rundown. Next puts it on air, and it can change the scene, show titles and start a clip.",
    "topic": "rundown"
   },
   {

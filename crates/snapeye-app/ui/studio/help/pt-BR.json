@@ -532,9 +532,8 @@
     {
      "title": "Deixar os slides acompanharem quem fala",
      "steps": [
-      "Abra o painel [[Espelho]] e escolha a aba [[Seguir a fala]]. Se disser que nenhum mecanismo de fala está instalado, pressione uma vez [[Instalar o mecanismo de fala]].",
-      "Escolha [[Texto falado]] ou [[Texto cantado]].",
-      "Cole o seu texto, um bloco por slide, com uma linha vazia entre os slides. Pressione [[Carregar estes slides]].",
+      "Abra o painel [[Espelho]] e escolha a aba [[Seguir a fala]]. Até as palavras dos seus slides serem carregadas, ela só diz o que fazer primeiro. Se disser que nenhum mecanismo de fala está instalado, toque uma vez em [[Instalar o mecanismo de fala]].",
+      "Cole as palavras dos seus slides em [[O texto dos seus slides]], um bloco por slide, com uma linha vazia entre os slides. Toque em [[Carregar estes slides]].",
       "Ative [[Avançar os slides conforme as palavras são ditas]]. Na primeira vez, permita o microfone se for pedido.",
       "Fale. O cartão mostra o slide em que ele acha que você está, a linha atual e o grau de certeza. Mude para [[Teleprompter]] para ver a linha bem grande.",
       "Pressione [[Voltar um]] ou [[Próximo slide]] a qualquer momento para assumir. A função pausa e depois continua de onde você a colocou. [[Sensibilidade]] define com que facilidade ela avança.",
@@ -767,7 +766,7 @@
   {
    "id": "media",
    "title": "Clipes de mídia",
-   "summary": "Arquivos de vídeo que tocam dentro do programa, com som próprio, ao seu comando.",
+   "summary": "Arquivos de vídeo que tocam dentro do programa, com som próprio, quando uma etapa os inicia.",
    "panels": [
     "media"
    ],
@@ -797,7 +796,7 @@
      "title": "Decidir o que acontece quando ele termina",
      "steps": [
       "Selecione o clipe e abra [[Quando terminar]].",
-      "Escolha entre ficar na última imagem, ir para preto, voltar à cena anterior, ir para o próximo cue ou ir para uma cena que você indicar."
+      "Escolha entre ficar na última imagem, ir para preto, voltar à cena anterior, ir para a etapa seguinte ou ir para uma cena que você nomear."
      ]
     }
    ],
@@ -806,7 +805,7 @@
     "Enquanto um clipe é preparado, a linha dele mostra [[Preparando…]] e o cartão diz que ele está sendo preparado e vai começar assim que estiver pronto.",
     "Arquivos de som também podem ser adicionados. Eles tocam, mas não têm imagem, então não têm cena.",
     "[[Remover…]] tira um clipe, e a cena dele junto.",
-    "Um cue do roteiro pode tocar, pausar, parar ou reiniciar um clipe, de modo que um só toque muda a imagem e inicia o vídeo.",
+    "Uma etapa do roteiro pode tocar, pausar, parar ou reiniciar um clipe, então um toque pode trocar a imagem e iniciar o vídeo.",
     "Uma tela ao vivo não pode ser uma fonte. O jeito de trazer conteúdo de tela para um programa é gravar a tela antes e adicionar a gravação como clipe."
    ],
    "tryThis": [
@@ -821,42 +820,53 @@
   },
   {
    "id": "rundown",
-   "title": "O roteiro e os cues",
+   "title": "O roteiro",
    "summary": "As etapas do seu programa em ordem, para que tudo funcione a partir de um botão.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "O meio de um programa é a hora errada de decidir o que vem depois. Um roteiro é o plano escrito onde está o seu dedo: vídeo de abertura, boas-vindas, primeiro convidado, demonstração, despedida. Cada etapa é um cue, e [[Próximo cue]] executa o próximo. Você para de procurar a miniatura certa e começa a assistir ao programa.",
+    "No meio de um programa não é hora de decidir o que vem a seguir. Um roteiro é o plano escrito onde está o seu dedo: vídeo de abertura, boas-vindas, primeiro convidado, demonstração, despedida. Cada parte é uma etapa, e [[Próximo]] coloca a seguinte no ar. Você para de procurar o bloco certo e passa a assistir ao programa.",
     "Isso pesa mais quando você está sozinho. Se você apresenta e opera ao mesmo tempo, quase não sobra atenção para a operação. Um botão grande que sempre faz a coisa certa a seguir é a diferença entre conduzir um programa e ser conduzido por ele.",
-    "Um cue pode fazer mais do que mudar a imagem. Ele pode iniciar um clipe no mesmo toque, para que o corte e o vídeo estejam sempre juntos."
+    "Uma etapa pode fazer mais do que trocar a imagem. Ela pode mostrar títulos e iniciar um clipe com o mesmo toque, e assim o corte e o vídeo andam sempre juntos."
    ],
    "how": [
     {
-     "title": "Usar o roteiro que um projeto traz",
+     "title": "Começar um roteiro",
      "steps": [
-      "Para praticar, escolha [[Carregar o projeto de exemplo]] quando o Studio perguntar pela primeira vez como começar: ele traz um cue para cada uma de suas cenas de exemplo.",
-      "Abra o painel [[Espelho]]. Um projeto, ou um roteiro que você carrega na aba [[Salvo]], traz os cues junto.",
-      "Você pode mudar a cena de um cue na linha dele a qualquer momento.",
-      "Adicionar, renomear, mover e remover cues não está disponível nesta versão."
+      "Abra o painel [[Espelho]].",
+      "Deixe o palco como a primeira parte do programa deve aparecer e toque em [[Adicionar a primeira etapa]]. A etapa guarda o que está no ar agora.",
+      "Ou escolha um exemplo em [[Ou comece com um exemplo]], como [[Entrevista]] ou [[Demonstração de produto]]. Ele adiciona etapas vazias com nome, e você escolhe o que cada uma mostra."
      ]
     },
     {
-     "title": "Fazer um cue iniciar um clipe",
+     "title": "Escolher o que uma etapa mostra",
      "steps": [
-      "Primeiro coloque o clipe no programa, no painel [[Mídia]]. Enquanto um clipe não estiver no programa, um cue não tem o que iniciar.",
-      "No painel [[Espelho]], pressione [[Editar]].",
-      "Na linha do cue, defina [[Mídia]] como [[Reproduzir]] e depois escolha o clipe na lista que aparece ao lado. [[Pausar]], [[Parar]] e [[Reiniciar]] também estão ali.",
-      "Um cue também pode trocar o layout e mostrar ou ocultar a marca da emissora."
+      "Toque em [[Editar]] e toque numa etapa para abri-la.",
+      "Escolha a [[Cena]] e o [[Layout]], defina quais [[Títulos]] aparecem, escolha um [[Clipe]] para tocar e mostre ou oculte a [[Marca de identidade]].",
+      "Ative [[Avançar sozinho]] para o programa passar à etapa seguinte depois de alguns segundos.",
+      "[[Adicionar o que está no ar agora]] adiciona outra etapa a partir do palco, [[Adicionar uma etapa vazia]] adiciona uma em branco e [[Duplicar]] copia uma etapa.",
+      "Arraste uma etapa pela alça, ou use [[Subir]] e [[Descer]], para mudar a ordem.",
+      "[[Remover etapa]] pergunta antes, e [[Desfazer]] traz a etapa de volta.",
+      "Toque em [[Concluir edição]]."
      ]
     },
     {
-     "title": "Durante o programa",
+     "title": "Fazer uma etapa iniciar um clipe",
      "steps": [
-      "Abra o painel [[Espelho]]. O cue em que você está fica marcado em vermelho, e o próximo, em verde.",
-      "Pressione [[Próximo cue]] a cada etapa.",
-      "Pressione [[Executar]] em qualquer cue para pular direto para ele. [[Cue anterior]] executa de novo o anterior.",
-      "O botão abaixo da imagem que traz o nome do próximo cue faz o mesmo sem abrir o painel."
+      "Primeiro ponha o clipe no programa, no painel [[Mídia]]. Enquanto não houver um clipe no programa, uma etapa não tem o que iniciar.",
+      "No painel [[Espelho]], toque em [[Editar]] e abra a etapa.",
+      "Em [[Clipe]], escolha o clipe e depois [[Reproduzir]]. [[Pausar]], [[Parar]] e [[Reiniciar]] também estão lá."
+     ]
+    },
+    {
+     "title": "Conduzir o programa",
+     "steps": [
+      "Abra o painel [[Espelho]]. A etapa que foi executada por último está marcada com [[Agora]], em vermelho. A seguinte está marcada com “Próximo”, em verde.",
+      "Toque em [[Próximo]]. O botão mostra o nome da etapa, e ela vai ao ar na hora. Não espera por [[Ao ar]].",
+      "[[Anterior]] coloca a etapa anterior no ar de novo.",
+      "Toque em qualquer etapa para torná-la a próxima. Nada muda no ar até você tocar em [[Próximo]].",
+      "O botão sob a imagem que mostra o nome da próxima etapa faz o mesmo sem abrir o painel."
      ]
     },
     {
@@ -870,14 +880,19 @@
    ],
    "goodToKnow": [
     "O roteiro é gratuito.",
-    "Executar um cue coloca a cena dele no ar diretamente. Ele não espera por [[Ao ar]].",
-    "No último cue o roteiro para. Ele não recomeça do início.",
-    "Você pode mudar a cena de um cue na linha dele a qualquer momento.",
+    "Próximo coloca uma etapa diretamente no ar. Não espera por [[Ao ar]].",
+    "Tocar numa etapa só a torna a próxima. Apenas [[Próximo]] muda o que está no ar.",
+    "[[Adicionar a primeira etapa]] guarda o que está no ar agora: a cena, seu layout, os títulos visíveis e um clipe em reprodução. Sem nada no ar, a etapa começa vazia.",
+    "Um exemplo adiciona etapas vazias. Uma etapa vazia não faz nada quando é executada, e a linha dela avisa isso até você escolher o que ela mostra.",
+    "Remover uma etapa não remove do projeto a cena, os títulos nem os clipes dela.",
+    "Na última etapa o roteiro para e mostra [[Fim do espelho]]. [[Voltar ao início]] torna a primeira etapa a próxima de novo.",
     "O roteiro é salvo como parte do projeto.",
-    "O cartão Seguir a fala move slides, não cues."
+    "Seguir a fala tem uma aba própria ao lado do roteiro. Ele move slides, não etapas.",
+    "Uma página de telefone usada como controle remoto só executa as etapas. Monte o roteiro no computador e execute-o de lá."
    ],
    "tryThis": [
-    "Carregue o projeto de exemplo, abra o painel [[Espelho]] e conduza tudo só com [[Próximo cue]]."
+    "Carregue o projeto de exemplo, abra o painel [[Espelho]] e percorra tudo só com [[Próximo]].",
+    "Toque em [[Editar]], abra uma etapa e mude a cena dela; depois toque em [[Concluir edição]] e execute o roteiro de novo."
    ],
    "related": [
     "stage",
@@ -1156,7 +1171,7 @@
     "scenes"
    ],
    "why": [
-    "Um programa que acontece toda semana não deveria ser remontado toda semana. Um projeto guarda toda a montagem: cenas, fontes, títulos e sobreposições, cues, a marca da emissora, mídia, canais de áudio e saídas. Abra-o, e o estúdio está como você deixou.",
+    "Um programa que acontece toda semana não deveria ser remontado toda semana. Um projeto guarda toda a configuração: cenas, fontes, títulos e sobreposições, o roteiro, a marca da emissora, mídia, canais de áudio e saídas. Abra-o, e o estúdio está como você deixou.",
     "Os projetos também permitem que um dispositivo faça vários trabalhos. A entrevista de segunda e a demonstração de sexta podem ter aparências totalmente diferentes sem nunca se atrapalhar.",
     "O projeto de exemplo é um lugar seguro para aprender. As cenas dele se mexem e os sons tocam sem nada conectado, então você pode apertar todos os botões antes que um programa de verdade dependa disso."
    ],
@@ -1227,7 +1242,7 @@
     "settings"
    ],
    "why": [
-    "Uma tecla é mais rápida que um ponteiro e pode ser encontrada sem olhar. Durante um programa os seus olhos devem estar nas imagens, e uma mão apoiada no teclado pode colocar a próxima cena no ar, executar o próximo cue ou ocultar os títulos enquanto você continua assistindo.",
+    "Uma tecla é mais rápida que um ponteiro e se encontra sem olhar. Durante um programa seus olhos pertencem às imagens, e uma mão no teclado pode pôr a próxima cena no ar, executar a próxima etapa ou ocultar os títulos enquanto você continua assistindo.",
     "A lista abaixo é lida do próprio Studio, então sempre mostra as teclas como elas realmente estão neste dispositivo."
    ],
    "how": [
@@ -1952,8 +1967,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Uma etapa do roteiro. Executá-lo coloca a cena dele no ar e pode iniciar um clipe.",
+   "term": "Etapa",
+   "text": "Uma parte do roteiro. Próximo a coloca no ar, e ela pode trocar a cena, mostrar títulos e iniciar um clipe.",
    "topic": "rundown"
   },
   {

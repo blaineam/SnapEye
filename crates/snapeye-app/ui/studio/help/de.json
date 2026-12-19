@@ -532,9 +532,8 @@
     {
      "title": "Die Folien der sprechenden Person folgen lassen",
      "steps": [
-      "Öffne den Bereich [[Ablaufplan]] und wähle den Tab [[Sprache folgen]]. Steht dort, dass kein Sprachmodul installiert ist, drücke einmal [[Sprach-Engine installieren]].",
-      "Wähle [[Gesprochener Text]] oder [[Gesungener Text]].",
-      "Füge deinen Text ein, einen Block pro Folie, mit einer Leerzeile zwischen den Folien. Drücke [[Diese Folien laden]].",
+      "Öffne das Fenster [[Ablaufplan]] und wähle den Tab [[Sprache folgen]]. Solange die Texte deiner Folien nicht geladen sind, sagt er nur, was zuerst zu tun ist. Wenn dort steht, dass keine Spracherkennung installiert ist, drücke einmal [[Sprach-Engine installieren]].",
+      "Füge die Texte deiner Folien in [[Der Text auf deinen Folien]] ein, ein Block pro Folie, mit einer Leerzeile zwischen den Folien. Drücke [[Diese Folien laden]].",
       "Schalte [[Folien weiterschalten, während gesprochen wird]] ein. Erlaube beim ersten Mal das Mikrofon, wenn du gefragt wirst.",
       "Sprich. Die Karte zeigt die Folie, bei der sie dich vermutet, die aktuelle Zeile und wie sicher sie ist. Wechsle zu [[Teleprompter]], um die Zeile sehr groß zu sehen.",
       "Drücke jederzeit [[Eine zurück]] oder [[Nächste Folie]], um zu übernehmen. Die Funktion pausiert und macht dann dort weiter, wo du sie hingesetzt hast. [[Empfindlichkeit]] legt fest, wie bereitwillig sie weitergeht.",
@@ -767,7 +766,7 @@
   {
    "id": "media",
    "title": "Medienclips",
-   "summary": "Videodateien, die in der Show laufen, mit eigenem Ton, auf dein Zeichen.",
+   "summary": "Videodateien, die in der Show mit eigenem Ton laufen, wenn ein Schritt sie startet.",
    "panels": [
     "media"
    ],
@@ -797,7 +796,7 @@
      "title": "Festlegen, was am Ende passiert",
      "steps": [
       "Wähle den Clip aus und öffne [[Wenn es endet]].",
-      "Wähle, ob er auf dem letzten Bild stehen bleibt, auf Schwarz geht, zur vorherigen Szene zurückkehrt, zum nächsten Cue geht oder zu einer Szene, die du angibst."
+      "Wähle, ob das letzte Bild stehen bleibt, zu Schwarz geblendet wird, zur vorherigen Szene zurückgegangen wird, der nächste Schritt folgt oder eine Szene deiner Wahl."
      ]
     }
    ],
@@ -806,7 +805,7 @@
     "Während ein Clip vorbereitet wird, steht in seiner Zeile [[Wird vorbereitet …]], und seine Karte sagt, dass er vorbereitet wird und startet, sobald er so weit ist.",
     "Tondateien lassen sich ebenfalls hinzufügen. Sie werden abgespielt, haben aber kein Bild und daher keine Szene.",
     "[[Entfernen …]] nimmt einen Clip heraus und seine Szene mit ihm.",
-    "Ein Cue im Ablauf kann einen Clip abspielen, pausieren, stoppen oder neu starten, sodass ein einziger Druck das Bild wechselt und das Video startet.",
+    "Ein Schritt im Ablauf kann einen Clip abspielen, pausieren, stoppen oder neu starten, sodass ein Druck das Bild wechseln und das Video starten kann.",
     "Ein Live-Bildschirm kann keine Quelle sein. Bildschirminhalte bringst du in eine Show, indem du den Bildschirm zuerst aufnimmst und die Aufnahme als Clip hinzufügst."
    ],
    "tryThis": [
@@ -821,42 +820,53 @@
   },
   {
    "id": "rundown",
-   "title": "Ablauf und Cues",
+   "title": "Der Ablauf",
    "summary": "Die Schritte deiner Show in der richtigen Reihenfolge, sodass das Ganze über eine einzige Taste läuft.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "Mitten in einer Show ist der falsche Zeitpunkt, um zu entscheiden, was als Nächstes kommt. Ein Ablauf ist der Plan, aufgeschrieben dort, wo dein Finger ist: Eröffnungsvideo, Begrüßung, erster Gast, Vorführung, Verabschiedung. Jeder Schritt ist ein Cue, und [[Nächster Cue]] führt den nächsten aus. Du hörst auf, nach der richtigen Kachel zu suchen, und fängst an, der Show zuzusehen.",
+    "Mitten in einer Show ist der falsche Zeitpunkt, um zu entscheiden, was als Nächstes kommt. Ein Ablauf ist der Plan, aufgeschrieben dort, wo dein Finger ist: Eröffnungsvideo, Begrüßung, erster Gast, Vorführung, Verabschiedung. Jeder Teil ist ein Schritt, und [[Weiter]] bringt den nächsten auf Sendung. Du hörst auf, nach der richtigen Kachel zu suchen, und fängst an, der Show zuzusehen.",
     "Am meisten zählt das, wenn du allein bist. Wer gleichzeitig präsentiert und bedient, kann der Technik fast keine Aufmerksamkeit schenken. Eine große Taste, die immer den richtigen nächsten Schritt macht, ist der Unterschied zwischen eine Show fahren und von ihr gefahren werden.",
-    "Ein Cue kann mehr, als das Bild zu wechseln. Er kann im selben Druck einen Clip starten, sodass Schnitt und Video immer im Takt sind."
+    "Ein Schritt kann mehr, als das Bild zu wechseln. Er kann Titel zeigen und im selben Druck einen Clip starten, sodass Schnitt und Video immer im Gleichschritt sind."
    ],
    "how": [
     {
-     "title": "Den Ablauf nutzen, den ein Projekt mitbringt",
+     "title": "Einen Ablauf beginnen",
      "steps": [
-      "Zum Üben wähle [[Beispielprojekt laden]], wenn Studio zum ersten Mal fragt, wie du anfangen willst: Es bringt für jede seiner Beispielszenen einen Cue mit.",
-      "Öffne den Bereich [[Ablaufplan]]. Ein Projekt oder ein Ablauf, den du aus dem Tab [[Gespeichert]] lädst, bringt seine Cues mit.",
-      "Die Szene eines Cues kannst du in seiner Zeile jederzeit ändern.",
-      "Cues hinzuzufügen, umzubenennen, zu verschieben und zu entfernen ist in dieser Version nicht möglich."
+      "Öffne das Fenster [[Ablaufplan]].",
+      "Stelle die Bühne so ein, wie der erste Teil der Show aussehen soll, und drücke dann [[Ersten Schritt hinzufügen]]. Der Schritt speichert, was gerade auf Sendung ist.",
+      "Oder wähle unter [[Oder mit einem Beispiel beginnen]] ein Beispiel, etwa [[Interview]] oder [[Produktdemo]]. Es legt leere, benannte Schritte an, und du wählst, was jeder zeigt."
      ]
     },
     {
-     "title": "Einen Cue einen Clip starten lassen",
+     "title": "Festlegen, was ein Schritt zeigt",
      "steps": [
-      "Nimm den Clip zuerst im Bereich [[Medien]] in die Show auf. Solange ein Clip nicht in der Show ist, hat ein Cue nichts zu starten.",
-      "Drücke im Bereich [[Ablaufplan]] auf [[Bearbeiten]].",
-      "Stell in der Zeile des Cues [[Medien]] auf [[Abspielen]] und wähle dann den Clip in der Liste, die daneben erscheint. [[Pause]], [[Stopp]] und [[Neu starten]] gibt es dort auch.",
-      "Ein Cue kann außerdem das Layout wechseln und das Senderlogo ein- oder ausblenden."
+      "Drücke [[Bearbeiten]] und tippe einen Schritt an, um ihn zu öffnen.",
+      "Wähle seine [[Szene]] und sein [[Layout]], lege fest, welche [[Titel]] gezeigt werden, wähle einen [[Clip]] zum Abspielen und blende das [[Senderlogo]] ein oder aus.",
+      "Schalte [[Von selbst weitergehen]] ein, damit die Show nach einer Anzahl Sekunden zum nächsten Schritt weitergeht.",
+      "[[Hinzufügen, was jetzt auf Sendung ist]] legt aus der Bühne einen weiteren Schritt an, [[Leeren Schritt hinzufügen]] einen leeren, und [[Duplizieren]] kopiert einen Schritt.",
+      "Ziehe einen Schritt am Griff oder nutze [[Nach oben]] und [[Nach unten]], um die Reihenfolge zu ändern.",
+      "[[Schritt entfernen]] fragt zuerst nach, und mit [[Rückgängig]] kommt der Schritt zurück.",
+      "Drücke [[Fertig bearbeiten]]."
+     ]
+    },
+    {
+     "title": "Einen Schritt einen Clip starten lassen",
+     "steps": [
+      "Lege den Clip zuerst im Fenster [[Medien]] in die Show. Solange kein Clip in der Show ist, hat ein Schritt nichts zu starten.",
+      "Drücke im Fenster [[Ablaufplan]] auf [[Bearbeiten]] und öffne den Schritt.",
+      "Wähle unter [[Clip]] den Clip und dann [[Abspielen]]. [[Pause]], [[Stopp]] und [[Neu starten]] findest du dort auch."
      ]
     },
     {
      "title": "Die Show fahren",
      "steps": [
-      "Öffne den Bereich [[Ablaufplan]]. Der Cue, bei dem du gerade bist, ist rot markiert, der nächste grün.",
-      "Drücke für jeden Schritt [[Nächster Cue]].",
-      "Drücke bei einem beliebigen Cue auf [[Ablauf]], um direkt zu ihm zu springen. [[Vorheriger Cue]] führt den davor noch einmal aus.",
-      "Die Taste unter dem Bild, die den nächsten Cue nennt, tut dasselbe, ohne dass du den Bereich öffnest."
+      "Öffne das Fenster [[Ablaufplan]]. Der Schritt, der zuletzt lief, ist mit [[Jetzt]] in Rot markiert. Der danach ist mit „Weiter“ in Grün markiert.",
+      "Drücke [[Weiter]]. Die Taste nennt den Schritt, und er geht sofort auf Sendung. Er wartet nicht auf [[Übernehmen]].",
+      "[[Zurück]] bringt den Schritt davor noch einmal auf Sendung.",
+      "Tippe einen beliebigen Schritt an, um ihn zum nächsten zu machen. Auf Sendung ändert sich nichts, bis du [[Weiter]] drückst.",
+      "Die Taste unter dem Bild, die den nächsten Schritt nennt, tut dasselbe, ohne das Fenster zu öffnen."
      ]
     },
     {
@@ -870,14 +880,19 @@
    ],
    "goodToKnow": [
     "Der Ablauf ist kostenlos.",
-    "Einen Cue auszuführen bringt seine Szene direkt auf Sendung. Er wartet nicht auf [[Übernehmen]].",
-    "Beim letzten Cue hält der Ablauf an. Er beginnt nicht wieder von vorn.",
-    "Die Szene eines Cues kannst du in seiner Zeile jederzeit ändern.",
+    "„Weiter“ bringt einen Schritt direkt auf Sendung. Es wartet nicht auf [[Übernehmen]].",
+    "Einen Schritt anzutippen macht ihn nur zum nächsten. Nur [[Weiter]] ändert, was auf Sendung ist.",
+    "[[Ersten Schritt hinzufügen]] speichert, was gerade auf Sendung ist: die Szene, ihr Layout, die eingeblendeten Titel und einen laufenden Clip. Ist nichts auf Sendung, beginnt der Schritt leer.",
+    "Ein Beispiel legt leere Schritte an. Ein leerer Schritt tut nichts, wenn er läuft, und seine Zeile sagt das, bis du wählst, was er zeigt.",
+    "Wird ein Schritt entfernt, bleiben seine Szene, seine Titel und seine Clips im Projekt.",
+    "Beim letzten Schritt hält der Ablauf an und zeigt [[Ende des Ablaufplans]]. Mit [[Zurück zum Anfang]] ist wieder der erste Schritt der nächste.",
     "Der Ablauf wird als Teil des Projekts gespeichert.",
-    "Die Karte „Sprache folgen“ bewegt Folien, keine Cues."
+    "Sprache folgen hat neben dem Ablauf einen eigenen Tab. Es bewegt Folien, nicht Schritte.",
+    "Eine Telefonseite als Fernbedienung führt die Schritte nur aus. Baue den Ablauf am Computer und führe ihn dann von dort aus."
    ],
    "tryThis": [
-    "Lade das Beispielprojekt, öffne den Bereich [[Ablaufplan]] und fahre das Ganze nur mit [[Nächster Cue]]."
+    "Lade das Beispielprojekt, öffne das Fenster [[Ablaufplan]] und fahre alles mit nichts als [[Weiter]].",
+    "Drücke [[Bearbeiten]], öffne einen Schritt und ändere seine Szene, drücke dann [[Fertig bearbeiten]] und fahre den Ablauf noch einmal."
    ],
    "related": [
     "stage",
@@ -1156,7 +1171,7 @@
     "scenes"
    ],
    "why": [
-    "Eine Show, die jede Woche stattfindet, sollte nicht jede Woche neu gebaut werden. Ein Projekt enthält die gesamte Einrichtung: Szenen, Quellen, Titel und Einblendungen, Cues, das Senderlogo, Medien, Tonkanäle und Ausgänge. Öffne es, und das Studio ist so, wie du es verlassen hast.",
+    "Eine Show, die jede Woche stattfindet, sollte nicht jede Woche neu aufgebaut werden. Ein Projekt enthält den ganzen Aufbau: Szenen, Quellen, Titel und Einblendungen, den Ablauf, das Senderlogo, Medien, Audiokanäle und Ausgänge. Öffne es, und das Studio ist, wie du es verlassen hast.",
     "Mit Projekten erledigt ein Gerät außerdem mehrere Aufgaben. Das Interview am Montag und die Vorführung am Freitag können völlig unterschiedlich aussehen und kommen einander nie in die Quere.",
     "Das Beispielprojekt ist ein sicherer Ort zum Lernen. Seine Szenen bewegen sich, und seine Klänge spielen, ohne dass etwas angeschlossen ist, sodass du jede Taste drücken kannst, bevor eine echte Show davon abhängt."
    ],
@@ -1227,7 +1242,7 @@
     "settings"
    ],
    "why": [
-    "Eine Taste ist schneller als ein Zeiger und lässt sich ohne Hinsehen finden. Während einer Show gehören deine Augen auf die Bilder, und eine Hand auf der Tastatur kann die nächste Szene übernehmen, den nächsten Cue ausführen oder die Titel ausblenden, während du weiter zusiehst.",
+    "Eine Taste ist schneller als ein Zeiger und lässt sich blind finden. Während einer Show gehören deine Augen den Bildern, und eine Hand auf der Tastatur kann die nächste Szene übernehmen, den nächsten Schritt ausführen oder die Titel ausblenden, während du weiter zusiehst.",
     "Die Liste unten wird aus Studio selbst gelesen, sie zeigt die Tasten also immer so, wie sie auf diesem Gerät wirklich sind."
    ],
    "how": [
@@ -1952,8 +1967,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Ein Schritt des Ablaufs. Ihn auszuführen bringt seine Szene auf Sendung und kann einen Clip starten.",
+   "term": "Schritt",
+   "text": "Ein Teil des Ablaufs. „Weiter“ bringt ihn auf Sendung, und er kann die Szene wechseln, Titel zeigen und einen Clip starten.",
    "topic": "rundown"
   },
   {

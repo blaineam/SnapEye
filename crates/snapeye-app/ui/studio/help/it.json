@@ -532,9 +532,8 @@
     {
      "title": "Lasciare che le diapositive seguano chi parla",
      "steps": [
-      "Apri il pannello [[Scaletta]] e scegli la scheda [[Segui il parlato]]. Se dice che non è installato alcun motore vocale, premi una volta [[Installa il motore vocale]].",
-      "Scegli [[Testo parlato]] oppure [[Testo cantato]].",
-      "Incolla il tuo testo, un blocco per diapositiva, con una riga vuota tra le diapositive. Premi [[Carica queste diapositive]].",
+      "Apri il pannello [[Scaletta]] e scegli la scheda [[Segui il parlato]]. Finché non sono caricate le parole delle tue diapositive dice solo cosa fare per prima cosa. Se dice che non è installato nessun motore vocale, premi una volta [[Installa il motore vocale]].",
+      "Incolla le parole delle tue diapositive in [[Il testo delle diapositive]], un blocco per diapositiva, con una riga vuota tra le diapositive. Premi [[Carica queste diapositive]].",
       "Attiva [[Avanza le diapositive man mano che si parla]]. La prima volta, consenti il microfono se viene chiesto.",
       "Parla. Il riquadro mostra la diapositiva in cui pensa che ti trovi, la riga attuale e quanto è sicuro. Passa a [[Teleprompter]] per vedere la riga molto grande.",
       "Premi [[Indietro di uno]] o [[Diapositiva successiva]] in qualsiasi momento per prendere il comando. Si ferma un attimo, poi riprende da dove l’hai messo. [[Sensibilità]] imposta con quanta facilità avanza.",
@@ -767,7 +766,7 @@
   {
    "id": "media",
    "title": "Clip multimediali",
-   "summary": "File video riprodotti dentro lo show, con il proprio audio, al tuo segnale.",
+   "summary": "File video che vengono riprodotti nella trasmissione, con il proprio audio, quando un passaggio li avvia.",
    "panels": [
     "media"
    ],
@@ -797,7 +796,7 @@
      "title": "Decidere che cosa succede quando finisce",
      "steps": [
       "Seleziona la clip e apri [[Alla fine]].",
-      "Scegli se restare sull’ultima immagine, andare a nero, tornare alla scena precedente, passare al cue successivo o andare a una scena che indichi tu."
+      "Scegli se restare sull’ultima immagine, andare sul nero, tornare alla scena precedente, passare al passaggio successivo o andare a una scena che nomini."
      ]
     }
    ],
@@ -806,7 +805,7 @@
     "Mentre una clip viene preparata la sua riga indica [[Preparazione in corso…]] e il suo riquadro dice che si sta preparando e che partirà appena pronta.",
     "Si possono aggiungere anche file audio. Vengono riprodotti ma non hanno immagine, quindi non hanno una scena.",
     "[[Rimuovi…]] toglie una clip, e con lei la sua scena.",
-    "Un cue della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e far partire il video.",
+    "Un passaggio della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e avviare il video.",
     "Uno schermo dal vivo non può essere una sorgente. Per portare in uno show il contenuto di uno schermo, registra prima lo schermo e aggiungi la registrazione come clip."
    ],
    "tryThis": [
@@ -821,42 +820,53 @@
   },
   {
    "id": "rundown",
-   "title": "La scaletta e i cue",
+   "title": "La scaletta",
    "summary": "I passaggi del tuo show in ordine, così che tutto si svolga da un solo pulsante.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "A metà di uno show è il momento sbagliato per decidere che cosa viene dopo. Una scaletta è il piano scritto lì dove hai il dito: video di apertura, benvenuto, primo ospite, dimostrazione, saluti. Ogni passaggio è un cue, e [[Cue successivo]] esegue il successivo. Smetti di cercare il riquadro giusto e cominci a guardare lo show.",
+    "A metà di una trasmissione non è il momento di decidere cosa viene dopo. Una scaletta è il piano scritto dove hai il dito: video di apertura, benvenuto, primo ospite, dimostrazione, saluti. Ogni parte è un passaggio, e [[Successiva]] manda in onda il successivo. Smetti di cercare il riquadro giusto e inizi a guardare la trasmissione.",
     "Conta soprattutto quando sei da solo. Se presenti e gestisci i comandi insieme, alla regia non puoi dedicare quasi nessuna attenzione. Un unico grande pulsante che fa sempre la cosa giusta successiva è la differenza tra condurre uno show ed esserne trascinato.",
-    "Un cue può fare più che cambiare l’immagine. Può far partire una clip nella stessa pressione, così il taglio e il video sono sempre a tempo."
+    "Un passaggio può fare più che cambiare l’immagine. Può mostrare titoli e avviare una clip con la stessa pressione, così il taglio e il video vanno sempre di pari passo."
    ],
    "how": [
     {
-     "title": "Usare la scaletta che porta un progetto",
+     "title": "Iniziare una scaletta",
      "steps": [
-      "Per fare pratica, scegli [[Carica il progetto di esempio]] quando Studio ti chiede per la prima volta come iniziare: porta un cue per ciascuna delle sue scene di esempio.",
-      "Apri il pannello [[Scaletta]]. Un progetto, o una scaletta che carichi dalla scheda [[Salvato]], porta con sé i propri cue.",
-      "Puoi cambiare la scena di un cue sulla sua riga in qualsiasi momento.",
-      "Aggiungere, rinominare, spostare e rimuovere i cue non è possibile in questa versione."
+      "Apri il pannello [[Scaletta]].",
+      "Prepara il palco come deve apparire la prima parte della trasmissione, poi premi [[Aggiungi il primo passaggio]]. Il passaggio salva ciò che è in onda ora.",
+      "Oppure scegli un esempio sotto [[Oppure parti da un esempio]], come [[Intervista]] o [[Demo di prodotto]]. Aggiunge passaggi vuoti con un nome, e tu scegli cosa mostra ciascuno."
      ]
     },
     {
-     "title": "Far partire una clip da un cue",
+     "title": "Scegliere cosa mostra un passaggio",
      "steps": [
-      "Prima metti la clip nello show, nel pannello [[Media]]. Finché una clip non è nello show, un cue non ha nulla da far partire.",
-      "Nel pannello [[Scaletta]] premi [[Modifica]].",
-      "Sulla riga del cue imposta [[Media]] su [[Riproduci]], poi scegli la clip nell’elenco che compare accanto. Ci sono anche [[Pausa]], [[Stop]] e [[Riavvia]].",
-      "Un cue può anche cambiare il layout e mostrare o nascondere il logo del brand."
+      "Premi [[Modifica]] e tocca un passaggio per aprirlo.",
+      "Scegli la sua [[Scena]] e il suo [[Layout]], stabilisci quali [[Titoli]] mostrare, scegli una [[Clip]] da riprodurre e mostra o nascondi il [[Logo del marchio]].",
+      "Attiva [[Prosegui da solo]] perché la trasmissione passi al passaggio successivo dopo un certo numero di secondi.",
+      "[[Aggiungi ciò che è in onda ora]] aggiunge un altro passaggio dal palco, [[Aggiungi un passaggio vuoto]] ne aggiunge uno vuoto e [[Duplica]] copia un passaggio.",
+      "Trascina un passaggio dalla maniglia, oppure usa [[Sposta su]] e [[Sposta giù]], per cambiare l’ordine.",
+      "[[Rimuovi passaggio]] chiede prima conferma, e [[Annulla]] riporta il passaggio.",
+      "Premi [[Termina modifica]]."
      ]
     },
     {
-     "title": "Durante lo show",
+     "title": "Far avviare una clip a un passaggio",
      "steps": [
-      "Apri il pannello [[Scaletta]]. Il cue in cui ti trovi è segnato in rosso, il successivo in verde.",
-      "Premi [[Cue successivo]] a ogni passaggio.",
-      "Premi [[Esegui]] su un cue qualsiasi per saltarci direttamente. [[Cue precedente]] esegue di nuovo quello precedente.",
-      "Il pulsante sotto l’immagine che riporta il nome del cue successivo fa la stessa cosa senza aprire il pannello."
+      "Metti prima la clip nella trasmissione, nel pannello [[Media]]. Finché non c’è una clip nella trasmissione, un passaggio non ha nulla da avviare.",
+      "Nel pannello [[Scaletta]] premi [[Modifica]] e apri il passaggio.",
+      "Sotto [[Clip]] scegli la clip, poi [[Riproduci]]. Ci sono anche [[Pausa]], [[Stop]] e [[Riavvia]]."
+     ]
+    },
+    {
+     "title": "Condurre la trasmissione",
+     "steps": [
+      "Apri il pannello [[Scaletta]]. Il passaggio eseguito per ultimo è contrassegnato da [[Ora]], in rosso. Quello dopo è contrassegnato da «Successivo», in verde.",
+      "Premi [[Successiva]]. Il pulsante nomina il passaggio, che va in onda subito. Non aspetta [[In onda]].",
+      "[[Precedente]] rimanda in onda il passaggio precedente.",
+      "Tocca un passaggio qualsiasi per renderlo il successivo. Nulla cambia in onda finché non premi [[Successiva]].",
+      "Il pulsante sotto l’immagine che nomina il passaggio successivo fa lo stesso senza aprire il pannello."
      ]
     },
     {
@@ -870,14 +880,19 @@
    ],
    "goodToKnow": [
     "La scaletta è gratis.",
-    "Eseguire un cue manda la sua scena in onda direttamente. Non aspetta [[In onda]].",
-    "All’ultimo cue la scaletta si ferma. Non ricomincia dall’inizio.",
-    "Puoi cambiare la scena di un cue sulla sua riga in qualsiasi momento.",
+    "Successivo manda un passaggio direttamente in onda. Non aspetta [[In onda]].",
+    "Toccare un passaggio lo rende solo il successivo. Solo [[Successiva]] cambia ciò che è in onda.",
+    "[[Aggiungi il primo passaggio]] salva ciò che è in onda ora: la scena, il suo layout, i titoli visibili e una clip in riproduzione. Se non c’è nulla in onda, il passaggio parte vuoto.",
+    "Un esempio aggiunge passaggi vuoti. Un passaggio vuoto non fa nulla quando viene eseguito, e la sua riga lo dice finché non scegli cosa mostra.",
+    "Rimuovere un passaggio non rimuove dal progetto la sua scena, i suoi titoli o le sue clip.",
+    "All’ultimo passaggio la scaletta si ferma e mostra [[Fine della scaletta]]. [[Torna all'inizio]] rende di nuovo il primo passaggio il successivo.",
     "La scaletta viene salvata come parte del progetto.",
-    "Il riquadro Segui il parlato muove le diapositive, non i cue."
+    "Segui il parlato ha una scheda propria accanto alla scaletta. Sposta le diapositive, non i passaggi.",
+    "Una pagina del telefono usata come telecomando esegue soltanto i passaggi. Costruisci la scaletta sul computer, poi eseguila da lì."
    ],
    "tryThis": [
-    "Carica il progetto di esempio, apri il pannello [[Scaletta]] e fai andare tutto con il solo [[Cue successivo]]."
+    "Carica il progetto di esempio, apri il pannello [[Scaletta]] e percorri tutto con il solo [[Successiva]].",
+    "Premi [[Modifica]], apri un passaggio e cambia la sua scena, poi premi [[Termina modifica]] ed esegui di nuovo la scaletta."
    ],
    "related": [
     "stage",
@@ -1156,7 +1171,7 @@
     "scenes"
    ],
    "why": [
-    "Uno show che si fa ogni settimana non dovrebbe essere ricostruito ogni settimana. Un progetto contiene tutto l’allestimento: scene, sorgenti, titoli e sovrimpressioni, cue, il logo del brand, media, canali audio e uscite. Aprilo, e lo studio è come l’avevi lasciato.",
+    "Una trasmissione settimanale non dovrebbe essere ricostruita ogni settimana. Un progetto contiene tutta l’impostazione: scene, sorgenti, titoli e sovrapposizioni, la scaletta, il logo del brand, media, canali audio e uscite. Aprilo e lo studio è come l’hai lasciato.",
     "I progetti permettono anche a un solo dispositivo di fare più lavori. L’intervista del lunedì e la dimostrazione del venerdì possono avere un aspetto del tutto diverso senza mai intralciarsi.",
     "Il progetto di esempio è un posto sicuro in cui imparare. Le sue scene si muovono e i suoi suoni vengono riprodotti senza nulla di collegato, così puoi premere ogni pulsante prima che uno show vero ne dipenda."
    ],
@@ -1227,7 +1242,7 @@
     "settings"
    ],
    "why": [
-    "Un tasto è più veloce di un puntatore e si trova senza guardare. Durante uno show i tuoi occhi devono stare sulle immagini, e una mano appoggiata sulla tastiera può mandare in onda la scena successiva, eseguire il cue successivo o nascondere i titoli mentre continui a guardare.",
+    "Un tasto è più veloce di un puntatore e si trova senza guardare. Durante una trasmissione gli occhi stanno sulle immagini, e una mano sulla tastiera può mandare in onda la scena successiva, eseguire il passaggio successivo o nascondere i titoli mentre continui a guardare.",
     "L’elenco qui sotto viene letto da Studio stesso, quindi mostra sempre i tasti come sono davvero su questo dispositivo."
    ],
    "how": [
@@ -1952,8 +1967,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Un passaggio della scaletta. Eseguirlo manda in onda la sua scena e può avviare una clip.",
+   "term": "Passaggio",
+   "text": "Una parte della scaletta. Successivo la manda in onda, e può cambiare la scena, mostrare titoli e avviare una clip.",
    "topic": "rundown"
   },
   {

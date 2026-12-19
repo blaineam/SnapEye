@@ -591,9 +591,8 @@
     {
      "title": "Seguir un guion mientras se dice",
      "steps": [
-      "Abre el panel [[Escaleta]] y busca la tarjeta [[Seguir la voz]]. Abre [[Texto a seguir]].",
-      "Elige [[Texto hablado]] o [[Texto cantado]].",
-      "Pega tu texto, un bloque por diapositiva, con una línea vacía entre diapositivas. Pulsa [[Cargar estas diapositivas]].",
+      "Abre el panel [[Escaleta]]. Bajo la escaleta, [[Seguir la voz]] es una fila cerrada. Pulsa [[Configurar]].",
+      "Pega las palabras de tus diapositivas en [[El texto de tus diapositivas]], un bloque por diapositiva, con una línea vacía entre diapositivas. Pulsa [[Cargar estas diapositivas]].",
       "Activa [[Avanzar las diapositivas a medida que se dicen las palabras]]. La primera vez, permite el micrófono y el reconocimiento de voz si te lo pide.",
       "Habla. La tarjeta muestra el bloque en el que cree que estás, la línea actual en letra grande y lo segura que está.",
       "Pulsa [[Atrás una]] o [[Siguiente diapositiva]] en cualquier momento para corregirla. Se detiene un momento y sigue desde donde la hayas puesto. [[Sensibilidad]] ajusta con qué facilidad avanza.",
@@ -810,7 +809,7 @@
   {
    "id": "media",
    "title": "Clips multimedia",
-   "summary": "Archivos de vídeo que se reproducen dentro del programa, con su propio sonido, cuando tú lo indicas.",
+   "summary": "Archivos de vídeo que se reproducen dentro del programa, con su propio sonido, cuando un paso los inicia.",
    "panels": [
     "media"
    ],
@@ -878,7 +877,7 @@
       "mac"
      ]
     },
-    "Un cue de la escaleta puede reproducir, pausar, detener o reiniciar un clip, de modo que una sola pulsación cambia la imagen e inicia el vídeo.",
+    "Un paso de la escaleta puede reproducir, pausar, detener o reiniciar un clip, así que una pulsación puede cambiar la imagen e iniciar el vídeo.",
     "Una pantalla en vivo no puede ser una fuente. La manera de llevar contenido de pantalla a un programa es grabar antes la pantalla y añadir la grabación como clip."
    ],
    "tryThis": [
@@ -893,57 +892,69 @@
   },
   {
    "id": "rundown",
-   "title": "La escaleta y los cues",
+   "title": "La escaleta",
    "summary": "Los pasos de tu programa en orden, para que todo funcione con un solo botón.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "En mitad de un programa no es momento de decidir qué viene después. Una escaleta es el plan escrito donde tienes el dedo: vídeo de apertura, bienvenida, primer invitado, demostración, despedida. Cada paso es un cue, y [[Cue siguiente]] ejecuta el siguiente. Dejas de buscar la miniatura correcta y empiezas a mirar el programa.",
+    "A mitad de un programa es el peor momento para decidir qué viene después. Una escaleta es el plan escrito donde tienes el dedo: vídeo de apertura, bienvenida, primer invitado, demostración, despedida. Cada parte es un paso, y [[Siguiente]] pone el siguiente en el aire. Dejas de buscar la ficha correcta y empiezas a mirar el programa.",
     "Importa sobre todo cuando estás a solas. Si presentas y manejas los controles a la vez, casi no puedes prestar atención a la técnica. Un botón grande que siempre hace lo que toca a continuación es la diferencia entre llevar un programa y que el programa te lleve a ti.",
-    "Un cue puede hacer más que cambiar la imagen. Puede iniciar un clip en la misma pulsación, para que el corte y el vídeo vayan siempre a la par."
+    "Un paso puede hacer más que cambiar la imagen. Puede mostrar títulos e iniciar un clip con la misma pulsación, así que el corte y el vídeo siempre van a la par."
    ],
    "how": [
     {
-     "title": "Crear una escaleta a partir de tus escenas",
+     "title": "Empezar una escaleta",
      "steps": [
-      "Abre el panel [[Escaleta]] y pulsa [[Edición]].",
-      "Elige la escena del primer paso para que sea la escena siguiente, en verde.",
-      "Escribe un nombre para el paso y después pulsa [[Añadir cue a partir de la escena siguiente]].",
-      "Repite para cada paso del programa.",
-      "Usa los botones de subir y bajar de una fila para cambiar el orden, y la papelera para quitar un cue.",
-      "Pulsa [[Listo]]."
+      "Abre el panel [[Escaleta]].",
+      "Prepara el escenario como debe verse la primera parte del programa y pulsa [[Añadir el primer paso]]. El paso guarda lo que está en el aire ahora.",
+      "O elige un ejemplo en [[O empieza con un ejemplo]], como [[Entrevista]] o [[Demostración de producto]]. Añade pasos vacíos con nombre, y tú eliges lo que muestra cada uno."
      ]
     },
     {
-     "title": "Hacer que un cue inicie un clip",
+     "title": "Elegir lo que muestra un paso",
      "steps": [
-      "Primero pon el clip en el programa, en el panel [[Medios]]. Hasta que un clip esté en el programa, un cue no tiene nada que iniciar.",
-      "En el panel [[Escaleta]], pulsa [[Edición]].",
-      "En la fila del cue, abre [[Medios]], elige el clip y después elige [[Reproducir]]. [[Pausa]], [[Detener]] y [[Reiniciar]] también están ahí."
+      "Pulsa [[Edición]] y toca un paso para abrirlo.",
+      "Elige su [[Escena]] y su [[Disposición]], decide qué [[Títulos]] se muestran, escoge un [[Clip]] para reproducir y muestra u oculta la [[Marca de la emisora]].",
+      "Activa [[Continuar solo]] para que el programa pase al siguiente paso pasados unos segundos.",
+      "[[Añadir lo que está en el aire ahora]] añade otro paso a partir del escenario, [[Añadir un paso vacío]] añade uno en blanco y [[Duplicar]] copia un paso.",
+      "Arrastra un paso por su asa, o usa [[Subir]] y [[Bajar]], para cambiar el orden.",
+      "[[Quitar paso]] pregunta primero, y [[Deshacer]] devuelve el paso.",
+      "Pulsa [[Terminar de editar]]."
      ]
     },
     {
-     "title": "Durante el programa",
+     "title": "Hacer que un paso inicie un clip",
      "steps": [
-      "Abre el panel [[Escaleta]]. El cue en el que estás aparece marcado en rojo y el siguiente, en verde.",
-      "Pulsa [[Cue siguiente]] en cada paso.",
-      "Toca cualquier cue para saltar directamente a él. [[Cue anterior]] vuelve a ejecutar el anterior."
+      "Primero pon el clip en el programa, en el panel [[Medios]]. Mientras no haya un clip en el programa, un paso no tiene nada que iniciar.",
+      "En el panel [[Escaleta]] pulsa [[Edición]] y abre el paso.",
+      "En [[Clip]] elige el clip y luego [[Reproducir]]. También están [[Pausa]], [[Detener]] y [[Reiniciar]]."
+     ]
+    },
+    {
+     "title": "Llevar el programa",
+     "steps": [
+      "Abre el panel [[Escaleta]]. El paso que se ejecutó por última vez está marcado con [[Ahora]], en rojo. El siguiente está marcado con «Siguiente», en verde.",
+      "Pulsa [[Siguiente]]. El botón nombra el paso, y este sale al aire al instante. No espera a [[Emitir]].",
+      "[[Anterior]] vuelve a poner en el aire el paso anterior.",
+      "Toca cualquier paso para que sea el siguiente. Nada cambia en el aire hasta que pulses [[Siguiente]]."
      ]
     }
    ],
    "goodToKnow": [
     "La escaleta es gratis.",
-    "Ejecutar un cue pone su escena en el aire directamente. No espera a [[Emitir]].",
-    "[[Añadir cue a partir de la escena siguiente]] espera hasta que se elija una escena como siguiente.",
-    "En el último cue la escaleta se detiene. No vuelve a empezar desde arriba.",
-    "Escribe un nombre para cada cue. Si no escribes ninguno, el cue se etiqueta con el nombre interno de la escena, que quizá no se lea bien.",
-    "El nombre y la escena de un cue se fijan al añadirlo. Para cambiar uno de ellos, quita el cue y añádelo de nuevo.",
+    "Siguiente pone un paso en el aire directamente. No espera a [[Emitir]].",
+    "Tocar un paso solo hace que sea el siguiente. Solo [[Siguiente]] cambia lo que está en el aire.",
+    "[[Añadir el primer paso]] guarda lo que está en el aire ahora: la escena, su disposición, los títulos visibles y un clip en reproducción. Si no hay nada en el aire, el paso empieza vacío.",
+    "Un ejemplo añade pasos vacíos. Un paso vacío no hace nada al ejecutarse, y su fila lo dice hasta que eliges lo que muestra.",
+    "Quitar un paso no quita su escena, sus títulos ni sus clips del proyecto.",
+    "En el último paso la escaleta se detiene y muestra [[Fin de la escaleta]]. [[Volver al principio]] vuelve a dejar el primer paso como siguiente.",
     "La escaleta se guarda como parte del proyecto.",
-    "La tarjeta Seguir la voz mueve diapositivas, no cues."
+    "Seguir la voz queda bajo la escaleta como una fila cerrada hasta que se cargan las palabras de tus diapositivas. Mueve diapositivas, no pasos."
    ],
    "tryThis": [
-    "En el proyecto de ejemplo, crea tres cues a partir de tres escenas, cierra el editor y lleva todo el programa solo con [[Cue siguiente]]."
+    "Carga el proyecto de ejemplo, abre el panel [[Escaleta]] y recorre todo solo con [[Siguiente]].",
+    "Pulsa [[Edición]], abre un paso y cambia su escena; luego pulsa [[Terminar de editar]] y ejecuta la escaleta otra vez."
    ],
    "related": [
     "stage",
@@ -1296,7 +1307,7 @@
      "steps": [
       "Primero abre Studio en el ordenador.",
       "Aquí, abre [[Mando]] y toca [[Abrir el Studio del ordenador]].",
-      "Obtienes la pantalla de Studio manejando el ordenador: las imágenes, la tira, [[Emitir]] y [[Corte]], los cues, los títulos, los niveles, los clips, [[Grabar]] y [[Salir en vivo]]. El panel Diapositivas se queda en el ordenador.",
+      "Obtienes la pantalla de Studio manejando el ordenador: las imágenes, la tira, [[Emitir]] y [[Corte]], los pasos de la escaleta, títulos, niveles, clips, [[Grabar]] y [[Salir en vivo]]. El panel Slides se queda en el ordenador.",
       "Toca [[Listo]] para volver."
      ]
     },
@@ -1413,7 +1424,7 @@
     "scenes"
    ],
    "why": [
-    "Un programa que se hace cada semana no debería montarse de nuevo cada semana. Un proyecto contiene toda la configuración: escenas, fuentes, títulos y superposiciones, cues, la marca de la emisora, medios, canales de audio y salidas. Ábrelo, y el estudio está como lo dejaste.",
+    "Un programa que se hace cada semana no debería rehacerse cada semana. Un proyecto guarda todo el montaje: escenas, fuentes, títulos y rótulos, la escaleta, la marca de la emisora, medios, canales de audio y salidas. Ábrelo y el estudio está como lo dejaste.",
     "Los proyectos también permiten que un solo dispositivo haga varios trabajos. La entrevista del lunes y la demostración del viernes pueden tener un aspecto totalmente distinto sin estorbarse nunca.",
     "El proyecto de ejemplo es un lugar seguro para aprender. Sus escenas se mueven y sus sonidos suenan sin nada conectado, así que puedes pulsar todos los botones antes de que un programa de verdad dependa de ello."
    ],
@@ -1488,7 +1499,7 @@
     "mac"
    ],
    "why": [
-    "Una tecla es más rápida que un puntero y se encuentra sin mirar. Durante un programa tus ojos tienen que estar en las imágenes, y una mano apoyada en el teclado puede emitir la escena siguiente, ejecutar el cue siguiente u ocultar los títulos mientras sigues mirando.",
+    "Una tecla es más rápida que un puntero y se encuentra sin mirar. Durante un programa tus ojos deben estar en las imágenes, y una mano en el teclado puede emitir la siguiente escena, ejecutar el siguiente paso u ocultar los títulos mientras sigues mirando.",
     {
      "text": "La lista de abajo se lee del propio Studio, así que siempre muestra las teclas tal como son de verdad en este dispositivo.",
      "only": [
@@ -1886,14 +1897,14 @@
     "Comprueba que el clip empieza cuando su escena sale al aire.",
     "Mira la imagen antes del programa. Si la esquina muestra la fuente equivocada, quita las fuentes que no necesitas.",
     "En el panel [[Títulos]], añade un marcador de capítulo o un rótulo para cada parte de la demostración.",
-    "En el panel [[Escaleta]], crea tres cues: tu cámara a pantalla completa para la bienvenida, la escena de la demostración y otra vez tu cámara para el cierre."
+    "En el panel [[Escaleta]], añade tres pasos: tu cámara a pantalla completa para la bienvenida, la escena de la demostración y tu cámara otra vez para el cierre."
    ],
    "show": [
-    "Pulsa [[Grabar]] y después [[Cue siguiente]]. Estás en cámara: di lo que la gente va a ver.",
-    "Pulsa [[Cue siguiente]]. La grabación empieza desde su primer fotograma contigo en la esquina. Habla por encima.",
+    "Pulsa [[Grabar]] y después [[Siguiente]]. Estás en cámara: di lo que la gente va a ver.",
+    "Pulsa [[Siguiente]]. La grabación empieza desde su primer fotograma contigo en la esquina. Habla por encima.",
     "Muestra un título de capítulo al empezar cada parte.",
     "Usa la pausa de la tarjeta del clip en el panel [[Medios]] cuando quieras quedarte en un momento y explicarlo.",
-    "Pulsa [[Cue siguiente]] para el cierre y después [[Detener grabación]]."
+    "Pulsa [[Siguiente]] para el cierre y después [[Detener grabación]]."
    ],
    "why": [
     {
@@ -2222,9 +2233,9 @@
    ],
    "show": [
     "Empieza con el vídeo en bucle y una cuenta atrás encima. Pulsa [[Salir en vivo]].",
-    "Cuando la banda salga, pulsa [[Cue siguiente]] para el plano general.",
+    "Cuando la banda salga, pulsa [[Siguiente]] para el plano general.",
     "Muestra el tercio inferior del primer tema cuando empiece.",
-    "Ve pulsando [[Cue siguiente]] durante la actuación para cambiar de plano.",
+    "Ve pulsando [[Siguiente]] durante la actuación para cambiar de plano.",
     "Entre tema y tema, muestra el tercio inferior siguiente mientras la banda habla.",
     "Pulsa [[Terminar transmisión]] cuando se haya apagado la última nota."
    ],
@@ -2338,9 +2349,9 @@
     "Añade tus dos cámaras y tu vídeo de apertura, y pulsa [[Añadir al programa]] en el vídeo, para que cada uno tenga una miniatura.",
     "Configura el vídeo de apertura para que empiece cuando su escena salga al aire.",
     "Dale a cada título un [[Tiempo en el aire]], para que todos se oculten solos.",
-    "Abre el panel [[Escaleta]] y pulsa [[Edición]]. Elige la escena del vídeo como siguiente y añade un cue llamado Apertura.",
-    "En ese cue, configura [[Medios]] para que reproduzca el vídeo de apertura.",
-    "Añade cues para Bienvenida en la cámara principal, Demostración en la segunda cámara y Despedida en la cámara principal.",
+    "Abre el panel [[Escaleta]]. Con la escena del vídeo de apertura en el aire, pulsa [[Añadir el primer paso]], luego [[Edición]] y llama Opening al paso.",
+    "Abre ese paso y, en [[Clip]], elige el vídeo de apertura y [[Reproducir]].",
+    "Añade pasos para Welcome con la cámara principal, Demonstration con la segunda cámara y Goodbye con la cámara principal: pon cada cámara en el aire, pulsa [[Añadir lo que está en el aire ahora]] y nombra el paso.",
     "Guárdalo todo como proyecto en el panel [[Ajustes]], y pon [[Al iniciar Studio]] en ese proyecto.",
     {
      "text": "Si quieres estar lejos del ordenador, vincula tu teléfono como mando y llévalo en la mano.",
@@ -2351,20 +2362,20 @@
    ],
    "show": [
     "Pulsa [[Grabar]].",
-    "Pulsa [[Cue siguiente]]. Se reproduce el vídeo de apertura.",
-    "Cuando termine, pulsa [[Cue siguiente]] y empieza a hablar. Muestra tu rótulo de nombre.",
-    "Camina hasta la demostración y pulsa [[Cue siguiente]].",
-    "Pulsa [[Cue siguiente]] para la despedida y después [[Detener grabación]].",
+    "Pulsa [[Siguiente]]. Se reproduce el vídeo de apertura.",
+    "Cuando termine, pulsa [[Siguiente]] y empieza a hablar. Muestra tu rótulo de nombre.",
+    "Camina hasta la demostración y pulsa [[Siguiente]].",
+    "Pulsa [[Siguiente]] para la despedida y después [[Detener grabación]].",
     "La semana que viene, abre Studio. Está todo ahí."
    ],
    "why": [
     {
-     "feature": "[[Cues]]",
+     "feature": "[[Escaleta]]",
      "topic": "rundown",
      "text": "El programa está decidido de antemano. El día en cuestión hay un solo botón, y siempre es el correcto."
     },
     {
-     "feature": "Un cue que reproduce un clip",
+     "feature": "Un paso que reproduce un clip",
      "topic": "media",
      "text": "La imagen y el vídeo empiezan a la vez, todas las semanas, sin una segunda pulsación."
     },
@@ -2533,8 +2544,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Un paso de la escaleta. Ejecutarlo pone su escena en el aire y puede iniciar un clip.",
+   "term": "Paso",
+   "text": "Una parte de la escaleta. Siguiente la pone en el aire, y puede cambiar la escena, mostrar títulos e iniciar un clip.",
    "topic": "rundown"
   },
   {

@@ -532,9 +532,8 @@
     {
      "title": "Laisser les diapositives suivre l’orateur",
      "steps": [
-      "Ouvrez le panneau [[Conducteur]] et choisissez l’onglet [[Suivre la parole]]. S’il indique qu’aucun moteur vocal n’est installé, appuyez une fois sur [[Installer le moteur vocal]].",
-      "Choisissez [[Texte parlé]] ou [[Texte chanté]].",
-      "Collez votre texte, un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Charger ces diapositives]].",
+      "Ouvrez le panneau [[Conducteur]] et choisissez l’onglet [[Suivre la parole]]. Tant que les mots de vos diapositives ne sont pas chargés, il dit seulement quoi faire d’abord. S’il indique qu’aucun moteur vocal n’est installé, appuyez une fois sur [[Installer le moteur vocal]].",
+      "Collez les mots de vos diapositives dans [[Le texte de vos diapositives]], un bloc par diapositive, avec une ligne vide entre les diapositives. Appuyez sur [[Charger ces diapositives]].",
       "Activez [[Faire avancer les diapositives au fil des paroles]]. La première fois, autorisez le micro si on vous le demande.",
       "Parlez. La carte montre la diapositive où elle pense que vous êtes, la ligne en cours et son degré de certitude. Passez à [[Prompteur]] pour voir la ligne en très grand.",
       "Appuyez sur [[Un en arrière]] ou [[Diapositive suivante]] à tout moment pour reprendre la main. Elle marque une pause, puis repart de l’endroit où vous l’avez placée. [[Sensibilité]] règle la facilité avec laquelle elle avance.",
@@ -767,7 +766,7 @@
   {
    "id": "media",
    "title": "Clips média",
-   "summary": "Des fichiers vidéo lus dans l’émission, avec leur propre son, à votre signal.",
+   "summary": "Des fichiers vidéo lus dans l’émission, avec leur propre son, quand une étape les lance.",
    "panels": [
     "media"
    ],
@@ -797,7 +796,7 @@
      "title": "Décider de ce qui se passe à la fin",
      "steps": [
       "Sélectionnez le clip et ouvrez [[À la fin]].",
-      "Choisissez de rester sur la dernière image, de passer au noir, de revenir à la scène précédente, de passer au cue suivant ou d’aller à une scène que vous désignez."
+      "Choisissez de rester sur la dernière image, de passer au noir, de revenir à la scène précédente, de passer à l’étape suivante ou d’aller à une scène que vous nommez."
      ]
     }
    ],
@@ -806,7 +805,7 @@
     "Pendant la préparation d’un clip, sa ligne indique [[Préparation…]] et sa carte précise qu’il se prépare et démarrera dès qu’il sera prêt.",
     "Des fichiers audio peuvent aussi être ajoutés. Ils sont lus mais n’ont pas d’image, donc pas de scène.",
     "[[Supprimer…]] retire un clip, et sa scène avec lui.",
-    "Un cue du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut ainsi changer l’image et démarrer la vidéo.",
+    "Une étape du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut changer l’image et démarrer la vidéo.",
     "Un écran en direct ne peut pas être une source. Pour amener le contenu d’un écran dans une émission, enregistrez d’abord l’écran, puis ajoutez l’enregistrement comme clip."
    ],
    "tryThis": [
@@ -821,42 +820,53 @@
   },
   {
    "id": "rundown",
-   "title": "Le conducteur et les cues",
+   "title": "Le conducteur",
    "summary": "Les étapes de votre émission dans l’ordre, pour que tout se déroule à partir d’un seul bouton.",
    "panels": [
     "rundown"
    ],
    "why": [
-    "Le milieu d’une émission est le mauvais moment pour décider de la suite. Un conducteur, c’est le plan écrit là où se trouve votre doigt : vidéo d’ouverture, accueil, premier invité, démonstration, au revoir. Chaque étape est un cue, et [[Cue suivant]] exécute le suivant. Vous cessez de chercher la bonne vignette et vous regardez enfin l’émission.",
+    "En plein milieu d’une émission, ce n’est pas le moment de décider de la suite. Un conducteur est le plan écrit là où se trouve votre doigt : vidéo d’ouverture, accueil, premier invité, démonstration, au revoir. Chaque partie est une étape, et [[Suivant]] met la suivante à l’antenne. Vous cessez de chercher la bonne vignette et vous regardez l’émission.",
     "C’est quand vous êtes seul que cela compte le plus. Si vous présentez et pilotez en même temps, vous ne pouvez presque rien accorder d’attention à la régie. Un seul grand bouton qui fait toujours ce qu’il faut ensuite, c’est toute la différence entre mener une émission et la subir.",
-    "Un cue peut faire plus que changer l’image. Il peut lancer un clip dans le même appui : la coupe et la vidéo sont toujours synchrones."
+    "Une étape peut faire plus que changer l’image. Elle peut afficher des titres et lancer un clip en un seul appui : la coupe et la vidéo restent toujours synchronisées."
    ],
    "how": [
     {
-     "title": "Utiliser le conducteur fourni par un projet",
+     "title": "Commencer un conducteur",
      "steps": [
-      "Pour vous entraîner, choisissez [[Charger le projet d'exemple]] quand Studio vous demande pour la première fois comment commencer : il apporte un cue pour chacune de ses scènes d’exemple.",
-      "Ouvrez le panneau [[Conducteur]]. Un projet, ou un conducteur que vous chargez depuis l’onglet [[Enregistré]], apporte ses cues avec lui.",
-      "Vous pouvez changer la scène d’un cue sur sa ligne à tout moment.",
-      "L’ajout, le renommage, le déplacement et la suppression de cues ne sont pas disponibles dans cette version."
+      "Ouvrez le panneau [[Conducteur]].",
+      "Réglez la scène comme doit apparaître la première partie de l’émission, puis appuyez sur [[Ajouter la première étape]]. L’étape enregistre ce qui est à l’antenne.",
+      "Ou choisissez un exemple sous [[Ou partez d’un exemple]], comme [[Interview]] ou [[Démo produit]]. Il ajoute des étapes vides et nommées, et vous choisissez ce que chacune montre."
      ]
     },
     {
-     "title": "Faire démarrer un clip par un cue",
+     "title": "Choisir ce que montre une étape",
      "steps": [
-      "Mettez d’abord le clip dans l’émission, dans le panneau [[Médias]]. Tant qu’un clip n’est pas dans l’émission, un cue n’a rien à lancer.",
-      "Dans le panneau [[Conducteur]], appuyez sur [[Modifier]].",
-      "Sur la ligne du cue, réglez [[Médias]] sur [[Lire]], puis choisissez le clip dans la liste qui apparaît à côté. [[Pause]], [[Arrêter]] et [[Redémarrer]] s’y trouvent aussi.",
-      "Un cue peut aussi changer la disposition et afficher ou masquer le logo de marque."
+      "Appuyez sur [[Modifier]] et touchez une étape pour l’ouvrir.",
+      "Choisissez sa [[Scène]] et sa [[Disposition]], réglez les [[Titres]] affichés, choisissez un [[Clip]] à lire et affichez ou masquez le [[Logo de marque]].",
+      "Activez [[Continuer tout seul]] pour que l’émission passe à l’étape suivante au bout de quelques secondes.",
+      "[[Ajouter ce qui est à l'antenne]] ajoute une autre étape à partir de la scène, [[Ajouter une étape vide]] en ajoute une vide, et [[Dupliquer]] copie une étape.",
+      "Faites glisser une étape par sa poignée, ou utilisez [[Monter]] et [[Descendre]], pour changer l’ordre.",
+      "[[Supprimer l'étape]] demande d’abord confirmation, et [[Annuler]] rétablit l’étape.",
+      "Appuyez sur [[Terminer la modification]]."
      ]
     },
     {
-     "title": "Pendant l’émission",
+     "title": "Faire lancer un clip par une étape",
      "steps": [
-      "Ouvrez le panneau [[Conducteur]]. Le cue en cours est marqué en rouge, le suivant en vert.",
-      "Appuyez sur [[Cue suivant]] à chaque étape.",
-      "Appuyez sur [[Déroulé]] sur n’importe quel cue pour y aller directement. [[Cue précédent]] exécute de nouveau le précédent.",
-      "Le bouton situé sous l’image, qui nomme le cue suivant, fait la même chose sans ouvrir le panneau."
+      "Mettez d’abord le clip dans l’émission, dans le panneau [[Médias]]. Tant qu’aucun clip n’est dans l’émission, une étape n’a rien à lancer.",
+      "Dans le panneau [[Conducteur]], appuyez sur [[Modifier]] et ouvrez l’étape.",
+      "Sous [[Clip]], choisissez le clip, puis [[Lire]]. [[Pause]], [[Arrêter]] et [[Redémarrer]] y sont aussi."
+     ]
+    },
+    {
+     "title": "Conduire l’émission",
+     "steps": [
+      "Ouvrez le panneau [[Conducteur]]. L’étape lancée en dernier est marquée [[Maintenant]], en rouge. La suivante est marquée « Suivant », en vert.",
+      "Appuyez sur [[Suivant]]. Le bouton nomme l’étape, qui passe à l’antenne aussitôt. Elle n’attend pas [[Prendre]].",
+      "[[Précédent]] remet à l’antenne l’étape précédente.",
+      "Touchez n’importe quelle étape pour en faire la suivante. Rien ne change à l’antenne tant que vous n’appuyez pas sur [[Suivant]].",
+      "Le bouton sous l’image qui nomme l’étape suivante fait la même chose sans ouvrir le panneau."
      ]
     },
     {
@@ -870,14 +880,19 @@
    ],
    "goodToKnow": [
     "Le conducteur est gratuit.",
-    "Exécuter un cue met sa scène à l’antenne directement. Il n’attend pas [[Prendre]].",
-    "Au dernier cue, le conducteur s’arrête. Il ne reprend pas depuis le début.",
-    "Vous pouvez changer la scène d’un cue sur sa ligne à tout moment.",
+    "Suivant met une étape directement à l’antenne. Il n’attend pas [[Prendre]].",
+    "Toucher une étape en fait seulement la suivante. Seul [[Suivant]] change ce qui est à l’antenne.",
+    "[[Ajouter la première étape]] enregistre ce qui est à l’antenne : la scène, sa disposition, les titres affichés et un clip en lecture. Si rien n’est à l’antenne, l’étape commence vide.",
+    "Un exemple ajoute des étapes vides. Une étape vide ne fait rien quand elle s’exécute, et sa ligne le dit jusqu’à ce que vous choisissiez ce qu’elle montre.",
+    "Retirer une étape ne retire pas sa scène, ses titres ni ses clips du projet.",
+    "À la dernière étape, le conducteur s’arrête et indique [[Fin du conducteur]]. [[Revenir au début]] refait de la première étape la suivante.",
     "Le conducteur est enregistré avec le projet.",
-    "La carte Suivre la parole fait avancer des diapositives, pas des cues."
+    "Suivre la parole a son propre onglet à côté du conducteur. Il déplace des diapositives, pas des étapes.",
+    "Une page de téléphone utilisée comme télécommande ne fait qu’exécuter les étapes. Construisez le conducteur sur l’ordinateur, puis exécutez-le d’ici."
    ],
    "tryThis": [
-    "Chargez le projet d’exemple, ouvrez le panneau [[Conducteur]] et déroulez le tout avec le seul bouton [[Cue suivant]]."
+    "Chargez le projet d’exemple, ouvrez le panneau [[Conducteur]] et déroulez le tout avec le seul bouton [[Suivant]].",
+    "Appuyez sur [[Modifier]], ouvrez une étape et changez sa scène, puis appuyez sur [[Terminer la modification]] et relancez le conducteur."
    ],
    "related": [
     "stage",
@@ -1156,7 +1171,7 @@
     "scenes"
    ],
    "why": [
-    "Une émission qui a lieu chaque semaine ne devrait pas être reconstruite chaque semaine. Un projet contient toute l’installation : scènes, sources, titres et incrustations, cues, logo de marque, médias, voies audio et sorties. Ouvrez-le, et le studio est tel que vous l’avez laissé.",
+    "Une émission hebdomadaire ne devrait pas être reconstruite chaque semaine. Un projet conserve toute la mise en place : scènes, sources, titres et incrustations, le conducteur, le logo de marque, médias, canaux audio et sorties. Ouvrez-le, et le studio est comme vous l’avez laissé.",
     "Les projets permettent aussi à un même appareil d’assurer plusieurs rôles. L’interview du lundi et la démonstration du vendredi peuvent avoir une allure totalement différente sans jamais se gêner.",
     "Le projet d’exemple est un endroit sûr pour apprendre. Ses scènes bougent et ses sons sont joués sans que rien soit connecté : vous pouvez appuyer sur tous les boutons avant qu’une vraie émission en dépende."
    ],
@@ -1227,7 +1242,7 @@
     "settings"
    ],
    "why": [
-    "Une touche est plus rapide qu’un pointeur et se trouve sans regarder. Pendant une émission, vos yeux doivent rester sur les images, et une main posée sur le clavier peut prendre la scène suivante, exécuter le cue suivant ou masquer les titres pendant que vous continuez à regarder.",
+    "Une touche est plus rapide qu’un pointeur et se trouve sans regarder. Pendant une émission, vos yeux appartiennent aux images, et une main posée sur le clavier peut prendre la scène suivante, lancer l’étape suivante ou masquer les titres pendant que vous continuez à regarder.",
     "La liste ci-dessous est lue dans Studio lui-même : elle montre donc toujours les touches telles qu’elles sont réellement sur cet appareil."
    ],
    "how": [
@@ -1952,8 +1967,8 @@
    "topic": "rundown"
   },
   {
-   "term": "[[Cue]]",
-   "text": "Une étape du conducteur. L’exécuter met sa scène à l’antenne et peut lancer un clip.",
+   "term": "Étape",
+   "text": "Une partie du conducteur. Suivant la met à l’antenne, et elle peut changer la scène, afficher des titres et lancer un clip.",
    "topic": "rundown"
   },
   {
