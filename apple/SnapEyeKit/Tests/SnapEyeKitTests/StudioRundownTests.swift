@@ -372,7 +372,7 @@ final class RundownRunTests: XCTestCase {
         }
         XCTAssertEqual(views.components(separatedBy: "removeCue(").count - 1, 1, "cue_remove is sent from one place")
         XCTAssertFalse(views.contains("\"cue_remove\""))
-        let dialog = try XCTUnwrap(views.range(of: ".confirmationDialog(")), send = try XCTUnwrap(views.range(of: "await remove(step)"))
+        let dialog = try XCTUnwrap(views.range(of: ".confirmationDialog(")), send = try XCTUnwrap(views.range(of: "perform(step)"))
         XCTAssertLessThan(dialog.lowerBound, send.lowerBound, "and that place is the confirmation's own button")
         XCTAssertFalse(views.contains("press(\"cue:"), "a row never runs a step")
     }
