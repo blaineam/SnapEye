@@ -47,6 +47,45 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(m.externalScreens, ["TV"])
         m.stop(); XCTAssertEqual(m.target, .off); XCTAssertFalse(m.blanked)
     }
+    // MARK: the second screen is part of the Studio plan
+
+    func testPresentingOnASecondScreenAsksThePlanAndARefusalStartsNothing() {
+        let m = model(); var asked: [Bool] = []
+        m.secondScreenGate = { pressed in asked.append(pressed); return false }
+        m.externalScreenConnected("TV")
+        m.start()
+        XCTAssertEqual(asked, [true], "pressing Present asks, and says it was pressed (the paywall opens)")
+        XCTAssertFalse(m.presenting); XCTAssertEqual(m.target, .off)
+        m.secondScreenGate = { _ in true }
+        m.start()
+        XCTAssertEqual(m.target, .externalDisplay(name: "TV"))
+    }
+    func testPresentingOnThisScreenIsFreeAndNeverAsks() {
+        let m = model(); var asked = 0
+        m.secondScreenGate = { _ in asked += 1; return false }
+        m.start()
+        XCTAssertEqual(m.target, .thisScreen); XCTAssertEqual(asked, 0)
+    }
+    func testAScreenArrivingMidShowIsAskedQuietlyAndARefusalKeepsTheSlideHere() {
+        let m = model(); var asked: [Bool] = []
+        m.secondScreenGate = { pressed in asked.append(pressed); return false }
+        m.start()
+        m.externalScreenConnected("TV")
+        XCTAssertEqual(asked, [false], "nobody pressed anything: no paywall")
+        XCTAssertFalse(m.secondScreenAllowed)
+        XCTAssertEqual(m.target, .thisScreen, "the slide stays on this device; the second screen stays black")
+        m.stop(); XCTAssertTrue(m.secondScreenAllowed, "the next show asks again")
+    }
+    func testAPlanThatLapsesDuringAShowNeverBlanksTheSecondScreen() {
+        let m = model(); var paid = true
+        m.secondScreenGate = { _ in paid }
+        m.externalScreenConnected("TV"); m.start()
+        paid = false
+        m.next(); m.toggleBlank(); m.toggleBlank(); m.start()
+        XCTAssertEqual(m.target, .externalDisplay(name: "TV"), "moving through the show is not a new start")
+        XCTAssertEqual(m.audienceFrame?.title, "How SnapEye presents")
+    }
+
     func testNewSourceRestartsAtTheFirstSlide() {
         let m = model(); m.start(); m.next()
         m.use(SampleDeck(titles: ["A", "B"]))

@@ -79,6 +79,18 @@ final class StudioPlanTests: XCTestCase {
         XCTAssertEqual(model.message, "Recording and going live need SnapEye Studio. You can try everything else.")
     }
 
+    /// The Mac's own outputs and the phone's second screen ask the engine directly (`snapeye_studio_refusal`); its answer becomes the
+    /// same paywall request a refused press makes.
+    func testAnOutputRefusalReadsAsThePaywallRequest() {
+        let r = StudioPaywallRequest(refusal: #"{"ok":false,"code":"paid_feature","feature":"live","plan":"free","error":"x"}"#)
+        XCTAssertEqual(r?.feature, "live"); XCTAssertEqual(r?.plan, "free")
+        XCTAssertEqual(StudioPaywallRequest(refusal: refusal)?.plan, "expired")
+        XCTAssertNil(StudioPaywallRequest(refusal: #"{"ok":false,"error":"busy"}"#), "only a paid-feature refusal opens the paywall")
+        XCTAssertNil(StudioPaywallRequest(refusal: "not json"))
+        XCTAssertFalse(StudioSupportNote.paidThings.isEmpty)
+        XCTAssertTrue(StudioSupportNote.paidThings.contains("other apps or screens"), "the paid sentence names the outputs as paid")
+    }
+
     func testTheEntitlementItemReadsAsLocks() throws {
         let reply = #"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"items":[{"kind":"entitlement","id":"entitlement","plan":"free","paid":false,"locked":["recording","live"],"enforced":true}],"preview":{}}}"#
         let s = try StudioClient(transport: FakeStudio([reply])).state()
