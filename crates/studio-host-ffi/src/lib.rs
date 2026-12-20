@@ -1443,7 +1443,10 @@ mod tests {
         assert_eq!(LOUD.load(Ordering::SeqCst), 0, "nothing is monitored yet");
         let r = ask(h, r#"{"op":"set_option","id":"monitor:demo","value":1.0}"#);
         assert_eq!(r["ok"], true, "{r}");
-        for _ in 0..500 {
+        // The loop leaves the moment the app hears it; the bound only matters when it never does. A shared
+        // Windows runner running the whole workspace's tests at once has had single engine ticks take 5 s
+        // (RECDIAG slow tick, render with no lock held), so the bound is generous, not a speed budget.
+        for _ in 0..6000 {
             if LOUD.load(Ordering::SeqCst) > 0 {
                 break;
             }
