@@ -153,7 +153,7 @@ enum StudioGuideIcons {
 }
 
 /// The guide, as the sheet a help button opens.
-public struct StudioGuideView: View, Equatable {
+public struct StudioGuideView: View {
     let keys: [StudioGuideKey]
     let preloaded: StudioGuideLibrary.Loaded?
     let opening: StudioGuideRequest?
@@ -176,10 +176,6 @@ public struct StudioGuideView: View, Equatable {
         get { session.trail }
         nonmutating set { session.trail = newValue }
     }
-
-    /// The Studio around the sheet redraws several times a second while a show runs. Nothing here depends on that: only a
-    /// changed key list is a reason to draw the guide again.
-    nonisolated public static func == (a: StudioGuideView, b: StudioGuideView) -> Bool { a.keys == b.keys }
 
     public var body: some View {
         GeometryReader { geo in
@@ -807,7 +803,7 @@ extension StudioView {
     var guideSheet: some View {
         let bindings = StudioTheme.touch ? [] : (s.items("keys").first?.raw["bindings"]?.array ?? [])
         let keys = bindings.map { StudioGuideKey(chord: $0["chord"]?.string ?? "", action: keyLabel($0["press"]?.string ?? "")) }
-        return StudioGuideView(keys: keys) { showHow = false }.equatable()
+        return StudioGuideView(keys: keys) { showHow = false }
     }
 
     /// The one quiet "?" in a panel's header: the guide, open at that panel's topic.

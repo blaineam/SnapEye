@@ -67,6 +67,9 @@ final class StudioRundownUITests: XCTestCase {
     /// Bring a control of the panel into reach the way a person does, by scrolling the panel.
     func reach(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(e.waitForExistence(timeout: 15), "\(e) exists", file: file, line: line)
+        // A phone's long panel rests under the picture: make it taller first, as a person would before going through a list.
+        let grabber = app.buttons["studio-panel-grabber"]
+        if !e.isHittable, grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.5) }
         let list = app.scrollViews.containing(.any, identifier: "studio-rundown").firstMatch
         for _ in 0..<10 where !e.isHittable { if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) } }
         for _ in 0..<10 where !e.isHittable { if list.exists { list.swipeDown(velocity: .slow) } else { app.swipeDown(velocity: .slow) } }
@@ -94,8 +97,13 @@ final class StudioRundownUITests: XCTestCase {
         closeRundown()
         let t = tiles.element(boundBy: index)
         XCTAssertTrue(t.waitForExistence(timeout: 20), "scene \(index) is in the strip")
-        if value(t) != "on air" { t.tap() }
-        XCTAssertTrue(wait(until: "value == 'on air'", t, 15), "scene \(index) is on air")
+        // A tap just as the panel has gone can land while the strip settles: tap again until the scene is on air.
+        var live = value(t) == "on air"
+        for _ in 0..<3 where !live {
+            t.tap()
+            live = wait(until: "value == 'on air'", t, 6)
+        }
+        XCTAssertTrue(live || wait(until: "value == 'on air'", t, 15), "scene \(index) is on air")
         return t.label
     }
 

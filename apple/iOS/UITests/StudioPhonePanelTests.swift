@@ -243,7 +243,11 @@ final class StudioPhonePanelTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 20)); text.tap()
         let name = app.textFields["studio-title-word-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        name.tap()
+        // A tap on a field the panel has only just scrolled to can be lost: tap again until the keyboard comes up.
+        for _ in 0..<3 {
+            name.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 6) { break }
+        }
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard is up")
         settle()
         hittable(name, "the focused field")

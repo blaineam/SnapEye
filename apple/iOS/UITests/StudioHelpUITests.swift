@@ -59,7 +59,11 @@ final class StudioHelpUITests: XCTestCase {
             how.tap()
             helpThroughSettings = true
         } else {
-            help.tap()
+            // A tap just as the Studio finishes starting can be lost (the Studio draws itself again): tap until the guide is there.
+            for _ in 0..<3 {
+                help.tap()
+                if app.buttons["studio-how-done"].waitForExistence(timeout: 8) { break }
+            }
         }
         XCTAssertTrue(app.buttons["studio-how-done"].waitForExistence(timeout: 20), "the guide opens")
     }

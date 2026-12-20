@@ -803,6 +803,18 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("effects")
         let right = app.buttons["studio-picture-right"]
         XCTAssertTrue(right.waitForExistence(timeout: 20), "the rotate and crop card is in the Effects panel")
+        /// An upright phone's panel is short and its Effects column scrolls: expand it, then scroll from its side margin
+        /// (a swipe on the stage would be a drag on the picture).
+        func reach(_ e: XCUIElement) {
+            guard !e.isHittable else { return }
+            let grabber = app.buttons["studio-panel-grabber"]
+            if grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.6) }
+            let list = app.scrollViews.containing(.any, identifier: "studio-picture").firstMatch
+            let low = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7)), high = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
+            for _ in 0..<5 where !e.isHittable { low.press(forDuration: 0.1, thenDragTo: high); Thread.sleep(forTimeInterval: 0.3) }
+            for _ in 0..<8 where !e.isHittable { high.press(forDuration: 0.1, thenDragTo: low); Thread.sleep(forTimeInterval: 0.3) }
+        }
+        reach(right)
         let summary = app.staticTexts["studio-picture-summary"]
         func said(_ part: String) -> Bool {
             let p = expectation(for: NSPredicate(format: "label CONTAINS %@", part), evaluatedWith: summary)
@@ -810,9 +822,11 @@ final class SnapEyeUITests: XCTestCase {
         }
         right.tap()
         XCTAssertTrue(said("turned 90"), "rotate right turns the picture a quarter")
+        reach(app.buttons["studio-picture-mirror"])
         app.buttons["studio-picture-mirror"].tap()
         XCTAssertTrue(said("mirrored"), "mirror shows in the summary")
         let reset = app.buttons["studio-picture-reset"]
+        reach(reset)
         reset.tap()
         XCTAssertTrue(said("turned 0"), "reset puts it back")
     }
