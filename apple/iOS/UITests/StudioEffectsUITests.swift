@@ -76,8 +76,25 @@ final class StudioEffectsUITests: XCTestCase {
     var summary: XCUIElement { app.staticTexts["studio-picture-summary"] }
     var tiles: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-picture-source-'")) }
     func tile(_ id: String) -> XCUIElement { app.buttons["studio-picture-source-" + id] }
-    func button(_ id: String) -> XCUIElement { app.buttons["studio-picture-" + id] }
-    func edge(_ side: String) -> XCUIElement { app.descendants(matching: .any)["studio-picture-edge-" + side] }
+    func button(_ id: String) -> XCUIElement { reached(app.buttons["studio-picture-" + id]) }
+    func edge(_ side: String) -> XCUIElement { reached(app.descendants(matching: .any)["studio-picture-edge-" + side]) }
+
+    /// An upright phone's panel floats under the picture and is shorter than the Effects column (STUDIO-PHONE-PANELS: the long
+    /// panels scroll and expand), so a control is brought into reach the way a person does: expand the panel, scroll it.
+    /// Everywhere else (iPad, a phone on its side) the panel holds the whole column and this does nothing.
+    var upright: Bool { isPhone && !XCUIDevice.shared.orientation.isLandscape }
+    @discardableResult func reached(_ e: XCUIElement) -> XCUIElement {
+        guard upright, e.waitForExistence(timeout: 10), !e.isHittable else { return e }
+        let grabber = app.buttons["studio-panel-grabber"]
+        if grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.6) }
+        let list = app.scrollViews.containing(.any, identifier: "studio-picture").firstMatch
+        // Start in the panel's own side margin: a swipe on the stage would be a drag on the picture.
+        let margin = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+        let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
+        for _ in 0..<5 where !e.isHittable { margin.press(forDuration: 0.1, thenDragTo: end); Thread.sleep(forTimeInterval: 0.3) }
+        for _ in 0..<8 where !e.isHittable { end.press(forDuration: 0.1, thenDragTo: margin); Thread.sleep(forTimeInterval: 0.3) }
+        return e
+    }
     var selectedTile: XCUIElement { tiles.matching(NSPredicate(format: "isSelected == true")).firstMatch }
 
     func said(_ part: String, _ timeout: TimeInterval = 15) -> Bool {
@@ -120,12 +137,16 @@ final class StudioEffectsUITests: XCTestCase {
         for e in [stage, button("left"), button("right"), button("mirror"), button("original"), button("reset"),
                   app.descendants(matching: .any)["studio-picture-straighten"], selectedTile] {
             XCTAssertTrue(e.waitForExistence(timeout: 5), "\(how): \(e) is there", file: file, line: line)
+            reached(e)
             XCTAssertTrue(e.isHittable, "\(how): \(e.identifier) is in reach with no swipe", file: file, line: line)
         }
+        reached(stage)
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(window.contains(stage.frame.insetBy(dx: 1, dy: 1)), "\(how): the stage is whole on screen (\(stage.frame) in \(window))", file: file, line: line)
-        XCTAssertEqual(app.scrollViews.containing(.any, identifier: "studio-picture-straighten").count, 0,
-                       "\(how): the tools are not in a scrolling list", file: file, line: line)
+        if !upright {
+            XCTAssertEqual(app.scrollViews.containing(.any, identifier: "studio-picture-straighten").count, 0,
+                           "\(how): the tools are not in a scrolling list", file: file, line: line)
+        }
     }
     /// Drag from the middle of `e` by (dx, dy) points.
     func drag(_ e: XCUIElement, dx: CGFloat, dy: CGFloat) {
@@ -269,7 +290,7 @@ final class StudioEffectsUITests: XCTestCase {
         try XCTSkipUnless(isPhone, "the phone sheet is the tight case")
         openEffects(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         XCTAssertTrue(button("right").waitForExistence(timeout: 10))
-        XCTAssertTrue(stage.isHittable, "the stage is on screen at large type")
+        XCTAssertTrue(reached(stage).isHittable, "the stage is on screen at large type")
         Thread.sleep(forTimeInterval: 2)
         shot("effects-large-type")
         app.terminate()

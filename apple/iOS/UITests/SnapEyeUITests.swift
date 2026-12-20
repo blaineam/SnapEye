@@ -910,7 +910,8 @@ final class SnapEyeUITests: XCTestCase {
             for layout in ["pip-br", "side-by-side", "gallery-4", "full-content"] {
                 openPanel("scenes")
                 let b = app.buttons["studio-layout-" + layout]
-                XCTAssertTrue(b.waitForExistence(timeout: 15), "\(layout) is offered (\(what))")
+                // The Scenes panel floats under the picture on a phone: the layouts are below its fold, so scroll it as a person does.
+                XCTAssertTrue(scrollPanel(to: b, listWith: "studio-transition"), "\(layout) is offered (\(what))")
                 b.tap()
                 closePanel()
                 XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 3), "\(layout) on \(what): \(app.staticTexts["studio-message"].exists ? app.staticTexts["studio-message"].label : "")")

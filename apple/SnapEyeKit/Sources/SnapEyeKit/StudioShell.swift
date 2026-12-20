@@ -475,10 +475,27 @@ extension StudioView {
         if p == .effects {
             // The Effects panel lays itself out to the room it has (portrait column or landscape two columns) and never scrolls
             // for the core task: tiles, stage and tools stay in view (design/STUDIO-EFFECTS.md 5).
-            EffectsPanel(model: model, openScenes: { panel = .scenes })
-                .id(p)
-                .toggleStyle(.switch).tint(StudioTheme.accent)
-                .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+            // On a phone the panel floats (design/STUDIO-PHONE-PANELS.md): it is only as tall as the room it has, so the portrait
+            // column, which needs `needed`, scrolls inside it (and the panel can be expanded); on iPad, Mac and a landscape phone
+            // the room is the panel's own and nothing scrolls. The panel's content height is reported so it is not header-high.
+            let needed: CGFloat = isWide ? 0 : isLandscape ? 340 : 500
+            Group {
+                if needed > 0 && !isLandscape {
+                    GeometryReader { g in
+                        ScrollView {
+                            EffectsPanel(model: model, openScenes: { panel = .scenes })
+                                .frame(height: max(g.size.height, needed))
+                        }
+                        .scrollDisabled(g.size.height >= needed)
+                    }
+                } else {
+                    EffectsPanel(model: model, openScenes: { panel = .scenes })
+                }
+            }
+            .background(Color.clear.preference(key: StudioPanelContentHeight.self, value: needed))
+            .id(p)
+            .toggleStyle(.switch).tint(StudioTheme.accent)
+            .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
         } else {
             scrollingPanelBody(p)
         }
