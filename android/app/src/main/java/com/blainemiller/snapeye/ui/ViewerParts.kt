@@ -415,7 +415,8 @@ internal class Deleter(private val context: Context, private val scope: Coroutin
         if (busy || asking != null) return
         scope.launch {
             val stamp = withContext(Dispatchers.IO) { runCatching { Library(context.contentResolver).stamp(r.uri) }.getOrNull() }
-            asking = Asked(r, stamp)
+            // State is written on the main thread, so the question is composed there (never on a worker).
+            withContext(Dispatchers.Main) { asking = Asked(r, stamp) }
         }
     }
 
@@ -427,7 +428,8 @@ internal class Deleter(private val context: Context, private val scope: Coroutin
         busy = true
         scope.launch {
             val r = asked.recording
-            when (val result = withContext(Dispatchers.IO) { Library(context.contentResolver).remove(r.uri, asked.stamp) }) {
+            val result = withContext(Dispatchers.IO) { Library(context.contentResolver).remove(r.uri, asked.stamp) }
+            withContext(Dispatchers.Main) { when (result) {
                 Removal.Done -> finish(r, true)
                 is Removal.NeedsConsent -> {
                     // The system asks the person itself; only its yes is a delete.
@@ -436,7 +438,7 @@ internal class Deleter(private val context: Context, private val scope: Coroutin
                     if (launch == null || runCatching { launch(result.sender) }.isFailure) { waiting = null; finish(r, false) }
                 }
                 Removal.Changed, Removal.Failed -> finish(r, false)
-            }
+            } }
         }
     }
 
@@ -448,8 +450,10 @@ internal class Deleter(private val context: Context, private val scope: Coroutin
 
     private suspend fun finish(r: Recording, ok: Boolean) {
         if (ok) withContext(Dispatchers.IO) { runCatching { Thumbs.remove(context.cacheDir, r.key) } }
-        busy = false
-        done(r, ok)
+        withContext(Dispatchers.Main) {
+            busy = false
+            done(r, ok)
+        }
     }
 }
 
