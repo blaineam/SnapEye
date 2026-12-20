@@ -243,6 +243,8 @@ final class StudioPhonePanelTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 20)); text.tap()
         let name = app.textFields["studio-title-word-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        // The short panel of the smallest phone: scroll the field fully into view before tapping it.
+        PanelReach.reach(app, name)
         // A tap on a field the panel has only just scrolled to can be lost: tap again until the keyboard comes up.
         for _ in 0..<3 {
             name.tap()

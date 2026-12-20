@@ -79,20 +79,14 @@ final class StudioEffectsUITests: XCTestCase {
     func button(_ id: String) -> XCUIElement { reached(app.buttons["studio-picture-" + id]) }
     func edge(_ side: String) -> XCUIElement { reached(app.descendants(matching: .any)["studio-picture-edge-" + side]) }
 
-    /// An upright phone's panel floats under the picture and is shorter than the Effects column (STUDIO-PHONE-PANELS: the long
-    /// panels scroll and expand), so a control is brought into reach the way a person does: expand the panel, scroll it.
-    /// Everywhere else (iPad, a phone on its side) the panel holds the whole column and this does nothing.
-    var upright: Bool { isPhone && !XCUIDevice.shared.orientation.isLandscape }
+    /// A phone's panel floats (under the picture upright, beside it on its side) and is shorter than the Effects column
+    /// (STUDIO-PHONE-PANELS: the long panels scroll and expand), so a control is brought into reach the way a person does: expand the
+    /// panel, scroll it. On iPad and the Mac the panel holds the whole column and this does nothing.
+    var upright: Bool { isPhone }
     @discardableResult func reached(_ e: XCUIElement) -> XCUIElement {
-        guard upright, e.waitForExistence(timeout: 10), !e.isHittable else { return e }
-        let grabber = app.buttons["studio-panel-grabber"]
-        if grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.6) }
-        let list = app.scrollViews.containing(.any, identifier: "studio-picture").firstMatch
+        guard upright, e.waitForExistence(timeout: 10) else { return e }
         // Start in the panel's own side margin: a swipe on the stage would be a drag on the picture.
-        let margin = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-        let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2))
-        for _ in 0..<5 where !e.isHittable { margin.press(forDuration: 0.1, thenDragTo: end); Thread.sleep(forTimeInterval: 0.3) }
-        for _ in 0..<8 where !e.isHittable { end.press(forDuration: 0.1, thenDragTo: margin); Thread.sleep(forTimeInterval: 0.3) }
+        PanelReach.reach(app, e, listWith: "studio-picture", dx: 0.02)
         return e
     }
     var selectedTile: XCUIElement { tiles.matching(NSPredicate(format: "isSelected == true")).firstMatch }
@@ -143,7 +137,7 @@ final class StudioEffectsUITests: XCTestCase {
         reached(stage)
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(window.contains(stage.frame.insetBy(dx: 1, dy: 1)), "\(how): the stage is whole on screen (\(stage.frame) in \(window))", file: file, line: line)
-        if !upright {
+        if !isPhone {
             XCTAssertEqual(app.scrollViews.containing(.any, identifier: "studio-picture-straighten").count, 0,
                            "\(how): the tools are not in a scrolling list", file: file, line: line)
         }
@@ -200,8 +194,9 @@ final class StudioEffectsUITests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 10))
         assertEverythingInReach("landscape")
         if isPhone {
-            XCTAssertLessThanOrEqual(stage.frame.maxX, button("left").frame.minX + 1, "the stage is left of the tools")
-            XCTAssertGreaterThan(stage.frame.height, 150, "the stage takes the height")
+            // The floating panel beside the picture is 248 to 340 wide (STUDIO-PHONE-PANELS 4), too narrow for the two-column form:
+            // it holds the portrait column, which scrolls like the upright one.
+            XCTAssertLessThanOrEqual(stage.frame.maxY, button("left").frame.minY + 1, "the stage is above the tools")
         } else {
             XCTAssertLessThanOrEqual(stage.frame.maxY, button("left").frame.minY + 1, "the floating panel keeps its column")
         }

@@ -476,11 +476,11 @@ extension StudioView {
             // The Effects panel lays itself out to the room it has (portrait column or landscape two columns) and never scrolls
             // for the core task: tiles, stage and tools stay in view (design/STUDIO-EFFECTS.md 5).
             // On a phone the panel floats (design/STUDIO-PHONE-PANELS.md): it is only as tall as the room it has, so the portrait
-            // column, which needs `needed`, scrolls inside it (and the panel can be expanded); on iPad, Mac and a landscape phone
-            // the room is the panel's own and nothing scrolls. The panel's content height is reported so it is not header-high.
-            let needed: CGFloat = isWide ? 0 : isLandscape ? 340 : 500
+            // column, which needs `needed`, scrolls inside it (and the panel can be expanded); on iPad and Mac
+            // the room is the panel's own and nothing scrolls (a phone on its side too holds the portrait column in 248 to 340 pt, so it scrolls). The panel's content height is reported so it is not header-high.
+            let needed: CGFloat = isWide ? 0 : 500
             Group {
-                if needed > 0 && !isLandscape {
+                if needed > 0 {
                     GeometryReader { g in
                         ScrollView {
                             EffectsPanel(model: model, openScenes: { panel = .scenes })
@@ -566,6 +566,9 @@ extension StudioView {
             stripContent
             ScrollView(.horizontal, showsIndicators: false) { stripContent }
         }
+        // The strip is narrower beside an open panel (the scrolling form) and whole again when it closes; a fresh view each time,
+        // or the tiles stay drawn where the narrow strip had them, off the glass and off their own touch areas.
+        .id(panel == nil)
         .studioGlass()
         .accessibilityElement(children: .contain).accessibilityLabel("Scenes").accessibilityIdentifier("studio-scenes-strip")
     }

@@ -1,0 +1,60 @@
+import XCTest
+
+/// Bringing a control of a phone's floating panel into reach the way a person does: expand the panel, then scroll it until the
+/// control lies whole inside the panel's list. `isHittable` alone is not enough: an element whose last two points show above the
+/// panel's bottom edge counts as hittable, and a tap there lands on the edge, not on the control (the Rundown examples, the
+/// Scenes layouts). A swipe with momentum also runs past a control between two checks, so each drag is measured from where the
+/// control is and ends with a hold, which stops the list.
+enum PanelReach {
+    /// The grabber's label while the panel can be made taller, in the two languages the UI tests run in.
+    static let expandLabels: Set<String> = ["Expand panel", "Bereich vergrößern"]
+
+    static func expand(_ app: XCUIApplication) {
+        let grabber = app.buttons["studio-panel-grabber"]
+        if grabber.exists, grabber.isHittable, expandLabels.contains(grabber.label) { grabber.tap(); Thread.sleep(forTimeInterval: 0.6) }
+    }
+
+    /// Whether `e` lies in `list` so that a tap on it lands on it: whole where it fits, else its middle in view.
+    static func isInside(_ e: XCUIElement, _ list: XCUIElement) -> Bool {
+        guard e.exists else { return false }
+        let ef = e.frame, lf = list.frame
+        guard !ef.isEmpty, !lf.isEmpty else { return false }
+        if ef.height <= lf.height - 8 { return ef.minY >= lf.minY + 2 && ef.maxY <= lf.maxY - 2 }
+        return ef.midY > lf.minY + 8 && ef.midY < lf.maxY - 8
+    }
+
+    /// Drag the list's content by `distance` points (positive reveals what is below), from the list's middle, x as a fraction of its width.
+    static func scroll(_ list: XCUIElement, by distance: CGFloat, dx: CGFloat) {
+        let h = list.frame.height
+        guard h > 0 else { return }
+        let n = min(abs(distance), h * 0.6) / h
+        let up = distance > 0
+        let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5 + (up ? n / 2 : -n / 2)))
+        let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5 + (up ? -n / 2 : n / 2)))
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// `marker`: the identifier of something inside the panel's list (default: the element itself). `dx`: where across the list the
+    /// drag starts (a stage that takes drags is avoided with 0.02, the panel's side margin).
+    @discardableResult
+    static func reach(_ app: XCUIApplication, _ e: XCUIElement, listWith marker: String? = nil, dx: CGFloat = 0.5, timeout: TimeInterval = 20) -> Bool {
+        let id = marker ?? e.identifier
+        let anchor = marker.map { app.descendants(matching: .any)[$0] } ?? e
+        guard anchor.waitForExistence(timeout: timeout) else { return false }
+        expand(app)
+        let list = app.scrollViews.containing(.any, identifier: id).firstMatch
+        guard list.exists else { return e.waitForExistence(timeout: 2) && e.isHittable }
+        for i in 0..<24 {
+            if e.exists {
+                let ef = e.frame, lf = list.frame
+                if isInside(e, list) { if e.isHittable { return true } }
+                else if ef.maxY > lf.maxY - 8 { scroll(list, by: max(40, ef.maxY - (lf.maxY - 12)), dx: dx) }
+                else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
+            } else {
+                // Not drawn yet (a lazy grid, a row off the end): look down the list, then back up it.
+                scroll(list, by: i < 10 ? list.frame.height * 0.5 : -list.frame.height * 0.5, dx: dx)
+            }
+        }
+        return e.exists && isInside(e, list) && e.isHittable
+    }
+}

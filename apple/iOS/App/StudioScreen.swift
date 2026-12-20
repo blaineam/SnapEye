@@ -520,13 +520,16 @@ struct BridgeTraceProbe: View {
 
 extension StudioScreen {
     var importButtons: some View {
-        VStack(alignment: .leading, spacing: StudioTheme.s1) {
-            HStack(spacing: StudioTheme.s1) {
-                Button { pickingFile = true } label: { Label("From Files", systemImage: "folder") }
-                    .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-files")
-                PhotosPicker(selection: $photo, matching: .videos) { Label("From Photos", systemImage: "photo.on.rectangle") }
-                    .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-photos")
-                Spacer()
+        let files = Button { pickingFile = true } label: { Label("From Files", systemImage: "folder") }
+            .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-files")
+        let photos = PhotosPicker(selection: $photo, matching: .videos) { Label("From Photos", systemImage: "photo.on.rectangle") }
+            .buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-media-photos")
+        return VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            // Side by side where they fit; stacked in the 248 to 340 pt panel of a phone on its side, where two fixed-size buttons
+            // made the panel's content 363 pt wide and spill over the picture.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: StudioTheme.s1) { files; photos; Spacer(minLength: 0) }
+                VStack(alignment: .leading, spacing: StudioTheme.s1) { files; photos }
             }
             if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
         }

@@ -113,17 +113,7 @@ final class SnapEyeUITests: XCTestCase {
     /// are at the end of the "Add a title or overlay" grid, far below the fold).
     /// `marker` is the identifier of something inside the panel's list (the list itself has none).
     @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
-        let anchor = app.descendants(matching: .any)[marker]
-        guard anchor.waitForExistence(timeout: timeout) else { return false }
-        // A phone's long panel rests under the picture: make it taller first, the way a person would before going through a long list.
-        let grabber = app.buttons["studio-panel-grabber"]
-        if grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.5) }
-        let list = app.scrollViews.containing(.any, identifier: marker).firstMatch
-        for _ in 0..<14 {
-            if element.exists && element.isHittable { return true }
-            if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-        }
-        return element.waitForExistence(timeout: 2) && element.isHittable
+        PanelReach.reach(app, element, listWith: marker, timeout: timeout)
     }
     /// A Toggle's element spans its whole row and a tap at the middle lands on the label, which does not flip it: press the
     /// switch itself, at the trailing edge.

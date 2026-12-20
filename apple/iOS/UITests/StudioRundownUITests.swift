@@ -67,12 +67,7 @@ final class StudioRundownUITests: XCTestCase {
     /// Bring a control of the panel into reach the way a person does, by scrolling the panel.
     func reach(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(e.waitForExistence(timeout: 15), "\(e) exists", file: file, line: line)
-        // A phone's long panel rests under the picture: make it taller first, as a person would before going through a list.
-        let grabber = app.buttons["studio-panel-grabber"]
-        if !e.isHittable, grabber.exists, grabber.isHittable, grabber.label == "Expand panel" { grabber.tap(); Thread.sleep(forTimeInterval: 0.5) }
-        let list = app.scrollViews.containing(.any, identifier: "studio-rundown").firstMatch
-        for _ in 0..<10 where !e.isHittable { if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) } }
-        for _ in 0..<10 where !e.isHittable { if list.exists { list.swipeDown(velocity: .slow) } else { app.swipeDown(velocity: .slow) } }
+        PanelReach.reach(app, e, listWith: "studio-rundown")
         XCTAssertTrue(e.isHittable, "\(e) can be reached by scrolling the panel", file: file, line: line)
     }
     func press(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) { reach(e, file: file, line: line); e.tap() }
@@ -302,7 +297,7 @@ final class StudioRundownUITests: XCTestCase {
         XCTAssertTrue(interview.waitForExistence(timeout: 10), "the examples are in the empty panel")
         XCTAssertTrue(app.buttons["studio-rundown-example-demo"].exists && app.buttons["studio-rundown-example-class"].exists)
         keep("02-the-three-examples")
-        interview.tap()
+        press(interview)
         XCTAssertTrue(row(4).waitForExistence(timeout: 20), "four steps: this project has no clip, so no step called Clip")
         XCTAssertFalse(row(5).exists)
         for (i, name) in ["Opening", "Welcome", "Interview", "Goodbye"].enumerated() {
