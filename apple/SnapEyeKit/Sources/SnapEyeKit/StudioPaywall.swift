@@ -57,7 +57,9 @@ enum StudioPlanOffer {
     /// Whether a plan is held; set by the view that sells it, asked again before an offer.
     static var isPaid: () -> Bool = { true }
 
-    static let center: SuiteOfferCenter = {
+    static let center = makeCenter()
+
+    private static func makeCenter() -> SuiteOfferCenter {
         let center = SuiteOfferCenter(
             policy: SuiteOfferPolicy(appID: "com.blainemiller.snapeye", rules: .utility),
             productIDs: StudioProducts.standalone,
@@ -65,7 +67,7 @@ enum StudioPlanOffer {
         let arguments = ProcessInfo.processInfo.arguments
         center.isEnabled = !["-SNAPEYE_UITEST", "--fake-capture", "--store-art"].contains(where: arguments.contains)
         return center
-    }()
+    }
 
     static let session: Duration = .seconds(300)
     private static let sessionKey = "studio.offer.longSession"
