@@ -110,7 +110,9 @@ public struct StudioView: View {
     /// Record is drawn with a lock while the plan is missing (and nothing is recording or starting): pressing it opens the paywall.
     var recordLocked: Bool { s.entitlement?.isLocked("recording") == true && !s.recording && !s.preparingRecording }
     var liveLocked: Bool { s.entitlement?.isLocked("live") == true }
-    public var body: some View { shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan)) }
+    public var body: some View {
+        shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan)).modifier(StudioPlanOfferHost())
+    }
 
     // MARK: scenes
     /// The layout the scene on air uses now, when the engine says (`preview.layout.current`, or a layout item's `active`).

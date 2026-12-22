@@ -76,6 +76,60 @@ struct StudioPlanPresenter: ViewModifier {
     }
 }
 
+/// Shows the Studio plan on its own, rarely, to someone who keeps working in the Studio and has bought nothing. The rule is the one
+/// the owner's other apps use (SuiteOffer.swift, a copy). Recording and going live are the paid parts, so what counts here is a
+/// Studio session of five minutes or more: five of them on three different days, three offers in all, weeks apart. It comes up as
+/// the Studio is opened the next time, before anything is under way, and never later in a session.
+@MainActor
+enum StudioPlanOffer {
+    /// Whether a plan is held; set by the view that sells it, asked again before an offer.
+    static var isPaid: () -> Bool = { true }
+
+    static let center = makeCenter()
+
+    private static func makeCenter() -> SuiteOfferCenter {
+        let center = SuiteOfferCenter(
+            policy: SuiteOfferPolicy(appID: "com.blainemiller.snapeye", rules: .utility),
+            productIDs: StudioProducts.standalone,
+            ownership: { await .check(alreadyPaid: isPaid()) })
+        let arguments = ProcessInfo.processInfo.arguments
+        center.isEnabled = !["-SNAPEYE_UITEST", "--fake-capture", "--store-art"].contains(where: arguments.contains)
+        return center
+    }
+
+    static let session: Duration = .seconds(300)
+    private static let sessionKey = "studio.offer.longSession"
+
+    /// The Studio came on screen. Counts the last session when it was a long one, then times this one until the task is cancelled.
+    static func studioOpened(_ defaults: UserDefaults = .standard) async {
+        if defaults.bool(forKey: sessionKey) {
+            defaults.set(false, forKey: sessionKey)
+            center.finishedSomething()
+            center.calmMoment()
+        }
+        do { try await Task.sleep(for: session) } catch { return }
+        defaults.set(true, forKey: sessionKey)
+    }
+}
+
+/// On the Studio's root. Only an app that sells the plan injects a store, so a view of another computer's Studio never offers.
+struct StudioPlanOfferHost: ViewModifier {
+    @Environment(\.studioPlan) private var store
+
+    func body(content: Content) -> some View {
+        if let store {
+            content
+                .suiteOffer(StudioPlanOffer.center) { paywall(store, nil).studioSheet() }
+                .task {
+                    StudioPlanOffer.isPaid = { store.grant.isPaid }
+                    await StudioPlanOffer.studioOpened()
+                }
+        } else {
+            content
+        }
+    }
+}
+
 /// The paywall (`request` set: a press was refused) and the plan sheet (`request` nil): the sentence, what the plan costs (the
 /// store's own prices), the optional-support line, Subscribe or Renew, Restore purchases, and a way back to everything free.
 struct StudioPaywall<Store: StudioPlanProviding>: View {
@@ -122,6 +176,7 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
         .frame(minWidth: 440, minHeight: 520)
         #endif
         .task { await store.loadProducts() }
+        .onAppear { StudioPlanOffer.center.plansOpened() }
         .onChange(of: store.grant) { _, g in if g.isPaid && request != nil { dismiss() } }
     }
 
