@@ -77,6 +77,13 @@ final class StudioPhonePanelTests: XCTestCase {
         settle()
     }
 
+    /// The first button with this label that a tap would reach, in one query. (`allElementsBoundByIndex.first { isHittable }` reads
+    /// every match with a query of the whole tree each, which timed out on the small phone's Studio.)
+    func hittableButton(labelled label: String) -> XCUIElement? {
+        let b = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == true", label)).firstMatch
+        return b.exists ? b : nil
+    }
+
     func closeOpenPanel() {
         if close.exists { close.tap() }
         _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)], timeout: 5)
@@ -316,19 +323,21 @@ final class StudioPhonePanelTests: XCTestCase {
         closeOpenPanel()
         settle()
         XCTAssertTrue(same(program.frame, before), "closing gives the picture back its size: \(program.frame) was \(before)")
-        // The Studio menu: Camera takes the app to the Camera tab, whose tab bar is back.
+        // The Studio menu: Camera takes the app to the camera screen, which has the word strip of screens (design/CAMERA-SCREEN.md 1.2) and no tab bar.
         element("studio-goto").tap()
-        let camera = app.buttons.matching(NSPredicate(format: "label == 'Camera'")).allElementsBoundByIndex.first { $0.isHittable }
+        let camera = hittableButton(labelled: "Camera")
         XCTAssertNotNil(camera, "the Studio menu offers Camera")
         // The Studio/Slides row is not drawn over a phone on its side: the menu carries Slides and About instead, once each.
         XCTAssertFalse(element("studio-pane").firstMatch.exists, "no Studio/Slides row in landscape")
         XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 0, "no About button of the row in landscape")
-        let about = app.buttons.matching(NSPredicate(format: "label == 'About and support'")).allElementsBoundByIndex.first { $0.isHittable }
+        let about = hittableButton(labelled: "About and support")
         XCTAssertNotNil(about, "the Studio menu offers About and support")
-        XCTAssertNotNil(app.buttons.matching(NSPredicate(format: "label == 'Slides'")).allElementsBoundByIndex.first { $0.isHittable }, "the Studio menu offers Slides")
+        XCTAssertNotNil(hittableButton(labelled: "Slides"), "the Studio menu offers Slides")
         shot("landscape-menu")
         camera?.tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the Camera tab has its tab bar")
+        XCTAssertTrue(app.buttons["mode-studio"].waitForExistence(timeout: 10), "the camera screen has its word strip of screens")
+        XCTAssertTrue(app.buttons["mode-studio"].isHittable && app.buttons["mode-remote"].isHittable, "the strip's words can be tapped on its side")
+        XCTAssertTrue(app.buttons["mode-camera"].isSelected, "Camera is the selected word")
     }
 
     /// Landscape with Preview first on: the Next picture beside the program; then Slides open (two rows of controls on the

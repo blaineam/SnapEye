@@ -126,13 +126,31 @@ final class StudioEffectsUITests: XCTestCase {
         XCUIDevice.shared.orientation = o
         Thread.sleep(forTimeInterval: 1.5)
     }
-    /// Every part of the panel a person needs, in reach without a swipe.
+    /// Choosing the source is the first thing a person does in Effects, so the source tiles are the top of the panel and must be
+    /// in reach the moment it opens, before anything is scrolled (STUDIO-EFFECTS: sources first, then stage, then tools). The rest
+    /// of the column is brought into reach the way a person does it on a phone's panel (see `reached`).
+    func assertSourcesInReachAtRest(_ how: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tile = selectedTile
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(how): a source tile is selected", file: file, line: line)
+        XCTAssertTrue(tile.isHittable, "\(how): \(tile.identifier) \(tile.frame) is in reach at rest, before any swipe", file: file, line: line)
+    }
+    /// `a` lies above `b` in the column. Both frames are read together, with `b` in reach: a scrolling panel moves them both, so
+    /// frames read before and after a scroll are not comparable.
+    func assertAbove(_ a: XCUIElement, _ b: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        reached(b)
+        if !a.exists { reached(a) }
+        let fa = a.frame, fb = b.frame
+        XCTAssertTrue(a.exists && b.exists, "\(what): both can be measured (\(fa), \(fb))", file: file, line: line)
+        XCTAssertLessThanOrEqual(fa.maxY, fb.minY + 1, what, file: file, line: line)
+    }
+    /// Every part of the panel a person needs, in reach (the tiles at rest, the rest by scrolling the panel on a phone).
     func assertEverythingInReach(_ how: String, file: StaticString = #filePath, line: UInt = #line) {
+        assertSourcesInReachAtRest(how, file: file, line: line)
         for e in [stage, button("left"), button("right"), button("mirror"), button("original"), button("reset"),
-                  app.descendants(matching: .any)["studio-picture-straighten"], selectedTile] {
+                  app.descendants(matching: .any)["studio-picture-straighten"]] {
             XCTAssertTrue(e.waitForExistence(timeout: 5), "\(how): \(e) is there", file: file, line: line)
             reached(e)
-            XCTAssertTrue(e.isHittable, "\(how): \(e.identifier) is in reach with no swipe", file: file, line: line)
+            XCTAssertTrue(e.isHittable, "\(how): \(e.identifier) is in reach", file: file, line: line)
         }
         reached(stage)
         let window = app.windows.firstMatch.frame
@@ -175,8 +193,8 @@ final class StudioEffectsUITests: XCTestCase {
             XCTAssertTrue((selectedTile.value as? String ?? "").contains("next"), "the panel opens on the Next source")
         }
         assertEverythingInReach("portrait")
-        XCTAssertLessThanOrEqual(stage.frame.maxY, button("left").frame.minY + 1, "the stage is above the tools")
-        XCTAssertLessThanOrEqual(selectedTile.frame.maxY, stage.frame.minY + 1, "the tiles are above the stage")
+        assertAbove(stage, app.buttons["studio-picture-left"], "the stage is above the tools")
+        assertAbove(selectedTile, stage, "the tiles are above the stage")
         Thread.sleep(forTimeInterval: 1)
         shot("effects-\(device)-portrait")
     }
@@ -196,9 +214,9 @@ final class StudioEffectsUITests: XCTestCase {
         if isPhone {
             // The floating panel beside the picture is 248 to 340 wide (STUDIO-PHONE-PANELS 4), too narrow for the two-column form:
             // it holds the portrait column, which scrolls like the upright one.
-            XCTAssertLessThanOrEqual(stage.frame.maxY, button("left").frame.minY + 1, "the stage is above the tools")
+            assertAbove(stage, app.buttons["studio-picture-left"], "the stage is above the tools")
         } else {
-            XCTAssertLessThanOrEqual(stage.frame.maxY, button("left").frame.minY + 1, "the floating panel keeps its column")
+            assertAbove(stage, app.buttons["studio-picture-left"], "the floating panel keeps its column")
         }
         let done = app.buttons["studio-panel-close"]
         XCTAssertTrue(done.exists && done.isHittable, "Done or Close is in reach")

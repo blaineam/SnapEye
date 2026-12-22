@@ -17,7 +17,11 @@ enum PanelReach {
     /// Whether `e` lies in `list` so that a tap on it lands on it: whole where it fits, else its middle in view.
     static func isInside(_ e: XCUIElement, _ list: XCUIElement) -> Bool {
         guard e.exists else { return false }
-        let ef = e.frame, lf = list.frame
+        return isInside(e.frame, list.frame)
+    }
+
+    /// The same from two frames already read (each read of an element is a query of the whole tree, which is slow on a busy Studio).
+    static func isInside(_ ef: CGRect, _ lf: CGRect) -> Bool {
         guard !ef.isEmpty, !lf.isEmpty else { return false }
         if ef.height <= lf.height - 8 { return ef.minY >= lf.minY + 2 && ef.maxY <= lf.maxY - 2 }
         return ef.midY > lf.minY + 8 && ef.midY < lf.maxY - 8
@@ -47,7 +51,7 @@ enum PanelReach {
         for i in 0..<24 {
             if e.exists {
                 let ef = e.frame, lf = list.frame
-                if isInside(e, list) { if e.isHittable { return true } }
+                if isInside(ef, lf) { if e.isHittable { return true } }
                 else if ef.maxY > lf.maxY - 8 { scroll(list, by: max(40, ef.maxY - (lf.maxY - 12)), dx: dx) }
                 else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
             } else {
