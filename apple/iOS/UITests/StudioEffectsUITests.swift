@@ -86,7 +86,7 @@ final class StudioEffectsUITests: XCTestCase {
     @discardableResult func reached(_ e: XCUIElement) -> XCUIElement {
         guard upright, e.waitForExistence(timeout: 10) else { return e }
         // Start in the panel's own side margin: a swipe on the stage would be a drag on the picture.
-        PanelReach.reach(app, e, listWith: "studio-picture", dx: 0.02)
+        PanelReach.reach(app, e, dx: 0.02)
         return e
     }
     var selectedTile: XCUIElement { tiles.matching(NSPredicate(format: "isSelected == true")).firstMatch }

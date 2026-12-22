@@ -46,14 +46,29 @@ enum PanelReach {
         let anchor = marker.map { app.descendants(matching: .any)[$0] } ?? e
         guard anchor.waitForExistence(timeout: timeout) else { return false }
         expand(app)
-        let list = app.scrollViews.containing(.any, identifier: id).firstMatch
+        // The innermost scroll view holding the control: on a phone on its side the tools scroll in a list of their own inside the
+        // panel, and a drag on the outer panel moves nothing (the first version of this loop spent 15 minutes on that).
+        let holders = app.scrollViews.containing(.any, identifier: id)
+        var list = holders.firstMatch
+        var smallest = CGFloat.greatestFiniteMagnitude
+        for i in 0..<holders.count {
+            let h = holders.element(boundBy: i), f = h.frame
+            if !f.isEmpty, f.height < smallest { smallest = f.height; list = h }
+        }
         guard list.exists else { return e.waitForExistence(timeout: 2) && e.isHittable }
+        var stuck = 0, lastY = CGFloat.nan
         for i in 0..<24 {
             if e.exists {
                 let ef = e.frame, lf = list.frame
                 if isInside(ef, lf) { if e.isHittable { return true } }
-                else if ef.maxY > lf.maxY - 8 { scroll(list, by: max(40, ef.maxY - (lf.maxY - 12)), dx: dx) }
-                else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
+                else {
+                    // A scroll that moved nothing twice means the list cannot bring it any closer: say so now, not after 24 drags.
+                    stuck = ef.minY == lastY ? stuck + 1 : 0
+                    if stuck >= 2 { return false }
+                    lastY = ef.minY
+                    if ef.maxY > lf.maxY - 8 { scroll(list, by: max(40, ef.maxY - (lf.maxY - 12)), dx: dx) }
+                    else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
+                }
             } else {
                 // Not drawn yet (a lazy grid, a row off the end): look down the list, then back up it.
                 scroll(list, by: i < 10 ? list.frame.height * 0.5 : -list.frame.height * 0.5, dx: dx)

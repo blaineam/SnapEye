@@ -77,11 +77,15 @@ final class StudioPhonePanelTests: XCTestCase {
         settle()
     }
 
-    /// The first button with this label that a tap would reach, in one query. (`allElementsBoundByIndex.first { isHittable }` reads
-    /// every match with a query of the whole tree each, which timed out on the small phone's Studio.)
+    /// The first button with this label that a tap would reach. `hittable` is not a key an NSPredicate can use (XCTest throws
+    /// XCTElementQueryInvalidPredicate), so the label is matched in one query and only those few matches are asked.
     func hittableButton(labelled label: String) -> XCUIElement? {
-        let b = app.buttons.matching(NSPredicate(format: "label == %@ AND hittable == true", label)).firstMatch
-        return b.exists ? b : nil
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        for i in 0..<matches.count {
+            let b = matches.element(boundBy: i)
+            if b.isHittable { return b }
+        }
+        return nil
     }
 
     func closeOpenPanel() {
@@ -281,7 +285,7 @@ final class StudioPhonePanelTests: XCTestCase {
         if let id {
             XCTAssertFalse(panel(id).frame.intersects(program.frame), "\(what): the panel \(panel(id).frame) is beside the program \(program.frame)", file: file, line: line)
         }
-        for r in visiblePanels { hittable(rail(r), "\(what): the \(r) rail button", file: file, line: line) }
+        for r in Self.panels where rail(r).exists { hittable(rail(r), "\(what): the \(r) rail button", file: file, line: line) }
         hittable(app.buttons["studio-how-open"], "\(what): Help", file: file, line: line)
         hittable(element("studio-goto"), "\(what): the Studio menu", file: file, line: line)
         assertBarsWhole(what, file: file, line: line)
