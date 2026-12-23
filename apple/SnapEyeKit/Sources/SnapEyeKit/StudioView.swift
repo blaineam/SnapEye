@@ -95,6 +95,7 @@ public struct StudioView: View {
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle
         _previewMode = State(initialValue: previewMode)
+    @Environment(\.dynamicTypeSize) var typeSize
         self.clearSamples = clearSamples
         self.audioInputs = audioInputs
         self.outputsExtra = outputsExtra

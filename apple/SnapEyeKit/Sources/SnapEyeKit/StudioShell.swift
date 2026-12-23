@@ -639,14 +639,23 @@ extension StudioView {
     // MARK: Record, Go Live, and the rest
     @ViewBuilder var controls: some View { if isWide { wideControls } else { compactControls } }
 
+    /// Upright phone: Record and Go Live side by side in ONE row, equal widths (never one over the other). They stack only at
+    /// accessibility text sizes, where two labels cannot share a phone's width. Cut and Take are a second row while Preview first
+    /// is on. Both buttons keep their lock marks and, locked, still open the plan.
     var compactControls: some View {
         VStack(spacing: StudioTheme.s1) {
-            goLive(wide: true)
-            HStack(spacing: StudioTheme.s1) {
-                recordButton
-                Spacer(minLength: 0)
-                takeCut
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: StudioTheme.s1) {
+                    goLive(wide: true, minWidth: 0)
+                    recordButton(iconOnly: false, fill: true)
+                }
+            } else {
+                HStack(spacing: StudioTheme.s1) {
+                    recordButton(iconOnly: false, fill: true).frame(maxWidth: .infinity)
+                    goLive(wide: true, minWidth: 0).frame(maxWidth: .infinity)
+                }
             }
+            if previewMode { HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut } }
         }
         .padding(.horizontal, StudioTheme.s0)
     }
@@ -654,7 +663,8 @@ extension StudioView {
     var recordButton: some View { recordButton(iconOnly: false) }
 
     /// `iconOnly`: the symbol alone where a phone's landscape row is too narrow (its words stay the VoiceOver label).
-    func recordButton(iconOnly: Bool) -> some View {
+    /// `fill`: the upright row, where it shares the width equally with Go Live: as tall as Go Live, its words scale before they are cut.
+    func recordButton(iconOnly: Bool, fill: Bool = false) -> some View {
         let label = stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record"
         let red = s.recording || stopping
         return Button {
@@ -666,9 +676,10 @@ extension StudioView {
             Task { await model.press("record") }
         } label: {
             if iconOnly { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").labelStyle(.iconOnly) }
+            else if fill { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").minimumScaleFactor(0.7) }
             else { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle") }
         }
-        .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: StudioTheme.barButtonHeight)).disabled(stopping)
+        .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: fill ? StudioTheme.goLiveHeight : StudioTheme.barButtonHeight, wide: fill)).disabled(stopping)
         .help(recordLocked ? Self.lockedHelp : "")
         .accessibilityHint(recordLocked ? Self.lockedHelp : "")
         .accessibilityValue(stopping ? "stopping" : s.recordingPhase).accessibilityIdentifier("studio-record")
