@@ -501,6 +501,10 @@ extension StudioView {
                 case .settings: settingsPanel
                 }
             }.padding(StudioTheme.s2)
+            // End room on a phone's scrolling panels: the panel's bottom is rounded, and the last control (About and support, the
+            // plan button) sat 28 pt above it when scrolled to the end, inside the 40 pt a control must clear to be in reach
+            // (PanelReach.bottomClear). Slides is short by design (no scrolling at rest) and keeps its snug height.
+            .padding(.bottom, !isWide && p != .slides ? StudioTheme.s3 : 0)
             // How tall the content is, so a phone's panel can be just that tall (StudioPhoneLayout.swift).
             .background(GeometryReader { g in Color.clear.preference(key: StudioPanelContentHeight.self, value: g.size.height) })
         }

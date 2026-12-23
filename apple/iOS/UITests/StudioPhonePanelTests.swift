@@ -196,7 +196,13 @@ final class StudioPhonePanelTests: XCTestCase {
         launch(["-SNAPEYE_NO_DECK"])
         open("slides")
         XCTAssertTrue(element("studio-slides-none").waitForExistence(timeout: 10), "the no-deck sentence")
-        XCTAssertLessThanOrEqual(panel("slides").frame.height, 49 + 120, "a short panel: \(panel("slides").frame)")
+        // Still a short panel, as tall as its content and no more. The content is the sentence, Open slides…, and the host's
+        // AirPlay row under them (the panel carries the host controls since the Slides switch went), about 160 pt under the 49 pt
+        // header: 208 pt on the iPhone SE and the 17 Pro Max, not the 169 of the sentence alone.
+        let p = panel("slides").frame, content = element("studio-slides").frame
+        XCTAssertLessThanOrEqual(p.maxY - content.maxY, 16 + 2, "the panel \(p) is no taller than its content \(content)")
+        XCTAssertLessThanOrEqual(p.height, 49 + 176, "a short panel: \(p)")
+        XCTAssertTrue(app.descendants(matching: .any)["airplay-picker"].exists, "the host's AirPlay choice is in the empty panel too")
         shot("portrait-slides-no-deck")
     }
 
@@ -207,8 +213,10 @@ final class StudioPhonePanelTests: XCTestCase {
         open("slides")
         let preview = app.switches["studio-preview-mode"]
         hittable(preview, "Preview first")
-        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears")
+        // The switch itself (the Toggle's element also spans its label, and where the switch sits in it depends on the label's width).
+        let knob = preview.switches.firstMatch
+        if knob.exists && knob.isHittable { knob.tap() } else { preview.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears (Preview first is \(preview.value ?? "?"))")
         hittable(app.buttons["studio-cut"], "Cut"); hittable(app.buttons["studio-take"], "Take")
         XCTAssertTrue(panel("slides").exists, "the Slides panel is still open")
         XCTAssertFalse(panel("slides").frame.intersects(program.frame), "and still under the program")

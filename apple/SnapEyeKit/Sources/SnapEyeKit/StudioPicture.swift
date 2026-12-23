@@ -96,7 +96,11 @@ struct EffectsPanel: View {
                 stage(cur).frame(width: w, height: stageH)
                 tools(cur, grid: typeSize.isAccessibilitySize)
             }
-            .padding(.horizontal, side).padding(.top, StudioTheme.s1).padding(.bottom, StudioTheme.s3))
+            .padding(.horizontal, side).padding(.top, StudioTheme.s1)
+            // End room under Reset: the panel's bottom is rounded and a control within 40 pt of it is not one a person (or a
+            // test, PanelReach.bottomClear) counts as in reach. 24 pt left Reset 24 pt above the edge, so the scroll ended with
+            // the last line still in that zone and "scrolled to the end" was never enough.
+            .padding(.bottom, StudioTheme.s3 + StudioTheme.s3))
         }
         return AnyView(VStack(spacing: StudioTheme.s1 + min(extra / 8, 14)) {
             sourceRow(cur, tile: tile)
