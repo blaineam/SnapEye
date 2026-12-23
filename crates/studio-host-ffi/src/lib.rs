@@ -479,18 +479,66 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra(
         )
     };
     let Ok(id) = id.to_str() else { return -1 };
-    let mut rgba = Vec::with_capacity(w * hh * 4);
-    for row in src.chunks(stride).take(hh) {
-        for px in row[..w * 4].as_chunks::<4>().0 {
-            rgba.extend_from_slice(&[px[2], px[1], px[0], if opaque != 0 { 255 } else { px[3] }]);
-        }
-    }
+    let (nw, nh, rgba) = bgra_to_upright_rgba(src, stride, w, hh, opaque != 0, 0);
     let frame = studio_host::Frame {
-        width,
-        height,
+        width: nw as u32,
+        height: nh as u32,
         rgba,
     };
-    i32::from(host.0.set_source_frame(id, &frame) == Some(true))
+    i32::from(host.0.set_source_frame_owned(id, frame) == Some(true))
+}
+
+/// A camera picture (BGRA, `stride` bytes a row, top row first) as upright RGBA: the channels swapped, `opaque` making the alpha
+/// 255, and the picture turned `deg` clockwise (0, 90, 180 or 270), in ONE pass and one allocation. The same result as
+/// swapping into a new buffer and then `rotate_clockwise`, which made two full-size buffers and three passes for every picture
+/// of every camera (design/STUDIO-HEAT.md). Returns the new width and height and the pixels.
+pub fn bgra_to_upright_rgba(
+    src: &[u8],
+    stride: usize,
+    w: usize,
+    h: usize,
+    opaque: bool,
+    deg: u32,
+) -> (usize, usize, Vec<u8>) {
+    let mut out = vec![0u8; w * h * 4];
+    let swap = |px: &[u8]| -> [u8; 4] { [px[2], px[1], px[0], if opaque { 255 } else { px[3] }] };
+    let rows = src.chunks(stride).take(h);
+    match deg % 360 {
+        90 => {
+            // The old left column becomes the new top row, bottom to top.
+            for (y, row) in rows.enumerate() {
+                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                    out[(x * h + (h - 1 - y)) * 4..][..4].copy_from_slice(&swap(px));
+                }
+            }
+            (h, w, out)
+        }
+        180 => {
+            for (y, row) in rows.enumerate() {
+                let base = (h - 1 - y) * w;
+                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                    out[(base + (w - 1 - x)) * 4..][..4].copy_from_slice(&swap(px));
+                }
+            }
+            (w, h, out)
+        }
+        270 => {
+            for (y, row) in rows.enumerate() {
+                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                    out[((w - 1 - x) * h + y) * 4..][..4].copy_from_slice(&swap(px));
+                }
+            }
+            (h, w, out)
+        }
+        _ => {
+            for (dst, row) in out.chunks_exact_mut(w * 4).zip(rows) {
+                for (d, px) in dst.chunks_exact_mut(4).zip(row[..w * 4].chunks_exact(4)) {
+                    d.copy_from_slice(&swap(px));
+                }
+            }
+            (w, h, out)
+        }
+    }
 }
 
 /// A camera buffer arrives as the sensor saw it: a phone held upright sends a picture lying on its side
@@ -558,24 +606,18 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
         )
     };
     let Ok(id) = id.to_str() else { return -1 };
-    let mut rgba = Vec::with_capacity(w * hh * 4);
-    for row in src.chunks(stride).take(hh) {
-        for px in row[..w * 4].as_chunks::<4>().0 {
-            rgba.extend_from_slice(&[px[2], px[1], px[0], if opaque != 0 { 255 } else { px[3] }]);
-        }
-    }
     let deg = if rotation.is_multiple_of(90) {
         rotation
     } else {
         0
     };
-    let (nw, nh, rgba) = rotate_clockwise(&rgba, w, hh, deg);
+    let (nw, nh, rgba) = bgra_to_upright_rgba(src, stride, w, hh, opaque != 0, deg);
     let frame = studio_host::Frame {
         width: nw as u32,
         height: nh as u32,
         rgba,
     };
-    i32::from(host.0.set_source_frame(id, &frame) == Some(true))
+    i32::from(host.0.set_source_frame_owned(id, frame) == Some(true))
 }
 
 type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
@@ -879,6 +921,35 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// The one-pass conversion gives exactly what swapping the channels and then `rotate_clockwise` gave, for every turn,
+    /// with row padding, opaque or with the picture's own alpha.
+    #[test]
+    fn one_pass_conversion_matches_swap_then_rotate() {
+        let (w, h, stride) = (7usize, 5usize, 7 * 4 + 12);
+        let src: Vec<u8> = (0..stride * h).map(|i| (i * 13 % 251) as u8).collect();
+        for opaque in [true, false] {
+            for deg in [0u32, 90, 180, 270] {
+                let mut rgba = Vec::new();
+                for row in src.chunks(stride).take(h) {
+                    for px in row[..w * 4].chunks_exact(4) {
+                        rgba.extend_from_slice(&[
+                            px[2],
+                            px[1],
+                            px[0],
+                            if opaque { 255 } else { px[3] },
+                        ]);
+                    }
+                }
+                let want = rotate_clockwise(&rgba, w, h, deg);
+                assert_eq!(
+                    bgra_to_upright_rgba(&src, stride, w, h, opaque, deg),
+                    want,
+                    "{deg} opaque={opaque}"
+                );
+            }
+        }
+    }
+
     /// A 4 by 2 picture with a different colour in every pixel, upright: its first pixel is the top left.
     fn upright() -> Vec<u8> {
         (0..8u8)

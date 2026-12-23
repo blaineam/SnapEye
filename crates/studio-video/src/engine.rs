@@ -1174,27 +1174,30 @@ pub struct SourceThumb {
 
 /// Box-average downscale to `w` x `h` (the picture is not enlarged; a smaller one is resampled).
 pub fn thumb_of(f: &Frame, w: u32, h: u32) -> Vec<u8> {
+    let (fw, fh) = (f.width as usize, f.height as usize);
     let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+    // Each column's span of source pixels is the same on every row: worked out once.
+    let spans: Vec<(usize, usize)> = (0..w)
+        .map(|x| {
+            let x0 = (u64::from(x) * fw as u64 / u64::from(w)) as usize;
+            let x1 = ((u64::from(x) + 1) * fw as u64).div_ceil(u64::from(w)) as usize;
+            let x1 = x1.min(fw);
+            (x0.min(fw.saturating_sub(1)), x1.max(x0 + 1).min(fw))
+        })
+        .collect();
     for y in 0..h {
-        let (y0, y1) = (
-            (u64::from(y) * u64::from(f.height) / u64::from(h)) as u32,
-            (((u64::from(y) + 1) * u64::from(f.height)).div_ceil(u64::from(h)) as u32)
-                .min(f.height),
-        );
-        for x in 0..w {
-            let (x0, x1) = (
-                (u64::from(x) * u64::from(f.width) / u64::from(w)) as u32,
-                (((u64::from(x) + 1) * u64::from(f.width)).div_ceil(u64::from(w)) as u32)
-                    .min(f.width),
-            );
+        let y0 = (u64::from(y) * fh as u64 / u64::from(h)) as usize;
+        let y1 = (((u64::from(y) + 1) * fh as u64).div_ceil(u64::from(h)) as usize).min(fh);
+        for &(x0, x1) in &spans {
             let mut sum = [0u64; 4];
             let mut n = 0u64;
-            for yy in y0..y1.max(y0 + 1).min(f.height) {
-                for xx in x0..x1.max(x0 + 1).min(f.width) {
-                    let p = f.pixel(xx, yy);
-                    for k in 0..4 {
-                        sum[k] += u64::from(p[k]);
-                    }
+            for yy in y0..y1.max(y0 + 1).min(fh) {
+                let row = &f.rgba[(yy * fw + x0) * 4..(yy * fw + x1) * 4];
+                for p in row.chunks_exact(4) {
+                    sum[0] += u64::from(p[0]);
+                    sum[1] += u64::from(p[1]);
+                    sum[2] += u64::from(p[2]);
+                    sum[3] += u64::from(p[3]);
                     n += 1;
                 }
             }
@@ -1233,5 +1236,63 @@ impl Engine {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod thumb_tests {
+    use super::*;
+
+    /// The plain per-pixel average the faster `thumb_of` replaced.
+    fn reference(f: &Frame, w: u32, h: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        for y in 0..h {
+            let (y0, y1) = (
+                (u64::from(y) * u64::from(f.height) / u64::from(h)) as u32,
+                (((u64::from(y) + 1) * u64::from(f.height)).div_ceil(u64::from(h)) as u32)
+                    .min(f.height),
+            );
+            for x in 0..w {
+                let (x0, x1) = (
+                    (u64::from(x) * u64::from(f.width) / u64::from(w)) as u32,
+                    (((u64::from(x) + 1) * u64::from(f.width)).div_ceil(u64::from(w)) as u32)
+                        .min(f.width),
+                );
+                let (mut sum, mut n) = ([0u64; 4], 0u64);
+                for yy in y0..y1.max(y0 + 1).min(f.height) {
+                    for xx in x0..x1.max(x0 + 1).min(f.width) {
+                        let p = f.pixel(xx, yy);
+                        for k in 0..4 {
+                            sum[k] += u64::from(p[k]);
+                        }
+                        n += 1;
+                    }
+                }
+                out.extend(sum.map(|s| (s / n.max(1)) as u8));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn thumbnails_match_the_plain_average_shrinking_and_enlarging() {
+        for (fw, fh, w, h) in [
+            (1280, 720, 160, 90),
+            (1920, 1080, 160, 90),
+            (7, 5, 3, 2),
+            (3, 2, 8, 6),
+            (1, 1, 4, 4),
+            (100, 3, 160, 90),
+        ] {
+            let px: Vec<u8> = (0..fw as usize * fh as usize * 4)
+                .map(|i| (i * 37 % 253) as u8)
+                .collect();
+            let f = Frame::new(fw, fh, px, 0);
+            assert_eq!(
+                thumb_of(&f, w, h),
+                reference(&f, w, h),
+                "{fw}x{fh} -> {w}x{h}"
+            );
+        }
     }
 }

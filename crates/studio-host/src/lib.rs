@@ -2019,13 +2019,19 @@ impl StudioState {
     /// when the engine isn't running, `Some(false)` when `id` isn't a pushed source. The picture
     /// is stamped with the show clock now.
     pub fn set_source_frame(&self, id: &str, f: &Frame) -> Option<bool> {
+        self.set_source_frame_owned(id, f.clone())
+    }
+
+    /// As `set_source_frame`, taking the picture itself: no copy of it is made (a 720p picture is 3.7 MB, three cameras
+    /// thirty times a second).
+    pub fn set_source_frame_owned(&self, id: &str, f: Frame) -> Option<bool> {
         let g = self.running.lock().unwrap();
         let r = g.as_ref()?;
         let now = r.start.elapsed().as_micros() as u64;
         if f.rgba.len() != f.width as usize * f.height as usize * 4 {
             return Some(false);
         }
-        let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba.clone(), now);
+        let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba, now);
         let rig = r.rig.clone();
         drop(g);
         let mut rig = rig.lock().ok()?;
@@ -2104,6 +2110,8 @@ fn speech_dir() -> Option<std::path::PathBuf> {
 
 const DIRECTOR_DELAY_US: Micros = 6_000_000;
 const FRAME: Duration = Duration::from_millis(33);
+/// The camera rig's source thumbnails are made every this many ticks (about five a second).
+const THUMB_EVERY: u64 = 6;
 const SIZE: (u32, u32) = (640, 360);
 
 /// The size a native shell wants the program and preview pictures handed to its views (0 = the page's `SIZE`).
@@ -2438,6 +2446,8 @@ fn start(
         .spawn(move || {
             let mut next = Instant::now();
             let mut audio_done: u64 = 0;
+            // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
+            let mut tick_no: u64 = 0;
             let mut chat_seq: u64 = 0;
             // When the host last told the pre-flight its facts: by the clock, not by ticks, so a slow
             // machine (long ticks) still reports every couple of seconds.
@@ -2826,8 +2836,13 @@ fn start(
                 let (mut thumbs, mut on_air, mut changes) = (vec![], vec![], vec![]);
                 if let Ok(mut g) = rig.lock() {
                     if let Some(v) = &mut g.video {
-                        thumbs = v.source_thumbs(160, 90);
-                        on_air = v.on_air_sources(now);
+                        // Scopes and matching need a few looks a second, not one per picture: a thumbnail averages
+                        // every pixel of every source, which was the largest single cost of a tick with several
+                        // cameras (measured, design/STUDIO-HEAT.md).
+                        if tick_no.is_multiple_of(THUMB_EVERY) {
+                            thumbs = v.source_thumbs(160, 90);
+                            on_air = v.on_air_sources(now);
+                        }
                     }
                     changes = g.parts().1.take_scene_changes();
                 }
@@ -2872,6 +2887,7 @@ fn start(
                         g.pilot.mic_level(now + DIRECTOR_DELAY_US, m, *db);
                     }
                 }
+                tick_no = tick_no.wrapping_add(1);
                 next += FRAME;
                 let wait = next.saturating_duration_since(Instant::now());
                 std::thread::sleep(wait);

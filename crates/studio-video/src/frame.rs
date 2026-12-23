@@ -56,32 +56,29 @@ impl Frame {
         let (sw, sh) = (self.width as usize, self.height as usize);
         let (fx, fy) = (sw as f32 / w as f32, sh as f32 / h as f32);
         let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+        // The source span each output column (and row) covers: at least a 1x1 footprint, bilinear when enlarging. The same
+        // for every row, so worked out once instead of once per output pixel.
+        let span = |i: usize, f: f32, len: usize| -> (usize, usize) {
+            let (c0, c1) = (i as f32 * f, (i as f32 + 1.0) * f);
+            let (c, a) = ((c0 + c1) / 2.0 - 0.5, (c1 - c0).max(1.0));
+            let (lo, hi) = (
+                (c - a / 2.0 + 0.5).floor().max(0.0) as usize,
+                ((c + a / 2.0 + 0.5).ceil() as usize).min(len),
+            );
+            let hi = hi.max(lo + 1).min(len);
+            (lo.min(hi - 1), hi)
+        };
+        let cols: Vec<(usize, usize)> = (0..w as usize).map(|x| span(x, fx, sw)).collect();
         for y in 0..h as usize {
-            let (y0, y1) = (y as f32 * fy, (y as f32 + 1.0) * fy);
-            for x in 0..w as usize {
-                let (x0, x1) = (x as f32 * fx, (x as f32 + 1.0) * fx);
-                // Sample the source area this pixel covers (at least a 1x1 footprint, bilinear
-                // when enlarging).
-                let (cx, cy) = ((x0 + x1) / 2.0 - 0.5, (y0 + y1) / 2.0 - 0.5);
-                let (ax, ay) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
-                let (xa, xb) = (
-                    (cx - ax / 2.0 + 0.5).floor().max(0.0) as usize,
-                    ((cx + ax / 2.0 + 0.5).ceil() as usize).min(sw),
-                );
-                let (ya, yb) = (
-                    (cy - ay / 2.0 + 0.5).floor().max(0.0) as usize,
-                    ((cy + ay / 2.0 + 0.5).ceil() as usize).min(sh),
-                );
-                let (xb, yb) = (xb.max(xa + 1).min(sw), yb.max(ya + 1).min(sh));
-                let (xa, ya) = (xa.min(xb - 1), ya.min(yb - 1));
+            let (ya, yb) = span(y, fy, sh);
+            for &(xa, xb) in &cols {
                 let (mut r, mut g, mut b, mut a, mut n) = (0f32, 0f32, 0f32, 0f32, 0f32);
                 for yy in ya..yb {
-                    for xx in xa..xb {
-                        let i = (yy * sw + xx) * 4;
-                        let al = f32::from(self.rgba[i + 3]);
-                        r += f32::from(self.rgba[i]) * al;
-                        g += f32::from(self.rgba[i + 1]) * al;
-                        b += f32::from(self.rgba[i + 2]) * al;
+                    for px in self.rgba[(yy * sw + xa) * 4..(yy * sw + xb) * 4].chunks_exact(4) {
+                        let al = f32::from(px[3]);
+                        r += f32::from(px[0]) * al;
+                        g += f32::from(px[1]) * al;
+                        b += f32::from(px[2]) * al;
                         a += al;
                         n += 1.0;
                     }
@@ -159,5 +156,83 @@ impl Frame {
             .filter(|(a, b)| a.abs_diff(**b) > tol)
             .count();
         n as f64 / self.rgba.len().max(1) as f64
+    }
+}
+
+#[cfg(test)]
+mod scaled_tests {
+    use super::*;
+
+    /// The per-pixel version the faster `scaled` replaced: same arithmetic, same order, so the same bytes.
+    fn reference(f: &Frame, w: u32, h: u32) -> Vec<u8> {
+        let (sw, sh) = (f.width as usize, f.height as usize);
+        let (fx, fy) = (sw as f32 / w as f32, sh as f32 / h as f32);
+        let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+        for y in 0..h as usize {
+            let (y0, y1) = (y as f32 * fy, (y as f32 + 1.0) * fy);
+            for x in 0..w as usize {
+                let (x0, x1) = (x as f32 * fx, (x as f32 + 1.0) * fx);
+                // Sample the source area this pixel covers (at least a 1x1 footprint, bilinear
+                // when enlarging).
+                let (cx, cy) = ((x0 + x1) / 2.0 - 0.5, (y0 + y1) / 2.0 - 0.5);
+                let (ax, ay) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+                let (xa, xb) = (
+                    (cx - ax / 2.0 + 0.5).floor().max(0.0) as usize,
+                    ((cx + ax / 2.0 + 0.5).ceil() as usize).min(sw),
+                );
+                let (ya, yb) = (
+                    (cy - ay / 2.0 + 0.5).floor().max(0.0) as usize,
+                    ((cy + ay / 2.0 + 0.5).ceil() as usize).min(sh),
+                );
+                let (xb, yb) = (xb.max(xa + 1).min(sw), yb.max(ya + 1).min(sh));
+                let (xa, ya) = (xa.min(xb - 1), ya.min(yb - 1));
+                let (mut r, mut g, mut b, mut a, mut n) = (0f32, 0f32, 0f32, 0f32, 0f32);
+                for yy in ya..yb {
+                    for xx in xa..xb {
+                        let i = (yy * sw + xx) * 4;
+                        let al = f32::from(f.rgba[i + 3]);
+                        r += f32::from(f.rgba[i]) * al;
+                        g += f32::from(f.rgba[i + 1]) * al;
+                        b += f32::from(f.rgba[i + 2]) * al;
+                        a += al;
+                        n += 1.0;
+                    }
+                }
+                if a > 0.0 {
+                    out.extend_from_slice(&[
+                        (r / a).round() as u8,
+                        (g / a).round() as u8,
+                        (b / a).round() as u8,
+                        (a / n).round() as u8,
+                    ]);
+                } else {
+                    out.extend_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn scaled_is_byte_for_byte_what_the_per_pixel_version_made() {
+        for (fw, fh, w, h) in [
+            (1920, 1080, 640, 360),
+            (1280, 720, 160, 90),
+            (7, 5, 3, 2),
+            (3, 2, 8, 6),
+            (1, 1, 4, 4),
+            (100, 3, 33, 17),
+            (64, 36, 640, 360),
+        ] {
+            let px: Vec<u8> = (0..fw as usize * fh as usize * 4)
+                .map(|i| if i % 11 == 3 { 0 } else { (i * 37 % 253) as u8 })
+                .collect();
+            let f = Frame::new(fw, fh, px, 0);
+            assert_eq!(
+                f.scaled(w, h).rgba,
+                reference(&f, w, h),
+                "{fw}x{fh} -> {w}x{h}"
+            );
+        }
     }
 }
