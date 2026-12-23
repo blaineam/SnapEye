@@ -446,7 +446,7 @@ final class SnapEyeUITests: XCTestCase {
         // About is also in the Studio's Settings panel (there is no Studio / Slides row to carry it).
         openTab("Studio")
         openPanel("settings")
-        let about = app.buttons["open-settings"]
+        let about = app.buttons["studio-about"]
         XCTAssertTrue(scrollPanel(to: about, listWith: "studio-settings-how"), "About in the Studio's Settings panel")
         about.tap()
         XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 10), "it opens About")

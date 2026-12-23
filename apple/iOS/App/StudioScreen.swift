@@ -486,7 +486,7 @@ struct StudioScreen: View {
                    loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation, openSlides: { pickingDeck = true }, hostMenu: goTo,
                    slidesAccessory: AnyView(SlidesHostControls(model: env.presentation)),
                    settingsExtra: AnyView(Button { showAbout = true } label: { Label("About and support", systemImage: "info.circle") }
-                       .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("open-settings")),
+                       .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-about")),
                    panelRequest: $env.studioPanelRequest)
             // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab.
             .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
