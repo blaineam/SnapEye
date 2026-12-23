@@ -73,6 +73,13 @@ final class StudioPhonePanelTests: XCTestCase {
         let r = rail(id)
         XCTAssertTrue(r.waitForExistence(timeout: 10), "the \(id) rail button", file: file, line: line)
         r.tap()
+        // The recording of a failed iPad run showed the rail button pressed (dimmed for a moment) and released with no panel and the
+        // button not selected: the touch was cancelled, nothing was asked of the app. Only then, and once, the tap is made again;
+        // a panel that did open (or a button that shows it is selected) is never tapped twice, which would close it.
+        if !panel(id).waitForExistence(timeout: 4), !r.isSelected {
+            print("PANELNOTE \(device): the tap on the \(id) rail button was not taken (no panel, button not selected); tapping once more")
+            r.tap()
+        }
         XCTAssertTrue(panel(id).waitForExistence(timeout: 10), "the \(id) panel opened", file: file, line: line)
         settle()
     }

@@ -32,14 +32,46 @@ enum PanelReach {
         return ef.midY > lf.minY + 8 && ef.midY < lf.maxY - 8
     }
 
-    /// Drag the list's content by `distance` points (positive reveals what is below), from the list's middle, x as a fraction of its width.
-    static func scroll(_ list: XCUIElement, by distance: CGFloat, dx: CGFloat) {
-        let h = list.frame.height
+    /// What a swipe must not start on: the Effects picture's stage and its handles, and the Straighten dial. A handle is a 44 pt square
+    /// centred on a corner or an edge of the picture, so it reaches 22 pt beyond the stage into the panel's side margin and the
+    /// gaps around it; a swipe that starts there is a crop (the recording of the landscape Effects test showed the bottom edge
+    /// following a swipe that began 2.8 pt inside the panel: "Keeps 100% wide, 10% high"), and one that starts on the dial turns the picture.
+    static let keepClear: [(id: String, margin: CGFloat)] = [("studio-picture-stage", 26), ("studio-picture-straighten", 8)]
+
+    static func hazards(_ app: XCUIApplication) -> [CGRect] {
+        keepClear.compactMap { k in
+            let e = app.descendants(matching: .any)[k.id]
+            guard e.exists else { return nil }
+            let f = e.frame
+            return f.isEmpty ? nil : f.insetBy(dx: -k.margin, dy: -k.margin)
+        }
+    }
+
+    /// Drag the list's content by `distance` points (positive reveals what is below), x as a fraction of the list's width. The drag
+    /// is centred on the list's middle; when its start would fall in one of `hazards` it starts at the nearest free height instead
+    /// (the lowest for a drag upward, the highest for one downward, so the drag has the most room) and ends where its length
+    /// takes it, which may be above or below the list: only where a touch starts decides what takes it.
+    static func scroll(_ list: XCUIElement, by distance: CGFloat, dx: CGFloat, avoiding hazards: [CGRect] = []) {
+        let lf = list.frame
+        let h = lf.height
         guard h > 0 else { return }
-        let n = min(abs(distance), h * 0.6) / h
+        let len = min(abs(distance), h * 0.6)
         let up = distance > 0
-        let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5 + (up ? n / 2 : -n / 2)))
-        let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5 + (up ? -n / 2 : n / 2)))
+        let x = lf.minX + dx * lf.width
+        func free(_ y: CGFloat) -> Bool { !hazards.contains { $0.minX <= x && x <= $0.maxX && $0.minY <= y && y <= $0.maxY } }
+        var startY = lf.midY + (up ? len / 2 : -len / 2)
+        if !free(startY) {
+            var best: CGFloat?
+            var y = lf.minY + 6
+            while y <= lf.maxY - bottomClear {
+                if free(y), best == nil || (up ? y > best! : y < best!) { best = y }
+                y += 4
+            }
+            if let best { startY = best }
+        }
+        let endY = up ? max(4, startY - len) : min(lf.maxY + 40, startY + len)
+        let from = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: (startY - lf.minY) / h))
+        let to = list.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: (endY - lf.minY) / h))
         from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
@@ -71,12 +103,12 @@ enum PanelReach {
                     stuck = ef.minY == lastY ? stuck + 1 : 0
                     if stuck >= 2 { return false }
                     lastY = ef.minY
-                    if ef.maxY > lf.maxY - bottomClear { scroll(list, by: max(40, ef.maxY - (lf.maxY - bottomClear - 12)), dx: dx) }
-                    else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
+                    if ef.maxY > lf.maxY - bottomClear { scroll(list, by: max(40, ef.maxY - (lf.maxY - bottomClear - 12)), dx: dx, avoiding: hazards(app)) }
+                    else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx, avoiding: hazards(app)) }
                 }
             } else {
                 // Not drawn yet (a lazy grid, a row off the end): look down the list, then back up it.
-                scroll(list, by: i < 10 ? list.frame.height * 0.5 : -list.frame.height * 0.5, dx: dx)
+                scroll(list, by: i < 10 ? list.frame.height * 0.5 : -list.frame.height * 0.5, dx: dx, avoiding: hazards(app))
             }
         }
         return e.exists && isInside(e, list) && e.isHittable

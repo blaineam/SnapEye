@@ -85,9 +85,9 @@ final class StudioEffectsUITests: XCTestCase {
     var upright: Bool { isPhone }
     @discardableResult func reached(_ e: XCUIElement) -> XCUIElement {
         guard upright, e.waitForExistence(timeout: 10) else { return e }
-        // Start in the panel's own side margin: a swipe on the stage would be a drag on the picture.
-        // 0.005, not 0.02: the stage fills all but 8 pt of a landscape panel, and a swipe 5 pt in was taken by the stage's corner
-        // handle (it cropped the bottom 90%).
+        // A swipe starts in the panel's own side margin, and PanelReach moves its start clear of the picture stage and its handles
+        // (44 pt squares reaching 22 pt beyond the stage, so the margin itself is theirs beside the picture): a swipe that began on
+        // a handle cropped the picture, in landscape the bottom 90%.
         PanelReach.reach(app, e, dx: 0.005)
         return e
     }
