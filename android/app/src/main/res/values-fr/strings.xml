@@ -271,4 +271,10 @@
     <string name="camera_picture">Image de la caméra</string>
     <string name="notif_camera_waiting">Caméra allumée. En attente d’un ordinateur.</string>
     <string name="camera_mic">Micro</string>
+    <string name="camera_lens">Objectif</string>
+    <string name="camera_lens_desc">Choisir l’objectif</string>
+    <string name="lens_front">Avant</string>
+    <string name="lens_back">Arrière</string>
+    <string name="lens_ultra_wide">Ultra grand angle</string>
+    <string name="lens_telephoto">Téléobjectif</string>
 </resources>

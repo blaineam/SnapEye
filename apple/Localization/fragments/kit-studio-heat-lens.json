@@ -1,0 +1,42 @@
+{
+ "Lens": {
+  "de": "Objektiv",
+  "es": "Objetivo",
+  "fr": "Objectif",
+  "it": "Obiettivo",
+  "ja": "レンズ",
+  "ko": "렌즈",
+  "pt-BR": "Lente",
+  "zh-Hans": "镜头"
+ },
+ "Choose lens": {
+  "de": "Objektiv wählen",
+  "es": "Elegir objetivo",
+  "fr": "Choisir l’objectif",
+  "it": "Scegli l’obiettivo",
+  "ja": "レンズを選択",
+  "ko": "렌즈 선택",
+  "pt-BR": "Escolher a lente",
+  "zh-Hans": "选择镜头"
+ },
+ "This device is hot, so SnapEye cut the cameras to a small picture. Switch a camera off or let the device cool.": {
+  "de": "Dieses Gerät ist heiß, daher hat SnapEye die Kameras auf ein kleines Bild reduziert. Schalte eine Kamera aus oder lass das Gerät abkühlen.",
+  "es": "Este dispositivo está muy caliente, así que SnapEye redujo las cámaras a una imagen pequeña. Apaga una cámara o deja que el dispositivo se enfríe.",
+  "fr": "Cet appareil est très chaud, SnapEye a donc réduit les caméras à une petite image. Éteignez une caméra ou laissez l’appareil refroidir.",
+  "it": "Questo dispositivo è molto caldo, quindi SnapEye ha ridotto le fotocamere a un’immagine piccola. Spegni una fotocamera o lascia raffreddare il dispositivo.",
+  "ja": "このデバイスは高温のため、SnapEyeはカメラを小さい映像に下げました。カメラを1台オフにするか、デバイスが冷えるまでお待ちください。",
+  "ko": "이 기기가 뜨거워서 SnapEye가 카메라를 작은 화면으로 낮췄습니다. 카메라를 하나 끄거나 기기가 식을 때까지 기다려 주세요.",
+  "pt-BR": "Este dispositivo está muito quente, então o SnapEye reduziu as câmeras para uma imagem pequena. Desligue uma câmera ou deixe o dispositivo esfriar.",
+  "zh-Hans": "此设备过热，SnapEye 已将摄像头降为小画面。请关闭一个摄像头，或等设备降温。"
+ },
+ "This device is warm, so SnapEye lowered the cameras' picture rate. It goes back up when the device cools.": {
+  "de": "Dieses Gerät ist warm, daher hat SnapEye die Bildrate der Kameras gesenkt. Sie steigt wieder, sobald das Gerät abkühlt.",
+  "es": "Este dispositivo está caliente, así que SnapEye redujo la frecuencia de imagen de las cámaras. Vuelve a subir cuando el dispositivo se enfríe.",
+  "fr": "Cet appareil est chaud, SnapEye a donc réduit la cadence d’images des caméras. Elle remonte quand l’appareil refroidit.",
+  "it": "Questo dispositivo è caldo, quindi SnapEye ha ridotto la frequenza di immagini delle fotocamere. Torna a salire quando il dispositivo si raffredda.",
+  "ja": "このデバイスは温まっているため、SnapEyeはカメラのフレームレートを下げました。冷えると元に戻ります。",
+  "ko": "이 기기가 따뜻해져서 SnapEye가 카메라의 프레임 속도를 낮췄습니다. 기기가 식으면 다시 올라갑니다.",
+  "pt-BR": "Este dispositivo está quente, então o SnapEye reduziu a taxa de imagens das câmeras. Ela volta a subir quando o dispositivo esfria.",
+  "zh-Hans": "此设备已发热，SnapEye 已降低摄像头的画面帧率。设备降温后会自动恢复。"
+ }
+}

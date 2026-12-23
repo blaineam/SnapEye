@@ -179,6 +179,31 @@ class PhoneLink(
         })
     }
 
+    /** Every lens this phone has (front, back, ultra-wide, telephoto), judged from what the camera system reports about each camera. */
+    fun lenses(): List<LensOption> {
+        val manager = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return emptyList()
+        val e = Camera2Enumerator(context)
+        val facts = e.deviceNames.mapNotNull { n ->
+            val ch = runCatching { manager.getCameraCharacteristics(n) }.getOrNull() ?: return@mapNotNull null
+            val focal = ch.get(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+            val sensor = ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width
+            CameraFacts(n, e.isFrontFacing(n), focal, sensor)
+        }
+        return Lenses.choices(facts)
+    }
+
+    /** Sends this lens from now on: only the capture changes, the connection to the computer stays. */
+    fun useLens(name: String) {
+        (capturer as? CameraVideoCapturer)?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(isFrontCamera: Boolean) { front = isFrontCamera; upright?.front = isFrontCamera; _front.value = isFrontCamera; _lens.value = name }
+            override fun onCameraSwitchError(errorDescription: String?) = Unit
+        }, name)
+    }
+
+    private val _lens = MutableStateFlow<String?>(null)
+    /** The camera library's name for the lens in use, once chosen by name (null until then). */
+    val lens: StateFlow<String?> = _lens
+
     /** Records from this microphone from now on (null: the phone chooses). */
     fun useInput(device: android.media.AudioDeviceInfo?) { audioModule?.setPreferredInputDevice(device) }
 

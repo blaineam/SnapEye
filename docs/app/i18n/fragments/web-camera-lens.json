@@ -1,0 +1,42 @@
+{
+ "Front": {
+  "de": "Vorn",
+  "es": "Frontal",
+  "fr": "Avant",
+  "it": "Frontale",
+  "ja": "前面",
+  "ko": "전면",
+  "pt-BR": "Frontal",
+  "zh-Hans": "前置"
+ },
+ "Back": {
+  "de": "Hinten",
+  "es": "Trasera",
+  "fr": "Arrière",
+  "it": "Posteriore",
+  "ja": "背面",
+  "ko": "후면",
+  "pt-BR": "Traseira",
+  "zh-Hans": "后置"
+ },
+ "Ultra Wide": {
+  "de": "Ultraweitwinkel",
+  "es": "Ultra gran angular",
+  "fr": "Ultra grand angle",
+  "it": "Ultra grandangolo",
+  "ja": "超広角",
+  "ko": "초광각",
+  "pt-BR": "Ultra-angular",
+  "zh-Hans": "超广角"
+ },
+ "Telephoto": {
+  "de": "Tele",
+  "es": "Teleobjetivo",
+  "fr": "Téléobjectif",
+  "it": "Teleobiettivo",
+  "ja": "望遠",
+  "ko": "망원",
+  "pt-BR": "Teleobjetiva",
+  "zh-Hans": "长焦"
+ }
+}

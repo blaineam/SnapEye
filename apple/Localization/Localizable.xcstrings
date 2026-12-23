@@ -9442,6 +9442,64 @@
         }
       }
     },
+    "Choose lens": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objektiv wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose lens"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir objetivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir l’objectif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli l’obiettivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レンズを選択"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "렌즈 선택"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher a lente"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择镜头"
+          }
+        }
+      }
+    },
     "Choose logo…": {
       "localizations": {
         "de": {
@@ -22549,6 +22607,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "时长"
+          }
+        }
+      }
+    },
+    "Lens": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objektiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lens"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objectif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obiettivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レンズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "렌즈"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lente"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "镜头"
           }
         }
       }
@@ -55874,6 +55990,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备没有相机。请改为粘贴链接。"
+          }
+        }
+      }
+    },
+    "This device is hot, so SnapEye cut the cameras to a small picture. Switch a camera off or let the device cool.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät ist heiß, daher hat SnapEye die Kameras auf ein kleines Bild reduziert. Schalte eine Kamera aus oder lass das Gerät abkühlen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is hot, so SnapEye cut the cameras to a small picture. Switch a camera off or let the device cool."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo está muy caliente, así que SnapEye redujo las cámaras a una imagen pequeña. Apaga una cámara o deja que el dispositivo se enfríe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil est très chaud, SnapEye a donc réduit les caméras à une petite image. Éteignez une caméra ou laissez l’appareil refroidir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo dispositivo è molto caldo, quindi SnapEye ha ridotto le fotocamere a un’immagine piccola. Spegni una fotocamera o lascia raffreddare il dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスは高温のため、SnapEyeはカメラを小さい映像に下げました。カメラを1台オフにするか、デバイスが冷えるまでお待ちください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기가 뜨거워서 SnapEye가 카메라를 작은 화면으로 낮췄습니다. 카메라를 하나 끄거나 기기가 식을 때까지 기다려 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo está muito quente, então o SnapEye reduziu as câmeras para uma imagem pequena. Desligue uma câmera ou deixe o dispositivo esfriar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备过热，SnapEye 已将摄像头降为小画面。请关闭一个摄像头，或等设备降温。"
+          }
+        }
+      }
+    },
+    "This device is warm, so SnapEye lowered the cameras' picture rate. It goes back up when the device cools.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät ist warm, daher hat SnapEye die Bildrate der Kameras gesenkt. Sie steigt wieder, sobald das Gerät abkühlt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is warm, so SnapEye lowered the cameras' picture rate. It goes back up when the device cools."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo está caliente, así que SnapEye redujo la frecuencia de imagen de las cámaras. Vuelve a subir cuando el dispositivo se enfríe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil est chaud, SnapEye a donc réduit la cadence d’images des caméras. Elle remonte quand l’appareil refroidit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo dispositivo è caldo, quindi SnapEye ha ridotto la frequenza di immagini delle fotocamere. Torna a salire quando il dispositivo si raffredda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスは温まっているため、SnapEyeはカメラのフレームレートを下げました。冷えると元に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기가 따뜻해져서 SnapEye가 카메라의 프레임 속도를 낮췄습니다. 기기가 식으면 다시 올라갑니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo está quente, então o SnapEye reduziu a taxa de imagens das câmeras. Ela volta a subir quando o dispositivo esfria."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备已发热，SnapEye 已降低摄像头的画面帧率。设备降温后会自动恢复。"
           }
         }
       }

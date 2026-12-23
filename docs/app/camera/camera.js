@@ -1,4 +1,5 @@
 import "../i18n/boot.js";   // the person's language, loaded before anything is drawn
+import { lensChoices, offersChoice, nextLens } from "./lenses.js";
 import { answerOffer } from "../phone.js";
 import { friendlyError, setNote } from "../lib.js";
 
@@ -65,7 +66,20 @@ function ready() {
 function usePrimary() { $("pair-use").classList.toggle("primary", !!codeFrom($("pair-code").value)); }
 ready();
 
-const videoWant = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } });
+let lenses = [], lensId = null;   // the phone's lenses, once the camera is allowed (labels come with the permission); the one chosen by id
+const videoWant = () => ({ ...(lensId ? { deviceId: { exact: lensId } } : { facingMode: facing }), width: { ideal: 1920 }, height: { ideal: 1080 } });
+// More than front and back: the flip button steps through the lenses and says which one it is on.
+async function findLenses() {
+  try { lenses = lensChoices(await navigator.mediaDevices.enumerateDevices()); } catch { lenses = []; }
+  showLens();
+}
+function showLens() {
+  const cap = document.querySelector("#flip .cap");
+  if (!cap) return;
+  const now = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : null;
+  const cur = lenses.find((x) => x.id === now);
+  cap.textContent = offersChoice(lenses) && cur ? cur.lens : "Switch camera";
+}
 async function camera() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = await navigator.mediaDevices.getUserMedia({ video: videoWant(), audio: { echoCancellation: false, noiseSuppression: false } });
@@ -171,6 +185,7 @@ $("start").onclick = async () => {
   $("start").disabled = true;
   try {
     await camera();
+    await findLenses();
     say("Connecting...");
     link = await answerOffer(offerCode, stream);
     $("code").value = link.code;
@@ -199,12 +214,16 @@ $("start").onclick = async () => {
 $("stop").onclick = () => reset("Disconnected.");
 
 $("flip").onclick = async () => {
-  const was = facing;
-  setFacing(facing === "user" ? "environment" : "user");
+  const was = facing, wasLens = lensId;
+  if (offersChoice(lenses)) {
+    const now = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : null;
+    lensId = nextLens(lenses, now).id;
+  } else { lensId = null; setFacing(facing === "user" ? "environment" : "user"); }
   try {
     const v = await newVideo();
     if (link && link.senders.video) await link.senders.video.replaceTrack(v);   // the computer keeps receiving
-  } catch (e) { setFacing(was); say(friendlyError(e, "camera")); }
+    showLens();
+  } catch (e) { setFacing(was); lensId = wasLens; say(friendlyError(e, "camera")); }
 };
 $("mic").onclick = () => setMic($("mic").getAttribute("aria-checked") !== "true");
 $("fit").onclick = () => setFit(!body.classList.contains("fit"));

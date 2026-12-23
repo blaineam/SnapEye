@@ -171,8 +171,21 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         try? await startCapture()
     }
 
-    /// A camera by its system id (`namedCameras()`).
+    /// Every lens this device has (front, back, ultra-wide, telephoto), asked of the system now.
+    static func lenses() -> [LensChoice] {
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera],
+                                                     mediaType: .video, position: .unspecified).devices.map { d -> CameraLenses.Found in
+            let place: CameraLenses.Placement = d.position == .front ? .front : d.position == .back ? .back : .other
+            let glass: CameraLenses.Glass = d.deviceType == .builtInWideAngleCamera ? .wide : d.deviceType == .builtInUltraWideCamera ? .ultraWide
+                : d.deviceType == .builtInTelephotoCamera ? .telephoto : .other
+            return CameraLenses.Found(id: d.uniqueID, placement: place, glass: glass)
+        }
+        return CameraLenses.choices(from: found)
+    }
+
+    /// A camera by its system id (a lens, or `namedCameras()`). Only the capture changes; the connection to the computer stays.
     func useCamera(id: String) async {
+        if let d = AVCaptureDevice(uniqueID: id), d.position != .unspecified { useFront = d.position == .front }
         chosenID = id
         await capturer?.stopCapture()
         try? await startCapture()

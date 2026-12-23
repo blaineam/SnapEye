@@ -129,8 +129,14 @@ final class LocalCameraPreview: ObservableObject {
     func stop() { let s = session; DispatchQueue.global(qos: .userInitiated).async { s.stopRunning() } }
     func flip() { configure(position == .back ? .front : .back) }
 
-    private func configure(_ p: AVCaptureDevice.Position) {
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: p) ?? AVCaptureDevice.default(for: .video),
+    /// A lens chosen by its system id.
+    func use(deviceID: String) {
+        guard let d = AVCaptureDevice(uniqueID: deviceID) else { return }
+        configure(d.position == .unspecified ? position : d.position, device: d)
+    }
+
+    private func configure(_ p: AVCaptureDevice.Position, device chosen: AVCaptureDevice? = nil) {
+        guard let device = chosen ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: p) ?? AVCaptureDevice.default(for: .video),
               let new = try? AVCaptureDeviceInput(device: device) else { available = false; return }   // the simulator has no camera
         session.beginConfiguration()
         if let input { session.removeInput(input) }

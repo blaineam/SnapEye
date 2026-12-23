@@ -269,4 +269,10 @@
     <string name="camera_picture">摄像头画面</string>
     <string name="notif_camera_waiting">摄像头已开启。正在等待电脑。</string>
     <string name="camera_mic">麦克风</string>
+    <string name="camera_lens">镜头</string>
+    <string name="camera_lens_desc">选择镜头</string>
+    <string name="lens_front">前置</string>
+    <string name="lens_back">后置</string>
+    <string name="lens_ultra_wide">超广角</string>
+    <string name="lens_telephoto">长焦</string>
 </resources>

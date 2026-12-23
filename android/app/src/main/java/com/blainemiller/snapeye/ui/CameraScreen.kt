@@ -66,6 +66,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -119,6 +121,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.blainemiller.snapeye.R
 import com.blainemiller.snapeye.camera.CameraLayout
+import com.blainemiller.snapeye.camera.Lens
+import com.blainemiller.snapeye.camera.Lenses
 import com.blainemiller.snapeye.camera.LinkPhase
 import com.blainemiller.snapeye.camera.PhoneCameraService
 import com.blainemiller.snapeye.camera.PhoneLink
@@ -408,6 +412,13 @@ private fun Idle(edge: CameraLayout.Edge, onTab: (Tab) -> Unit, start: () -> Uni
     }
 }
 
+private fun lensName(l: Lens): Int = when (l) {
+    Lens.Front -> R.string.lens_front
+    Lens.Back -> R.string.lens_back
+    Lens.UltraWide -> R.string.lens_ultra_wide
+    Lens.Telephoto -> R.string.lens_telephoto
+}
+
 /** The camera is on: the picture, the controls, and the panel the moment calls for. */
 @Composable
 private fun Live(
@@ -428,6 +439,7 @@ private fun Live(
     val level by l.level.collectAsState()
     var scanning by rememberSaveable { mutableStateOf(false) }
     var micMenu by remember { mutableStateOf(false) }
+    var lensMenu by remember { mutableStateOf(false) }
     if (scanning) scan({ t -> scanning = false; l.makeCode(t) }, { scanning = false })
     // A lost connection is never hidden behind the dimmed screen.
     LaunchedEffect(phase) { if (dim && phase != LinkPhase.Streaming && phase != LinkPhase.Lost) onDim(false) }
@@ -436,7 +448,21 @@ private fun Live(
         edge, onTab,
         pill = { LivePill(phase, previewOnly) },
         round = { RoundControl(live = true, neutral = previewOnly) { PhoneCameraService.stop(context) } },
-        flip = { SideControl(Icons.Outlined.Cameraswitch, stringResource(R.string.camera_flip), stringResource(R.string.camera_switch), "flip") { l.switchCamera() } },
+        flip = {
+            // More than front and back: a menu of the lenses in place of Flip (one control, never both).
+            val lenses = remember { l.lenses() }
+            val chosen by l.lens.collectAsState()
+            if (Lenses.offersChoice(lenses)) Box(contentAlignment = Alignment.TopCenter) {
+                SideControl(Icons.Outlined.Cameraswitch, stringResource(R.string.camera_lens), stringResource(R.string.camera_lens_desc), "flip") { lensMenu = true }
+                DropdownMenu(lensMenu, { lensMenu = false }) {
+                    for ((i, o) in lenses.withIndex()) DropdownMenuItem(
+                        text = { Text((if (o.name == chosen) "✓ " else "") + stringResource(lensName(o.lens))) },
+                        onClick = { lensMenu = false; l.useLens(o.name) },
+                        modifier = Modifier.testTag("lens-$i"),
+                    )
+                }
+            } else SideControl(Icons.Outlined.Cameraswitch, stringResource(R.string.camera_flip), stringResource(R.string.camera_switch), "flip") { l.switchCamera() }
+        },
         fit = { SideToggle(Icons.Outlined.FitScreen, stringResource(R.string.camera_fit), stringResource(R.string.camera_fit_desc), "camera-fit", fit, onFit) },
         mic = if (previewOnly) null else ({
             Box(contentAlignment = Alignment.TopCenter) {

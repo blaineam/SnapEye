@@ -270,4 +270,10 @@
     <string name="camera_picture">Kamerabild</string>
     <string name="notif_camera_waiting">Kamera an. Wartet auf einen Computer.</string>
     <string name="camera_mic">Mikro</string>
+    <string name="camera_lens">Objektiv</string>
+    <string name="camera_lens_desc">Objektiv wählen</string>
+    <string name="lens_front">Vorn</string>
+    <string name="lens_back">Hinten</string>
+    <string name="lens_ultra_wide">Ultraweitwinkel</string>
+    <string name="lens_telephoto">Tele</string>
 </resources>

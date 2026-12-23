@@ -324,6 +324,7 @@ struct CameraScreen: View {
         }
     }
 
+    static let tryFlipID = "try-camera-flip"
     var canFlip: Bool { model.pretend || model.local.canFlip }
     var namedCameras: [AVCaptureDevice] { model.real ? WebRTCCameraLink.namedCameras() : [] }
 
@@ -337,6 +338,16 @@ struct CameraScreen: View {
                 } label: { SideFace(glyph: "web.camera", caption: "Camera") }
                 .accessibilityLabel("Choose camera").accessibilityIdentifier("camera-choice")
             }
+        } else if model.mode != .start, model.mode != .scanning, CameraLenses.offersChoice(model.lenses) {
+            // More than front and back: a menu of the lenses, in place of Flip (one control, never both). It floats like every side control.
+            Menu {
+                ForEach(model.lenses) { l in
+                    Button { Task { await model.chooseLens(l) } } label: {
+                        if l.id == model.currentLensID { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+                    }
+                }
+            } label: { SideFace(glyph: "camera.rotate", caption: "Lens") }
+            .accessibilityLabel("Choose lens").accessibilityIdentifier(model.mode == .trying ? Self.tryFlipID : "flip")
         } else if model.mode != .start, canFlip {
             SideControl(glyph: "camera.rotate", caption: "Flip", label: "Flip camera",
                         id: model.mode == .trying ? "try-camera-flip" : "flip") { Task { await model.flip() } }

@@ -275,4 +275,10 @@
     <string name="camera_picture">Camera picture</string>
     <string name="notif_camera_waiting">Camera on. Waiting for a computer.</string>
     <string name="camera_mic">Mic</string>
+    <string name="camera_lens">Lens</string>
+    <string name="camera_lens_desc">Choose lens</string>
+    <string name="lens_front">Front</string>
+    <string name="lens_back">Back</string>
+    <string name="lens_ultra_wide">Ultra Wide</string>
+    <string name="lens_telephoto">Telephoto</string>
 </resources>

@@ -269,4 +269,10 @@
     <string name="camera_picture">カメラの映像</string>
     <string name="notif_camera_waiting">カメラ オン。コンピュータを待っています。</string>
     <string name="camera_mic">マイク</string>
+    <string name="camera_lens">レンズ</string>
+    <string name="camera_lens_desc">レンズを選択</string>
+    <string name="lens_front">前面</string>
+    <string name="lens_back">背面</string>
+    <string name="lens_ultra_wide">超広角</string>
+    <string name="lens_telephoto">望遠</string>
 </resources>

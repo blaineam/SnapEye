@@ -156,6 +156,22 @@ final class CameraModel: ObservableObject {
 
     func useCamera(id: String) async { await (link as? WebRTCCameraLink)?.useCamera(id: id) }
 
+    /// The lenses this device offers (front, back, ultra-wide, telephoto), asked of the system once. A simulator and the UI tests
+    /// have none, and Flip stays a toggle there.
+    private(set) lazy var lenses: [LensChoice] = uiTest ? [] : WebRTCCameraLink.lenses()
+    /// The lens in use: the viewfinder's camera while trying, the sent camera while streaming.
+    var currentLensID: String? { mode == .trying ? local.device?.uniqueID : capture?.device.uniqueID }
+
+    /// The person chose a lens: applied to the running capture, not to the connection.
+    func chooseLens(_ l: LensChoice) async {
+        switch mode {
+        case .trying: local.use(deviceID: l.id)
+        case .session: await useCamera(id: l.id)
+        default: break
+        }
+        objectWillChange.send()
+    }
+
     /// Stop at once, back to the first screen with an empty field.
     func stop() {
         close()

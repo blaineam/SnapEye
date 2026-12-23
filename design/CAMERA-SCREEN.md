@@ -270,6 +270,12 @@ On the first-screen panel, rows 3 and 4 are replaced by N4 (N5 when it came from
 
 Until the coordinator first reports, the stamp uses `CameraUpright.angle(interface:position:mount:)` from the window's interface orientation, so a phone that starts lying flat is sent the way its screen is laid out. Picture size still switches between 1080 x 1920 and 1920 x 1080 when the phone turns. Receivers are unchanged.
 
+The turn is put on the capture connection (`videoRotationAngle`, the system's capture angle for that camera as the device is held; never mirrored, a front camera included), and a frame is stamped with only what the connection did not turn (`CameraUpright.remainingTurn`). A front camera's sensor is mounted differently from a back one's, and the system's own turn does not depend on knowing how.
+
+### 5.2a Lens choice
+
+A device with more than front and back (ultra wide, telephoto) replaces Flip by a menu of its lenses (`CameraLenses`, from the system's list of cameras, never a list of models): the same side control, same identifier, floating, nothing reserved. Choosing one changes the capture only; the connection stays. With two lenses Flip stays a toggle. Android and the browser page do the same from what their systems report.
+
 ### 5.3 Pure functions
 
 New `apple/SnapEyeKit/Sources/SnapEyeKit/CameraUpright.swift` and `CameraLayout.swift`, with no AVFoundation or UIKit types.
