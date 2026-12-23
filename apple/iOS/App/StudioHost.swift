@@ -89,16 +89,20 @@ final class StudioHost: @unchecked Sendable {
         return String(cString: p)
     }
 
+    /// Read under `lock` only.
+    private var readBuffer = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
+
     /// The newest program (or preview) picture as RGBA, nil until the engine has made one. The preview is only
     /// produced once it has been asked for, so the first call for it returns nil.
     func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
         FFIFlight.begin("frame"); defer { FFIFlight.end() }
         lock.lock(); defer { lock.unlock() }
         var w: UInt32 = 0, h: UInt32 = 0
-        var buf = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
-        let r = buf.withUnsafeMutableBufferPointer { snapeye_studio_frame(handle, preview ? 1 : 0, &w, &h, $0.baseAddress, UInt($0.count)) }
+        // One buffer for every read, under the lock: the program and the preview were each allocated and zeroed at 8 MB, ten
+        // times a second, to hold a picture of under 1 MB (design/STUDIO-HEAT.md).
+        let r = readBuffer.withUnsafeMutableBufferPointer { snapeye_studio_frame(handle, preview ? 1 : 0, &w, &h, $0.baseAddress, UInt($0.count)) }
         guard r == 1 else { return nil }
-        return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
+        return (Int(w), Int(h), Data(readBuffer.prefix(Int(w) * Int(h) * 4)))
     }
 
     /// Whether the autopilot is armed and wants the microphone.

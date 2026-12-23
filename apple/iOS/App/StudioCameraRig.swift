@@ -75,9 +75,20 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     private var units: [String: Unit] = [:]
     private var step = 0
 
+    private var thermalWatch: NSObjectProtocol?
+
     init(testSets: [Set<String>]? = nil, onFrame: @escaping @Sendable (String, PictureFrame) -> Void) {
         self.testSets = testSets; self.onFrame = onFrame
+        super.init()
+        // The whole device's heat, not only what the cameras cost: the cameras never run above the step it allows.
+        thermalWatch = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.reportPressure()
+        }
     }
+    deinit { if let thermalWatch { NotificationCenter.default.removeObserver(thermalWatch) } }
+
+    /// The step the device's heat asks for now.
+    static var thermalStep: Int { CameraThermal.step(forState: ProcessInfo.processInfo.thermalState.rawValue) }
 
     /// The cameras the Studio offers (from the main thread, when they are found).
     func setChoices(_ list: [CameraChoice]) {
@@ -94,6 +105,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     // MARK: CameraHardware
 
     func ability() -> CameraRigAbility {
+        if Self.thermalStep > 0 { reportPressure() }      // a device that is already warm starts the cameras lower
         lock.lock(); let list = Array(choices.values); lock.unlock()
         let generated = Set(list.filter { $0.deviceType == nil }.map(\.id))
         if let testSets { kind = .multi; return CameraRigAbility(multiCam: true, sets: testSets) }
@@ -320,7 +332,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     }
     private func reportPressure() {
         lock.lock(); let worst = pressureSteps.values.max() ?? 0; lock.unlock()
-        onEvent?(.pressure(step: worst))
+        onEvent?(.pressure(step: max(worst, Self.thermalStep)))
     }
 
     /// The picture size and rate for a step: a format the session allows (in a multi-camera session only the formats the

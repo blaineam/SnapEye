@@ -394,6 +394,13 @@ final class StudioController: ObservableObject {
             Task { @MainActor in await model.refresh(); if demo.resumeIfRestored() { demoLoaded = true } }
         }
         model.startPolling()
+        // The cameras are lowered when the device warms up (the rig does that); the person is told once, in a few words.
+        thermalWatch = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.cameraOn.isEmpty, let note = CameraThermal.note(step: StudioCameraRig.thermalStep) else { return }
+                Task { await self.model.showMessage(note, kind: .hint) }
+            }
+        }
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
         // autopilot and the recogniser actually starts listening.
         Task { @MainActor in
@@ -445,7 +452,8 @@ final class StudioController: ObservableObject {
     }
     nonisolated static let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
-    func stop() { demo.stop(); model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
+    private var thermalWatch: NSObjectProtocol?
+    func stop() { if let thermalWatch { NotificationCenter.default.removeObserver(thermalWatch); self.thermalWatch = nil }; demo.stop(); model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
 
     nonisolated static func image(_ f: (width: Int, height: Int, rgba: Data)) -> CGImage? {
         guard let provider = CGDataProvider(data: f.rgba as CFData) else { return nil }

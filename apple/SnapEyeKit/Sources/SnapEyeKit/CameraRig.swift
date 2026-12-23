@@ -115,6 +115,11 @@ public enum CameraPlan {
     public static let steps = [CameraFormatStep(maxHeight: 720, fps: 30), CameraFormatStep(maxHeight: 720, fps: 24),
                                CameraFormatStep(maxHeight: 720, fps: 15), CameraFormatStep(maxHeight: 540, fps: 15)]
 
+    /// The first step for this many cameras running together. A camera costs the same whether its picture fills the program or
+    /// a small tile (the capture size is the step's, measured in design/STUDIO-HEAT.md), so three or more cameras start one step
+    /// down (24 pictures a second) instead of finding that out from the device getting hot.
+    public static func startStep(cameras: Int) -> Int { cameras >= 3 ? 1 : 0 }
+
     /// May these cameras all run at the same moment on this device?
     public static func together(_ ids: Set<String>, _ a: CameraRigAbility) -> Bool {
         let real = ids.subtracting(a.free)
@@ -158,6 +163,21 @@ public enum CameraPlan {
     /// The rate to ask of a format for a step: the step's, kept inside what the format can do.
     public static func rate(for step: CameraFormatStep, in f: CameraFormatInfo) -> Double {
         min(max(Double(step.fps), f.minFPS), f.maxFPS)
+    }
+}
+
+/// The device's own heat report (`ProcessInfo.thermalState`) as a step the cameras must be at or under. The capture system's
+/// pressure level only covers what the cameras themselves cost; the whole device (the Studio, the recording, the screen) is
+/// what throttles, so this is the safety valve that does not depend on any one cost being right.
+public enum CameraThermal {
+    /// `raw` is `ProcessInfo.ThermalState.rawValue`: nominal 0, fair 1, serious 2, critical 3.
+    public static func step(forState raw: Int) -> Int { min(max(raw, 0), CameraPlan.steps.count - 1) }
+
+    /// The short note shown when the cameras were lowered for heat; nil at ease.
+    public static func note(step: Int) -> String? {
+        if step <= 0 { return nil }
+        if step >= CameraPlan.steps.count - 1 { return tr("This device is hot, so SnapEye cut the cameras to a small picture. Switch a camera off or let the device cool.") }
+        return tr("This device is warm, so SnapEye lowered the cameras' picture rate. It goes back up when the device cools.")
     }
 }
 
@@ -288,7 +308,9 @@ public final class CameraDirector: @unchecked Sendable {
 
     // MARK: on the queue
 
-    private var step: Int { min(max(costStep, floorStep), CameraPlan.steps.count - 1) }
+    /// The lowest step the cameras may start at: heat's, or the one the number of cameras asks for.
+    private func heatFloor(running n: Int) -> Int { max(floorStep, CameraPlan.startStep(cameras: n)) }
+    private var step: Int { min(max(costStep, heatFloor(running: attached.count + 1)), CameraPlan.steps.count - 1) }
 
     private func startWatching() {
         guard timer == nil, let every = watchEvery else { return }
@@ -331,7 +353,7 @@ public final class CameraDirector: @unchecked Sendable {
             refused[id] = .tooMuch; costStep = before; settleStep()
             return false
         }
-        let fit = hardware.fit(from: floorStep)
+        let fit = hardware.fit(from: heatFloor(running: attached.count + 1))
         costStep = fit.step; applied = fit.step
         log("camera rig: \(id) fits at step \(fit.step) (hardware \(fit.cost.hardware), heat \(fit.cost.pressure))")
         if fit.cost.hardware > 1 {
@@ -347,7 +369,7 @@ public final class CameraDirector: @unchecked Sendable {
     /// again (a camera leaving does not mean the others fit at the first step).
     private func settleStep() {
         guard !attached.isEmpty else { costStep = 0; applied = step; return }
-        let fit = hardware.fit(from: floorStep)
+        let fit = hardware.fit(from: heatFloor(running: attached.count))
         costStep = fit.step; applied = fit.step
     }
 

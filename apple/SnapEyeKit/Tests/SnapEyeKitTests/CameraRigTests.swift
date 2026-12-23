@@ -158,7 +158,7 @@ final class CameraRigTests: XCTestCase {
         d.want("cam-tele")
         XCTAssertEqual(live(d), ["cam-front", "cam-back", "cam-tele"])
         XCTAssertEqual(rig.step, 2, "\(rig.calls)")
-        XCTAssertEqual(rig.calls.suffix(2), ["attach cam-tele@0", "fit 0->2"])
+        XCTAssertEqual(rig.calls.suffix(2), ["attach cam-tele@1", "fit 1->2"])
         XCTAssertEqual(rig.overBudgetCommits, 0, "no set-up over budget was ever committed: \(rig.calls)")
         XCTAssertEqual(CameraPlan.steps.map(\.fps), [30, 24, 15, 15]); XCTAssertEqual(CameraPlan.steps.map(\.maxHeight), [720, 720, 720, 540])
         // One fewer: the picture goes back up.
@@ -206,6 +206,33 @@ final class CameraRigTests: XCTestCase {
         XCTAssertEqual(rig.step, 2); XCTAssertEqual(live(d), ["cam-front", "cam-back"])
         rig.onEvent?(.pressure(step: 0)); d.settle()
         XCTAssertEqual(rig.step, 0)
+    }
+
+
+    // MARK: heat budget (design/STUDIO-HEAT.md)
+
+    /// Three or more cameras start at 24 pictures a second; one or two at 30. Every step stays at 720 lines or under, so no
+    /// camera is ever asked for more than the engine is fed.
+    func testThreeCamerasStartOneStepDownAndTwoDoNot() {
+        XCTAssertEqual((0...6).map { CameraPlan.startStep(cameras: $0) }, [0, 0, 0, 1, 1, 1, 1])
+        XCTAssertTrue(CameraPlan.steps.allSatisfy { $0.maxHeight <= 720 && $0.fps <= 30 })
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.want("cam-front"); d.want("cam-back"); d.settle()
+        XCTAssertEqual(rig.step, 0, "two cameras: \(rig.calls)")
+        d.want("cam-ultrawide"); d.settle()
+        XCTAssertEqual(rig.step, 1, "the third camera takes every camera to 24: \(rig.calls)")
+        d.release("cam-ultrawide"); d.settle()
+        XCTAssertEqual(rig.step, 0, "and back to 30 when it leaves")
+    }
+
+    /// The device's own heat report maps to the steps one to one (nominal, fair, serious, critical), whatever the number, and
+    /// says so in words from the first step down.
+    func testTheDevicesHeatReportMapsToSteps() {
+        XCTAssertEqual([0, 1, 2, 3].map { CameraThermal.step(forState: $0) }, [0, 1, 2, 3])
+        XCTAssertEqual(CameraThermal.step(forState: -4), 0); XCTAssertEqual(CameraThermal.step(forState: 9), CameraPlan.steps.count - 1)
+        XCTAssertNil(CameraThermal.note(step: 0))
+        XCTAssertNotNil(CameraThermal.note(step: 1)); XCTAssertNotNil(CameraThermal.note(step: 2))
+        XCTAssertNotEqual(CameraThermal.note(step: 1), CameraThermal.note(step: 3))
     }
 
     // MARK: stops
