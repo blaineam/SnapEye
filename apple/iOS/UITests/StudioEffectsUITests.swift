@@ -176,6 +176,44 @@ final class StudioEffectsUITests: XCTestCase {
 
     // MARK: tests
 
+    /// The line under Straighten ("Used in ..." and Reset) is the end of the panel's content: scrolled to the end it lies whole
+    /// inside the panel, clear of its rounded bottom (it was cut off at the edge: the panel's content was given a guessed height).
+    /// Same rules as every panel test (PanelReach): a swipe starts clear of the crop handles, the line ends 40 pt above the bottom.
+    private func assertTheLastLineIsWhole(_ what: String) {
+        let panel = app.descendants(matching: .any)["studio-panel-effects"]
+        let used = app.descendants(matching: .any)["studio-picture-used"], reset = app.buttons["studio-picture-reset"]
+        XCTAssertTrue(used.waitForExistence(timeout: 20), "\(what): the line under Straighten exists")
+        XCTAssertTrue(PanelReach.reach(app, used, dx: 0.02), "\(what): the line under Straighten can be scrolled into reach")
+        XCTAssertTrue(PanelReach.reach(app, reset, dx: 0.02), "\(what): Reset can be scrolled into reach")
+        // Then all the way to the end: nothing more to reveal, and the last line still whole with room under it.
+        let list = app.scrollViews.containing(.any, identifier: "studio-picture-used").firstMatch
+        if list.exists { for _ in 0..<3 { PanelReach.scroll(list, by: 400, dx: 0.02, avoiding: PanelReach.hazards(app)) } }
+        Thread.sleep(forTimeInterval: 0.6)
+        let pf = panel.frame
+        for e in [used, reset] {
+            let f = e.frame
+            XCTAssertGreaterThanOrEqual(f.minY, pf.minY, "\(what): \(e.identifier) \(f) is not above the panel \(pf)")
+            XCTAssertLessThanOrEqual(f.maxY, pf.maxY - 16, "\(what): \(e.identifier) \(f) is whole, with room under it, inside the panel \(pf)")
+            XCTAssertTrue(PanelReach.isInside(e, panel), "\(what): \(e.identifier) is inside the panel in reach")
+        }
+        shot("effects-last-line-" + what.replacingOccurrences(of: " ", with: "-"))
+    }
+
+    func testTheLineUnderStraightenIsWholeAtTheEndOfTheScroll() {
+        openEffects()
+        assertTheLastLineIsWhole("default")
+    }
+
+    func testTheLineUnderStraightenIsWholeWithLargeText() {
+        openEffects(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        assertTheLastLineIsWhole("large text")
+    }
+
+    func testTheLineUnderStraightenIsWholeInGerman() {
+        openEffects(["-AppleLanguages", "(de)", "-AppleLocale", "de"])
+        assertTheLastLineIsWhole("german")
+    }
+
     /// 1 and 2: only sources worth framing, by picture; the Next one chosen; in portrait everything is in reach, the stage above the tools.
     func testSourcesAreChosenByPictureAndEverythingFitsInPortrait() {
         openEffects()

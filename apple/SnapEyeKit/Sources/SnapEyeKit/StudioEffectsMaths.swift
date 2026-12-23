@@ -5,6 +5,14 @@ import Foundation
 /// picture back to the source's own sides, fitting the picture on the stage, and which source the panel opens on. No views,
 /// no engine: the kit tests check it against `picture-vectors.json`, the same vectors the web Studio's `picture-maths.js` uses.
 enum EffectsMaths {
+    /// The stage's height in a phone's scrolling Effects panel, from the width alone: 16:9 with room for the crop handles while the
+    /// picture is upright, a square once it is turned on its side. It never depends on the panel's height, so the content's
+    /// height is the real one and the panel can scroll to the very end of it.
+    static func naturalStageHeight(width: CGFloat, upright: Bool) -> CGFloat {
+        let flat = width * 9 / 16 + 28
+        return upright ? min(width, flat) : width
+    }
+
     /// A turn as a quarter (0, 90, 180 or 270) and a fine straightening angle in (-45, 45].
     static func splitTurn(_ deg: Double) -> (quarter: Int, fine: Double) {
         let d = wrap(deg)

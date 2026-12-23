@@ -473,29 +473,14 @@ extension StudioView {
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
         if p == .effects {
-            // The Effects panel lays itself out to the room it has (portrait column or landscape two columns) and never scrolls
-            // for the core task: tiles, stage and tools stay in view (design/STUDIO-EFFECTS.md 5).
-            // On a phone the panel floats (design/STUDIO-PHONE-PANELS.md): it is only as tall as the room it has, so the portrait
-            // column, which needs `needed`, scrolls inside it (and the panel can be expanded); on iPad and Mac
-            // the room is the panel's own and nothing scrolls (a phone on its side too holds the portrait column in 248 to 340 pt, so it scrolls). The panel's content height is reported so it is not header-high.
-            let needed: CGFloat = isWide ? 0 : 500
-            Group {
-                if needed > 0 {
-                    GeometryReader { g in
-                        ScrollView {
-                            EffectsPanel(model: model, openScenes: { panel = .scenes })
-                                .frame(height: max(g.size.height, needed))
-                        }
-                        .scrollDisabled(g.size.height >= needed)
-                    }
-                } else {
-                    EffectsPanel(model: model, openScenes: { panel = .scenes })
-                }
-            }
-            .background(Color.clear.preference(key: StudioPanelContentHeight.self, value: needed))
-            .id(p)
-            .toggleStyle(.switch).tint(StudioTheme.accent)
-            .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+            // The Effects panel lays itself out to the room it has (portrait column or landscape two columns). On iPad and Mac
+            // the room is the panel's own and nothing scrolls for the core task (design/STUDIO-EFFECTS.md 5). On a phone the panel
+            // floats and is only as tall as the room it has: the portrait column (a phone on its side holds it too, in 248 to
+            // 340 pt) scrolls at its measured natural height, which it reports to the panel itself (StudioPicture.swift).
+            EffectsPanel(model: model, openScenes: { panel = .scenes }, scrolls: !isWide)
+                .id(p)
+                .toggleStyle(.switch).tint(StudioTheme.accent)
+                .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
         } else {
             scrollingPanelBody(p)
         }

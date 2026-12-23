@@ -10,6 +10,10 @@ struct EffectsPanel: View {
     @ObservedObject var model: StudioModel
     /// Switch the rail to Scenes (the empty state's way out).
     var openScenes: () -> Void
+    /// A phone's floating panel: the portrait column is laid out at its natural height inside a scroll view, and that measured
+    /// height is reported to the panel (never a guessed one: the guess was 500 pt, and the footer under Straighten, which
+    /// wraps to two lines with large text or in German, was cut off at the panel's bottom). iPad and Mac fill the room instead.
+    var scrolls = false
 
     @State private var chosen: String?
     @State private var chosenName = ""
@@ -33,16 +37,30 @@ struct EffectsPanel: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
-            Group {
-                if let cur = current {
-                    if landscape { landscapeLayout(cur, geo.size) } else { portraitLayout(cur, geo.size) }
-                } else {
-                    emptyState
+        Group {
+            if scrolls {
+                GeometryReader { geo in
+                    ScrollView {
+                        Group {
+                            if let cur = current { portraitLayout(cur, CGSize(width: geo.size.width, height: 0), natural: true) } else { emptyState }
+                        }
+                        .frame(width: geo.size.width)
+                        .background(GeometryReader { g in Color.clear.preference(key: StudioPanelContentHeight.self, value: g.size.height) })
+                    }
+                }
+            } else {
+                GeometryReader { geo in
+                    let landscape = geo.size.width > geo.size.height
+                    Group {
+                        if let cur = current {
+                            if landscape { landscapeLayout(cur, geo.size) } else { portraitLayout(cur, geo.size) }
+                        } else {
+                            emptyState
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .background(StudioTheme.surface)
         .onAppear { if chosen == nil { chosen = model.effectsSource.flatMap { id in sources.contains { $0.id == id } ? id : nil } } }
@@ -57,7 +75,9 @@ struct EffectsPanel: View {
 
     // MARK: layouts
 
-    private func portraitLayout(_ cur: EffectsSource, _ size: CGSize) -> some View {
+    /// `natural`: the height is the content's own (a phone's scrolling panel): the stage is sized from the width alone and the
+    /// tools are not scrolled inside the scroll, so the last line ends the content with room under it.
+    private func portraitLayout(_ cur: EffectsSource, _ size: CGSize, natural: Bool = false) -> some View {
         let side = StudioTheme.s2
         let w = max(120, size.width - side * 2)
         let tile = size.width >= 600 ? CGSize(width: 132, height: 74) : size.width < 380 ? CGSize(width: 88, height: 50) : CGSize(width: 96, height: 54)
@@ -67,9 +87,18 @@ struct EffectsPanel: View {
         let others = tile.height + Self.nameRow + 52 + 52 + 44 + StudioTheme.s1 * 4 + StudioTheme.s1 * 2
         let upright = shownTurn(cur).quarter % 180 == 0
         let flat = w * 9 / 16 + 28
-        let stageH = upright ? min(w, flat) : min(w, max(flat, size.height - others))
-        let extra = max(0, size.height - others - stageH)
-        return VStack(spacing: StudioTheme.s1 + min(extra / 8, 14)) {
+        let stageH = natural ? EffectsMaths.naturalStageHeight(width: w, upright: upright)
+            : upright ? min(w, flat) : min(w, max(flat, size.height - others))
+        let extra = natural ? 0 : max(0, size.height - others - stageH)
+        if natural {
+            return AnyView(VStack(spacing: StudioTheme.s1) {
+                sourceRow(cur, tile: tile)
+                stage(cur).frame(width: w, height: stageH)
+                tools(cur, grid: typeSize.isAccessibilitySize)
+            }
+            .padding(.horizontal, side).padding(.top, StudioTheme.s1).padding(.bottom, StudioTheme.s3))
+        }
+        return AnyView(VStack(spacing: StudioTheme.s1 + min(extra / 8, 14)) {
             sourceRow(cur, tile: tile)
             stage(cur).frame(width: w, height: stageH)
             ViewThatFits(in: .vertical) {
@@ -78,7 +107,7 @@ struct EffectsPanel: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, side).padding(.vertical, StudioTheme.s1)
+        .padding(.horizontal, side).padding(.vertical, StudioTheme.s1))
     }
 
     private func landscapeLayout(_ cur: EffectsSource, _ size: CGSize) -> some View {
