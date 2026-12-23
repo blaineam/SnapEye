@@ -10,7 +10,7 @@ platform; see `RELEASE-GATE.md`). This file is how it will be done when that day
 - Bundle id `com.blainemiller.snapeye`; broadcast extension `com.blainemiller.snapeye.broadcast`; app
   group `group.com.blainemiller.snapeye` (hand-over folder for finished screen recordings).
 - WebRTC: the `stasel/WebRTC` binary package (Google's libwebrtc build, BSD-3-Clause), pinned exactly.
-- Icon: `docs/assets/icon.svg` and `icon-mono.svg` (see `design/BRAND.md`), rendered by `apple/scripts/make-ios-icons.sh` into the any, dark and tinted slots; a kit test checks every slot.
+- Icon: `docs/assets/icon.svg` and `icon-mono.svg` (see `design/BRAND.md`), layered into `apple/AppIcon.icon` (Icon Composer), the one icon for iPhone, iPad and Mac; a kit test checks its layers.
 
 ## App Privacy answers (consistent with "nothing is uploaded")
 

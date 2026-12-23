@@ -69,7 +69,7 @@ final class AppStoreBasicsTests: XCTestCase {
         for needle in ["App Privacy", "com.blainemiller.snapeye.broadcast", "group.com.blainemiller.snapeye"] {
             XCTAssertTrue(doc.contains(needle), "RELEASING-IOS.md should mention \(needle)")
         }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("apple/iOS/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("apple/AppIcon.icon/icon.json").path))
     }
 
     /// The Mac receiver and the iOS loopback test's host must make the same offer, or the loopback test

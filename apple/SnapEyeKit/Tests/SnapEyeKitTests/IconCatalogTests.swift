@@ -1,27 +1,33 @@
 import XCTest
-import ImageIO
 
-/// The iOS app icon set must have every slot iOS 18 asks for (any, dark, tinted), each a 1024 px square
-/// without transparency. Asset-catalogue compile errors would catch a missing file, not a wrong size.
+/// iPhone, iPad and Mac share one Icon Composer file, apple/AppIcon.icon. Both projects must build it, every
+/// layer must be there, and no old flat icon set may come back beside it (the Mac would show a bare square).
 final class IconCatalogTests: XCTestCase {
-    func testAppIconSetHasEveryRequiredSlot() throws {
+    private var apple: URL {
         var url = URL(fileURLWithPath: #filePath)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        let dir = url.appendingPathComponent("apple/iOS/Resources/Assets.xcassets/AppIcon.appiconset")
-        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("Contents.json"))) as! [String: Any]
-        let images = json["images"] as! [[String: Any]]
-        var seen = Set<String>()
-        for i in images {
-            let appearance = ((i["appearances"] as? [[String: String]])?.first?["value"]) ?? "any"
-            seen.insert(appearance)
-            XCTAssertEqual(i["size"] as? String, "1024x1024")
-            let file = try XCTUnwrap(i["filename"] as? String)
-            let src = try XCTUnwrap(CGImageSourceCreateWithURL(dir.appendingPathComponent(file) as CFURL, nil), file)
-            let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any])
-            XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, 1024, file)
-            XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 1024, file)
-            XCTAssertNotEqual(props[kCGImagePropertyHasAlpha] as? Bool, true, "\(file) must have no alpha")
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url
+    }
+
+    func testAppIconHasAllItsLayers() throws {
+        let icon = apple.appendingPathComponent("AppIcon.icon")
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: icon.appendingPathComponent("icon.json"))) as! [String: Any]
+        let layers = (json["groups"] as! [[String: Any]]).flatMap { $0["layers"] as! [[String: Any]] }
+        XCTAssertFalse(layers.isEmpty)
+        for l in layers {
+            let file = try XCTUnwrap(l["image-name"] as? String)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: icon.appendingPathComponent("Assets/\(file)").path), file)
         }
-        XCTAssertEqual(seen, ["any", "dark", "tinted"])
+    }
+
+    func testBothAppsBuildTheSharedIcon() throws {
+        for project in ["iOS", "macOS"] {
+            let yml = try String(contentsOf: apple.appendingPathComponent("\(project)/project.yml"), encoding: .utf8)
+            XCTAssertTrue(yml.contains("path: ../AppIcon.icon"), project)
+            XCTAssertTrue(yml.contains("ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"), project)
+        }
+        for old in ["iOS/Resources", "macOS/App/Resources"] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: apple.appendingPathComponent("\(old)/Assets.xcassets/AppIcon.appiconset").path), old)
+        }
     }
 }
