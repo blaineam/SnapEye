@@ -54,6 +54,8 @@ targets:
     sources:
       - App
       - path: Resources/Assets.xcassets
+      # One Icon Composer file for iPhone, iPad and Mac.
+      - path: ../AppIcon.icon
       - path: ../../design/demo-studio
         type: folder
         buildPhase: resources

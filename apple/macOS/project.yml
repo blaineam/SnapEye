@@ -27,6 +27,8 @@ targets:
     platform: macOS
     sources:
       - App
+      # One Icon Composer file for iPhone, iPad and Mac.
+      - { path: ../AppIcon.icon }
       - { path: ../../design/demo-studio, type: folder, buildPhase: resources }
       # One catalog for the whole UI (SnapEyeKit's strings resolve against the main bundle) and the permission texts.
       - { path: ../Localization/Localizable.xcstrings, buildPhase: resources }
