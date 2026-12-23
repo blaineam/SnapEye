@@ -14,6 +14,11 @@ enum PanelReach {
         if grabber.exists, grabber.isHittable, expandLabels.contains(grabber.label) { grabber.tap(); Thread.sleep(forTimeInterval: 0.6) }
     }
 
+    /// How far above the list's bottom edge a control must end to count as in reach. A switch 19 pt above the bottom of the iPad
+    /// Rundown panel took the tap (nothing happened, no dispatch) while the same switch higher up always worked: the rounded
+    /// bottom of a floating panel is not a place a person taps, so a control is brought up out of it.
+    static let bottomClear: CGFloat = 40
+
     /// Whether `e` lies in `list` so that a tap on it lands on it: whole where it fits, else its middle in view.
     static func isInside(_ e: XCUIElement, _ list: XCUIElement) -> Bool {
         guard e.exists else { return false }
@@ -23,7 +28,7 @@ enum PanelReach {
     /// The same from two frames already read (each read of an element is a query of the whole tree, which is slow on a busy Studio).
     static func isInside(_ ef: CGRect, _ lf: CGRect) -> Bool {
         guard !ef.isEmpty, !lf.isEmpty else { return false }
-        if ef.height <= lf.height - 8 { return ef.minY >= lf.minY + 2 && ef.maxY <= lf.maxY - 2 }
+        if ef.height <= lf.height - 8 - bottomClear { return ef.minY >= lf.minY + 2 && ef.maxY <= lf.maxY - bottomClear }
         return ef.midY > lf.minY + 8 && ef.midY < lf.maxY - 8
     }
 
@@ -66,7 +71,7 @@ enum PanelReach {
                     stuck = ef.minY == lastY ? stuck + 1 : 0
                     if stuck >= 2 { return false }
                     lastY = ef.minY
-                    if ef.maxY > lf.maxY - 8 { scroll(list, by: max(40, ef.maxY - (lf.maxY - 12)), dx: dx) }
+                    if ef.maxY > lf.maxY - bottomClear { scroll(list, by: max(40, ef.maxY - (lf.maxY - bottomClear - 12)), dx: dx) }
                     else { scroll(list, by: -max(40, (lf.minY + 12) - ef.minY), dx: dx) }
                 }
             } else {

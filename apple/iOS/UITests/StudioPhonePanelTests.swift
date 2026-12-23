@@ -388,9 +388,11 @@ final class StudioPhonePanelTests: XCTestCase {
             closeOpenPanel()
         }
         rotate()
+        var wentLive = false
         if !ingest.isEmpty {
             app.buttons["studio-go-live"].tap()
             let live = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: element("studio-pill-live"))], timeout: 45) == .completed
+            wentLive = live
             if !live { print("PANELNOTE \(device): the stream did not reach the ingest: \(app.buttons["studio-go-live"].label)") }
         }
         let record = app.buttons["studio-record"]
@@ -403,7 +405,8 @@ final class StudioPhonePanelTests: XCTestCase {
         shot("landscape-live-recording")
         record.tap()
         _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'idle'"), evaluatedWith: record)], timeout: 90)
-        if element("studio-pill-live").exists {
+        // Only if this test went live: a scan for the Live pill over the whole tree of a busy recording Studio timed out (470 s on the SE).
+        if wentLive {
             app.buttons["studio-go-live"].tap()
             let end = app.buttons.matching(NSPredicate(format: "label == 'End stream'")).allElementsBoundByIndex.first { $0.isHittable && $0.identifier != "studio-go-live" }
             end?.tap()

@@ -86,7 +86,9 @@ final class StudioEffectsUITests: XCTestCase {
     @discardableResult func reached(_ e: XCUIElement) -> XCUIElement {
         guard upright, e.waitForExistence(timeout: 10) else { return e }
         // Start in the panel's own side margin: a swipe on the stage would be a drag on the picture.
-        PanelReach.reach(app, e, dx: 0.02)
+        // 0.005, not 0.02: the stage fills all but 8 pt of a landscape panel, and a swipe 5 pt in was taken by the stage's corner
+        // handle (it cropped the bottom 90%).
+        PanelReach.reach(app, e, dx: 0.005)
         return e
     }
     var selectedTile: XCUIElement { tiles.matching(NSPredicate(format: "isSelected == true")).firstMatch }
