@@ -104,13 +104,14 @@ final class StudioPhonePanelTests: XCTestCase {
         XCTAssertTrue(e.exists && e.isHittable, "\(what) is in reach", file: file, line: line)
     }
 
-    /// Nothing of the Studio lies under the app's Studio/Slides row (RootView's StudioHub inset), where it would be hidden and
-    /// take no tap. (XCUITest calls an element under that row hittable, so its frame is compared.)
-    func assertBelowHubRow(_ e: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        let row = element("studio-pane").firstMatch
-        guard row.exists, row.frame.height > 0 else { return }
-        XCTAssertTrue(e.exists, "\(what) exists", file: file, line: line)
-        XCTAssertGreaterThanOrEqual(e.frame.minY, row.frame.maxY - 1, "\(what) \(e.frame) is below the Studio/Slides row \(row.frame)", file: file, line: line)
+    /// Record and Go Live are ONE row, side by side, with equal widths (the lock marks do not change that); they stack only at
+    /// accessibility text sizes, which `stacked` allows.
+    func assertRecordAndGoLiveShareARow(_ what: String, stacked: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let rec = app.buttons["studio-record"].frame, live = app.buttons["studio-go-live"].frame
+        if stacked { XCTAssertFalse(rec.intersects(live), "\(what): stacked at accessibility sizes, never overlapping", file: file, line: line); return }
+        XCTAssertEqual(rec.midY, live.midY, accuracy: 4, "\(what): Record \(rec) and Go Live \(live) are in one row", file: file, line: line)
+        XCTAssertEqual(rec.width, live.width, accuracy: 3, "\(what): Record and Go Live are equally wide", file: file, line: line)
+        XCTAssertLessThan(rec.maxX, live.minX + 1, "\(what): Record is first, Go Live second", file: file, line: line)
     }
 
     func assertBarsWhole(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -129,8 +130,6 @@ final class StudioPhonePanelTests: XCTestCase {
     func testUprightEveryPanelRestsUnderTheProgram() throws {
         try XCTSkipUnless(isPhone, "phones only")
         launch()
-        assertBelowHubRow(app.switches["studio-preview-mode"], "the top bar's Preview first")
-        assertBelowHubRow(program, "the program picture")
         let before = program.frame
         var heights: [String] = []
         for id in visiblePanels {
@@ -143,6 +142,7 @@ final class StudioPhonePanelTests: XCTestCase {
             XCTAssertEqual(p.minY, program.frame.maxY + 8, accuracy: 2, "\(id): it rests 8 under the program picture")
             XCTAssertTrue(same(program.frame, before), "\(id): the program picture did not move or shrink: \(program.frame) was \(before)")
             assertBarsWhole(id)
+            assertRecordAndGoLiveShareARow(id)
             let controlsTop = min(app.buttons["studio-record"].frame.minY, app.buttons["studio-go-live"].frame.minY)
             XCTAssertLessThanOrEqual(p.maxY, controlsTop, "\(id): the panel ends above the controls")
             for r in visiblePanels { hittable(rail(r), "\(id): the \(r) rail button") }
@@ -286,9 +286,6 @@ final class StudioPhonePanelTests: XCTestCase {
     /// The landscape rules for the Studio as it stands (no panel, or `id` open).
     func assertLandscape(_ what: String, panel id: String?, file: StaticString = #filePath, line: UInt = #line) {
         hittable(program, "\(what): the program picture", file: file, line: line)
-        assertBelowHubRow(program, "\(what): the program picture", file: file, line: line)
-        assertBelowHubRow(element("studio-goto").firstMatch, "\(what): the Studio menu", file: file, line: line)
-        assertBelowHubRow(app.buttons["studio-how-open"], "\(what): Help", file: file, line: line)
         if let id {
             XCTAssertFalse(panel(id).frame.intersects(program.frame), "\(what): the panel \(panel(id).frame) is beside the program \(program.frame)", file: file, line: line)
         }
@@ -338,12 +335,11 @@ final class StudioPhonePanelTests: XCTestCase {
         element("studio-goto").tap()
         let camera = hittableButton(labelled: "Camera")
         XCTAssertNotNil(camera, "the Studio menu offers Camera")
-        // The Studio/Slides row is not drawn over a phone on its side: the menu carries Slides and About instead, once each.
-        XCTAssertFalse(element("studio-pane").firstMatch.exists, "no Studio/Slides row in landscape")
-        XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 0, "no About button of the row in landscape")
-        let about = hittableButton(labelled: "About and support")
-        XCTAssertNotNil(about, "the Studio menu offers About and support")
-        XCTAssertNotNil(hittableButton(labelled: "Slides"), "the Studio menu offers Slides")
+        // There is no Studio/Slides switch anywhere (Slides is the rail's panel, About is in Settings), so the menu carries neither.
+        XCTAssertFalse(element("studio-pane").firstMatch.exists, "no Studio/Slides switch")
+        XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 0, "About is in the Settings panel, not on the picture")
+        XCTAssertNil(hittableButton(labelled: "About and support"), "the Studio menu does not repeat About")
+        XCTAssertNil(hittableButton(labelled: "Slides"), "the Studio menu does not repeat Slides")
         shot("landscape-menu")
         camera?.tap()
         XCTAssertTrue(app.buttons["mode-studio"].waitForExistence(timeout: 10), "the camera screen has its word strip of screens")

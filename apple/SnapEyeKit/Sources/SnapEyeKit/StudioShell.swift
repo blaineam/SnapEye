@@ -495,7 +495,7 @@ extension StudioView {
                 case .audio: mixer
                 case .effects: EmptyView()
                 case .media: mediaCard
-                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides, form: isWide ? .card : isLandscape ? .landscape : .compact) }
+                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides, form: isWide ? .card : isLandscape ? .landscape : .compact, accessory: slidesAccessory) }
                 case .rundown: cues; followSpeech
                 case .destinations: destinationsPanel
                 case .settings: settingsPanel
@@ -859,6 +859,7 @@ extension StudioView {
             Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
+        if let settingsExtra { StudioCard(tr("About")) { settingsExtra } }
         if plan != nil {
             StudioCard(tr("Studio plan")) {
                 let locked = s.entitlement?.locked.isEmpty == false

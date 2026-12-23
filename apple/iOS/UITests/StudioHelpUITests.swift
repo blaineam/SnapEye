@@ -41,29 +41,13 @@ final class StudioHelpUITests: XCTestCase {
         XCTAssertTrue(app.buttons["studio-how-open"].waitForExistence(timeout: 90), "the Studio is up, with Help in its top bar")
     }
 
-    /// The Settings panel was opened to reach Help (see `openHelp`); closing the guide closes it too.
-    var helpThroughSettings = false
-
-    /// Help in the top bar. Where the app's own Studio/Slides row lies over the Studio's top bar (StudioScreen.swift keeps
-    /// the Studio in a navigation stack, which is laid out under that row; another branch takes the stack out), a tap there
-    /// lands on the row's About button, so the guide is opened from Settings' "How Studio works", which does the same.
+    /// Help in the top bar (nothing lies over it: the Studio has no row above it).
     func openHelp() {
         let help = app.buttons["studio-how-open"]
-        let row = [app.buttons["open-settings"], app.descendants(matching: .any)["studio-pane"]].filter(\.exists)
-        if row.contains(where: { $0.frame.intersects(help.frame) }) {
-            print("HELPNOTE the Studio/Slides row covers the top bar's Help on this build; opening the guide from Settings")
-            openPanel("settings")
-            let how = app.buttons["studio-settings-how"]
-            XCTAssertTrue(how.waitForExistence(timeout: 15), "Settings offers How Studio works")
-            reach(how, in: app.scrollViews.containing(.button, identifier: "studio-settings-how").firstMatch)
-            how.tap()
-            helpThroughSettings = true
-        } else {
-            // A tap just as the Studio finishes starting can be lost (the Studio draws itself again): tap until the guide is there.
-            for _ in 0..<3 {
-                help.tap()
-                if app.buttons["studio-how-done"].waitForExistence(timeout: 8) { break }
-            }
+        // A tap just as the Studio finishes starting can be lost (the Studio draws itself again): tap until the guide is there.
+        for _ in 0..<3 {
+            help.tap()
+            if app.buttons["studio-how-done"].waitForExistence(timeout: 8) { break }
         }
         XCTAssertTrue(app.buttons["studio-how-done"].waitForExistence(timeout: 20), "the guide opens")
     }
@@ -71,7 +55,6 @@ final class StudioHelpUITests: XCTestCase {
     func closeHelp() {
         app.buttons["studio-how-done"].firstMatch.tap()
         XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-how-done"])], timeout: 15) == .completed, "Done closes the guide")
-        if helpThroughSettings { helpThroughSettings = false; closePanel() }
     }
 
     /// The title of a page of the guide (it carries the page's id).

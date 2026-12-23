@@ -7,9 +7,11 @@ struct SlidesPanel: View {
     /// narrow panel beside the picture (design/STUDIO-PHONE-PANELS.md 3).
     enum Form { case card, compact, landscape }
     @ObservedObject var model: PresentationModel
-    /// Opens a deck (the Mac's file chooser); nil where decks are opened on the app's Slides page.
+    /// Opens a deck (the Mac's file chooser); nil where a host has no way to open one.
     var openDeck: (() -> Void)? = nil
     var form: Form = .card
+    /// What the host adds under the controls (the iPhone's AirPlay choice, the deck's name, full screen and the presenter view).
+    var accessory: AnyView? = nil
     @StateObject private var images = SlideImages()
     /// The panel's content width, for the thumbnails' size on a phone.
     @State private var width: CGFloat = 0
@@ -31,8 +33,13 @@ struct SlidesPanel: View {
 
     // MARK: the phone's forms
 
-    private var noDeckText: String {
-        tr(openDeck == nil ? "No slides yet. Open a deck on the Slides page, then control it here." : "No slides yet. Open a deck, then control it here.")
+    private var noDeckText: String { tr("No slides yet. Open a deck, then control it here.") }
+    /// The current slide's speaker notes, while a slide is on screen.
+    @ViewBuilder private var notes: some View {
+        if onScreen, !model.stage.notes.isEmpty {
+            Text(model.stage.notes).font(StudioTheme.helper).foregroundStyle(StudioTheme.muted).lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("studio-slides-notes")
+        }
     }
     private var position: some View {
         Text(onScreen ? trf("%lld / %lld", model.index + 1, model.count) : tr("Nothing on screen yet"))
@@ -115,7 +122,9 @@ struct SlidesPanel: View {
                     }
                 }
             }
+            if model.hasSlides { notes }
             if model.hasSlides, let openDeck { Button("Open slides…") { openDeck() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-slides-open") }
+            if let accessory { accessory }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -128,7 +137,7 @@ struct SlidesPanel: View {
         // The panel's header already says "Slides": the card carries no second title.
         StudioCard {
             if !model.hasSlides {
-                Text(tr(openDeck == nil ? "No slides yet. Open a deck on the Slides page, then control it here." : "No slides yet. Open a deck, then control it here.")).studioHelper().accessibilityIdentifier("studio-slides-none")
+                Text(noDeckText).studioHelper().accessibilityIdentifier("studio-slides-none")
                 if let openDeck { Button("Open slides…") { openDeck() }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-slides-open") }
             } else {
                 Text(onScreen ? trf("%lld / %lld", model.index + 1, model.count) : tr("Nothing on screen yet"))
@@ -155,6 +164,7 @@ struct SlidesPanel: View {
                     Button("Next") { let first = !onScreen; step { if first { model.go(to: 0) } else { model.next() } } }
                         .buttonStyle(StudioButtonStyle(.primary, wide: true)).accessibilityIdentifier("studio-slides-next")
                 }
+                notes
                 Toggle("Black", isOn: Binding(get: { model.blanked }, set: { _ in model.toggleBlank() })).disabled(!model.presenting).accessibilityIdentifier("studio-slides-black")
                 HStack(spacing: StudioTheme.s1) {
                     Button("Stop") { chosen = false; model.stop() }.buttonStyle(StudioButtonStyle(.quiet)).disabled(!onScreen).accessibilityIdentifier("studio-slides-stop")
@@ -162,6 +172,7 @@ struct SlidesPanel: View {
                     if let openDeck { Button("Open slides…") { openDeck() }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-slides-open") }
                 }
             }
+            if let accessory { accessory }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("studio-slides")
     }

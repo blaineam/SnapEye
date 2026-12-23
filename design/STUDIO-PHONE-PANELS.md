@@ -59,7 +59,7 @@ Order of what gets covered, least important first: Next picture, scene strip. Ne
 
 ### Resting heights (points; estimates from the layout constants, enforced by the unit tests of section 7)
 
-Studio height (portrait) is the screen less the status bar, the Studio/Slides picker and the tab bar; in landscape the picker is not drawn (Slides and About are in the Go to menu, section 4). Fixed rows: top bar
+Studio height (portrait) is the screen less the status bar and the tab bar (there is no Studio/Slides picker any more: Slides is a rail panel and About is in the Settings panel). Fixed rows: top bar
 44, strip 100, controls 96, rail 60, five 8 pt gaps; the two pictures share the rest.
 
 | | Smallest (375 x 667) | 402 x 874 | Largest (440 x 956) |
@@ -306,4 +306,14 @@ picture) and the test block gains an 844 x 390 case; it is the shell's style she
    point worth the owner's eye in the pictures.
 8. Dragging the header down from rest closes the panel, as people expect from a bottom panel.
 9. In landscape the Studio hides the tab bar itself and offers one way back, the Studio menu at the top of the
-   rail; the Studio/Slides row is gone in landscape (section 4) and the menu carries Slides and About.
+   rail; the Studio/Slides row is gone everywhere (Slides is a rail panel, About is in Settings).
+
+## Update: switch removed, Effects scroll, Record and Go Live row
+
+- The Studio/Slides switch is gone (see INTEGRATION-NOTES). Sections above that mention the row describe the earlier layout.
+- Effects (upright and on its side): the panel's content height is measured, not assumed. The old 500 pt guess cut off the line
+  under Straighten (the footer, two lines with large text or in German). `EffectsPanel(scrolls: true)` lays the column out at its
+  natural height inside one scroll view, sizes the stage from the width alone (`EffectsMaths.naturalStageHeight`), ends with 24 pt
+  of room, and reports the measured height to the panel. iPad and Mac still fill the room and scroll the tools only inside it.
+- Upright: Record and Go Live are one row with equal widths, stacked only at accessibility text sizes; Cut and Take are a second row
+  only while Preview first is on. Landscape and iPad/Mac were already one row.

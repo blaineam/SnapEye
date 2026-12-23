@@ -67,7 +67,7 @@ struct RootView: View {
 struct Screen<Content: View>: View {
     let title: LocalizedStringKey
     let content: Content
-    /// `settings: false` for a screen shown inside another that already has the About button (Slides inside Studio): one per page.
+    /// `settings: false` for a screen shown inside another that already has the About button (a screen inside another): one per page.
     let settings: Bool
     init(_ title: LocalizedStringKey, settings: Bool = true, @ViewBuilder _ content: () -> Content) { self.title = title; self.settings = settings; self.content = content() }
     var body: some View {
@@ -138,37 +138,13 @@ struct StatusPill: View {
     var color: Color { tone == .ok ? SE.ok : tone == .rec ? SE.rec : SE.muted }
 }
 
-/// Live Studio and the slide presenter behind one tab.
+/// The Studio tab. Slides are the Studio's own panel (from its rail); there is no second page and no switch at the top.
 struct StudioHub: View {
     @EnvironmentObject var env: AppEnvironment
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    /// A phone on its side gives the Studio every point it can: the Studio/Slides row is not drawn over it, and the Studio's own rail
-    /// menu ("Go to") carries Slides and About instead (design/STUDIO-PHONE-PANELS.md 4). The row stays on Slides, which has no rail
-    /// to carry the way back, and in every upright layout and on iPad.
-    private var rowShown: Bool { verticalSizeClass != .compact || env.studioPane == .slides }
     var body: some View {
-        Group {
-            switch env.studioPane {
-            case .live: StudioScreen(controller: env.studio)
-            case .slides: PresentScreen(model: env.presentation)
-            }
-        }
-        // Present refused on a second screen (from this pane or the Studio's slide panel): the Studio's own paywall.
-        .sheet(item: $env.presentPaywall) { StudioPaywallSheet(store: env.studio.plan, request: $0) }
-        // An inset, not a row in a stack: the system's top bar (the tab bar on a Mac or iPad) keeps its own room and nothing overlaps it.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if rowShown { HStack(spacing: 4) {
-                Picker("Studio", selection: $env.studioPane) {
-                    Text("Studio").tag(StudioPane.live).accessibilityIdentifier("pane-studio")
-                    Text("Slides").tag(StudioPane.slides).accessibilityIdentifier("pane-slides")
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("studio-pane")
-                SettingsButton()
-            }
-            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
-            .background(SE.bg) }
-        }
-        .background(SE.bg)
+        StudioScreen(controller: env.studio)
+            // Present refused on a second screen (from the Studio's slide panel): the Studio's own paywall.
+            .sheet(item: $env.presentPaywall) { StudioPaywallSheet(store: env.studio.plan, request: $0) }
+            .background(SE.bg)
     }
 }

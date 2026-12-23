@@ -934,15 +934,9 @@
      "title": "슬라이드 열기",
      "steps": [
       {
-       "text": "[[Studio]] 탭에서 맨 위의 선택기를 [[Slides]]로 바꾸고 [[Open deck]]를 탭합니다. 슬라이드 파일이나 PDF를 고릅니다.",
-       "only": [
-        "touch"
-       ]
-      },
-      {
        "text": "[[Slides]] 패널을 열고 [[Open slides…]]를 누릅니다. 슬라이드 파일이나 PDF를 고릅니다.",
        "only": [
-        "mac"
+        "apple"
        ]
       },
       {
@@ -979,7 +973,7 @@
      "title": "슬라이드를 두 번째 화면에 띄우기",
      "steps": [
       {
-       "text": "[[Studio]] 탭에서 선택기를 [[Slides]]로 바꾸고, AirPlay 버튼을 탭해 화면을 고른 다음 [[Present]]를 탭합니다. 케이블로 연결한 화면도 같은 방식입니다.",
+       "text": "[[Studio]] 탭에서 [[Slides]] 패널을 열고, AirPlay 버튼을 탭해 화면을 고른 다음 [[Next]]를 누릅니다. 케이블로 연결한 화면도 같은 방식입니다.",
        "only": [
         "touch"
        ],

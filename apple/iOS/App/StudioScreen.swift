@@ -460,32 +460,36 @@ struct StudioScreen: View {
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var pickingFile = false
+    @State private var pickingDeck = false
     @State private var showAbout = false
     @State private var photo: PhotosPickerItem?
     /// The landscape rail's "Go to" menu: the one way to the other tabs while the tab bar is hidden (design/STUDIO-PHONE-PANELS.md 4).
-    /// Slides and About join it while the Studio/Slides row is hidden in landscape (RootView.swift, StudioHub: the same condition,
-    /// a compact vertical size class), so no control is shown twice.
+    /// Slides are the rail's own panel and About is in the Settings panel, so neither is repeated here.
     private var goTo: [StudioMenuItem] {
         var items = [StudioMenuItem("Camera", systemImage: "iphone.rear.camera") { env.tab = .camera },
                      StudioMenuItem("Remote", systemImage: "dot.radiowaves.left.and.right") { env.tab = .remote }]
         if !ProcessInfo.processInfo.isiOSAppOnMac { items.append(StudioMenuItem("Capture", systemImage: "record.circle") { env.tab = .capture }) }
-        if verticalSizeClass == .compact {
-            items.append(StudioMenuItem("Slides", systemImage: "rectangle.on.rectangle") { env.studioPane = .slides })
-            items.append(StudioMenuItem("About and support", systemImage: "info.circle") { showAbout = true })
-        }
         return items
     }
     var body: some View {
-        // No NavigationStack: the Studio has no title bar and pushes nothing (its sheets bring their own), and inside one it was
-        // laid out under the app's Studio/Slides row (StudioHub's safe-area inset), which then covered the top bar upright and
-        // the picture's top and the "Go to" and Help buttons on its side.
+        // No NavigationStack: the Studio has no title bar and pushes nothing (its sheets bring their own).
         StudioView(model: controller.model, pictures: controller.pictures, cameras: controller.cameras, onToggleCamera: { controller.toggleCamera($0) },
                    mediaImport: AnyView(importButtons), chooseLogo: { await controller.chooseLogo() }, audioInputs: controller.audioInputs, clearSamples: { controller.clearSamples() },
-                   loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation, hostMenu: goTo)
-            // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab and on Slides.
+                   loadSamples: { controller.loadSamples() }, projectChanged: { controller.projectChanged() }, slides: env.presentation, openSlides: { pickingDeck = true }, hostMenu: goTo,
+                   slidesAccessory: AnyView(SlidesHostControls(model: env.presentation)),
+                   settingsExtra: AnyView(Button { showAbout = true } label: { Label("About and support", systemImage: "info.circle") }
+                       .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("open-settings")),
+                   panelRequest: $env.studioPanelRequest)
+            // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab.
             .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
             .environment(\.studioPlan, controller.plan)
         .sheet(isPresented: $showAbout) { SettingsView() }
+        .fileImporter(isPresented: $pickingDeck, allowedContentTypes: PresentationModel.deckTypes) { result in
+            switch result {
+            case .success(let url): env.openDeck(url: url)
+            case .failure(let e): env.deckError = e.localizedDescription
+            }
+        }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { Task { await controller.importVideo(url) } }
             else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }

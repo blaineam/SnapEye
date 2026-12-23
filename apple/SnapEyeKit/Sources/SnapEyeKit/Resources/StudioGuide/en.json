@@ -530,19 +530,7 @@
     {
      "title": "Open a deck",
      "steps": [
-      {
-       "text": "In the [[Studio]] tab, switch the picker at the top to [[Slides]] and tap [[Open deck]]. Choose a slide deck file or a PDF.",
-       "only": [
-        "iphone",
-        "ipad"
-       ]
-      },
-      {
-       "text": "Open the [[Slides]] panel and press [[Open slides…]]. Choose a slide deck file or a PDF.",
-       "only": [
-        "mac"
-       ]
-      },
+      "Open the [[Slides]] panel and press [[Open slides…]]. Choose a slide deck file or a PDF.",
       "Coming from another slide program, export the deck as a PDF or a standard slide deck file first."
      ]
     },
@@ -559,7 +547,7 @@
      "title": "Put the slides on a second screen",
      "steps": [
       {
-       "text": "In the [[Studio]] tab, switch the picker to [[Slides]], tap the AirPlay button and choose the screen, then tap [[Present]]. A screen on a cable works the same way.",
+       "text": "In the [[Studio]] tab, open the [[Slides]] panel, tap the AirPlay button and choose the screen, then press [[Next]]. A screen on a cable works the same way.",
        "only": [
         "iphone",
         "ipad"

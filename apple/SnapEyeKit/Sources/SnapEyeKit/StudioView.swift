@@ -48,6 +48,12 @@ public struct StudioView: View {
     var slides: PresentationModel?
     /// Opens a deck for the Slides panel (the Mac's file chooser); nil where slides are opened elsewhere in the app.
     var openSlides: (() -> Void)?
+    /// The host's own slide controls under the Slides panel's (the iPhone's AirPlay choice, deck name, full screen, presenter view).
+    var slidesAccessory: AnyView?
+    /// The host's About, in the Settings panel (the phone and iPad have no title bar to carry it).
+    var settingsExtra: AnyView?
+    /// A panel the host asks to open (the app's Present command); cleared once it is open.
+    var panelRequest: Binding<StudioPanel?>?
     @State var projectName = ""
     @State var renamingProject: StudioProjects.Saved?
     @State var renameText = ""
@@ -89,13 +95,14 @@ public struct StudioView: View {
     /// On its side: the open panel's least width, where its content is wider than 248 (a title's row of buttons); 0 otherwise.
     @State var phonePanelMinWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) var typeSize
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = []) {
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil) {
+        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest
         self.slides = slides; self.openSlides = openSlides; self.hostMenu = hostMenu
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle
         _previewMode = State(initialValue: previewMode)
-    @Environment(\.dynamicTypeSize) var typeSize
         self.clearSamples = clearSamples
         self.audioInputs = audioInputs
         self.outputsExtra = outputsExtra
@@ -113,6 +120,10 @@ public struct StudioView: View {
     var liveLocked: Bool { s.entitlement?.isLocked("live") == true }
     public var body: some View {
         shell.modifier(StudioPlanPresenter(model: model, showPlan: $showPlan)).modifier(StudioPlanOfferHost())
+            .onChange(of: panelRequest?.wrappedValue, initial: true) { _, p in
+                if let p, visiblePanels.contains(p) { panel = p }
+                if p != nil { panelRequest?.wrappedValue = nil }
+            }
     }
 
     // MARK: scenes

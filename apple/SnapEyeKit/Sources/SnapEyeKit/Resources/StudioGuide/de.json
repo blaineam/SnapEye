@@ -530,19 +530,7 @@
     {
      "title": "Einen Foliensatz öffnen",
      "steps": [
-      {
-       "text": "Stell im Tab [[Studio]] die Auswahl oben auf [[Folien]] und tippe auf [[Folien öffnen]]. Wähle eine Präsentationsdatei oder ein PDF.",
-       "only": [
-        "iphone",
-        "ipad"
-       ]
-      },
-      {
-       "text": "Öffne den Bereich [[Folien]] und drücke [[Folien öffnen …]]. Wähle eine Präsentationsdatei oder ein PDF.",
-       "only": [
-        "mac"
-       ]
-      },
+      "Öffne den Bereich [[Folien]] und drücke [[Folien öffnen …]]. Wähle eine Präsentationsdatei oder ein PDF.",
       "Kommst du aus einem anderen Präsentationsprogramm, exportiere den Foliensatz zuerst als PDF oder als gängige Präsentationsdatei."
      ]
     },
@@ -559,7 +547,7 @@
      "title": "Die Folien auf einen zweiten Bildschirm bringen",
      "steps": [
       {
-       "text": "Stell im Tab [[Studio]] die Auswahl auf [[Folien]], tippe auf die AirPlay-Taste, wähle den Bildschirm und tippe dann auf [[Präsentieren]]. Ein Bildschirm am Kabel funktioniert genauso.",
+       "text": "Öffne im Tab [[Studio]] das Fenster [[Folien]], tippe auf die AirPlay-Taste, wähle den Bildschirm und drücke dann [[Weiter]]. Ein Bildschirm am Kabel funktioniert genauso.",
        "only": [
         "iphone",
         "ipad"

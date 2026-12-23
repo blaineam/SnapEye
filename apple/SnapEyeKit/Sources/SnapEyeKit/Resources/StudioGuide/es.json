@@ -530,19 +530,7 @@
     {
      "title": "Abrir una presentación",
      "steps": [
-      {
-       "text": "En la pestaña [[Estudio]], cambia el selector de arriba a [[Diapositivas]] y toca [[Abrir presentación]]. Elige un archivo de presentación o un PDF.",
-       "only": [
-        "iphone",
-        "ipad"
-       ]
-      },
-      {
-       "text": "Abre el panel [[Diapositivas]] y pulsa [[Abrir diapositivas…]]. Elige un archivo de presentación o un PDF.",
-       "only": [
-        "mac"
-       ]
-      },
+      "Abre el panel [[Diapositivas]] y pulsa [[Abrir diapositivas…]]. Elige un archivo de presentación o un PDF.",
       "Si vienes de otro programa de diapositivas, exporta antes la presentación como PDF o como archivo de presentación estándar."
      ]
     },
@@ -559,7 +547,7 @@
      "title": "Poner las diapositivas en una segunda pantalla",
      "steps": [
       {
-       "text": "En la pestaña [[Estudio]], cambia el selector a [[Diapositivas]], toca el botón de AirPlay, elige la pantalla y toca [[Presentar]]. Una pantalla conectada por cable funciona igual.",
+       "text": "En la pestaña [[Estudio]], abre el panel [[Diapositivas]], toca el botón de AirPlay, elige la pantalla y pulsa [[Siguiente]]. Una pantalla conectada por cable funciona igual.",
        "only": [
         "iphone",
         "ipad"

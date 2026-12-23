@@ -530,19 +530,7 @@
     {
      "title": "Ouvrir un diaporama",
      "steps": [
-      {
-       "text": "Dans l’onglet [[Studio]], placez le sélecteur du haut sur [[Diapositives]] et touchez [[Ouvrir le diaporama]]. Choisissez un fichier de présentation ou un PDF.",
-       "only": [
-        "iphone",
-        "ipad"
-       ]
-      },
-      {
-       "text": "Ouvrez le panneau [[Diapositives]] et appuyez sur [[Ouvrir des diapositives…]]. Choisissez un fichier de présentation ou un PDF.",
-       "only": [
-        "mac"
-       ]
-      },
+      "Ouvrez le panneau [[Diapositives]] et appuyez sur [[Ouvrir des diapositives…]]. Choisissez un fichier de présentation ou un PDF.",
       "Si vous venez d’un autre logiciel de présentation, exportez d’abord le diaporama en PDF ou dans un format de présentation standard."
      ]
     },
@@ -559,7 +547,7 @@
      "title": "Afficher les diapositives sur un second écran",
      "steps": [
       {
-       "text": "Dans l’onglet [[Studio]], placez le sélecteur sur [[Diapositives]], touchez le bouton AirPlay, choisissez l’écran, puis touchez [[Présenter]]. Un écran relié par câble fonctionne de la même façon.",
+       "text": "Dans l’onglet [[Studio]], ouvrez le panneau [[Diapositives]], touchez le bouton AirPlay, choisissez l’écran, puis appuyez sur [[Suivant]]. Un écran relié par câble fonctionne de la même façon.",
        "only": [
         "iphone",
         "ipad"

@@ -38,76 +38,41 @@ struct AudienceView: View {
     }
 }
 
-struct PresentScreen: View {
+/// What the old Slides page carried that the Studio's Slides panel does not: the AirPlay choice, the deck's name and any error
+/// opening it, Present on this screen's own screen (a second screen starts with Next in the panel, which is the plan's lock), and
+/// the presenter view (current and next slide, notes, clock) while a second screen is connected. Opening a deck is the panel's
+/// own "Open slides…" button. Shown under the panel's controls, so the Slides page and its Studio/Slides switch are gone.
+struct SlidesHostControls: View {
     @EnvironmentObject var env: AppEnvironment
     @ObservedObject var model: PresentationModel
-    @State private var picking = false
+    @State private var presenter = false
 
     var body: some View {
-        // With an AirPlay or HDMI screen this device is the presenter: current and next slide, notes, clock, thumbnails, controls.
-        if case .externalDisplay = model.target { PresenterView(model: model).background(SE.bg).accessibilityIdentifier("presenter") }
-        else { setUp }
-    }
-
-    var setUp: some View {
-        Screen("Present", settings: false) {
-            SECard {
-                HStack {
-                    StatusPill(text: model.statusText, tone: model.presenting ? .ok : .idle)
-                    Spacer()
-                    AirPlayPicker().frame(width: 44, height: 44)
-                }
-                Text("Choose an Apple TV or other AirPlay screen. The slide goes there as a second screen, and this device keeps the controls. With no second screen, the slide fills this one.")
-                    .font(.footnote).foregroundStyle(SE.muted)
-            }
-            SECard {
-                HStack {
-                    Text(env.deckName).font(.headline).accessibilityIdentifier("deck-name")
-                    Spacer()
-                    Button("Open deck") { picking = true }.buttonStyle(SESecondaryButtonStyle()).fixedSize().accessibilityIdentifier("open-deck")
-                }
-                if let e = env.deckError { Text(e).font(.footnote).foregroundStyle(SE.rec).accessibilityIdentifier("deck-error") }
-                Text(model.stage.title.isEmpty ? tr("No slides") : model.stage.title)
-                    .font(.title2.weight(.semibold)).accessibilityIdentifier("stage-title")
-                Text(model.stage.progress).foregroundStyle(SE.muted).accessibilityIdentifier("stage-progress")
-                if let n = model.stage.next { Text("Next: \(n)").foregroundStyle(SE.muted).accessibilityIdentifier("stage-next") }
-                if !model.stage.notes.isEmpty {
-                    Text(model.stage.notes).font(.callout).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(SE.surface2, in: RoundedRectangle(cornerRadius: SE.rSm)).accessibilityIdentifier("stage-notes")
-                }
-                if model.hasSlides { DeckThumbnails(model: model, style: .strip) }
-                HStack {
-                    Button("Previous") { model.previous() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-previous")
-                    Button("Next") { model.next() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-next")
-                }
-                HStack {
-                    if model.presenting {
-                        Button("Stop") { model.stop() }.buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-stop")
-                        Button(model.blanked ? tr("Show") : tr("Blank")) { model.toggleBlank() }.buttonStyle(SESecondaryButtonStyle()).accessibilityIdentifier("slide-blank")
-                    } else {
-                        // With a second screen connected the slide goes there, which is part of the Studio plan: the same lock as Go
-                        // Live, and pressing it then opens the paywall. On this device's own screen it is free.
-                        Button { model.start() } label: { StudioPaidLabel("Present", locked: secondScreenLocked) }
-                            .buttonStyle(SEPrimaryButtonStyle()).accessibilityIdentifier("present-start")
-                    }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if model.hasSlides { Text(env.deckName).font(StudioTheme.helper).foregroundStyle(StudioTheme.muted).lineLimit(1).accessibilityIdentifier("deck-name") }
+            if let e = env.deckError { Text(e).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deck-error") }
+            if model.hasSlides { DeckThumbnails(model: model, style: .strip) }
+            HStack(spacing: 8) {
+                AirPlayPicker().frame(width: 44, height: 44)
                 if !model.externalScreens.isEmpty {
-                    Text(StudioPaidLabel.note).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("present-paid-note")
+                    Button("Presenter view") { presenter = true }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("present-presenter-view")
+                } else if model.hasSlides && !model.presenting {
+                    Button("Present") { model.start() }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("present-start")
                 }
+                Spacer(minLength: 0)
+            }
+            if !model.externalScreens.isEmpty {
+                Text(StudioPaidLabel.note).font(StudioTheme.helper).foregroundStyle(StudioTheme.muted).accessibilityIdentifier("present-paid-note")
             }
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: Self.deckTypes) { result in
-            switch result {
-            case .success(let url): env.openDeck(url: url)
-            case .failure(let e): env.deckError = e.localizedDescription
-            }
+        .sheet(isPresented: $presenter) {
+            PresenterView(model: model).background(SE.bg).accessibilityIdentifier("presenter")
+                .overlay(alignment: .topTrailing) { Button("Done") { presenter = false }.padding(16).accessibilityIdentifier("presenter-done") }
         }
     }
+}
 
-    private var secondScreenLocked: Bool {
-        !model.externalScreens.isEmpty && env.studio.model.state.entitlement?.isLocked("live") == true
-    }
-
+extension PresentationModel {
     static let deckTypes: [UTType] = [.pdf, .json, UTType(filenameExtension: "pptx") ?? .data]
 }
 

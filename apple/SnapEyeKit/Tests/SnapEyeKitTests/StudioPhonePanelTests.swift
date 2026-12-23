@@ -5,7 +5,7 @@ import CoreGraphics
 /// The phone's panel and landscape geometry (design/STUDIO-PHONE-PANELS.md 2, 4 and 7): pure functions, every phone size.
 final class StudioPhonePanelTests: XCTestCase {
     /// An upright phone's column as the spec models it: top bar 44, the two pictures sharing what is left, strip 100, controls
-    /// 96, rail 60, five 8 pt gaps; the Studio's height is the screen less the status bar, the Studio/Slides row and the tab bar.
+    /// 96, rail 60, five 8 pt gaps; the Studio's height is the screen less the status bar, 40 pt of margin (once the Studio/Slides row, now gone: the model keeps the room) and the tab bar.
     struct Column {
         var width: CGFloat, topBar: CGRect, program: CGRect, strip: CGRect, controls: CGRect, rail: CGRect
         init(screen: CGSize, statusBar: CGFloat, tabBar: CGFloat) {
