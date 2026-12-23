@@ -507,7 +507,7 @@ pub fn bgra_to_upright_rgba(
         90 => {
             // The old left column becomes the new top row, bottom to top.
             for (y, row) in rows.enumerate() {
-                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                for (x, px) in row[..w * 4].as_chunks::<4>().0.iter().enumerate() {
                     out[(x * h + (h - 1 - y)) * 4..][..4].copy_from_slice(&swap(px));
                 }
             }
@@ -516,7 +516,7 @@ pub fn bgra_to_upright_rgba(
         180 => {
             for (y, row) in rows.enumerate() {
                 let base = (h - 1 - y) * w;
-                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                for (x, px) in row[..w * 4].as_chunks::<4>().0.iter().enumerate() {
                     out[(base + (w - 1 - x)) * 4..][..4].copy_from_slice(&swap(px));
                 }
             }
@@ -524,7 +524,7 @@ pub fn bgra_to_upright_rgba(
         }
         270 => {
             for (y, row) in rows.enumerate() {
-                for (x, px) in row[..w * 4].chunks_exact(4).enumerate() {
+                for (x, px) in row[..w * 4].as_chunks::<4>().0.iter().enumerate() {
                     out[((w - 1 - x) * h + y) * 4..][..4].copy_from_slice(&swap(px));
                 }
             }
@@ -532,7 +532,12 @@ pub fn bgra_to_upright_rgba(
         }
         _ => {
             for (dst, row) in out.chunks_exact_mut(w * 4).zip(rows) {
-                for (d, px) in dst.chunks_exact_mut(4).zip(row[..w * 4].chunks_exact(4)) {
+                for (d, px) in dst
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(row[..w * 4].as_chunks::<4>().0)
+                {
                     d.copy_from_slice(&swap(px));
                 }
             }
@@ -931,7 +936,7 @@ mod tests {
             for deg in [0u32, 90, 180, 270] {
                 let mut rgba = Vec::new();
                 for row in src.chunks(stride).take(h) {
-                    for px in row[..w * 4].chunks_exact(4) {
+                    for px in row[..w * 4].as_chunks::<4>().0 {
                         rgba.extend_from_slice(&[
                             px[2],
                             px[1],

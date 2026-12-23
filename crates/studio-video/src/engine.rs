@@ -1193,7 +1193,7 @@ pub fn thumb_of(f: &Frame, w: u32, h: u32) -> Vec<u8> {
             let mut n = 0u64;
             for yy in y0..y1.max(y0 + 1).min(fh) {
                 let row = &f.rgba[(yy * fw + x0) * 4..(yy * fw + x1) * 4];
-                for p in row.chunks_exact(4) {
+                for p in row.as_chunks::<4>().0 {
                     sum[0] += u64::from(p[0]);
                     sum[1] += u64::from(p[1]);
                     sum[2] += u64::from(p[2]);

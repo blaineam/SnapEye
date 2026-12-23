@@ -52,7 +52,7 @@ final class SnapEyeUITests: XCTestCase {
         if name == "Present" {
             openTab("Studio")
             openPanel("slides")
-            XCTAssertEqual(app.segmentedControls.buttons["Slides"].count, 0, "no Studio/Slides switch")
+            XCTAssertEqual(app.segmentedControls.buttons.matching(identifier: "Slides").count, 0, "no Studio/Slides switch")
             return
         }
         let byLabel = NSPredicate(format: "label == %@", name)

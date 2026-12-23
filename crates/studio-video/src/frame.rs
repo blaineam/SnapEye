@@ -74,7 +74,10 @@ impl Frame {
             for &(xa, xb) in &cols {
                 let (mut r, mut g, mut b, mut a, mut n) = (0f32, 0f32, 0f32, 0f32, 0f32);
                 for yy in ya..yb {
-                    for px in self.rgba[(yy * sw + xa) * 4..(yy * sw + xb) * 4].chunks_exact(4) {
+                    for px in self.rgba[(yy * sw + xa) * 4..(yy * sw + xb) * 4]
+                        .as_chunks::<4>()
+                        .0
+                    {
                         let al = f32::from(px[3]);
                         r += f32::from(px[0]) * al;
                         g += f32::from(px[1]) * al;
