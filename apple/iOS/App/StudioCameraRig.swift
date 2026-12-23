@@ -31,6 +31,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         var pattern: TestPatternSource?
         var pressure: NSKeyValueObservation?
         var observers: [NSObjectProtocol] = []
+        var turnWatch: NSKeyValueObservation?
         var gate: Gate?
         let queue: DispatchQueue
         let deliver: @Sendable (PictureFrame) -> Void
@@ -44,9 +45,31 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
             guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
             let stride = CVPixelBufferGetBytesPerRow(pb), h = CVPixelBufferGetHeight(pb)
-            // Upright however the device is held: the system knows the angle that makes this camera level; the engine turns it.
+            // Upright however the device is held: the system knows the angle that makes this camera level. It is put on the
+            // connection (`standUpright`), so the picture arrives turned, whatever way this camera's sensor is mounted; what the
+            // connection did not turn (an angle it does not support) is left to the engine, and nothing is turned twice.
+            let wanted = CameraUpright.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))
+            let applied = CameraUpright.quarterTurns(Double(connection.videoRotationAngle))
             deliver(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
-                                 rotation: StudioCameraRig.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))))
+                                 rotation: CameraUpright.remainingTurn(wanted: wanted, applied: applied)))
+        }
+
+        /// The picture goes to the engine upright and NOT mirrored, the front camera included (the person's own preview mirrors a
+        /// front camera, a recording and the program never do), and the connection turns it by the system's capture angle for this
+        /// camera as the device is held now. A front camera's sensor is mounted differently from a back one's and newer ones
+        /// differently again; the system's own turn, applied where the picture is made, does not depend on knowing how.
+        func standUpright(_ connection: AVCaptureConnection) {
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = CameraUpright.mirrors(.front, forPreview: false)   // false for every camera
+            }
+            guard let coordinator else { return }
+            func turn() {
+                let a = CGFloat(CameraUpright.quarterTurns(Double(coordinator.videoRotationAngleForHorizonLevelCapture)))
+                if connection.isVideoRotationAngleSupported(a), connection.videoRotationAngle != a { connection.videoRotationAngle = a }
+            }
+            turn()
+            turnWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { _, _ in turn() }
         }
     }
 
@@ -198,6 +221,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             return .overBudget
         }
         unit.connection = connection; unit.session = s
+        unit.standUpright(connection)
         s.commitConfiguration()
         if !s.isRunning { s.startRunning() }
         return .yes
@@ -213,6 +237,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         if s.isMultitaskingCameraAccessSupported { s.isMultitaskingCameraAccessEnabled = true }
         guard s.canAddOutput(out) else { s.removeInput(input); s.commitConfiguration(); return false }
         s.addOutput(out)
+        if let connection = out.connection(with: .video) { unit.connection = connection; unit.standUpright(connection) }
         Self.applyFormat(device, step: step, multiCam: false)
         s.commitConfiguration()
         unit.session = s; unit.ownSession = true
@@ -233,7 +258,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         guard let unit = units.removeValue(forKey: id) else { return }
         unit.gate?.close()
         unit.pattern?.stop()
-        unit.pressure?.invalidate()
+        unit.pressure?.invalidate(); unit.turnWatch?.invalidate()
         unit.observers.forEach(NotificationCenter.default.removeObserver)
         lock.lock(); pressureSteps[id] = nil; lock.unlock()
         if let s = unit.session {
@@ -361,8 +386,5 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     }
 
     /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
-    static func quarterTurns(_ degrees: Double) -> Int {
-        let n = Int((degrees / 90).rounded()) % 4
-        return (n < 0 ? n + 4 : n) * 90
-    }
+    static func quarterTurns(_ degrees: Double) -> Int { CameraUpright.quarterTurns(degrees) }
 }

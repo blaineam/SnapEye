@@ -23,6 +23,35 @@ public enum CameraUpright {
         }
     }
 
+    /// How the device itself is held (`UIDevice.orientation`). `landscapeLeft`: the home indicator is on the right, which is the
+    /// window laid out `landscapeRight`. `flat`: face up or down, or not known yet; the window's layout decides then.
+    public enum Held: Sendable, CaseIterable { case portrait, upsideDown, landscapeLeft, landscapeRight, flat }
+
+    /// The turn for a phone held this way with its window laid out that way: the way it is held when it says so, otherwise the
+    /// window's. The same table for the back camera and the front, which differ by a half turn on their sides.
+    public static func angle(held: Held, interface: Interface, position: Position, mount: Mount) -> Int {
+        let layout: Interface
+        switch held {
+        case .portrait: layout = .portrait
+        case .upsideDown: layout = .upsideDown
+        case .landscapeLeft: layout = .landscapeRight
+        case .landscapeRight: layout = .landscapeLeft
+        case .flat: layout = interface
+        }
+        return angle(interface: layout, position: position, mount: mount)
+    }
+
+    /// What is still to be turned after the capture connection turned the picture by `applied` (the angle the system gave for
+    /// `wanted`): nothing when it did, the whole turn when it could not. Never turned twice.
+    public static func remainingTurn(wanted: Int, applied: Int) -> Int {
+        let r = (wanted - applied) % 360
+        return quarterTurns(Double(r < 0 ? r + 360 : r))
+    }
+
+    /// Whether a picture is mirrored. Only a front camera's own preview on the person's screen is (as a mirror would be); what is
+    /// sent, switched to and recorded is never mirrored, so writing and faces read the right way round.
+    public static func mirrors(_ position: Position, forPreview: Bool) -> Bool { forPreview && position == .front }
+
     /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
     public static func quarterTurns(_ degrees: Double) -> Int {
         guard degrees.isFinite else { return 0 }

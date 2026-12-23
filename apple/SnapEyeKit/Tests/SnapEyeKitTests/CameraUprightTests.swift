@@ -15,6 +15,52 @@ final class CameraUprightTests: XCTestCase {
         }
     }
 
+    /// Every way the device is held with every way the window is laid out, both cameras: a held side decides, flat follows the window.
+    func testHeldAndWindowForBothCamerasInEveryPosture() {
+        for pos in CameraUpright.Position.allCases {
+            for held in CameraUpright.Held.allCases {
+                for window in CameraUpright.Interface.allCases {
+                    let layout: CameraUpright.Interface
+                    switch held {
+                    case .portrait: layout = .portrait
+                    case .upsideDown: layout = .upsideDown
+                    case .landscapeLeft: layout = .landscapeRight      // the home indicator on the right either way
+                    case .landscapeRight: layout = .landscapeLeft
+                    case .flat: layout = window
+                    }
+                    XCTAssertEqual(CameraUpright.angle(held: held, interface: window, position: pos, mount: .phone),
+                                   CameraUpright.angle(interface: layout, position: pos, mount: .phone), "\(held) \(window) \(pos)")
+                    XCTAssertEqual(CameraUpright.angle(held: held, interface: window, position: pos, mount: .level), 0)
+                }
+            }
+        }
+        // Spelled out: front and back agree upright and differ by a half turn on their sides.
+        XCTAssertEqual(CameraUpright.angle(held: .portrait, interface: .portrait, position: .front, mount: .phone), 90)
+        XCTAssertEqual(CameraUpright.angle(held: .landscapeLeft, interface: .landscapeRight, position: .front, mount: .phone), 180)
+        XCTAssertEqual(CameraUpright.angle(held: .landscapeLeft, interface: .landscapeRight, position: .back, mount: .phone), 0)
+        XCTAssertEqual(CameraUpright.angle(held: .landscapeRight, interface: .landscapeLeft, position: .front, mount: .phone), 0)
+        XCTAssertEqual(CameraUpright.angle(held: .flat, interface: .portrait, position: .front, mount: .phone), 90)
+    }
+
+    /// The capture connection turns the picture by the system's angle, so the engine turns only what is left: never twice, and the
+    /// whole turn when the connection could not.
+    func testOnlyWhatTheConnectionDidNotTurnIsLeft() {
+        for wanted in [0, 90, 180, 270] {
+            XCTAssertEqual(CameraUpright.remainingTurn(wanted: wanted, applied: wanted), 0, "turned by the connection: \(wanted)")
+            XCTAssertEqual(CameraUpright.remainingTurn(wanted: wanted, applied: 0), wanted, "the connection could not turn it: \(wanted)")
+        }
+        XCTAssertEqual(CameraUpright.remainingTurn(wanted: 0, applied: 90), 270)
+        XCTAssertEqual(CameraUpright.remainingTurn(wanted: 90, applied: 270), 180)
+    }
+
+    /// Mirroring: the front camera's own preview only; the picture sent, switched to and recorded is the same for both cameras.
+    func testOnlyAFrontPreviewIsMirrored() {
+        for p in CameraUpright.Position.allCases {
+            XCTAssertFalse(CameraUpright.mirrors(p, forPreview: false), "\(p)")
+            XCTAssertEqual(CameraUpright.mirrors(p, forPreview: true), p == .front, "\(p)")
+        }
+    }
+
     func testALevelCameraIsNeverTurned() {
         for i in CameraUpright.Interface.allCases {
             for p in CameraUpright.Position.allCases {

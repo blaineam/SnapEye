@@ -158,6 +158,9 @@ final class WebRTCCameraLink: NSObject, CameraLink, RTCPeerConnectionDelegate, @
         let fallback = CameraUpright.angle(interface: interface, position: dev.position == .front ? .front : .back, mount: level ? .level : .phone)
         stamp.use(device: dev, fallback: fallback, level: level, deviceIsFlat: flat)
         try await cap.startCapture(with: dev, format: fmt, fps: fps)
+        // The turn goes onto the capture connection, where the picture is made, so the sensor's mounting (a front one differs from a
+        // back one, and newer ones again) never matters; the stamp only marks what the connection did not turn.
+        stamp.attach(connection: cap.captureSession.outputs.compactMap { $0 as? AVCaptureVideoDataOutput }.first?.connection(with: .video), level: level)
         device = dev
         onCapture?(session, dev)
     }
@@ -247,6 +250,7 @@ final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendabl
     private var observation: NSKeyValueObservation?
     private var orientationWatch: NSObjectProtocol?
     private var trusted = false   // guarded by `lock`: it is written from the coordinator's queue and the main queue
+    private var connection: AVCaptureConnection?   // guarded by `lock`
 
     init(target: RTCVideoSource) { self.target = target }
 
@@ -280,10 +284,28 @@ final class UprightStamp: NSObject, RTCVideoCapturerDelegate, @unchecked Sendabl
     private var isTrusted: Bool { lock.lock(); defer { lock.unlock() }; return trusted }
     private func trust() { lock.lock(); trusted = true; lock.unlock() }
 
-    private func set(_ d: Int) { lock.lock(); degrees = d; lock.unlock() }
+    private func set(_ d: Int) {
+        lock.lock(); degrees = d; let c = connection; lock.unlock()
+        turn(c, to: d)
+    }
+
+    /// The capture connection turns the picture itself where the system supports the angle; never mirrored, a front camera included
+    /// (the screen mirrors its own preview only).
+    func attach(connection c: AVCaptureConnection?, level: Bool) {
+        lock.lock(); connection = level ? nil : c; let d = degrees; lock.unlock()
+        guard let c, !level else { return }
+        if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = CameraUpright.mirrors(.front, forPreview: false) }
+        turn(c, to: d)
+    }
+
+    private func turn(_ c: AVCaptureConnection?, to d: Int) {
+        guard let c, c.isVideoRotationAngleSupported(CGFloat(d)), c.videoRotationAngle != CGFloat(d) else { return }
+        c.videoRotationAngle = CGFloat(d)
+    }
 
     func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) {
-        lock.lock(); let d = degrees; lock.unlock()
+        lock.lock(); let wanted = degrees; let c = connection; lock.unlock()
+        let d = CameraUpright.remainingTurn(wanted: wanted, applied: CameraUpright.quarterTurns(Double(c?.videoRotationAngle ?? 0)))
         let rotation: RTCVideoRotation = d == 90 ? ._90 : d == 180 ? ._180 : d == 270 ? ._270 : ._0
         let stamped = frame.rotation == rotation ? frame : RTCVideoFrame(buffer: frame.buffer, rotation: rotation, timeStampNs: frame.timeStampNs)
         target.capturer(capturer, didCapture: stamped)

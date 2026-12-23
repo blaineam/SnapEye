@@ -217,6 +217,7 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let queue = DispatchQueue(label: "snapeye.mac-camera")
     private var handler: Handler?
     private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var turnWatch: NSKeyValueObservation?
     private var observers: [NSObjectProtocol] = []
     private let troubleLock = NSLock()
     private var troubled = false
@@ -251,7 +252,22 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         session.addOutput(out)
         // Upright, whatever way the camera is held: the system knows the angle that makes this camera level (an iPhone used
         // as a camera reports a turned picture). It goes to the engine with each picture; nothing is turned here.
-        coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        self.coordinator = coordinator
+        // The connection turns the picture by that angle where it is made, and never mirrors it (a front camera is mirrored in the
+        // person's own preview only); what the connection does not turn is left to the engine (`CameraUpright.remainingTurn`).
+        if let connection = out.connection(with: .video) {
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = CameraUpright.mirrors(.front, forPreview: false)
+            }
+            func turn() {
+                let a = CGFloat(CameraUpright.quarterTurns(Double(coordinator.videoRotationAngleForHorizonLevelCapture)))
+                if connection.isVideoRotationAngleSupported(a), connection.videoRotationAngle != a { connection.videoRotationAngle = a }
+            }
+            turn()
+            turnWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { _, _ in turn() }
+        }
         session.commitConfiguration()
         let nc = NotificationCenter.default
         observers = [
@@ -272,7 +288,7 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     func stop() {
         observers.forEach(NotificationCenter.default.removeObserver); observers = []
-        queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil
+        queue.async { [session] in session.stopRunning() }; handler = nil; coordinator = nil; turnWatch?.invalidate(); turnWatch = nil
     }
 
     /// An angle in degrees as the nearest quarter turn: 0, 90, 180 or 270.
@@ -287,7 +303,8 @@ final class MacCameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
         troubleLock.lock(); let wasTroubled = troubled; troubleLock.unlock()
         if wasTroubled { trouble(nil) }
+        let wanted = Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))
         handler(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), CVPixelBufferGetBytesPerRow(pb), UnsafeRawPointer(base),
-                Self.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0)))
+                CameraUpright.remainingTurn(wanted: wanted, applied: Self.quarterTurns(Double(connection.videoRotationAngle))))
     }
 }
