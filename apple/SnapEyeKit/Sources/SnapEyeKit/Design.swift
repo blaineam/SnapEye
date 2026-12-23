@@ -273,8 +273,9 @@ public struct StudioGoLiveButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         var body: some View {
             configuration.label
-                .font(StudioTheme.goLive).foregroundStyle(live ? Color.white : StudioTheme.onAccent).lineLimit(1).minimumScaleFactor(0.8)
-                .padding(.horizontal, StudioTheme.s3)
+                .font(StudioTheme.goLive).foregroundStyle(live ? Color.white : StudioTheme.onAccent).lineLimit(1).minimumScaleFactor(minWidth == 0 ? 0.6 : 0.8)
+                // minWidth 0: the upright phone's equal-width row beside Record, where the room is half the width.
+                .padding(.horizontal, minWidth == 0 ? StudioTheme.s1 : StudioTheme.s3)
                 .frame(minWidth: minWidth, minHeight: StudioTheme.goLiveHeight)
                 .background(live ? AnyShapeStyle(StudioTheme.live) : AnyShapeStyle(LinearGradient(colors: [StudioTheme.accent2, StudioTheme.accent], startPoint: .top, endPoint: .bottom)), in: Capsule())
                 .contentShape(Capsule())

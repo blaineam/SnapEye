@@ -530,19 +530,7 @@
     {
      "title": "Abrir uma apresentação",
      "steps": [
-      {
-       "text": "Na aba [[Estúdio]], mude o seletor do alto para [[Slides]] e toque em [[Abrir apresentação]]. Escolha um arquivo de apresentação ou um PDF.",
-       "only": [
-        "iphone",
-        "ipad"
-       ]
-      },
-      {
-       "text": "Abra o painel [[Slides]] e pressione [[Abrir slides…]]. Escolha um arquivo de apresentação ou um PDF.",
-       "only": [
-        "mac"
-       ]
-      },
+      "Abra o painel [[Slides]] e pressione [[Abrir slides…]]. Escolha um arquivo de apresentação ou um PDF.",
       "Se você vem de outro programa de slides, exporte antes a apresentação como PDF ou como arquivo de apresentação padrão."
      ]
     },
@@ -559,7 +547,7 @@
      "title": "Colocar os slides em uma segunda tela",
      "steps": [
       {
-       "text": "Na aba [[Estúdio]], mude o seletor para [[Slides]], toque no botão do AirPlay, escolha a tela e depois toque em [[Apresentar]]. Uma tela ligada por cabo funciona do mesmo jeito.",
+       "text": "Na aba [[Estúdio]], abra o painel [[Slides]], toque no botão do AirPlay, escolha a tela e depois pressione [[Próximo]]. Uma tela ligada por cabo funciona do mesmo jeito.",
        "only": [
         "iphone",
         "ipad"

@@ -473,29 +473,14 @@ extension StudioView {
 
     @ViewBuilder func panelBody(_ p: StudioPanel) -> some View {
         if p == .effects {
-            // The Effects panel lays itself out to the room it has (portrait column or landscape two columns) and never scrolls
-            // for the core task: tiles, stage and tools stay in view (design/STUDIO-EFFECTS.md 5).
-            // On a phone the panel floats (design/STUDIO-PHONE-PANELS.md): it is only as tall as the room it has, so the portrait
-            // column, which needs `needed`, scrolls inside it (and the panel can be expanded); on iPad and Mac
-            // the room is the panel's own and nothing scrolls (a phone on its side too holds the portrait column in 248 to 340 pt, so it scrolls). The panel's content height is reported so it is not header-high.
-            let needed: CGFloat = isWide ? 0 : 500
-            Group {
-                if needed > 0 {
-                    GeometryReader { g in
-                        ScrollView {
-                            EffectsPanel(model: model, openScenes: { panel = .scenes })
-                                .frame(height: max(g.size.height, needed))
-                        }
-                        .scrollDisabled(g.size.height >= needed)
-                    }
-                } else {
-                    EffectsPanel(model: model, openScenes: { panel = .scenes })
-                }
-            }
-            .background(Color.clear.preference(key: StudioPanelContentHeight.self, value: needed))
-            .id(p)
-            .toggleStyle(.switch).tint(StudioTheme.accent)
-            .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
+            // The Effects panel lays itself out to the room it has (portrait column or landscape two columns). On iPad and Mac
+            // the room is the panel's own and nothing scrolls for the core task (design/STUDIO-EFFECTS.md 5). On a phone the panel
+            // floats and is only as tall as the room it has: the portrait column (a phone on its side holds it too, in 248 to
+            // 340 pt) scrolls at its measured natural height, which it reports to the panel itself (StudioPicture.swift).
+            EffectsPanel(model: model, openScenes: { panel = .scenes }, scrolls: !isWide)
+                .id(p)
+                .toggleStyle(.switch).tint(StudioTheme.accent)
+                .font(StudioTheme.body).foregroundStyle(StudioTheme.text)
         } else {
             scrollingPanelBody(p)
         }
@@ -510,7 +495,7 @@ extension StudioView {
                 case .audio: mixer
                 case .effects: EmptyView()
                 case .media: mediaCard
-                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides, form: isWide ? .card : isLandscape ? .landscape : .compact) }
+                case .slides: if let slides { SlidesPanel(model: slides, openDeck: openSlides, form: isWide ? .card : isLandscape ? .landscape : .compact, accessory: slidesAccessory) }
                 case .rundown: cues; followSpeech
                 case .destinations: destinationsPanel
                 case .settings: settingsPanel
@@ -654,14 +639,23 @@ extension StudioView {
     // MARK: Record, Go Live, and the rest
     @ViewBuilder var controls: some View { if isWide { wideControls } else { compactControls } }
 
+    /// Upright phone: Record and Go Live side by side in ONE row, equal widths (never one over the other). They stack only at
+    /// accessibility text sizes, where two labels cannot share a phone's width. Cut and Take are a second row while Preview first
+    /// is on. Both buttons keep their lock marks and, locked, still open the plan.
     var compactControls: some View {
         VStack(spacing: StudioTheme.s1) {
-            goLive(wide: true)
-            HStack(spacing: StudioTheme.s1) {
-                recordButton
-                Spacer(minLength: 0)
-                takeCut
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: StudioTheme.s1) {
+                    goLive(wide: true, minWidth: 0)
+                    recordButton(iconOnly: false, fill: true)
+                }
+            } else {
+                HStack(spacing: StudioTheme.s1) {
+                    recordButton(iconOnly: false, fill: true).frame(maxWidth: .infinity)
+                    goLive(wide: true, minWidth: 0).frame(maxWidth: .infinity)
+                }
             }
+            if previewMode { HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut } }
         }
         .padding(.horizontal, StudioTheme.s0)
     }
@@ -669,7 +663,8 @@ extension StudioView {
     var recordButton: some View { recordButton(iconOnly: false) }
 
     /// `iconOnly`: the symbol alone where a phone's landscape row is too narrow (its words stay the VoiceOver label).
-    func recordButton(iconOnly: Bool) -> some View {
+    /// `fill`: the upright row, where it shares the width equally with Go Live: as tall as Go Live, its words scale before they are cut.
+    func recordButton(iconOnly: Bool, fill: Bool = false) -> some View {
         let label = stopping ? "Stopping…" : s.recording ? "Stop recording" : s.preparingRecording ? "Starting…" : "Record"
         let red = s.recording || stopping
         return Button {
@@ -681,9 +676,10 @@ extension StudioView {
             Task { await model.press("record") }
         } label: {
             if iconOnly { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").labelStyle(.iconOnly) }
+            else if fill { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").minimumScaleFactor(0.7) }
             else { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle") }
         }
-        .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: StudioTheme.barButtonHeight)).disabled(stopping)
+        .buttonStyle(StudioButtonStyle(red ? .destructive : .secondary, filled: red, height: fill ? StudioTheme.goLiveHeight : StudioTheme.barButtonHeight, wide: fill)).disabled(stopping)
         .help(recordLocked ? Self.lockedHelp : "")
         .accessibilityHint(recordLocked ? Self.lockedHelp : "")
         .accessibilityValue(stopping ? "stopping" : s.recordingPhase).accessibilityIdentifier("studio-record")
@@ -863,6 +859,7 @@ extension StudioView {
             Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
+        if let settingsExtra { StudioCard(tr("About")) { settingsExtra } }
         if plan != nil {
             StudioCard(tr("Studio plan")) {
                 let locked = s.entitlement?.locked.isEmpty == false

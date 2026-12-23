@@ -61,9 +61,12 @@ studio-phone-panels, mac-paid-outputs, studio-help. One note per conflict, writt
 - Mac capture window displays: `StudioPlanStore.lastKnownLocked()` reads the stored last proven grant (both Mac builds write it:
   StoreKit's `refresh`, and the licence callback in `DirectStudioPlan`), honouring the UI-test fixed plan. No store, licence or
   Studio start. No record yet draws no lock; the "Part of the Studio plan." line is always there.
-- Studio/Slides row in landscape: `StudioHub` draws it only when the vertical size class is not compact or the Slides pane is up;
-  `StudioScreen`'s "Go to" menu adds Slides and About and support under the same compact condition. The camera screen is drawn
-  above the tab view (plan 2), so nothing else needed to change; the camera's own behaviour is untouched.
+- Studio/Slides switch: removed on every device. `StudioHub` is the Studio alone; Slides are the rail's own panel. What the old
+  Slides page carried and the panel did not moved into the panel: Open slides (a file importer on the iPhone), the AirPlay
+  choice, the deck's name and any error opening it, Present on this device's own screen, the presenter view while a second
+  screen is connected, speaker notes and the thumbnails to jump by (`SlidesHostControls` in `PresentScreen.swift`, handed to the
+  panel as `slidesAccessory`). About is in the Settings panel (`settingsExtra`), so the "Go to" menu has only Camera, Remote
+  and Capture. The Present command (Cmd-4) opens the Slides panel (`panelRequest`).
 
 ## Review fixes
 

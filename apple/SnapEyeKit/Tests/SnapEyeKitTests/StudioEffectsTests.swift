@@ -148,4 +148,15 @@ final class StudioEffectsTests: XCTestCase {
         await model.refresh()
         XCTAssertTrue(EffectsSource.all(model.state).isEmpty)
     }
+
+    /// A phone's scrolling Effects panel is laid out at its natural height: the stage depends on the width alone (never on a
+    /// guessed panel height, which cut off the line under Straighten), 16:9 plus 28 for the handles while upright and a square
+    /// once turned on its side, and never wider than the column.
+    func testNaturalStageHeightDependsOnTheWidthAlone() {
+        for w in [120, 296, 343, 398, 560] as [CGFloat] {
+            XCTAssertEqual(M.naturalStageHeight(width: w, upright: true), min(w, w * 9 / 16 + 28), accuracy: 0.001)
+            XCTAssertEqual(M.naturalStageHeight(width: w, upright: false), w, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(M.naturalStageHeight(width: w, upright: true), M.naturalStageHeight(width: w, upright: false))
+        }
+    }
 }

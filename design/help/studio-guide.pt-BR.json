@@ -934,15 +934,9 @@
      "title": "Abrir uma apresentação",
      "steps": [
       {
-       "text": "Na aba [[Studio]], mude o seletor do alto para [[Slides]] e toque em [[Open deck]]. Escolha um arquivo de apresentação ou um PDF.",
-       "only": [
-        "touch"
-       ]
-      },
-      {
        "text": "Abra o painel [[Slides]] e pressione [[Open slides…]]. Escolha um arquivo de apresentação ou um PDF.",
        "only": [
-        "mac"
+        "apple"
        ]
       },
       {
@@ -979,7 +973,7 @@
      "title": "Colocar os slides em uma segunda tela",
      "steps": [
       {
-       "text": "Na aba [[Studio]], mude o seletor para [[Slides]], toque no botão do AirPlay, escolha a tela e depois toque em [[Present]]. Uma tela ligada por cabo funciona do mesmo jeito.",
+       "text": "Na aba [[Studio]], abra o painel [[Slides]], toque no botão do AirPlay, escolha a tela e depois pressione [[Next]]. Uma tela ligada por cabo funciona do mesmo jeito.",
        "only": [
         "touch"
        ],

@@ -1287,6 +1287,18 @@ if (want("setup-wizard")) await block(async () => {
   await ctx.close();
 });
 
+// ---- phone width: Record and Go Live side by side in ONE row, equal widths (never stacked)
+if (want("live-mode")) await block(async () => {
+  for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) {
+    const page = await open("&norundown=1", { live: true, viewport: { width: w, height: h } });
+    const r = await page.locator("#studio-record").boundingBox(), g = await page.locator("#studio-golive").boundingBox();
+    check(!!r && !!g && Math.abs((r.y + r.height / 2) - (g.y + g.height / 2)) < 6, `${w} wide: Record and Go Live share one row`, `Record ${JSON.stringify(r)} Go Live ${JSON.stringify(g)}`);
+    check(!!r && !!g && Math.abs(r.width - g.width) < 3 && r.x + r.width <= g.x + 1, `${w} wide: they are equally wide, Record first`, `${r?.width} vs ${g?.width}`);
+    check(!!r && !!g && r.x >= 0 && g.x + g.width <= w, `${w} wide: both whole on screen`, `${JSON.stringify(r)} ${JSON.stringify(g)}`);
+    await page.close?.();
+  }
+});
+
 // ---- the picture alone (Preview first off): a tile goes straight to air; Record and Go Live are always both there
 if (want("live-mode")) await block(async () => {
   const page = await open("", { live: true });

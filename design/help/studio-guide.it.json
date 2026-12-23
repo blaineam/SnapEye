@@ -934,15 +934,9 @@
      "title": "Aprire una presentazione",
      "steps": [
       {
-       "text": "Nella scheda [[Studio]], porta il selettore in alto su [[Slides]] e tocca [[Open deck]]. Scegli un file di presentazione o un PDF.",
-       "only": [
-        "touch"
-       ]
-      },
-      {
        "text": "Apri il pannello [[Slides]] e premi [[Open slides…]]. Scegli un file di presentazione o un PDF.",
        "only": [
-        "mac"
+        "apple"
        ]
       },
       {
@@ -979,7 +973,7 @@
      "title": "Mettere le diapositive su un secondo schermo",
      "steps": [
       {
-       "text": "Nella scheda [[Studio]], porta il selettore su [[Slides]], tocca il pulsante AirPlay, scegli lo schermo e poi tocca [[Present]]. Uno schermo collegato via cavo funziona allo stesso modo.",
+       "text": "Nella scheda [[Studio]], apri il pannello [[Slides]], tocca il pulsante AirPlay, scegli lo schermo e poi premi [[Next]]. Uno schermo collegato via cavo funziona allo stesso modo.",
        "only": [
         "touch"
        ],

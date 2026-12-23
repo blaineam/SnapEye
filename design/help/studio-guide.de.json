@@ -934,15 +934,9 @@
      "title": "Einen Foliensatz öffnen",
      "steps": [
       {
-       "text": "Stell im Tab [[Studio]] die Auswahl oben auf [[Slides]] und tippe auf [[Open deck]]. Wähle eine Präsentationsdatei oder ein PDF.",
-       "only": [
-        "touch"
-       ]
-      },
-      {
        "text": "Öffne den Bereich [[Slides]] und drücke [[Open slides…]]. Wähle eine Präsentationsdatei oder ein PDF.",
        "only": [
-        "mac"
+        "apple"
        ]
       },
       {
@@ -979,7 +973,7 @@
      "title": "Die Folien auf einen zweiten Bildschirm bringen",
      "steps": [
       {
-       "text": "Stell im Tab [[Studio]] die Auswahl auf [[Slides]], tippe auf die AirPlay-Taste, wähle den Bildschirm und tippe dann auf [[Present]]. Ein Bildschirm am Kabel funktioniert genauso.",
+       "text": "Öffne im Tab [[Studio]] das Fenster [[Slides]], tippe auf die AirPlay-Taste, wähle den Bildschirm und drücke dann [[Next]]. Ein Bildschirm am Kabel funktioniert genauso.",
        "only": [
         "touch"
        ],

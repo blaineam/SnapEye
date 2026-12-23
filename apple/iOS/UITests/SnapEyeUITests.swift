@@ -48,12 +48,11 @@ final class SnapEyeUITests: XCTestCase {
     /// iPhone has a bottom tab bar; iPad has a floating top bar (which pages with a "Next Page" button when the
     /// tabs do not fit, as on iPad mini) or a sidebar. Look everywhere, paging the bar if needed.
     func openTab(_ name: String) {
-        // Slides (the presenter) lives behind a switch inside the Studio tab.
+        // Slides are the Studio's own panel (there is no Studio/Slides switch): "Present" opens it from the rail.
         if name == "Present" {
             openTab("Studio")
-            let slides = app.segmentedControls.buttons["Slides"]
-            XCTAssertTrue(slides.waitForExistence(timeout: 5), "the Slides switch")
-            slides.tap()
+            openPanel("slides")
+            XCTAssertEqual(app.segmentedControls.buttons["Slides"].count, 0, "no Studio/Slides switch")
             return
         }
         let byLabel = NSPredicate(format: "label == %@", name)
@@ -270,30 +269,32 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(original.exists, "beside the original")
     }
 
-    func testPresentTabHasAirPlayPickerAndMovesThroughSlides() {
+    /// Position label of the Slides panel ("2 / 3"); waits for it to begin with `prefix`.
+    private func slidesPosition(is prefix: String, timeout: TimeInterval = 10) -> Bool {
+        XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label BEGINSWITH %@", prefix), evaluatedWith: app.staticTexts["studio-slides-position"])], timeout: timeout) == .completed
+    }
+
+    func testSlidesPanelHasAirPlayPickerAndMovesThroughSlides() {
         openTab("Present")
         let picker = app.otherElements["airplay-picker"].exists ? app.otherElements["airplay-picker"] : app.buttons["airplay-picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "AirPlay route picker is present")
-        let title = app.staticTexts["stage-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertEqual(title.label, "Welcome")
-        app.buttons["slide-next"].tap()
-        XCTAssertEqual(app.staticTexts["stage-title"].label, "How SnapEye presents")
-        XCTAssertEqual(app.staticTexts["stage-progress"].label, "2 of 3")
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "AirPlay route picker is in the Slides panel")
+        XCTAssertTrue(app.staticTexts["studio-slides-position"].waitForExistence(timeout: 5))
+        app.buttons["studio-slides-next"].tap()
+        XCTAssertTrue(slidesPosition(is: "1 /"), "Next shows the first slide")
+        app.buttons["studio-slides-next"].tap()
+        XCTAssertTrue(slidesPosition(is: "2 / 3"), "and the second of three")
         // No second screen in the simulator, so the slide fills this screen.
         app.buttons["present-start"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["audience-fullscreen"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.descendants(matching: .any)["audience-fullscreen"].label, "How SnapEye presents")
         app.descendants(matching: .any)["audience-fullscreen"].doubleTap()
-        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5), "ending the show returns to the Studio's Slides panel")
     }
 
     /// Presenting on the phone itself: the edges and swipes step through the deck, a middle tap shows a control strip, and the
     /// double tap is no longer the only way out.
     func testPresentingOnThisDeviceCanMoveThroughTheSlides() {
-        openTab("Studio")
-        app.buttons["pane-slides"].tap()
-        XCTAssertEqual(app.buttons.matching(identifier: "open-settings").count, 1, "one About button on the Slides page, not two")
+        openTab("Present")
         app.buttons["present-start"].tap()
         let full = app.descendants(matching: .any)["audience-fullscreen"]
         XCTAssertTrue(full.waitForExistence(timeout: 10))
@@ -314,10 +315,12 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["overlay-next"].tap()
         XCTAssertTrue(shows("How SnapEye presents"))
         app.buttons["overlay-end"].tap()
-        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5), "ending the show returns to the Slides page")
-        // The slides are small pictures to jump around by.
+        XCTAssertTrue(app.buttons["present-start"].waitForExistence(timeout: 5), "ending the show returns to the Slides panel")
+        // The slides are small pictures to jump around by, in the panel.
+        app.buttons["studio-slides-next"].tap()
+        XCTAssertTrue(slidesPosition(is: "1 /"), "a slide is chosen")
         app.buttons["presenter-thumb-2"].tap()
-        XCTAssertEqual(app.staticTexts["stage-title"].label, "Thank you")
+        XCTAssertTrue(slidesPosition(is: "3 / 3"), "a thumbnail jumps to its slide")
     }
 
     private func decksDir() -> URL {
@@ -340,17 +343,20 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["deck-name"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["deck-name"].label, "basic")
         XCTAssertFalse(app.staticTexts["deck-error"].exists)
-        XCTAssertNotEqual(app.staticTexts["stage-title"].label, "No slides")
-        XCTAssertFalse(app.staticTexts["stage-progress"].label.hasPrefix("1 of 3"), "not the sample deck")
+        XCTAssertFalse(app.staticTexts["studio-slides-none"].exists, "the deck has slides")
+        app.buttons["studio-slides-next"].tap()
+        XCTAssertTrue(slidesPosition(is: "1 /"), "Next shows its first slide")
+        XCTAssertFalse(app.staticTexts["studio-slides-position"].label.hasSuffix("/ 3"), "not the sample deck")
         app.buttons["present-start"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["audience-fullscreen"].waitForExistence(timeout: 5))
     }
 
     func testOpensAPdf() {
         launch(opening: "text.pdf")
+        XCTAssertTrue(app.staticTexts["deck-name"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["deck-name"].label, "text")
         XCTAssertFalse(app.staticTexts["deck-error"].exists)
-        XCTAssertNotEqual(app.staticTexts["stage-title"].label, "No slides")
+        XCTAssertFalse(app.staticTexts["studio-slides-none"].exists, "the deck has slides")
     }
 
     func testBadDeckShowsAnError() {
@@ -437,9 +443,14 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["My Other Apps"].exists || app.staticTexts["My Other Apps"].exists, "My Other Apps")
         app.buttons["settings-done"].tap()
         XCTAssertTrue(gear.waitForExistence(timeout: 5))
-        // The gear is also beside the Studio / Slides switch.
+        // About is also in the Studio's Settings panel (there is no Studio / Slides row to carry it).
         openTab("Studio")
-        XCTAssertTrue(app.buttons["open-settings"].waitForExistence(timeout: 10), "the settings gear on the Studio tab")
+        openPanel("settings")
+        let about = app.buttons["open-settings"]
+        XCTAssertTrue(scrollPanel(to: about, listWith: "studio-settings-how"), "About in the Studio's Settings panel")
+        about.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 10), "it opens About")
+        app.buttons["settings-done"].tap()
     }
 
     /// Every tab is reachable in one tap, without paging the tab bar, at any width.
