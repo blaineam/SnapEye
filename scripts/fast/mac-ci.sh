@@ -12,12 +12,14 @@ cd "${0:A:h}/../.."
 export PATH="$HOME/.cargo/bin:$PATH"
 what="${1:-both}"; shift 2>/dev/null
 extra=("$@")
-VM=snapeye-ci; DD=/tmp/snapeye-mac-dd
+VM=${SNAPEYE_VM:-snapeye-ci}; DD=/tmp/snapeye-mac-dd   # SNAPEYE_VM=soren27 reuses the Soren QA guest (it must be running)
 KEY="$HOME/.ssh/soren_vm_ed25519"
 DEVDIR=/Applications/Xcode.app/Contents/Developer
 
-tart list 2>/dev/null | grep -q " $VM " || { tart clone soren27 $VM && tart set $VM --cpu 3 --memory 8192; }
-tart list | grep " $VM " | grep -q running || { (nohup tart run --no-graphics $VM >/tmp/snapeye-ci-vm.log 2>&1 &); }
+if [ "$VM" = snapeye-ci ]; then
+  tart list 2>/dev/null | grep -q " $VM " || { tart clone soren27 $VM && tart set $VM --cpu 3 --memory 8192; }
+  tart list | grep " $VM " | grep -q running || { (nohup tart run --no-graphics $VM >/tmp/snapeye-ci-vm.log 2>&1 &); }
+fi
 ip=""; for _ in {1..60}; do ip=$(tart ip $VM 2>/dev/null) && [ -n "$ip" ] && break; sleep 3; done
 g() { ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes -i "$KEY" admin@"$ip" "$@"; }
 for _ in {1..40}; do g true 2>/dev/null && break; sleep 3; done
@@ -30,7 +32,7 @@ apple/macOS/scripts/build-studio-lib.sh >/tmp/mac-ci-libs.log 2>&1 || { tail -5 
 apple/macOS/scripts/build-clean-lib.sh >>/tmp/mac-ci-libs.log 2>&1 || { tail -5 /tmp/mac-ci-libs.log; echo "clean lib build failed"; exit 2; }
 (cd apple/macOS && xcodegen generate >/dev/null) || exit 1
 (cd apple/macOS && nice xcodebuild build-for-testing -project SnapEye.xcodeproj -scheme SnapEye -destination 'platform=macOS' -derivedDataPath $DD \
-   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES 2>&1 | tee /tmp/mac-ci-build.log | grep -E "error:|TEST BUILD") || true
+   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO 2>&1 | tee /tmp/mac-ci-build.log | grep -E "error:|TEST BUILD") || true
 grep -q "TEST BUILD SUCCEEDED" /tmp/mac-ci-build.log || { echo "BUILD FAILED: not running stale products"; exit 2; }
 g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" $DD/Build/Products/ admin@"$ip":$DD/Build/Products/ || exit 1
 # the tests read shared fixtures from the source tree (their #filePath): same absolute path in the guest
