@@ -513,6 +513,11 @@ impl SinkFactory for GstSinks {
             path: path.to_path_buf(),
             aac: self.aac,
             webm: self.encoder.is_webm(),
+            spares: if loses_tail_at_eos(&self.encoder) {
+                EOS_SPARES
+            } else {
+                0
+            },
             audio: None,
             audio_skip: 0,
             audio_hold: Vec::new(),
@@ -537,6 +542,9 @@ struct GstSink {
     aac: Option<&'static str>,
     /// A WebM file (VP9 and Opus): no AAC delay to trim.
     webm: bool,
+    /// Copies of the last picture sent behind it, so the encoder's end-of-stream loss falls on
+    /// them (see `EOS_SPARES`); the file is cut back to the real length afterwards.
+    spares: usize,
     /// The raw PCM written so far: (file, writer, rate, channels).
     audio: Option<(PathBuf, std::io::BufWriter<std::fs::File>, u32, u8)>,
     /// Bytes of the sound's start still to throw away (the encoder's delay, see `AAC_DELAY`).
@@ -545,6 +553,67 @@ struct GstSink {
     audio_hold: Vec<u8>,
     /// Bytes of sound written to the file.
     audio_written: u64,
+}
+
+/// VideoToolbox's encoder element (GStreamer's `vtenc`) can lose the pictures still in its output
+/// queue when the stream ends: its drain pauses the output thread before that thread has taken
+/// the last picture off the queue, and a machine under load makes that happen (seen on GStreamer
+/// 1.28.9 as one picture in a few hundred files). Nothing in the pipeline can stop it, so the
+/// pictures lost are made to be extra ones: this many copies of the last picture follow it, the
+/// loss falls on them, and the file is cut back to the pictures that were really recorded.
+pub const EOS_SPARES: usize = 6;
+
+/// Does this encoder lose the end of the stream (see `EOS_SPARES`)?
+pub fn loses_tail_at_eos(e: &Encoder) -> bool {
+    e.element.starts_with("vtenc")
+}
+
+/// The arguments that copy the first `count` pictures of an MP4 into a new one, without
+/// re-encoding.
+pub fn trim_pipeline(from: &Path, to: &Path, count: u64) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-e".into(), "-q".into(), "filesrc".into()];
+    a.push(format!("location=\"{}\"", from.display()));
+    a.extend(
+        // `identity` ends the stream in place of the picture it is counting to, so it counts one
+        // past the last picture to keep.
+        format!(
+            "! qtdemux ! h264parse ! identity eos-after={} ! mp4mux ! filesink",
+            count + 1
+        )
+            .split_whitespace()
+            .map(String::from),
+    );
+    a.push(format!("location=\"{}\"", to.display()));
+    a
+}
+
+/// Cut an MP4 back to its first `count` pictures when it holds more (the spare pictures that
+/// outlived the encoder's loss at the end of the stream). A file with fewer is left alone: the
+/// caller reports it.
+fn trim_to(path: &Path, count: u64) -> Result<(), RecordError> {
+    let Some(held) = mp4_sample_count(path) else {
+        return Ok(());
+    };
+    if held <= count {
+        return Ok(());
+    }
+    let cut = path.with_extension("trim.mp4");
+    let out = crate::gst_guard::run_bounded(
+        Command::new("gst-launch-1.0").args(trim_pipeline(path, &cut, count)),
+        RUN_LIMIT,
+    )
+    .map_err(|e| RecordError::Sink(format!("could not run GStreamer: {e}")))?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(&cut);
+        return Err(RecordError::Sink(format!(
+            "the spare pictures could not be cut from {}: {}",
+            path.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
+    }
+    std::fs::rename(&cut, path)
+        .map_err(|e| RecordError::Io(path.display().to_string(), e.to_string()))?;
+    Ok(())
 }
 
 /// An AAC encoder delays the sound by one 1024-frame block and pads the end by about as much, so a
@@ -665,6 +734,16 @@ impl FrameSink for GstSink {
     }
 
     fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
+        if self.spares > 0 {
+            if let (Some(tx), Some(last)) = (self.tx.as_ref(), self.last.as_ref()) {
+                for _ in 0..self.spares {
+                    // The writer thread drains the queue; a closed one is reported by the join.
+                    if tx.send(last.clone()).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
         drop(self.tx.take()); // end of input: the writer thread drains, then GStreamer ends the file
                               // A pipeline that never ends the file is killed rather than waited for for ever.
         let _dog = crate::gst_guard::Watchdog::arm(self.child.id(), RUN_LIMIT);
@@ -684,6 +763,7 @@ impl FrameSink for GstSink {
             .child
             .wait()
             .map_err(|e| RecordError::Sink(format!("GStreamer did not finish: {e}")))?;
+        let spared = self.spares > 0 && self.last.is_some();
         if !status.success() {
             return Err(RecordError::Sink(format!(
                 "GStreamer failed on {} ({status}): {}",
@@ -696,6 +776,9 @@ impl FrameSink for GstSink {
                 "GStreamer stopped taking pictures for {}: {e}",
                 self.path.display()
             )));
+        }
+        if spared && !self.webm {
+            trim_to(&self.path, self.next)?;
         }
         if let (Some((raw, mut w, rate, ch)), Some(aac)) = (self.audio.take(), self.aac) {
             w.flush()
