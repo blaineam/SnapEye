@@ -35,6 +35,14 @@ pub enum DestKind {
 /// the bitrate raised in step with the picture area, capped at [`STREAM_KBPS_CAP`].
 static SIZE_OVERRIDE: AtomicU64 = AtomicU64::new(0);
 
+/// The person's chosen 60 pictures a second (Studio settings), 0 = each destination sends its own rate. Only 60 is ever set.
+static FPS_OVERRIDE: AtomicU64 = AtomicU64::new(0);
+
+/// Set (60) or clear (anything else) the rate every destination is encoded at. Never the default.
+pub fn set_fps_override(fps: u32) {
+    FPS_OVERRIDE.store(if fps == 60 { 60 } else { 0 }, AtomicOrdering::Relaxed);
+}
+
 /// The most the bitrate is raised to for a larger picture, in kbps (the range [`Broadcast::add`] accepts is wider).
 pub const STREAM_KBPS_CAP: u32 = 51_000;
 
@@ -51,6 +59,13 @@ pub fn set_size_override(width: u32, height: u32) {
 /// The destination as it is sent when an output size is chosen: that size, and a bitrate that grows with the picture area
 /// (never lowered below the destination's own).
 pub fn with_size_override(mut spec: DestSpec) -> DestSpec {
+    // 60 pictures a second, when the person chose it: the rate, and half as much bitrate again (never lowered).
+    if FPS_OVERRIDE.load(AtomicOrdering::Relaxed) == 60 && spec.fps < 60 {
+        spec.video_kbps = spec
+            .video_kbps
+            .max((u64::from(spec.video_kbps) * 3 / 2).min(u64::from(STREAM_KBPS_CAP)) as u32);
+        spec.fps = 60;
+    }
     let v = SIZE_OVERRIDE.load(AtomicOrdering::Relaxed);
     if v == 0 {
         return spec;

@@ -1868,6 +1868,64 @@
         }
       }
     },
+    "4K at 60 pictures a second needs more memory than this device has.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K mit 60 Bildern pro Sekunde braucht mehr Speicher, als dieses Gerät hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K at 60 pictures a second needs more memory than this device has."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K a 60 imágenes por segundo necesita más memoria de la que tiene este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La 4K à 60 images par seconde demande plus de mémoire que cet appareil n'en a."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K a 60 immagini al secondo richiede più memoria di quella di questo dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4Kで毎秒60フレームには、このデバイスにあるより多くのメモリが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초당 60프레임의 4K에는 이 기기가 가진 것보다 많은 메모리가 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K a 60 imagens por segundo precisa de mais memória do que este dispositivo tem."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K 每秒 60 帧所需的内存超过此设备的内存。"
+          }
+        }
+      }
+    },
     "540p": {
       "localizations": {
         "de": {
@@ -1922,6 +1980,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "540p"
+          }
+        }
+      }
+    },
+    "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 Bilder pro Sekunde sind eine Wahl, nie der Standard: es wird heiß, und das Programm des Studios folgt mit 60 beim nächsten Start von SnapEye."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las 60 imágenes por segundo son una opción, nunca la predeterminada: calienta, y el programa del Studio sigue a 60 la próxima vez que se abra SnapEye."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 images par seconde est un choix, jamais celui par défaut : cela chauffe, et le programme du Studio suit à 60 au prochain démarrage de SnapEye."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le 60 immagini al secondo sono una scelta, mai quella predefinita: scaldano, e il programma dello Studio segue a 60 al prossimo avvio di SnapEye."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎秒60フレームは選択式で、既定にはなりません。発熱が大きく、スタジオのプログラムは次回SnapEyeを開いたときに60で動きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초당 60프레임은 선택 사항이며 기본값이 아닙니다. 발열이 크고, 스튜디오 프로그램은 다음에 SnapEye를 열 때 60으로 동작합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 imagens por segundo são uma escolha, nunca o padrão: esquenta, e o programa do Studio passa a 60 na próxima vez que o SnapEye abrir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒60帧是一个选项，绝不是默认值：它会发热，演播室节目将在下次打开 SnapEye 时以 60 运行。"
+          }
+        }
+      }
+    },
+    "60 pictures a second needs more memory than this device has.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 Bilder pro Sekunde brauchen mehr Speicher, als dieses Gerät hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 pictures a second needs more memory than this device has."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 imágenes por segundo necesitan más memoria de la que tiene este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 images par seconde demandent plus de mémoire que cet appareil n'en a."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 immagini al secondo richiedono più memoria di quella di questo dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎秒60フレームには、このデバイスにあるより多くのメモリが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초당 60프레임에는 이 기기가 가진 것보다 많은 메모리가 필요합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 imagens por segundo precisam de mais memória do que este dispositivo tem."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒 60 帧所需的内存超过此设备的内存。"
           }
         }
       }
@@ -52007,6 +52181,64 @@
         }
       }
     },
+    "Stopped. The device ran low on memory at the camera quality you chose, so SnapEye stopped the cameras to keep from closing. Switch a camera on again, or choose a lower quality in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestoppt. Dem Gerät ging bei der gewählten Kameraqualität der Speicher aus, daher hat SnapEye die Kameras angehalten, um nicht geschlossen zu werden. Schalte eine Kamera wieder ein oder wähle in den Einstellungen eine niedrigere Qualität."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped. The device ran low on memory at the camera quality you chose, so SnapEye stopped the cameras to keep from closing. Switch a camera on again, or choose a lower quality in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detenida. Al dispositivo le faltó memoria con la calidad de cámara elegida, así que SnapEye detuvo las cámaras para no cerrarse. Vuelve a activar una cámara o elige una calidad menor en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêtée. L'appareil a manqué de mémoire avec la qualité de caméra choisie ; SnapEye a donc arrêté les caméras pour éviter de se fermer. Réactivez une caméra ou choisissez une qualité plus basse dans les Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermata. Il dispositivo ha esaurito la memoria con la qualità della fotocamera scelta, quindi SnapEye ha fermato le fotocamere per non chiudersi. Riattiva una fotocamera o scegli una qualità più bassa nelle Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止しました。選択したカメラ品質でデバイスのメモリが不足したため、SnapEyeが終了しないようカメラを停止しました。カメラをもう一度オンにするか、設定でより低い品質を選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "중지됨. 선택한 카메라 품질에서 기기의 메모리가 부족해 SnapEye가 종료되지 않도록 카메라를 멈췄습니다. 카메라를 다시 켜거나 설정에서 더 낮은 품질을 선택하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parada. O dispositivo ficou sem memória com a qualidade de câmera escolhida, então o SnapEye parou as câmeras para não ser fechado. Ligue uma câmera de novo ou escolha uma qualidade menor em Ajustes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止。在你选择的相机画质下设备内存不足，SnapEye 因此停止了相机以免被关闭。请重新打开相机，或在设置中选择较低的画质。"
+          }
+        }
+      }
+    },
     "Stopping…": {
       "extractionState": "manual",
       "localizations": {
@@ -55210,64 +55442,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Store 版本无法使用%@。从网站下载的版本可以使用。"
-          }
-        }
-      }
-    },
-    "The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Studio erzeugt sein Bild 30-mal pro Sekunde, deshalb wird keine Kamerarate über 30 angeboten."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El Studio genera su imagen 30 veces por segundo, por eso no se ofrece una frecuencia de cámara superior a 30."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le Studio produit son image 30 fois par seconde, donc aucune cadence de caméra supérieure à 30 n'est proposée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo Studio produce la sua immagine 30 volte al secondo, quindi non viene offerta una frequenza della fotocamera superiore a 30."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Studioは映像を毎秒30回作るため、30を超えるカメラのレートは選べません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스튜디오는 화면을 초당 30번 만들기 때문에 30을 넘는 카메라 프레임 속도는 제공하지 않습니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Studio produz a imagem 30 vezes por segundo, por isso não é oferecida taxa de câmera acima de 30."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "工作室每秒生成 30 次画面，因此不提供高于 30 的摄像头帧率。"
           }
         }
       }

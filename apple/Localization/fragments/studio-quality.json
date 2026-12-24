@@ -1,322 +1,352 @@
 {
- "Camera quality": {
-  "de": "Kameraqualität",
-  "es": "Calidad de la cámara",
-  "fr": "Qualité de la caméra",
-  "it": "Qualità della fotocamera",
-  "ja": "カメラの画質",
-  "ko": "카메라 화질",
-  "pt-BR": "Qualidade da câmera",
-  "zh-Hans": "摄像头画质"
- },
- "Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.": {
-  "de": "Automatisch senkt die Kameras, wenn das Gerät warm wird oder die Kameras zu viel kosten. Eine Größe oder Rate, die du wählst, senkt SnapEye nie.",
-  "es": "Automático baja las cámaras cuando el dispositivo se calienta o las cámaras cuestan demasiado. Un tamaño o una frecuencia que elijas, SnapEye nunca los baja.",
-  "fr": "Automatique baisse les caméras quand l'appareil chauffe ou que les caméras coûtent trop. Une taille ou une cadence que vous choisissez n'est jamais abaissée par SnapEye.",
-  "it": "Automatica abbassa le fotocamere quando il dispositivo si scalda o le fotocamere costano troppo. Una dimensione o una frequenza che scegli non viene mai abbassata da SnapEye.",
-  "ja": "「自動」は、本体が熱くなったときやカメラの負荷が大きすぎるときにカメラの画質を下げます。選んだサイズやレートは、SnapEyeが下げることはありません。",
-  "ko": "자동은 기기가 뜨거워지거나 카메라 부하가 너무 클 때 카메라 화질을 낮춥니다. 직접 고른 크기나 프레임 속도는 SnapEye가 절대 낮추지 않습니다.",
-  "pt-BR": "Automático reduz as câmeras quando o dispositivo esquenta ou as câmeras custam demais. Um tamanho ou uma taxa que você escolher nunca é reduzido pelo SnapEye.",
-  "zh-Hans": "“自动”会在设备发热或摄像头负载过大时降低摄像头画质。你选定的尺寸或帧率，SnapEye 绝不会降低。"
- },
- "Picture size": {
-  "de": "Bildgröße",
-  "es": "Tamaño de imagen",
-  "fr": "Taille de l'image",
-  "it": "Dimensione dell'immagine",
-  "ja": "画面サイズ",
-  "ko": "화면 크기",
-  "pt-BR": "Tamanho da imagem",
-  "zh-Hans": "画面尺寸"
- },
- "Automatic": {
-  "de": "Automatisch",
-  "es": "Automático",
-  "fr": "Automatique",
-  "it": "Automatica",
-  "ja": "自動",
-  "ko": "자동",
-  "pt-BR": "Automático",
-  "zh-Hans": "自动"
- },
- "Frame rate": {
-  "de": "Bildrate",
-  "es": "Frecuencia de imagen",
-  "fr": "Cadence d'images",
-  "it": "Frequenza fotogrammi",
-  "ja": "フレームレート",
-  "ko": "프레임 속도",
-  "pt-BR": "Taxa de quadros",
-  "zh-Hans": "帧率"
- },
- "The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered.": {
-  "de": "Das Studio erzeugt sein Bild 30-mal pro Sekunde, deshalb wird keine Kamerarate über 30 angeboten.",
-  "es": "El Studio genera su imagen 30 veces por segundo, por eso no se ofrece una frecuencia de cámara superior a 30.",
-  "fr": "Le Studio produit son image 30 fois par seconde, donc aucune cadence de caméra supérieure à 30 n'est proposée.",
-  "it": "Lo Studio produce la sua immagine 30 volte al secondo, quindi non viene offerta una frequenza della fotocamera superiore a 30.",
-  "ja": "Studioは映像を毎秒30回作るため、30を超えるカメラのレートは選べません。",
-  "ko": "스튜디오는 화면을 초당 30번 만들기 때문에 30을 넘는 카메라 프레임 속도는 제공하지 않습니다.",
-  "pt-BR": "O Studio produz a imagem 30 vezes por segundo, por isso não é oferecida taxa de câmera acima de 30.",
-  "zh-Hans": "工作室每秒生成 30 次画面，因此不提供高于 30 的摄像头帧率。"
- },
- "Changing the quality restarts the cameras for a moment.": {
-  "de": "Beim Ändern der Qualität starten die Kameras kurz neu.",
-  "es": "Al cambiar la calidad, las cámaras se reinician un momento.",
-  "fr": "Changer la qualité redémarre les caméras un instant.",
-  "it": "Cambiando la qualità le fotocamere si riavviano per un attimo.",
-  "ja": "画質を変更すると、カメラが一瞬再起動します。",
-  "ko": "화질을 바꾸면 카메라가 잠시 다시 시작됩니다.",
-  "pt-BR": "Mudar a qualidade reinicia as câmeras por um instante.",
-  "zh-Hans": "更改画质时，摄像头会短暂重新启动。"
- },
- "Picture on screen": {
-  "de": "Bild auf dem Bildschirm",
-  "es": "Imagen en pantalla",
-  "fr": "Image à l'écran",
-  "it": "Immagine sullo schermo",
-  "ja": "画面表示",
-  "ko": "화면 표시",
-  "pt-BR": "Imagem na tela",
-  "zh-Hans": "屏幕画面"
- },
- "How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.": {
-  "de": "Wie scharf Programm und Vorschau auf diesem Bildschirm sind. Aufnahme und Stream hängen nicht davon ab.",
-  "es": "Qué tan nítidos se ven el programa y la previsualización en esta pantalla. Lo que se graba y se transmite no depende de esto.",
-  "fr": "La netteté du programme et de la prévisualisation sur cet écran. L'enregistrement et la diffusion n'en dépendent pas.",
-  "it": "Quanto sono nitidi programma e anteprima su questo schermo. Ciò che viene registrato e trasmesso non dipende da questo.",
-  "ja": "このスクリーンでのプログラムとプレビューの鮮明さです。録画や配信はこの設定に左右されません。",
-  "ko": "이 화면에서 프로그램과 프리뷰가 얼마나 선명한지 정합니다. 녹화와 스트림에는 영향이 없습니다.",
-  "pt-BR": "Quão nítidos são o programa e a prévia nesta tela. O que é gravado e transmitido não depende disso.",
-  "zh-Hans": "此屏幕上节目输出和预览的清晰度。录制和推流不受它影响。"
- },
- "Up to 1080p, and 720p on a device with under 4 GB of memory.": {
-  "de": "Bis 1080p, und 720p auf einem Gerät mit weniger als 4 GB Speicher.",
-  "es": "Hasta 1080p, y 720p en un dispositivo con menos de 4 GB de memoria.",
-  "fr": "Jusqu'à 1080p, et 720p sur un appareil de moins de 4 Go de mémoire.",
-  "it": "Fino a 1080p, e 720p su un dispositivo con meno di 4 GB di memoria.",
-  "ja": "最大1080p。メモリが4 GB未満の機種では720pです。",
-  "ko": "최대 1080p, 메모리가 4GB 미만인 기기에서는 720p입니다.",
-  "pt-BR": "Até 1080p, e 720p em um dispositivo com menos de 4 GB de memória.",
-  "zh-Hans": "最高 1080p；内存不足 4 GB 的设备为 720p。"
- },
- "Full screen detail": {
-  "de": "Volle Bildschirmschärfe",
-  "es": "Detalle a pantalla completa",
-  "fr": "Détail plein écran",
-  "it": "Dettaglio a schermo intero",
-  "ja": "画面いっぱいの精細さ",
-  "ko": "화면 전체 해상도",
-  "pt-BR": "Detalhe em tela cheia",
-  "zh-Hans": "全屏细节"
- },
- "The screen's own pixels, up to 4K. Uses more memory and battery.": {
-  "de": "Die eigenen Pixel des Bildschirms, bis 4K. Braucht mehr Speicher und Akku.",
-  "es": "Los píxeles propios de la pantalla, hasta 4K. Usa más memoria y batería.",
-  "fr": "Les pixels propres de l'écran, jusqu'à la 4K. Utilise plus de mémoire et de batterie.",
-  "it": "I pixel propri dello schermo, fino a 4K. Usa più memoria e batteria.",
-  "ja": "画面そのもののピクセル数（最大4K）。メモリとバッテリーを多く使います。",
-  "ko": "화면 자체 픽셀(최대 4K). 메모리와 배터리를 더 사용합니다.",
-  "pt-BR": "Os pixels da própria tela, até 4K. Usa mais memória e bateria.",
-  "zh-Hans": "屏幕自身的像素，最高 4K。占用更多内存和电量。"
- },
- "Recording and streaming size": {
-  "de": "Größe für Aufnahme und Stream",
-  "es": "Tamaño de grabación y transmisión",
-  "fr": "Taille d'enregistrement et de diffusion",
-  "it": "Dimensione di registrazione e streaming",
-  "ja": "録画と配信のサイズ",
-  "ko": "녹화 및 스트리밍 크기",
-  "pt-BR": "Tamanho de gravação e transmissão",
-  "zh-Hans": "录制和推流尺寸"
- },
- "The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.": {
-  "de": "Die Größe des Programms, das aufgenommen und gestreamt wird. Ein Streamingdienst, der die gewählte Größe nicht annimmt, kann den Stream ablehnen.",
-  "es": "El tamaño del programa que se graba y se transmite. Un servicio de transmisión que no acepte el tamaño elegido puede rechazar la transmisión.",
-  "fr": "La taille du programme enregistré et diffusé. Un service de diffusion qui n'accepte pas la taille choisie peut refuser le flux.",
-  "it": "La dimensione del programma registrato e trasmesso. Un servizio di streaming che non accetta la dimensione scelta può rifiutare lo stream.",
-  "ja": "録画・配信されるプログラムのサイズです。選んだサイズに対応していない配信サービスは、配信を拒否することがあります。",
-  "ko": "녹화 및 스트리밍되는 프로그램의 크기입니다. 선택한 크기를 받지 않는 스트리밍 서비스는 스트림을 거부할 수 있습니다.",
-  "pt-BR": "O tamanho do programa que é gravado e transmitido. Um serviço de transmissão que não aceite o tamanho escolhido pode recusar a transmissão.",
-  "zh-Hans": "录制和推流的节目输出尺寸。不支持你所选尺寸的直播服务可能会拒绝推流。"
- },
- "A new size starts the next time SnapEye opens.": {
-  "de": "Eine neue Größe gilt ab dem nächsten Öffnen von SnapEye.",
-  "es": "Un tamaño nuevo se aplica la próxima vez que se abra SnapEye.",
-  "fr": "Une nouvelle taille s'applique à la prochaine ouverture de SnapEye.",
-  "it": "Una nuova dimensione si applica alla prossima apertura di SnapEye.",
-  "ja": "新しいサイズは、次にSnapEyeを開いたときから有効になります。",
-  "ko": "새 크기는 다음에 SnapEye를 열 때부터 적용됩니다.",
-  "pt-BR": "Um novo tamanho vale a partir da próxima vez que o SnapEye abrir.",
-  "zh-Hans": "新尺寸会在下次打开 SnapEye 时生效。"
- },
- "Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.": {
-  "de": "Pausiert. Bei der gewählten Kameraqualität kann auf diesem Gerät nur eine Kamera gleichzeitig laufen. Schalte die andere Kamera aus oder wähle in den Einstellungen eine niedrigere Qualität.",
-  "es": "En pausa. Con la calidad de cámara elegida, este dispositivo solo puede usar una cámara a la vez. Apaga la otra cámara o elige una calidad menor en Ajustes.",
-  "fr": "En pause. À la qualité de caméra choisie, cet appareil ne peut faire fonctionner qu'une caméra à la fois. Éteignez l'autre caméra ou choisissez une qualité plus basse dans Réglages.",
-  "it": "In pausa. Con la qualità della fotocamera scelta, questo dispositivo può usare una sola fotocamera alla volta. Spegni l'altra fotocamera o scegli una qualità più bassa in Impostazioni.",
-  "ja": "一時停止中。選んだカメラの画質では、この機種で同時に動かせるカメラは1台だけです。もう1台のカメラをオフにするか、設定で画質を下げてください。",
-  "ko": "일시 중지됨. 선택한 카메라 화질에서는 이 기기에서 카메라를 한 번에 하나만 쓸 수 있습니다. 다른 카메라를 끄거나 설정에서 화질을 낮추세요.",
-  "pt-BR": "Pausada. Na qualidade de câmera escolhida, este dispositivo só roda uma câmera por vez. Desligue a outra câmera ou escolha uma qualidade menor em Ajustes.",
-  "zh-Hans": "已暂停。在你选的摄像头画质下，此设备一次只能运行一个摄像头。请关闭另一个摄像头，或在设置中选更低的画质。"
- },
- "Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings.": {
-  "de": "Wartet. Bei der gewählten Kameraqualität kann dieses Gerät nicht so viele Kameras gleichzeitig betreiben. Schalte eine aus oder wähle in den Einstellungen eine niedrigere Qualität.",
-  "es": "En espera. Con la calidad de cámara elegida, este dispositivo no puede usar tantas cámaras a la vez. Apaga una o elige una calidad menor en Ajustes.",
-  "fr": "En attente. À la qualité de caméra choisie, cet appareil ne peut pas faire fonctionner autant de caméras à la fois. Éteignez-en une ou choisissez une qualité plus basse dans Réglages.",
-  "it": "In attesa. Con la qualità della fotocamera scelta, questo dispositivo non può usare tante fotocamere insieme. Spegnine una o scegli una qualità più bassa in Impostazioni.",
-  "ja": "待機中。選んだカメラの画質では、この機種でこれだけ多くのカメラを同時に動かせません。1台オフにするか、設定で画質を下げてください。",
-  "ko": "대기 중. 선택한 카메라 화질에서는 이 기기에서 이만큼 많은 카메라를 동시에 쓸 수 없습니다. 하나를 끄거나 설정에서 화질을 낮추세요.",
-  "pt-BR": "Aguardando. Na qualidade de câmera escolhida, este dispositivo não consegue rodar tantas câmeras ao mesmo tempo. Desligue uma ou escolha uma qualidade menor em Ajustes.",
-  "zh-Hans": "等待中。在你选的摄像头画质下，此设备无法同时运行这么多摄像头。请关闭一个，或在设置中选更低的画质。"
- },
- "This camera has no picture at the camera quality you chose. Choose another quality in Settings.": {
-  "de": "Diese Kamera hat kein Bild in der gewählten Kameraqualität. Wähle in den Einstellungen eine andere Qualität.",
-  "es": "Esta cámara no tiene imagen con la calidad de cámara elegida. Elige otra calidad en Ajustes.",
-  "fr": "Cette caméra n'a pas d'image à la qualité de caméra choisie. Choisissez une autre qualité dans Réglages.",
-  "it": "Questa fotocamera non ha un'immagine alla qualità scelta. Scegli un'altra qualità in Impostazioni.",
-  "ja": "このカメラには、選んだ画質の映像がありません。設定で別の画質を選んでください。",
-  "ko": "이 카메라는 선택한 카메라 화질의 화면이 없습니다. 설정에서 다른 화질을 고르세요.",
-  "pt-BR": "Esta câmera não tem imagem na qualidade de câmera escolhida. Escolha outra qualidade em Ajustes.",
-  "zh-Hans": "此摄像头没有你所选画质的画面。请在设置中选择其他画质。"
- },
- "4K (2160p)": {
-  "de": "4K (2160p)",
-  "es": "4K (2160p)",
-  "fr": "4K (2160p)",
-  "it": "4K (2160p)",
-  "ja": "4K (2160p)",
-  "ko": "4K (2160p)",
-  "pt-BR": "4K (2160p)",
-  "zh-Hans": "4K (2160p)"
- },
- "1080p": {
-  "de": "1080p",
-  "es": "1080p",
-  "fr": "1080p",
-  "it": "1080p",
-  "ja": "1080p",
-  "ko": "1080p",
-  "pt-BR": "1080p",
-  "zh-Hans": "1080p"
- },
- "720p": {
-  "de": "720p",
-  "es": "720p",
-  "fr": "720p",
-  "it": "720p",
-  "ja": "720p",
-  "ko": "720p",
-  "pt-BR": "720p",
-  "zh-Hans": "720p"
- },
- "540p": {
-  "de": "540p",
-  "es": "540p",
-  "fr": "540p",
-  "it": "540p",
-  "ja": "540p",
-  "ko": "540p",
-  "pt-BR": "540p",
-  "zh-Hans": "540p"
- },
- "Works with one camera at a time on this device.": {
-  "de": "Läuft auf diesem Gerät nur mit einer Kamera gleichzeitig.",
-  "es": "En este dispositivo funciona con una cámara a la vez.",
-  "fr": "Sur cet appareil, fonctionne avec une seule caméra à la fois.",
-  "it": "Su questo dispositivo funziona con una fotocamera alla volta.",
-  "ja": "この機種では、カメラ1台ずつの場合に使えます。",
-  "ko": "이 기기에서는 카메라 한 대씩만 쓸 수 있습니다.",
-  "pt-BR": "Neste dispositivo, funciona com uma câmera por vez.",
-  "zh-Hans": "在此设备上一次只能配合一个摄像头使用。"
- },
- "No camera on this device offers this size.": {
-  "de": "Keine Kamera dieses Geräts bietet diese Größe.",
-  "es": "Ninguna cámara de este dispositivo ofrece este tamaño.",
-  "fr": "Aucune caméra de cet appareil ne propose cette taille.",
-  "it": "Nessuna fotocamera di questo dispositivo offre questa dimensione.",
-  "ja": "この機種のカメラには、このサイズがありません。",
-  "ko": "이 기기의 카메라 중 이 크기를 지원하는 카메라가 없습니다.",
-  "pt-BR": "Nenhuma câmera deste dispositivo oferece este tamanho.",
-  "zh-Hans": "此设备上没有摄像头提供这个尺寸。"
- },
- "No camera on this device offers this size at this rate.": {
-  "de": "Keine Kamera dieses Geräts bietet diese Größe mit dieser Rate.",
-  "es": "Ninguna cámara de este dispositivo ofrece este tamaño con esta frecuencia.",
-  "fr": "Aucune caméra de cet appareil ne propose cette taille à cette cadence.",
-  "it": "Nessuna fotocamera di questo dispositivo offre questa dimensione a questa frequenza.",
-  "ja": "この機種のカメラには、このレートでこのサイズがありません。",
-  "ko": "이 기기의 카메라 중 이 프레임 속도로 이 크기를 지원하는 카메라가 없습니다.",
-  "pt-BR": "Nenhuma câmera deste dispositivo oferece este tamanho nesta taxa.",
-  "zh-Hans": "此设备上没有摄像头在该帧率下提供这个尺寸。"
- },
- "%lld pictures a second": {
-  "de": "%lld Bilder pro Sekunde",
-  "es": "%lld imágenes por segundo",
-  "fr": "%lld images par seconde",
-  "it": "%lld immagini al secondo",
-  "ja": "毎秒%lldフレーム",
-  "ko": "초당 %lld프레임",
-  "pt-BR": "%lld quadros por segundo",
-  "zh-Hans": "每秒 %lld 帧"
- },
- "No camera on this device offers this rate at this size.": {
-  "de": "Keine Kamera dieses Geräts bietet diese Rate in dieser Größe.",
-  "es": "Ninguna cámara de este dispositivo ofrece esta frecuencia con este tamaño.",
-  "fr": "Aucune caméra de cet appareil ne propose cette cadence à cette taille.",
-  "it": "Nessuna fotocamera di questo dispositivo offre questa frequenza con questa dimensione.",
-  "ja": "この機種のカメラには、このサイズでこのレートがありません。",
-  "ko": "이 기기의 카메라 중 이 크기에서 이 프레임 속도를 지원하는 카메라가 없습니다.",
-  "pt-BR": "Nenhuma câmera deste dispositivo oferece esta taxa neste tamanho.",
-  "zh-Hans": "此设备上没有摄像头在该尺寸下提供这个帧率。"
- },
- "This device does not have enough memory for a 4K program.": {
-  "de": "Dieses Gerät hat nicht genug Speicher für ein 4K-Programm.",
-  "es": "Este dispositivo no tiene memoria suficiente para un programa en 4K.",
-  "fr": "Cet appareil n'a pas assez de mémoire pour un programme en 4K.",
-  "it": "Questo dispositivo non ha memoria sufficiente per un programma in 4K.",
-  "ja": "この機種にはメモリが足りず、4Kのプログラムは作れません。",
-  "ko": "이 기기는 메모리가 부족해 4K 프로그램을 만들 수 없습니다.",
-  "pt-BR": "Este dispositivo não tem memória suficiente para um programa em 4K.",
-  "zh-Hans": "此设备内存不足，无法制作 4K 节目输出。"
- },
- "This device's video encoder does not take 4K.": {
-  "de": "Der Videoencoder dieses Geräts unterstützt kein 4K.",
-  "es": "El codificador de vídeo de este dispositivo no admite 4K.",
-  "fr": "L'encodeur vidéo de cet appareil ne prend pas la 4K en charge.",
-  "it": "Il codificatore video di questo dispositivo non supporta il 4K.",
-  "ja": "この機種のビデオエンコーダーは4Kに対応していません。",
-  "ko": "이 기기의 비디오 인코더는 4K를 지원하지 않습니다.",
-  "pt-BR": "O codificador de vídeo deste dispositivo não aceita 4K.",
-  "zh-Hans": "此设备的视频编码器不支持 4K。"
- },
- "This device is hot. Your camera quality is fixed, so SnapEye did not lower it, and the system may stop the cameras. Choose Automatic or let the device cool.": {
-  "de": "Das Gerät ist heiß. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt, und das System kann die Kameras stoppen. Wähle Automatisch oder lass das Gerät abkühlen.",
-  "es": "El dispositivo está caliente. La calidad de la cámara está fijada, así que SnapEye no la bajó, y el sistema puede detener las cámaras. Elige Automático o deja que el dispositivo se enfríe.",
-  "fr": "L'appareil est chaud. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée, et le système peut arrêter les caméras. Choisissez Automatique ou laissez l'appareil refroidir.",
-  "it": "Il dispositivo è caldo. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata, e il sistema può fermare le fotocamere. Scegli Automatica o lascia raffreddare il dispositivo.",
-  "ja": "本体が熱くなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。システムがカメラを止めることがあります。「自動」を選ぶか、本体が冷めるのを待ってください。",
-  "ko": "기기가 뜨겁습니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았으며, 시스템이 카메라를 멈출 수 있습니다. 자동을 고르거나 기기가 식을 때까지 기다리세요.",
-  "pt-BR": "O dispositivo está quente. A qualidade da câmera está fixa, então o SnapEye não a reduziu, e o sistema pode parar as câmeras. Escolha Automático ou deixe o dispositivo esfriar.",
-  "zh-Hans": "设备很烫。摄像头画质已固定，SnapEye 没有降低它，系统可能会停止摄像头。请选择“自动”或让设备降温。"
- },
- "This device is warm. Your camera quality is fixed, so SnapEye did not lower it.": {
-  "de": "Das Gerät ist warm. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt.",
-  "es": "El dispositivo está templado. La calidad de la cámara está fijada, así que SnapEye no la bajó.",
-  "fr": "L'appareil est tiède. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée.",
-  "it": "Il dispositivo è tiepido. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata.",
-  "ja": "本体が温かくなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。",
-  "ko": "기기가 따뜻합니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았습니다.",
-  "pt-BR": "O dispositivo está morno. A qualidade da câmera está fixa, então o SnapEye não a reduziu.",
-  "zh-Hans": "设备有些发热。摄像头画质已固定，SnapEye 没有降低它。"
- },
- "This device is warm, so SnapEye lowered the part of the camera quality you left on Automatic.": {
-  "de": "Das Gerät ist warm, deshalb hat SnapEye den Teil der Kameraqualität gesenkt, den du auf Automatisch gelassen hast.",
-  "es": "El dispositivo está templado, así que SnapEye bajó la parte de la calidad de la cámara que dejaste en Automático.",
-  "fr": "L'appareil est tiède : SnapEye a donc abaissé la partie de la qualité de la caméra que vous avez laissée sur Automatique.",
-  "it": "Il dispositivo è tiepido, quindi SnapEye ha abbassato la parte della qualità della fotocamera lasciata su Automatica.",
-  "ja": "本体が温かいため、SnapEyeはカメラの画質のうち「自動」のままにした部分を下げました。",
-  "ko": "기기가 따뜻해서 SnapEye가 카메라 화질 중 자동으로 둔 부분을 낮췄습니다.",
-  "pt-BR": "O dispositivo está morno, então o SnapEye reduziu a parte da qualidade da câmera que você deixou em Automático.",
-  "zh-Hans": "设备有些发热，因此 SnapEye 降低了摄像头画质中你保留为“自动”的部分。"
- }
+  "Camera quality": {
+    "de": "Kameraqualität",
+    "es": "Calidad de la cámara",
+    "fr": "Qualité de la caméra",
+    "it": "Qualità della fotocamera",
+    "ja": "カメラの画質",
+    "ko": "카메라 화질",
+    "pt-BR": "Qualidade da câmera",
+    "zh-Hans": "摄像头画质"
+  },
+  "Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.": {
+    "de": "Automatisch senkt die Kameras, wenn das Gerät warm wird oder die Kameras zu viel kosten. Eine Größe oder Rate, die du wählst, senkt SnapEye nie.",
+    "es": "Automático baja las cámaras cuando el dispositivo se calienta o las cámaras cuestan demasiado. Un tamaño o una frecuencia que elijas, SnapEye nunca los baja.",
+    "fr": "Automatique baisse les caméras quand l'appareil chauffe ou que les caméras coûtent trop. Une taille ou une cadence que vous choisissez n'est jamais abaissée par SnapEye.",
+    "it": "Automatica abbassa le fotocamere quando il dispositivo si scalda o le fotocamere costano troppo. Una dimensione o una frequenza che scegli non viene mai abbassata da SnapEye.",
+    "ja": "「自動」は、本体が熱くなったときやカメラの負荷が大きすぎるときにカメラの画質を下げます。選んだサイズやレートは、SnapEyeが下げることはありません。",
+    "ko": "자동은 기기가 뜨거워지거나 카메라 부하가 너무 클 때 카메라 화질을 낮춥니다. 직접 고른 크기나 프레임 속도는 SnapEye가 절대 낮추지 않습니다.",
+    "pt-BR": "Automático reduz as câmeras quando o dispositivo esquenta ou as câmeras custam demais. Um tamanho ou uma taxa que você escolher nunca é reduzido pelo SnapEye.",
+    "zh-Hans": "“自动”会在设备发热或摄像头负载过大时降低摄像头画质。你选定的尺寸或帧率，SnapEye 绝不会降低。"
+  },
+  "Picture size": {
+    "de": "Bildgröße",
+    "es": "Tamaño de imagen",
+    "fr": "Taille de l'image",
+    "it": "Dimensione dell'immagine",
+    "ja": "画面サイズ",
+    "ko": "화면 크기",
+    "pt-BR": "Tamanho da imagem",
+    "zh-Hans": "画面尺寸"
+  },
+  "Automatic": {
+    "de": "Automatisch",
+    "es": "Automático",
+    "fr": "Automatique",
+    "it": "Automatica",
+    "ja": "自動",
+    "ko": "자동",
+    "pt-BR": "Automático",
+    "zh-Hans": "自动"
+  },
+  "Frame rate": {
+    "de": "Bildrate",
+    "es": "Frecuencia de imagen",
+    "fr": "Cadence d'images",
+    "it": "Frequenza fotogrammi",
+    "ja": "フレームレート",
+    "ko": "프레임 속도",
+    "pt-BR": "Taxa de quadros",
+    "zh-Hans": "帧率"
+  },
+  "Changing the quality restarts the cameras for a moment.": {
+    "de": "Beim Ändern der Qualität starten die Kameras kurz neu.",
+    "es": "Al cambiar la calidad, las cámaras se reinician un momento.",
+    "fr": "Changer la qualité redémarre les caméras un instant.",
+    "it": "Cambiando la qualità le fotocamere si riavviano per un attimo.",
+    "ja": "画質を変更すると、カメラが一瞬再起動します。",
+    "ko": "화질을 바꾸면 카메라가 잠시 다시 시작됩니다.",
+    "pt-BR": "Mudar a qualidade reinicia as câmeras por um instante.",
+    "zh-Hans": "更改画质时，摄像头会短暂重新启动。"
+  },
+  "Picture on screen": {
+    "de": "Bild auf dem Bildschirm",
+    "es": "Imagen en pantalla",
+    "fr": "Image à l'écran",
+    "it": "Immagine sullo schermo",
+    "ja": "画面表示",
+    "ko": "화면 표시",
+    "pt-BR": "Imagem na tela",
+    "zh-Hans": "屏幕画面"
+  },
+  "How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.": {
+    "de": "Wie scharf Programm und Vorschau auf diesem Bildschirm sind. Aufnahme und Stream hängen nicht davon ab.",
+    "es": "Qué tan nítidos se ven el programa y la previsualización en esta pantalla. Lo que se graba y se transmite no depende de esto.",
+    "fr": "La netteté du programme et de la prévisualisation sur cet écran. L'enregistrement et la diffusion n'en dépendent pas.",
+    "it": "Quanto sono nitidi programma e anteprima su questo schermo. Ciò che viene registrato e trasmesso non dipende da questo.",
+    "ja": "このスクリーンでのプログラムとプレビューの鮮明さです。録画や配信はこの設定に左右されません。",
+    "ko": "이 화면에서 프로그램과 프리뷰가 얼마나 선명한지 정합니다. 녹화와 스트림에는 영향이 없습니다.",
+    "pt-BR": "Quão nítidos são o programa e a prévia nesta tela. O que é gravado e transmitido não depende disso.",
+    "zh-Hans": "此屏幕上节目输出和预览的清晰度。录制和推流不受它影响。"
+  },
+  "Up to 1080p, and 720p on a device with under 4 GB of memory.": {
+    "de": "Bis 1080p, und 720p auf einem Gerät mit weniger als 4 GB Speicher.",
+    "es": "Hasta 1080p, y 720p en un dispositivo con menos de 4 GB de memoria.",
+    "fr": "Jusqu'à 1080p, et 720p sur un appareil de moins de 4 Go de mémoire.",
+    "it": "Fino a 1080p, e 720p su un dispositivo con meno di 4 GB di memoria.",
+    "ja": "最大1080p。メモリが4 GB未満の機種では720pです。",
+    "ko": "최대 1080p, 메모리가 4GB 미만인 기기에서는 720p입니다.",
+    "pt-BR": "Até 1080p, e 720p em um dispositivo com menos de 4 GB de memória.",
+    "zh-Hans": "最高 1080p；内存不足 4 GB 的设备为 720p。"
+  },
+  "Full screen detail": {
+    "de": "Volle Bildschirmschärfe",
+    "es": "Detalle a pantalla completa",
+    "fr": "Détail plein écran",
+    "it": "Dettaglio a schermo intero",
+    "ja": "画面いっぱいの精細さ",
+    "ko": "화면 전체 해상도",
+    "pt-BR": "Detalhe em tela cheia",
+    "zh-Hans": "全屏细节"
+  },
+  "The screen's own pixels, up to 4K. Uses more memory and battery.": {
+    "de": "Die eigenen Pixel des Bildschirms, bis 4K. Braucht mehr Speicher und Akku.",
+    "es": "Los píxeles propios de la pantalla, hasta 4K. Usa más memoria y batería.",
+    "fr": "Les pixels propres de l'écran, jusqu'à la 4K. Utilise plus de mémoire et de batterie.",
+    "it": "I pixel propri dello schermo, fino a 4K. Usa più memoria e batteria.",
+    "ja": "画面そのもののピクセル数（最大4K）。メモリとバッテリーを多く使います。",
+    "ko": "화면 자체 픽셀(최대 4K). 메모리와 배터리를 더 사용합니다.",
+    "pt-BR": "Os pixels da própria tela, até 4K. Usa mais memória e bateria.",
+    "zh-Hans": "屏幕自身的像素，最高 4K。占用更多内存和电量。"
+  },
+  "Recording and streaming size": {
+    "de": "Größe für Aufnahme und Stream",
+    "es": "Tamaño de grabación y transmisión",
+    "fr": "Taille d'enregistrement et de diffusion",
+    "it": "Dimensione di registrazione e streaming",
+    "ja": "録画と配信のサイズ",
+    "ko": "녹화 및 스트리밍 크기",
+    "pt-BR": "Tamanho de gravação e transmissão",
+    "zh-Hans": "录制和推流尺寸"
+  },
+  "The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.": {
+    "de": "Die Größe des Programms, das aufgenommen und gestreamt wird. Ein Streamingdienst, der die gewählte Größe nicht annimmt, kann den Stream ablehnen.",
+    "es": "El tamaño del programa que se graba y se transmite. Un servicio de transmisión que no acepte el tamaño elegido puede rechazar la transmisión.",
+    "fr": "La taille du programme enregistré et diffusé. Un service de diffusion qui n'accepte pas la taille choisie peut refuser le flux.",
+    "it": "La dimensione del programma registrato e trasmesso. Un servizio di streaming che non accetta la dimensione scelta può rifiutare lo stream.",
+    "ja": "録画・配信されるプログラムのサイズです。選んだサイズに対応していない配信サービスは、配信を拒否することがあります。",
+    "ko": "녹화 및 스트리밍되는 프로그램의 크기입니다. 선택한 크기를 받지 않는 스트리밍 서비스는 스트림을 거부할 수 있습니다.",
+    "pt-BR": "O tamanho do programa que é gravado e transmitido. Um serviço de transmissão que não aceite o tamanho escolhido pode recusar a transmissão.",
+    "zh-Hans": "录制和推流的节目输出尺寸。不支持你所选尺寸的直播服务可能会拒绝推流。"
+  },
+  "A new size starts the next time SnapEye opens.": {
+    "de": "Eine neue Größe gilt ab dem nächsten Öffnen von SnapEye.",
+    "es": "Un tamaño nuevo se aplica la próxima vez que se abra SnapEye.",
+    "fr": "Une nouvelle taille s'applique à la prochaine ouverture de SnapEye.",
+    "it": "Una nuova dimensione si applica alla prossima apertura di SnapEye.",
+    "ja": "新しいサイズは、次にSnapEyeを開いたときから有効になります。",
+    "ko": "새 크기는 다음에 SnapEye를 열 때부터 적용됩니다.",
+    "pt-BR": "Um novo tamanho vale a partir da próxima vez que o SnapEye abrir.",
+    "zh-Hans": "新尺寸会在下次打开 SnapEye 时生效。"
+  },
+  "Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.": {
+    "de": "Pausiert. Bei der gewählten Kameraqualität kann auf diesem Gerät nur eine Kamera gleichzeitig laufen. Schalte die andere Kamera aus oder wähle in den Einstellungen eine niedrigere Qualität.",
+    "es": "En pausa. Con la calidad de cámara elegida, este dispositivo solo puede usar una cámara a la vez. Apaga la otra cámara o elige una calidad menor en Ajustes.",
+    "fr": "En pause. À la qualité de caméra choisie, cet appareil ne peut faire fonctionner qu'une caméra à la fois. Éteignez l'autre caméra ou choisissez une qualité plus basse dans Réglages.",
+    "it": "In pausa. Con la qualità della fotocamera scelta, questo dispositivo può usare una sola fotocamera alla volta. Spegni l'altra fotocamera o scegli una qualità più bassa in Impostazioni.",
+    "ja": "一時停止中。選んだカメラの画質では、この機種で同時に動かせるカメラは1台だけです。もう1台のカメラをオフにするか、設定で画質を下げてください。",
+    "ko": "일시 중지됨. 선택한 카메라 화질에서는 이 기기에서 카메라를 한 번에 하나만 쓸 수 있습니다. 다른 카메라를 끄거나 설정에서 화질을 낮추세요.",
+    "pt-BR": "Pausada. Na qualidade de câmera escolhida, este dispositivo só roda uma câmera por vez. Desligue a outra câmera ou escolha uma qualidade menor em Ajustes.",
+    "zh-Hans": "已暂停。在你选的摄像头画质下，此设备一次只能运行一个摄像头。请关闭另一个摄像头，或在设置中选更低的画质。"
+  },
+  "Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings.": {
+    "de": "Wartet. Bei der gewählten Kameraqualität kann dieses Gerät nicht so viele Kameras gleichzeitig betreiben. Schalte eine aus oder wähle in den Einstellungen eine niedrigere Qualität.",
+    "es": "En espera. Con la calidad de cámara elegida, este dispositivo no puede usar tantas cámaras a la vez. Apaga una o elige una calidad menor en Ajustes.",
+    "fr": "En attente. À la qualité de caméra choisie, cet appareil ne peut pas faire fonctionner autant de caméras à la fois. Éteignez-en une ou choisissez une qualité plus basse dans Réglages.",
+    "it": "In attesa. Con la qualità della fotocamera scelta, questo dispositivo non può usare tante fotocamere insieme. Spegnine una o scegli una qualità più bassa in Impostazioni.",
+    "ja": "待機中。選んだカメラの画質では、この機種でこれだけ多くのカメラを同時に動かせません。1台オフにするか、設定で画質を下げてください。",
+    "ko": "대기 중. 선택한 카메라 화질에서는 이 기기에서 이만큼 많은 카메라를 동시에 쓸 수 없습니다. 하나를 끄거나 설정에서 화질을 낮추세요.",
+    "pt-BR": "Aguardando. Na qualidade de câmera escolhida, este dispositivo não consegue rodar tantas câmeras ao mesmo tempo. Desligue uma ou escolha uma qualidade menor em Ajustes.",
+    "zh-Hans": "等待中。在你选的摄像头画质下，此设备无法同时运行这么多摄像头。请关闭一个，或在设置中选更低的画质。"
+  },
+  "This camera has no picture at the camera quality you chose. Choose another quality in Settings.": {
+    "de": "Diese Kamera hat kein Bild in der gewählten Kameraqualität. Wähle in den Einstellungen eine andere Qualität.",
+    "es": "Esta cámara no tiene imagen con la calidad de cámara elegida. Elige otra calidad en Ajustes.",
+    "fr": "Cette caméra n'a pas d'image à la qualité de caméra choisie. Choisissez une autre qualité dans Réglages.",
+    "it": "Questa fotocamera non ha un'immagine alla qualità scelta. Scegli un'altra qualità in Impostazioni.",
+    "ja": "このカメラには、選んだ画質の映像がありません。設定で別の画質を選んでください。",
+    "ko": "이 카메라는 선택한 카메라 화질의 화면이 없습니다. 설정에서 다른 화질을 고르세요.",
+    "pt-BR": "Esta câmera não tem imagem na qualidade de câmera escolhida. Escolha outra qualidade em Ajustes.",
+    "zh-Hans": "此摄像头没有你所选画质的画面。请在设置中选择其他画质。"
+  },
+  "4K (2160p)": {
+    "de": "4K (2160p)",
+    "es": "4K (2160p)",
+    "fr": "4K (2160p)",
+    "it": "4K (2160p)",
+    "ja": "4K (2160p)",
+    "ko": "4K (2160p)",
+    "pt-BR": "4K (2160p)",
+    "zh-Hans": "4K (2160p)"
+  },
+  "1080p": {
+    "de": "1080p",
+    "es": "1080p",
+    "fr": "1080p",
+    "it": "1080p",
+    "ja": "1080p",
+    "ko": "1080p",
+    "pt-BR": "1080p",
+    "zh-Hans": "1080p"
+  },
+  "720p": {
+    "de": "720p",
+    "es": "720p",
+    "fr": "720p",
+    "it": "720p",
+    "ja": "720p",
+    "ko": "720p",
+    "pt-BR": "720p",
+    "zh-Hans": "720p"
+  },
+  "540p": {
+    "de": "540p",
+    "es": "540p",
+    "fr": "540p",
+    "it": "540p",
+    "ja": "540p",
+    "ko": "540p",
+    "pt-BR": "540p",
+    "zh-Hans": "540p"
+  },
+  "Works with one camera at a time on this device.": {
+    "de": "Läuft auf diesem Gerät nur mit einer Kamera gleichzeitig.",
+    "es": "En este dispositivo funciona con una cámara a la vez.",
+    "fr": "Sur cet appareil, fonctionne avec une seule caméra à la fois.",
+    "it": "Su questo dispositivo funziona con una fotocamera alla volta.",
+    "ja": "この機種では、カメラ1台ずつの場合に使えます。",
+    "ko": "이 기기에서는 카메라 한 대씩만 쓸 수 있습니다.",
+    "pt-BR": "Neste dispositivo, funciona com uma câmera por vez.",
+    "zh-Hans": "在此设备上一次只能配合一个摄像头使用。"
+  },
+  "No camera on this device offers this size.": {
+    "de": "Keine Kamera dieses Geräts bietet diese Größe.",
+    "es": "Ninguna cámara de este dispositivo ofrece este tamaño.",
+    "fr": "Aucune caméra de cet appareil ne propose cette taille.",
+    "it": "Nessuna fotocamera di questo dispositivo offre questa dimensione.",
+    "ja": "この機種のカメラには、このサイズがありません。",
+    "ko": "이 기기의 카메라 중 이 크기를 지원하는 카메라가 없습니다.",
+    "pt-BR": "Nenhuma câmera deste dispositivo oferece este tamanho.",
+    "zh-Hans": "此设备上没有摄像头提供这个尺寸。"
+  },
+  "No camera on this device offers this size at this rate.": {
+    "de": "Keine Kamera dieses Geräts bietet diese Größe mit dieser Rate.",
+    "es": "Ninguna cámara de este dispositivo ofrece este tamaño con esta frecuencia.",
+    "fr": "Aucune caméra de cet appareil ne propose cette taille à cette cadence.",
+    "it": "Nessuna fotocamera di questo dispositivo offre questa dimensione a questa frequenza.",
+    "ja": "この機種のカメラには、このレートでこのサイズがありません。",
+    "ko": "이 기기의 카메라 중 이 프레임 속도로 이 크기를 지원하는 카메라가 없습니다.",
+    "pt-BR": "Nenhuma câmera deste dispositivo oferece este tamanho nesta taxa.",
+    "zh-Hans": "此设备上没有摄像头在该帧率下提供这个尺寸。"
+  },
+  "%lld pictures a second": {
+    "de": "%lld Bilder pro Sekunde",
+    "es": "%lld imágenes por segundo",
+    "fr": "%lld images par seconde",
+    "it": "%lld immagini al secondo",
+    "ja": "毎秒%lldフレーム",
+    "ko": "초당 %lld프레임",
+    "pt-BR": "%lld quadros por segundo",
+    "zh-Hans": "每秒 %lld 帧"
+  },
+  "No camera on this device offers this rate at this size.": {
+    "de": "Keine Kamera dieses Geräts bietet diese Rate in dieser Größe.",
+    "es": "Ninguna cámara de este dispositivo ofrece esta frecuencia con este tamaño.",
+    "fr": "Aucune caméra de cet appareil ne propose cette cadence à cette taille.",
+    "it": "Nessuna fotocamera di questo dispositivo offre questa frequenza con questa dimensione.",
+    "ja": "この機種のカメラには、このサイズでこのレートがありません。",
+    "ko": "이 기기의 카메라 중 이 크기에서 이 프레임 속도를 지원하는 카메라가 없습니다.",
+    "pt-BR": "Nenhuma câmera deste dispositivo oferece esta taxa neste tamanho.",
+    "zh-Hans": "此设备上没有摄像头在该尺寸下提供这个帧率。"
+  },
+  "This device does not have enough memory for a 4K program.": {
+    "de": "Dieses Gerät hat nicht genug Speicher für ein 4K-Programm.",
+    "es": "Este dispositivo no tiene memoria suficiente para un programa en 4K.",
+    "fr": "Cet appareil n'a pas assez de mémoire pour un programme en 4K.",
+    "it": "Questo dispositivo non ha memoria sufficiente per un programma in 4K.",
+    "ja": "この機種にはメモリが足りず、4Kのプログラムは作れません。",
+    "ko": "이 기기는 메모리가 부족해 4K 프로그램을 만들 수 없습니다.",
+    "pt-BR": "Este dispositivo não tem memória suficiente para um programa em 4K.",
+    "zh-Hans": "此设备内存不足，无法制作 4K 节目输出。"
+  },
+  "This device's video encoder does not take 4K.": {
+    "de": "Der Videoencoder dieses Geräts unterstützt kein 4K.",
+    "es": "El codificador de vídeo de este dispositivo no admite 4K.",
+    "fr": "L'encodeur vidéo de cet appareil ne prend pas la 4K en charge.",
+    "it": "Il codificatore video di questo dispositivo non supporta il 4K.",
+    "ja": "この機種のビデオエンコーダーは4Kに対応していません。",
+    "ko": "이 기기의 비디오 인코더는 4K를 지원하지 않습니다.",
+    "pt-BR": "O codificador de vídeo deste dispositivo não aceita 4K.",
+    "zh-Hans": "此设备的视频编码器不支持 4K。"
+  },
+  "This device is hot. Your camera quality is fixed, so SnapEye did not lower it, and the system may stop the cameras. Choose Automatic or let the device cool.": {
+    "de": "Das Gerät ist heiß. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt, und das System kann die Kameras stoppen. Wähle Automatisch oder lass das Gerät abkühlen.",
+    "es": "El dispositivo está caliente. La calidad de la cámara está fijada, así que SnapEye no la bajó, y el sistema puede detener las cámaras. Elige Automático o deja que el dispositivo se enfríe.",
+    "fr": "L'appareil est chaud. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée, et le système peut arrêter les caméras. Choisissez Automatique ou laissez l'appareil refroidir.",
+    "it": "Il dispositivo è caldo. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata, e il sistema può fermare le fotocamere. Scegli Automatica o lascia raffreddare il dispositivo.",
+    "ja": "本体が熱くなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。システムがカメラを止めることがあります。「自動」を選ぶか、本体が冷めるのを待ってください。",
+    "ko": "기기가 뜨겁습니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았으며, 시스템이 카메라를 멈출 수 있습니다. 자동을 고르거나 기기가 식을 때까지 기다리세요.",
+    "pt-BR": "O dispositivo está quente. A qualidade da câmera está fixa, então o SnapEye não a reduziu, e o sistema pode parar as câmeras. Escolha Automático ou deixe o dispositivo esfriar.",
+    "zh-Hans": "设备很烫。摄像头画质已固定，SnapEye 没有降低它，系统可能会停止摄像头。请选择“自动”或让设备降温。"
+  },
+  "This device is warm. Your camera quality is fixed, so SnapEye did not lower it.": {
+    "de": "Das Gerät ist warm. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt.",
+    "es": "El dispositivo está templado. La calidad de la cámara está fijada, así que SnapEye no la bajó.",
+    "fr": "L'appareil est tiède. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée.",
+    "it": "Il dispositivo è tiepido. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata.",
+    "ja": "本体が温かくなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。",
+    "ko": "기기가 따뜻합니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았습니다.",
+    "pt-BR": "O dispositivo está morno. A qualidade da câmera está fixa, então o SnapEye não a reduziu.",
+    "zh-Hans": "设备有些发热。摄像头画质已固定，SnapEye 没有降低它。"
+  },
+  "This device is warm, so SnapEye lowered the part of the camera quality you left on Automatic.": {
+    "de": "Das Gerät ist warm, deshalb hat SnapEye den Teil der Kameraqualität gesenkt, den du auf Automatisch gelassen hast.",
+    "es": "El dispositivo está templado, así que SnapEye bajó la parte de la calidad de la cámara que dejaste en Automático.",
+    "fr": "L'appareil est tiède : SnapEye a donc abaissé la partie de la qualité de la caméra que vous avez laissée sur Automatique.",
+    "it": "Il dispositivo è tiepido, quindi SnapEye ha abbassato la parte della qualità della fotocamera lasciata su Automatica.",
+    "ja": "本体が温かいため、SnapEyeはカメラの画質のうち「自動」のままにした部分を下げました。",
+    "ko": "기기가 따뜻해서 SnapEye가 카메라 화질 중 자동으로 둔 부분을 낮췄습니다.",
+    "pt-BR": "O dispositivo está morno, então o SnapEye reduziu a parte da qualidade da câmera que você deixou em Automático.",
+    "zh-Hans": "设备有些发热，因此 SnapEye 降低了摄像头画质中你保留为“自动”的部分。"
+  },
+  "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.": {
+    "de": "60 Bilder pro Sekunde sind eine Wahl, nie der Standard: es wird heiß, und das Programm des Studios folgt mit 60 beim nächsten Start von SnapEye.",
+    "es": "Las 60 imágenes por segundo son una opción, nunca la predeterminada: calienta, y el programa del Studio sigue a 60 la próxima vez que se abra SnapEye.",
+    "fr": "60 images par seconde est un choix, jamais celui par défaut : cela chauffe, et le programme du Studio suit à 60 au prochain démarrage de SnapEye.",
+    "it": "Le 60 immagini al secondo sono una scelta, mai quella predefinita: scaldano, e il programma dello Studio segue a 60 al prossimo avvio di SnapEye.",
+    "ja": "毎秒60フレームは選択式で、既定にはなりません。発熱が大きく、スタジオのプログラムは次回SnapEyeを開いたときに60で動きます。",
+    "ko": "초당 60프레임은 선택 사항이며 기본값이 아닙니다. 발열이 크고, 스튜디오 프로그램은 다음에 SnapEye를 열 때 60으로 동작합니다.",
+    "pt-BR": "60 imagens por segundo são uma escolha, nunca o padrão: esquenta, e o programa do Studio passa a 60 na próxima vez que o SnapEye abrir.",
+    "zh-Hans": "每秒60帧是一个选项，绝不是默认值：它会发热，演播室节目将在下次打开 SnapEye 时以 60 运行。"
+  },
+  "4K at 60 pictures a second needs more memory than this device has.": {
+    "de": "4K mit 60 Bildern pro Sekunde braucht mehr Speicher, als dieses Gerät hat.",
+    "es": "4K a 60 imágenes por segundo necesita más memoria de la que tiene este dispositivo.",
+    "fr": "La 4K à 60 images par seconde demande plus de mémoire que cet appareil n'en a.",
+    "it": "4K a 60 immagini al secondo richiede più memoria di quella di questo dispositivo.",
+    "ja": "4Kで毎秒60フレームには、このデバイスにあるより多くのメモリが必要です。",
+    "ko": "초당 60프레임의 4K에는 이 기기가 가진 것보다 많은 메모리가 필요합니다.",
+    "pt-BR": "4K a 60 imagens por segundo precisa de mais memória do que este dispositivo tem.",
+    "zh-Hans": "4K 每秒 60 帧所需的内存超过此设备的内存。"
+  },
+  "60 pictures a second needs more memory than this device has.": {
+    "de": "60 Bilder pro Sekunde brauchen mehr Speicher, als dieses Gerät hat.",
+    "es": "60 imágenes por segundo necesitan más memoria de la que tiene este dispositivo.",
+    "fr": "60 images par seconde demandent plus de mémoire que cet appareil n'en a.",
+    "it": "60 immagini al secondo richiedono più memoria di quella di questo dispositivo.",
+    "ja": "毎秒60フレームには、このデバイスにあるより多くのメモリが必要です。",
+    "ko": "초당 60프레임에는 이 기기가 가진 것보다 많은 메모리가 필요합니다.",
+    "pt-BR": "60 imagens por segundo precisam de mais memória do que este dispositivo tem.",
+    "zh-Hans": "每秒 60 帧所需的内存超过此设备的内存。"
+  },
+  "Stopped. The device ran low on memory at the camera quality you chose, so SnapEye stopped the cameras to keep from closing. Switch a camera on again, or choose a lower quality in Settings.": {
+    "de": "Gestoppt. Dem Gerät ging bei der gewählten Kameraqualität der Speicher aus, daher hat SnapEye die Kameras angehalten, um nicht geschlossen zu werden. Schalte eine Kamera wieder ein oder wähle in den Einstellungen eine niedrigere Qualität.",
+    "es": "Detenida. Al dispositivo le faltó memoria con la calidad de cámara elegida, así que SnapEye detuvo las cámaras para no cerrarse. Vuelve a activar una cámara o elige una calidad menor en Ajustes.",
+    "fr": "Arrêtée. L'appareil a manqué de mémoire avec la qualité de caméra choisie ; SnapEye a donc arrêté les caméras pour éviter de se fermer. Réactivez une caméra ou choisissez une qualité plus basse dans les Réglages.",
+    "it": "Fermata. Il dispositivo ha esaurito la memoria con la qualità della fotocamera scelta, quindi SnapEye ha fermato le fotocamere per non chiudersi. Riattiva una fotocamera o scegli una qualità più bassa nelle Impostazioni.",
+    "ja": "停止しました。選択したカメラ品質でデバイスのメモリが不足したため、SnapEyeが終了しないようカメラを停止しました。カメラをもう一度オンにするか、設定でより低い品質を選んでください。",
+    "ko": "중지됨. 선택한 카메라 품질에서 기기의 메모리가 부족해 SnapEye가 종료되지 않도록 카메라를 멈췄습니다. 카메라를 다시 켜거나 설정에서 더 낮은 품질을 선택하세요.",
+    "pt-BR": "Parada. O dispositivo ficou sem memória com a qualidade de câmera escolhida, então o SnapEye parou as câmeras para não ser fechado. Ligue uma câmera de novo ou escolha uma qualidade menor em Ajustes.",
+    "zh-Hans": "已停止。在你选择的相机画质下设备内存不足，SnapEye 因此停止了相机以免被关闭。请重新打开相机，或在设置中选择较低的画质。"
+  }
 }

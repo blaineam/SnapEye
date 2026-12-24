@@ -138,6 +138,9 @@ void snapeye_studio_set_view_size(unsigned width, unsigned height);
 // The size the program is made at, and so what is recorded and streamed (3840 by 2160 is 4K); zero restores the project's
 // own canvas. Takes effect when the engine next starts.
 void snapeye_studio_set_output_size(unsigned width, unsigned height);
+// 60 makes the program, its recording and every stream run at 60 pictures a second (anything else: the usual 30). Never the default.
+// Takes effect when the engine next starts.
+void snapeye_studio_set_program_fps(unsigned fps);
 // For UI tests only: hosts made after this start on the engine's colour test rig (flat colour "cameras", three scenes,
 // two microphones bound to nothing) even with a key file. A host with no key file (a test, a tool) always starts on it;
 // a person's Studio (a key file, so its set-up is saved) starts blank: one empty scene and no channels.

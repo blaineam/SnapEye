@@ -26,9 +26,10 @@ public struct CameraQuality: Equatable, Sendable, Codable {
 
     /// The sizes offered, in lines. 2160 is full 4K (3840 by 2160).
     public static let heights = [540, 720, 1080, 2160]
-    /// The rates offered. The Studio's picture is made 30 times a second (the engine's turn is 33 ms), so a camera rate above 30
-    /// would only cost heat and is not offered.
-    public static let rates = [15, 24, 30]
+    /// The rates offered. 60 is a choice for whoever wants it (hot and heavy): never the default, never chosen for the person, and
+    /// offered only where a camera's formats can do it. The Studio's program runs at 60 only when 60 is chosen (the next time
+    /// SnapEye opens); until then its turn is 33 ms, so a camera at 60 beside it is only extra work.
+    public static let rates = [15, 24, 30, 60]
 
     public static func name(height: Int) -> String {
         switch height {
@@ -231,4 +232,41 @@ extension CameraThermal {
         }
         return tr("This device is warm, so SnapEye lowered the part of the camera quality you left on Automatic.")
     }
+}
+
+/// What this device can carry, said before it is tried. A combination it cannot carry is switched off with the reason (and one found
+/// saved from a device with more memory is dropped back to Automatic): 4K and 60 pictures a second move about 33 MB frames
+/// 60 times a second through several copies, and an app that runs out of memory is closed by the system. The figures are judgements
+/// (a 4K frame is 33 MB, 60 a second is twice the copies of 30), NOT measurements: nothing here has run 4K at 60 on a phone. They are
+/// constants to move when the owner's phone has been tried. This is never about heat.
+public enum QualityGuard {
+    public static let memoryFor60: UInt64 = 4_000_000_000
+    public static let memoryFor4KAt60: UInt64 = 8_000_000_000
+
+    /// The reason a camera quality plus an output size cannot be carried, or nil.
+    public static func problem(quality q: CameraQuality, output: OutputSize, memory: UInt64) -> String? {
+        let heavy = q.height == 2160 || output == .p2160
+        if q.fps == 60 && heavy && memory < memoryFor4KAt60 { return tr("4K at 60 pictures a second needs more memory than this device has.") }
+        if q.fps == 60 && memory < memoryFor60 { return tr("60 pictures a second needs more memory than this device has.") }
+        return nil
+    }
+
+    /// A stored choice this device cannot carry now becomes Automatic for the part that cannot be.
+    public static func safe(_ q: CameraQuality, output: OutputSize, memory: UInt64) -> CameraQuality {
+        problem(quality: q, output: output, memory: memory) == nil ? q : CameraQuality(height: q.height, fps: nil)
+    }
+}
+
+extension CameraQualityMenu {
+    /// The menus with the device's limits applied: an option the memory cannot carry beside the other choices is off, with the reason.
+    public static func limited(_ options: [CameraQualityOption], kind: Kind, current q: CameraQuality, output: OutputSize, memory: UInt64) -> [CameraQualityOption] {
+        options.map { o in
+            guard o.available else { return o }
+            var t = q
+            switch kind { case .size: t.height = o.value; case .rate: t.fps = o.value }
+            guard let why = QualityGuard.problem(quality: t, output: output, memory: memory) else { return o }
+            var r = o; r.available = false; r.note = why; return r
+        }
+    }
+    public enum Kind { case size, rate }
 }

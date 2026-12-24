@@ -42,6 +42,35 @@ fn a_chosen_output_size_is_the_canvas_and_the_streams_and_clearing_it_goes_back(
         51_000
     );
 
+    // 60 pictures a second is opt-in: nothing sets it, it raises a destination to 60 with half as much bitrate again, and clears.
+    let mut d60 = studio_io::broadcast::DestSpec::new(
+        "b",
+        "B",
+        studio_io::broadcast::DestKind::Rtmp,
+        "rtmp://x/app",
+    );
+    d60.video_kbps = 4000;
+    studio_host::set_canvas_override(0, 0);
+    assert_eq!(
+        studio_io::broadcast::with_size_override(d60.clone()).fps,
+        30,
+        "60 is never the default"
+    );
+    studio_host::set_program_fps(60);
+    assert_eq!(studio_host::program_fps(), Some(60));
+    let sent = studio_io::broadcast::with_size_override(d60.clone());
+    assert_eq!((sent.fps, sent.video_kbps), (60, 6000));
+    let mut p60 = Project::new("x");
+    studio_host::apply_env_overrides(&mut p60);
+    assert_eq!(p60.fps, studio_core::time::Fps::F60);
+    studio_host::set_program_fps(30);
+    assert_eq!(studio_host::program_fps(), None, "only 60 changes anything");
+    assert_eq!(studio_io::broadcast::with_size_override(d60).fps, 30);
+    let mut p30 = Project::new("x");
+    studio_host::apply_env_overrides(&mut p30);
+    assert_eq!(p30.fps, studio_core::time::Fps::F30);
+    studio_host::set_canvas_override(3840, 2160);
+
     // A smaller choice is a choice too, and never raises a bitrate.
     studio_host::set_canvas_override(1280, 720);
     let sent = studio_io::broadcast::with_size_override(d);

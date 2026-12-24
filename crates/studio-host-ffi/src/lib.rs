@@ -294,6 +294,13 @@ pub extern "C" fn snapeye_studio_set_output_size(width: u32, height: u32) {
     studio_host::set_canvas_override(width, height);
 }
 
+/// Choose 60 pictures a second for the program, its recording and every stream (anything but 60 restores the usual rate). Never the
+/// default: the app calls it only when the person chose 60. Takes effect when the engine next starts.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_program_fps(fps: u32) {
+    studio_host::set_program_fps(fps);
+}
+
 /// 1 when the autopilot is armed and wants the microphone, else 0.
 ///
 /// # Safety

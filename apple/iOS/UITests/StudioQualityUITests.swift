@@ -58,9 +58,10 @@ final class StudioQualityUITests: XCTestCase {
         let p540 = reach("studio-quality-size-540")
         XCTAssertFalse(p540.isEnabled, "540p is not offered by these cameras")
         XCTAssertTrue(element("studio-quality-size-540-note").exists, "and says why")
-        // Rates: 15, 24 and 30 and no 60: the Studio's picture is made 30 times a second.
-        for r in [15, 24, 30] { XCTAssertTrue(reach("studio-quality-rate-\(r)").exists, "\(r)") }
-        XCTAssertFalse(element("studio-quality-rate-60").exists, "no 60: the Studio does not make more than 30 pictures a second")
+        // Rates: 15, 24, 30 and 60 are all shown; 60 is a choice, never the selected one until the person taps it.
+        for r in [15, 24, 30, 60] { XCTAssertTrue(reach("studio-quality-rate-\(r)").exists, "\(r)") }
+        XCTAssertTrue(reach("studio-quality-rate-auto").isSelected, "Automatic stays the default")
+        XCTAssertFalse(reach("studio-quality-rate-60").isSelected, "60 is never the default")
     }
 
     func testAChoiceIsKeptAndAutomaticComesBack() {

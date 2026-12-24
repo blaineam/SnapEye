@@ -54,6 +54,9 @@ public enum CameraHold: String, Equatable, Sendable, CaseIterable {
     case qualityTooMuch
     /// This camera has no picture of the quality the person chose.
     case qualityNotOffered
+    /// The device ran low on memory at a heavy camera quality (4K or 60 pictures a second), so the cameras were stopped before the
+    /// system closed SnapEye. They start again when the person switches a camera on or chooses a quality.
+    case memory
 
     /// The sentence shown with the camera in the list and over its picture.
     public var words: String {
@@ -72,6 +75,7 @@ public enum CameraHold: String, Equatable, Sendable, CaseIterable {
         case .qualityAlone: return tr("Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.")
         case .qualityTooMuch: return tr("Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings.")
         case .qualityNotOffered: return tr("This camera has no picture at the camera quality you chose. Choose another quality in Settings.")
+        case .memory: return tr("Stopped. The device ran low on memory at the camera quality you chose, so SnapEye stopped the cameras to keep from closing. Switch a camera on again, or choose a lower quality in Settings.")
         }
     }
 
@@ -79,7 +83,7 @@ public enum CameraHold: String, Equatable, Sendable, CaseIterable {
     public var badge: String {
         switch self {
         case .notTogether, .tooMuch, .qualityTooMuch: return tr("Waiting")
-        case .failed, .noPicture, .unavailable, .noAccess, .qualityNotOffered: return tr("Stopped")
+        case .failed, .noPicture, .unavailable, .noAccess, .qualityNotOffered, .memory: return tr("Stopped")
         default: return tr("Paused")
         }
     }
@@ -275,6 +279,7 @@ public final class CameraDirector: @unchecked Sendable {
     private var failedFor: [String: Int] = [:]
     private var quality = CameraQuality.automatic
     private var aloneOnly = Set<String>()
+    private var memoryHeld = false
 
     private let lock = NSLock()
     private var shown: [String: CameraState] = [:]
@@ -297,6 +302,7 @@ public final class CameraDirector: @unchecked Sendable {
     /// The person switched this camera on.
     public func want(_ id: String) {
         queue.async { [self] in
+            memoryHeld = false      // the person asked: try again
             guard !wanted.contains(id) else { return }
             wanted.append(id); startWatching(); replan("want \(id)")
         }
@@ -319,11 +325,26 @@ public final class CameraDirector: @unchecked Sendable {
     public func setQuality(_ q: CameraQuality) {
         queue.async { [self] in
             guard q != quality else { return }
+            memoryHeld = false
             quality = q
             for id in attached { drop(id) }
             refused = [:]; costStep = 0; applied = 0
             hardware.setQuality(q)
             if !wanted.isEmpty { replan("quality \(q)") }
+        }
+    }
+
+    /// The system warned the app about memory. At a heavy quality (4K or 60 pictures a second: `heavy`) every camera is stopped and
+    /// says why, rather than waiting for the system to close SnapEye; nothing restarts by itself (a restart would run out again).
+    /// At any other quality nothing changes: Automatic is as it was.
+    public func memoryWarning(heavy: Bool) {
+        queue.async { [self] in
+            guard heavy, !wanted.isEmpty, !memoryHeld else { return }
+            memoryHeld = true
+            for id in attached { drop(id) }
+            costStep = 0; applied = 0
+            log("camera rig: memory warning at a heavy quality: cameras stopped")
+            publish()
         }
     }
 
@@ -383,6 +404,7 @@ public final class CameraDirector: @unchecked Sendable {
     }
 
     private func replan(_ why: String) {
+        if memoryHeld { for id in attached { drop(id) }; publish(); return }
         // A camera the system refuses leaves the plan, and the plan is made again without it (so a camera it was holding
         // back is not left waiting for nothing).
         for _ in 0...wanted.count {
@@ -493,7 +515,8 @@ public final class CameraDirector: @unchecked Sendable {
     private func publish() {
         var now: [String: CameraState] = [:]
         for id in wanted {
-            if let h = planHeld[id] ?? refused[id] { now[id] = .held(h) }
+            if memoryHeld { now[id] = .held(.memory) }
+            else if let h = planHeld[id] ?? refused[id] { now[id] = .held(h) }
             else if let h = stops[id] { now[id] = .held(h) }
             else if stalled.contains(id) { now[id] = .held(.noPicture) }
             else { now[id] = .live }

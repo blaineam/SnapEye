@@ -23,14 +23,33 @@ import SwiftUI
         self.quality = quality; self.detail = detail; self.output = output
     }
 
-    public var sizes: [CameraQualityOption] { CameraQualityMenu.sizes(cameras: cameraFormats, rate: quality.fps, multiCamDevice: multiCamDevice) }
-    public var rates: [CameraQualityOption] { CameraQualityMenu.rates(cameras: cameraFormats, height: quality.height, multiCamDevice: multiCamDevice) }
-    public func outputNote(_ o: OutputSize) -> String? { o.unavailable(memory: memory, encoder4K: encoder4K) }
+    public var sizes: [CameraQualityOption] {
+        CameraQualityMenu.limited(CameraQualityMenu.sizes(cameras: cameraFormats, rate: quality.fps, multiCamDevice: multiCamDevice), kind: .size, current: quality, output: output, memory: memory)
+    }
+    public var rates: [CameraQualityOption] {
+        CameraQualityMenu.limited(CameraQualityMenu.rates(cameras: cameraFormats, height: quality.height, multiCamDevice: multiCamDevice), kind: .rate, current: quality, output: output, memory: memory)
+    }
+    public func outputNote(_ o: OutputSize) -> String? {
+        if let why = o.unavailable(memory: memory, encoder4K: encoder4K) { return why }
+        return QualityGuard.problem(quality: quality, output: o, memory: memory)
+    }
 
-    public func chooseSize(_ h: Int?) { quality.height = h; onQuality(quality) }
-    public func chooseRate(_ r: Int?) { quality.fps = r; onQuality(quality) }
+    /// A choice the device cannot carry is refused here too (the menus already switch it off).
+    public func chooseSize(_ h: Int?) {
+        var t = quality; t.height = h
+        guard QualityGuard.problem(quality: t, output: output, memory: memory) == nil else { return }
+        quality = t; onQuality(quality)
+    }
+    public func chooseRate(_ r: Int?) {
+        var t = quality; t.fps = r
+        guard QualityGuard.problem(quality: t, output: output, memory: memory) == nil else { return }
+        quality = t; onQuality(quality)
+    }
     public func chooseDetail(_ d: PictureDetail) { detail = d; onDetail(d) }
-    public func chooseOutput(_ o: OutputSize) { output = o; onOutput(o) }
+    public func chooseOutput(_ o: OutputSize) {
+        guard outputNote(o) == nil else { return }
+        output = o; onOutput(o)
+    }
 }
 
 /// One choice in a list: a button with a check, greyed out with its reason when the device cannot do it.
@@ -77,7 +96,7 @@ public struct CameraQualityCard: View {
             ForEach(model.rates) { o in
                 QualityRow(title: o.title, selected: model.quality.fps == o.value, note: o.note, enabled: o.available, id: "studio-quality-rate-\(o.value)") { model.chooseRate(o.value) }
             }
-            Text("The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered.").studioHelper()
+            Text("60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.").studioHelper()
             Text("Changing the quality restarts the cameras for a moment.").studioHelper()
         }
         StudioCard(tr("Picture on screen")) {

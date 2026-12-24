@@ -185,8 +185,15 @@ final class CameraQualityTests: XCTestCase {
         XCTAssertEqual(sizes[3].note, tr("No camera on this device offers this size."))
         // The rates for the size chosen: 60 is never in the list; 15 and 24 only where a format can do them.
         let rates = CameraQualityMenu.rates(cameras: [[f(1920, 1080, 20, 30), f(3840, 2160, 24, 30, multi: false)]], height: 1080, multiCamDevice: true)
-        XCTAssertEqual(rates.map(\.value), [15, 24, 30]); XCTAssertEqual(rates.map(\.available), [false, true, true])
-        XCTAssertFalse(CameraQuality.rates.contains(60), "the Studio makes its picture 30 times a second")
+        XCTAssertEqual(rates.map(\.value), [15, 24, 30, 60]); XCTAssertEqual(rates.map(\.available), [false, true, true, false], "no format does 60 at 1080p: off, with a reason")
+        XCTAssertNotNil(rates[3].note)
+        // 60 where a camera's multi-camera format does it; only alone where only a non-multi-camera format does.
+        let cams = [[f(1920, 1080, 1, 60), f(3840, 2160, 1, 30, multi: false)]]
+        XCTAssertEqual(CameraQualityMenu.rates(cameras: cams, height: 1080, multiCamDevice: true).map(\.available), [true, true, true, true])
+        XCTAssertFalse(CameraQualityMenu.rates(cameras: cams, height: 2160, multiCamDevice: true)[3].available, "4K does 30 here: no 4K at 60")
+        let only = [[f(1920, 1080, 1, 60, multi: false), f(1280, 720, 1, 30)]]
+        XCTAssertEqual(CameraQualityMenu.rates(cameras: only, height: 1080, multiCamDevice: true)[3].note, tr("Works with one camera at a time on this device."))
+        XCTAssertNil(CameraQuality.automatic.fps, "60 is never the default")
         XCTAssertEqual(CameraQualityMenu.sizes(cameras: [], rate: nil, multiCamDevice: true).map(\.available), [false, false, false, false])
     }
 
@@ -204,7 +211,7 @@ final class CameraQualityTests: XCTestCase {
         CameraQuality.automatic.save(d); PictureDetail.automatic.save(d); OutputSize.automatic.save(d)
         XCTAssertEqual(CameraQuality.load(d), .automatic); XCTAssertNil(d.data(forKey: CameraQuality.key))
         // Something that is not a choice reads as Automatic for that part.
-        d.set(try JSONEncoder().encode(CameraQuality(height: 999, fps: 60)), forKey: CameraQuality.key)
+        d.set(try JSONEncoder().encode(CameraQuality(height: 999, fps: 61)), forKey: CameraQuality.key)
         XCTAssertEqual(CameraQuality.load(d), .automatic)
         d.set("nonsense", forKey: PictureDetail.key); d.set("nonsense", forKey: OutputSize.key)
         XCTAssertEqual(PictureDetail.load(d), .automatic); XCTAssertEqual(OutputSize.load(d), .automatic)
@@ -246,5 +253,94 @@ final class CameraQualityTests: XCTestCase {
         XCTAssertNotNil(OutputSize.p2160.unavailable(memory: 4_000_000_000, encoder4K: true), "not enough memory: said, not silently 1080p")
         XCTAssertNotNil(OutputSize.p2160.unavailable(memory: 8_000_000_000, encoder4K: false))
         XCTAssertNil(OutputSize.p1080.unavailable(memory: 1, encoder4K: false))
+    }
+
+    // MARK: 60 pictures a second, memory and crashes
+
+    func testSixtyIsAFixedChoiceHeatDoesNotLower() {
+        let q = CameraQuality(height: 1080, fps: 60)
+        for i in 0..<CameraPlan.steps.count { XCTAssertEqual(CameraPlan.step(i, quality: q), CameraFormatStep(maxHeight: 1080, fps: 60)) }
+        let f1080 = f(1920, 1080, 1, 60)
+        XCTAssertEqual(CameraPlan.pickFormat([f(1920, 1080, 1, 30), f1080], step: CameraPlan.step(0, quality: q), multiCam: true, quality: q), 1, "the format that can do 60")
+        XCTAssertEqual(CameraPlan.rate(for: CameraPlan.step(0, quality: q), in: f1080), 60)
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.setQuality(q)
+        d.want("cam-front"); d.want("cam-back"); d.settle()
+        for s in [1, 2, 3] { rig.onEvent?(.pressure(step: s)); d.settle(); XCTAssertEqual(rig.step, 0) }
+        XCTAssertEqual(d.states(), ["cam-front": .live, "cam-back": .live])
+    }
+
+    func testTheSystemsOwnPressureStopOfAFixedQualityIsShownAndClearsWithoutChangingTheQuality() {
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.setQuality(CameraQuality(height: 2160, fps: 30))
+        d.want("cam-front"); d.settle()
+        rig.onEvent?(.stopped(.pressure, ids: nil)); d.settle()
+        XCTAssertEqual(d.states(), ["cam-front": .held(.pressure)])
+        XCTAssertEqual(d.currentQuality, CameraQuality(height: 2160, fps: 30), "the system stopped it; SnapEye did not lower anything")
+        rig.onEvent?(.resumed(ids: nil)); rig.pump(); d.tick(); rig.pump(); d.tick(); d.settle()
+        XCTAssertEqual(d.states(), ["cam-front": .live])
+    }
+
+    func testAMemoryWarningAtAHeavyQualityStopsTheCamerasAndTheyDoNotRestartByThemselves() {
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.setQuality(CameraQuality(height: 2160, fps: 30))
+        d.want("cam-front"); d.want("cam-back"); d.settle()
+        d.memoryWarning(heavy: true); d.settle()
+        XCTAssertEqual(d.states(), ["cam-front": .held(.memory), "cam-back": .held(.memory)])
+        XCTAssertEqual(rig.attached, [], "nothing is left running")
+        d.nudge(); d.camerasChanged(); rig.pump(); d.tick(); d.settle()
+        XCTAssertEqual(d.states().values.filter { $0 == .live }.count, 0, "Studio coming to the front, a new camera list and the watch do not restart it")
+        d.memoryWarning(heavy: true); d.settle()          // a second warning changes nothing more
+        XCTAssertEqual(rig.attached, [])
+        // The person switches a camera on: all try again. Or chooses a quality.
+        d.want("cam-ultrawide"); d.settle()
+        XCTAssertEqual(Set(d.states().values.compactMap { $0 == .live ? true : nil }).count, 1)
+        XCTAssertEqual(d.states().values.filter { $0 == .live }.count, 3)
+        d.memoryWarning(heavy: true); d.settle()
+        d.setQuality(CameraQuality(height: 1080, fps: 30)); d.settle()
+        XCTAssertEqual(d.states().values.filter { $0 == .live }.count, 3, "a new quality starts them again")
+    }
+
+    func testAMemoryWarningAtAutomaticOrALightQualityChangesNothing() {
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.want("cam-front"); d.settle()
+        d.memoryWarning(heavy: false); d.settle()
+        XCTAssertEqual(d.states(), ["cam-front": .live]); XCTAssertEqual(rig.attached, ["cam-front"])
+        XCTAssertTrue(CameraHold.memory.words.contains("memory"))
+    }
+
+    func testTheDeviceGuardRefusesWhatItCannotCarryAndSaysWhy() {
+        let gb: UInt64 = 1_000_000_000
+        let q60 = CameraQuality(height: 1080, fps: 60), q4k = CameraQuality(height: 2160, fps: 30), q4k60 = CameraQuality(height: 2160, fps: 60)
+        XCTAssertNil(QualityGuard.problem(quality: .automatic, output: .automatic, memory: 1 * gb), "Automatic is never refused")
+        XCTAssertNil(QualityGuard.problem(quality: q4k, output: .automatic, memory: 3 * gb), "4K alone is the 4K gates' business, not this one")
+        XCTAssertNotNil(QualityGuard.problem(quality: q60, output: .automatic, memory: 3 * gb))
+        XCTAssertNil(QualityGuard.problem(quality: q60, output: .p1080, memory: 4 * gb))
+        XCTAssertNotNil(QualityGuard.problem(quality: q4k60, output: .automatic, memory: 6 * gb))
+        XCTAssertNotNil(QualityGuard.problem(quality: q60, output: .p2160, memory: 6 * gb), "4K output at 60")
+        XCTAssertNil(QualityGuard.problem(quality: q4k60, output: .p2160, memory: 8 * gb))
+        // A saved choice from a bigger device: the rate that cannot be carried goes back to Automatic, the size stays.
+        XCTAssertEqual(QualityGuard.safe(q4k60, output: .automatic, memory: 6 * gb), CameraQuality(height: 2160, fps: nil))
+        XCTAssertEqual(QualityGuard.safe(q4k, output: .automatic, memory: 6 * gb), q4k)
+        // The menus switch the combination off with the reason, and only that option.
+        let cams = [[f(1920, 1080, 1, 60), f(3840, 2160, 1, 60)]]
+        let rates = CameraQualityMenu.limited(CameraQualityMenu.rates(cameras: cams, height: 2160, multiCamDevice: false), kind: .rate, current: CameraQuality(height: 2160), output: .automatic, memory: 6 * gb)
+        XCTAssertEqual(rates.map(\.available), [true, true, true, false])
+        XCTAssertEqual(rates[3].note, tr("4K at 60 pictures a second needs more memory than this device has."))
+    }
+
+    @MainActor func testTheModelRefusesACombinationTheDeviceCannotCarry() {
+        let m = CameraQualityModel(quality: CameraQuality(height: 2160, fps: 30))
+        m.memory = 6_000_000_000
+        var told: [CameraQuality] = []
+        m.onQuality = { told.append($0) }
+        m.chooseRate(60)
+        XCTAssertEqual(m.quality.fps, 30); XCTAssertEqual(told, [], "4K at 60 on 6 GB is refused, nothing is applied")
+        m.chooseSize(1080); XCTAssertEqual(m.quality, CameraQuality(height: 1080, fps: 30)); XCTAssertEqual(told.count, 1)
+        m.chooseRate(60); XCTAssertEqual(m.quality.fps, 60)
+        m.encoder4K = true
+        m.chooseOutput(.p2160)
+        XCTAssertEqual(m.output, .automatic, "4K output beside 60 on 6 GB is refused")
+        XCTAssertNotNil(m.outputNote(.p2160))
     }
 }

@@ -44,10 +44,42 @@ is proved and what needs a physical device. Where the answer is not knowable fro
 *What stopped it:* only SnapEye's own choice. `CameraPlan.steps` all have `maxHeight <= 720`, `pickFormat` takes the tallest format not
 over the step, the engine had been fed 720p ("nothing above it is asked for"). Nothing in AVFoundation stops 1080p or 4K capture.
 
-*Can the setting lift it?* Yes, to what the camera offers. Fixed choices: 540p, 720p, 1080p, 4K (2160p) at 15, 24 or 30.
-Not offered: 60. The engine's turn is 33 ms (`FRAME` in `crates/studio-host/src/lib.rs`), so the program is made at most 30 times a
-second; a camera at 60 only costs heat and bandwidth and changes nothing a viewer sees. This is a limit of the engine, listed
-honestly in the card.
+*Can the setting lift it?* Yes, to what the camera offers. Fixed choices: 540p, 720p, 1080p, 4K (2160p) at 15, 24, 30 or 60.
+60 is opt-in (the owner's rule: hot is fine if the person chose it and it does not crash). It is never the default and never chosen by
+SnapEye, heat never lowers it, and it is offered only where a camera format really does 60 (and, beside other cameras, a
+multi-camera format does); otherwise it is shown off with the reason.
+
+## 60 pictures a second
+
+* **Cameras:** the 60 choice asks for a format whose rate range reaches 60 (`CameraQualityMenu.rates`, `CameraPlan.pickFormat`).
+  Many iPhone back cameras have 1080p60; 4K60 exists on recent ones but usually not as a multi-camera format (then that camera runs
+  alone, as for any alone-only format). Asked of the system at run time; not tested on a device here.
+* **Engine:** the turn was 33 ms (`FRAME`), so the program topped out at 30. Now `studio_host::set_program_fps(60)` (FFI
+  `snapeye_studio_set_program_fps`, called by the app only when the person chose 60) makes the turn 16.7 ms and the project 60.
+  Any other choice leaves 33 ms and 30 exactly as before (`tick_period_for`). It applies the next time SnapEye opens (the canvas
+  and project are fixed at engine start), and the card says so.
+* **Recording and streaming:** the recording follows the project's rate; destinations are raised to 60 with 1.5x the bitrate
+  (capped at `STREAM_KBPS_CAP`) by `with_size_override`. Whether a destination accepts 60 (most live services take it up to
+  1080p; some cap at 30) and whether the hardware encoder takes 4K at 60 (H.264 level 5.2) is the service's and the chip's: the
+  encoder is asked at run time for 4K, and a stream the service refuses fails with its own message. **Not tested on a device.**
+* **Remote camera links** carry what the phone sends; unchanged.
+
+## Crash safety (guards)
+
+4K and 60 move about 33 MB frames up to 60 times a second through several copies; an app that runs out of memory is closed by the
+system, which loses the recording. What stops that, all tested:
+
+* `QualityGuard` (SnapEyeKit): 60 needs 4 GB, and 4K (camera or output) with 60 needs 8 GB; otherwise the choice is shown off with
+  the reason, `chooseSize/chooseRate/chooseOutput` refuse it, and a saved choice from a bigger device returns to Automatic for the
+  rate. **The memory figures are judgements, not measurements**; they are constants to move after trying an iPhone 18 Pro Max.
+* Memory warning (`UIApplication.didReceiveMemoryWarningNotification`): at a heavy choice (4K, 60 or full picture detail) the on-screen
+  pictures go back to the usual size and `CameraDirector.memoryWarning(heavy:)` stops every camera with the hold `.memory` (said in
+  words, nothing restarts by itself; a camera switched on or a new quality starts them again). Automatic and light choices are
+  unchanged.
+* The system's own pressure stop is shown as before (`.pressure`) and a fixed quality is not lowered by it.
+* The engine never repays a late turn at full speed: `next_tick` drops turns missed by more than four periods, so a device that
+  cannot keep up falls behind steadily instead of running flat out (tested).
+* Buffers stay bounded as before: late camera pictures are discarded, not queued.
 
 *What the cameras can reach on real hardware.* Asked of the system at run time (`AVCaptureDevice.formats`), never from a list of
 models, so what follows is what the code relies on, not a table of devices:
@@ -152,7 +184,7 @@ not claim it: it covers the Studio's own cameras only, and the card does not men
 * The Mac app (`apple/macOS`, `MacCameras`) has its own camera code and no step-down; its cameras are not limited to 720p by the
   rig this setting controls. Not changed. The Mac Studio's canvas is the project's; the output size choice is iPhone and iPad.
 * Android has no Studio camera rig.
-* Frame rates above 30 (engine tick), HEVC recording and streaming, a live canvas change (needs an engine restart).
+* HEVC recording and streaming, a live canvas change (needs an engine restart).
 
 ## What is proved and what needs a device
 

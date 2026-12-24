@@ -96,7 +96,7 @@ final class StudioController: ObservableObject {
     }
     private lazy var cameraDirector: CameraDirector = {
         let d = CameraDirector(hardware: rig, log: { ReaderTrace.note($0) })
-        d.setQuality(CameraQuality.load())      // the person's own choice, before any camera starts
+        d.setQuality(qualityModel.quality)      // the person's own choice (already checked against this device), before any camera starts
         d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras(); self?.reconcileDead(states) } }
         return d
     }()
@@ -162,9 +162,9 @@ final class StudioController: ObservableObject {
     }
 
     /// What this screen shows of a 16:9 picture, at the detail the person chose; told to the engine at once (it applies to the next picture).
-    private func applyViewSize() {
+    private func applyViewSize(detail: PictureDetail? = nil) {
         let px = UIScreen.main.nativeBounds.size
-        let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: qualityModel.detail)
+        let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: detail ?? qualityModel.detail)
         snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
     }
 
@@ -187,6 +187,12 @@ final class StudioController: ObservableObject {
         if let d = chosen.dimensions { snapeye_studio_set_output_size(UInt32(d.width), UInt32(d.height)) }
         qualityModel.encoder4K = can4K
         qualityModel.output = chosen
+        // A saved quality this device cannot carry (60 pictures a second with too little memory, say) is Automatic for that part.
+        let memory = ProcessInfo.processInfo.physicalMemory
+        let safe = QualityGuard.safe(qualityModel.quality, output: chosen, memory: memory)
+        if safe != qualityModel.quality { qualityModel.quality = safe; safe.save() }
+        // 60 pictures a second only when the person chose it: the program, its recording and the streams follow at the next start.
+        snapeye_studio_set_program_fps(safe.fps == 60 ? 60 : 0)
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -203,7 +209,20 @@ final class StudioController: ObservableObject {
         snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
-        qualityModel.onQuality = { [weak self] q in q.save(); self?.cameraDirector.setQuality(q) }
+        qualityModel.onQuality = { [weak self] q in
+            q.save(); snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)      // the program follows at the next start
+            self?.cameraDirector.setQuality(q)
+        }
+        // The system warns about memory. At a heavy choice (4K, 60 pictures a second, full screen detail) the cameras are stopped
+        // and say why instead of waiting to be closed, and the on-screen pictures go back to the usual size.
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let q = self.qualityModel.quality
+                if self.qualityModel.detail == .full { self.applyViewSize(detail: .automatic) }
+                self.cameraDirector.memoryWarning(heavy: q.height == 2160 || q.fps == 60 || self.qualityModel.output == .p2160)
+            }
+        }
         qualityModel.onDetail = { [weak self] d in d.save(); self?.applyViewSize() }
         qualityModel.onOutput = { o in o.save() }      // read when the engine next starts
         if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") { qualityModel.cameraFormats = Self.testFormats; qualityModel.multiCamDevice = true }
