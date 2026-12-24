@@ -7,6 +7,16 @@ A lower value may be a default, never the only choice, and the person can always
 This document says first what the code already limits and what can honestly be lifted, then what the setting is, then what
 is proved and what needs a physical device. Where the answer is not knowable from the code it says so.
 
+## Where to find it (build .311b)
+
+Owner report on .309: "I don't see any option in studio to setup output or capture resolution or frame rate at all." The three
+cards were only in the Settings panel. Now an **Output chip** ("Output 1080p 30") sits beside Record and Go Live (under them in the
+upright phone, in the row in landscape, beside Record on the iPad) and opens `StudioQualitySheet`: what is recorded and streamed
+now, the same three cards, and Recording files (Record each source separately). The Outputs panel's Recording card carries the
+same entry and the size at a glance. The chip's text is `CameraQualityModel.outputSummary` (the size and rate the engine was
+started with, `markRunning`); a choice that differs shows "Recording and streaming still use X. They change to Y the next time
+SnapEye opens" under the output card (`nextLaunchSummary`). Settings keeps the cards.
+
 ## The setting (Studio, Settings panel, three cards)
 
 | Card | Choices | Default | Applies |

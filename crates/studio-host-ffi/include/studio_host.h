@@ -65,6 +65,11 @@ void snapeye_studio_set_sink_callbacks(void *user,
     // optional (NULL = video only): interleaved float samples, `frames` sample frames of `channels` (1 or 2) at `rate`,
     // gap-free from the start of the file; at_us = position of the first sample. Encode AAC and mux with the video.
     int (*write_audio)(void *user, void *handle, const float *samples, unsigned frames, unsigned channels, unsigned rate, unsigned long long at_us));
+// Optional: the writer's own words for a failure. reason(user, handle, buf, cap) fills buf with at most cap bytes of UTF-8
+// and returns the byte count (0 = nothing to say); it may be asked after finish, so keep the words, not the object.
+// A write that returns 1 means "this picture was left out, the encoder is behind" (a gap in that file, counted and said at
+// the end); any other non-zero answer fails the file.
+void snapeye_studio_set_sink_reason_callback(void *user, unsigned long (*reason)(void *user, void *handle, char *buf, unsigned long cap));
 // reader: open -> handle + size; next copies the next picture as tightly packed top-down RGBA, returns 1 / 0 at end / <0 error.
 void snapeye_studio_set_reader_callbacks(void *user,
     void *(*open)(void *user, const char *path, unsigned *w, unsigned *h),

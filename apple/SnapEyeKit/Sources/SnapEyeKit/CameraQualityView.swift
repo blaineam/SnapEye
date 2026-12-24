@@ -19,8 +19,40 @@ import SwiftUI
     public var onDetail: (PictureDetail) -> Void = { _ in }
     public var onOutput: (OutputSize) -> Void = { _ in }
 
+    /// What the engine was started with: the recording and streaming size and the program's rate are fixed when SnapEye opens, so
+    /// a later choice only applies the next time (`outputPending`).
+    public private(set) var runningOutput: OutputSize
+    public private(set) var runningFPS: Int
+    /// The app sets these once the engine's size and rate are known (a saved choice the device cannot carry was replaced).
+    public func markRunning(output: OutputSize, fps: Int) { runningOutput = output; runningFPS = fps }
+
+    /// Whether a recording also keeps each camera and source as its own file beside the program (on by default, as designed).
+    /// Off records the program file only: far fewer video encoders at once, which is lighter on a phone. Applies to the next recording.
+    public static let eachSourceKey = "studio.recordEachSource"
+    public static func loadEachSource(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: eachSourceKey) as? Bool ?? true }
+    @Published public var recordEachSource: Bool = CameraQualityModel.loadEachSource()
+    public var onRecordEachSource: (Bool) -> Void = { _ in }
+    public func chooseEachSource(_ on: Bool) {
+        recordEachSource = on
+        UserDefaults.standard.set(on, forKey: Self.eachSourceKey)
+        onRecordEachSource(on)
+    }
+
     public init(quality: CameraQuality = .automatic, detail: PictureDetail = .automatic, output: OutputSize = .automatic) {
         self.quality = quality; self.detail = detail; self.output = output
+        runningOutput = output; runningFPS = quality.fps == 60 ? 60 : 30
+    }
+
+    /// The size and rate the program is recorded and streamed at right now, as a few characters: "1080p 30".
+    public var outputSummary: String { Self.summary(output: runningOutput, fps: runningFPS) }
+    public static func summary(output: OutputSize, fps: Int) -> String {
+        let lines = output.dimensions?.height ?? 1080
+        return "\(lines)p \(fps)"
+    }
+    /// The size and rate that will apply the next time SnapEye opens, when they differ from the running ones.
+    public var nextLaunchSummary: String? {
+        let next = Self.summary(output: output, fps: quality.fps == 60 ? 60 : 30)
+        return next == outputSummary ? nil : next
     }
 
     public var sizes: [CameraQualityOption] {
@@ -110,6 +142,59 @@ public struct CameraQualityCard: View {
                 QualityRow(title: o.title, selected: model.output == o, note: model.outputNote(o), enabled: model.outputNote(o) == nil, id: "studio-quality-output-\(o.rawValue)") { model.chooseOutput(o) }
             }
             Text("A new size starts the next time SnapEye opens.").studioHelper().accessibilityIdentifier("studio-quality-output-later")
+            if let next = model.nextLaunchSummary {
+                Text(trf("Recording and streaming still use %@. They change to %@ the next time SnapEye opens: close it from the app switcher and open it again.", model.outputSummary, next))
+                    .font(StudioTheme.helper).foregroundStyle(StudioTheme.info).accessibilityIdentifier("studio-quality-output-pending")
+            }
         }
+    }
+}
+
+
+/// The sheet behind the "Output" chip beside Record and Go Live: what the program is recorded and streamed at now, and every
+/// choice of capture size, frame rate, picture detail and output size in one place (the Settings panel keeps the same cards).
+public struct StudioQualitySheet: View {
+    @ObservedObject var model: CameraQualityModel
+    @Environment(\.dismiss) private var dismiss
+    public init(model: CameraQualityModel) { self.model = model }
+    public var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: StudioTheme.s2) {
+                    StudioCard(tr("Recording and streaming now")) {
+                        Text(model.outputSummary).font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-quality-summary")
+                        Text(tr("Capture size and frame rate are for the cameras. The recording and streaming size is set below.")).studioHelper()
+                    }
+                    StudioCard(tr("Recording files")) {
+                        Toggle(tr("Record each source separately"), isOn: Binding(get: { model.recordEachSource }, set: { model.chooseEachSource($0) }))
+                            .accessibilityIdentifier("studio-record-each-source")
+                        Text(tr("On: every camera and source is also saved as its own file beside the program file, to edit later. Off: only the program file is saved, which is lighter on the phone. Applies to the next recording.")).studioHelper()
+                    }
+                    CameraQualityCard(model: model)
+                }
+                .padding(StudioTheme.s3)
+            }
+            .background(StudioTheme.bg)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button(tr("Done")) { dismiss() }.buttonStyle(StudioButtonStyle(.primary, height: StudioTheme.barButtonHeight, wide: true)).accessibilityIdentifier("studio-quality-done")
+                    .padding(.horizontal, StudioTheme.s3).padding(.vertical, StudioTheme.s2)
+                    .background(alignment: .top) { StudioTheme.bg.overlay(alignment: .top) { StudioTheme.line.frame(height: 1) }.ignoresSafeArea(edges: .bottom) }
+            }
+        }
+        .presentationDragIndicator(.visible).presentationCornerRadius(StudioTheme.rLg)
+    }
+}
+
+/// The chip beside Record and Go Live: the size and rate the program is recorded and streamed at, opening the quality sheet.
+struct StudioQualityChip: View {
+    @ObservedObject var model: CameraQualityModel
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            Label(trf("Output %@", model.outputSummary), systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(StudioButtonStyle(.quiet, height: 32))
+        .accessibilityLabel(trf("Output %@. Capture size, frame rate and output size.", model.outputSummary))
+        .accessibilityIdentifier("studio-quality-chip")
     }
 }

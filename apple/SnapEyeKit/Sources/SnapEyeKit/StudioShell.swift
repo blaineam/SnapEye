@@ -143,6 +143,22 @@ extension StudioView {
         } message: { Text("Every destination will stop. Recording is not affected.") }
         // A panel is never a sheet (it floats in the shell on every layout), so the root presents help, the plan and the paywall.
         .sheet(isPresented: $showHow) { howSheet.studioSheet() }
+        .sheet(isPresented: $showQuality) { if let qualityModel { StudioQualitySheet(model: qualityModel).studioSheet() } }
+        .sheet(isPresented: $showRecordings) { StudioRecordingsSheet() }
+        .sheet(item: $watching) { e in StudioRecordingPlayer(entry: e).studioSheet() }
+        // "Recording saved": floats over the picture the moment a recording ends (never takes room), until it is closed.
+        .overlay(alignment: .top) {
+            if let e = savedRecording {
+                StudioRecordingSavedCard(entry: e, open: { watching = e }, showInFiles: { StudioRecordings.showInFiles(e.folder) },
+                                         allRecordings: { showRecordings = true; savedRecording = nil }, dismiss: { savedRecording = nil })
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: s.items("recording").first?.raw["last"]?["seq"]?.double) { _, seq in
+            guard let seq, Int(seq) != lastRecordingSeq, let last = s.items("recording").first?.raw["last"] else { return }
+            lastRecordingSeq = Int(seq)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { savedRecording = StudioRecordings.entry(fromLast: last) }
+        }
         .onChange(of: s.recording) { _, on in recordingSince = on ? Date() : nil }
         .onChange(of: isLive) { _, on in liveSince = on ? Date() : nil }
         // The edit canvas belongs to the Titles panel: closing the panel or opening another one takes it away.
@@ -659,9 +675,15 @@ extension StudioView {
                     goLive(wide: true, minWidth: 0).frame(maxWidth: .infinity)
                 }
             }
-            if previewMode { HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut } }
+            if previewMode || qualityModel != nil { HStack(spacing: StudioTheme.s1) { qualityChip; Spacer(minLength: 0); takeCut } }
         }
         .padding(.horizontal, StudioTheme.s0)
+    }
+
+    /// "Output 1080p 30": the size and rate of what is recorded and streamed, and the way to the quality choices, beside Record and
+    /// Go Live where the owner looks first. Nothing where a host has no quality setting (the Mac).
+    @ViewBuilder var qualityChip: some View {
+        if let m = qualityModel { StudioQualityChip(model: m) { showQuality = true } }
     }
 
     var recordButton: some View { recordButton(iconOnly: false) }
@@ -713,7 +735,7 @@ extension StudioView {
     /// portrait with a panel open) it sits between them instead of lying over Record.
     var wideControls: some View {
         HStack(spacing: StudioTheme.s1) {
-            HStack(spacing: 0) { recordButton; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
+            HStack(spacing: StudioTheme.s1) { recordButton; qualityChip; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
             goLive(wide: false).layoutPriority(1)
             HStack(spacing: 0) { Spacer(minLength: 0); takeCut }.frame(maxWidth: .infinity)
         }
@@ -810,6 +832,13 @@ extension StudioView {
             StudioStatePill(tr(s.recording ? "Recording" : s.preparingRecording ? "Starting…" : "Not recording"), live: s.recording)
                 .accessibilityIdentifier("studio-recording-state")
             Text("Record and Go Live are under the picture.").studioHelper()
+            Button { showRecordings = true } label: { Label(tr("Studio recordings"), systemImage: "film.stack") }
+                .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-outputs-recordings")
+            if let qualityModel {
+                Text(trf("Recorded and streamed at %@.", qualityModel.outputSummary)).studioHelper().accessibilityIdentifier("studio-recording-output")
+                Button { showQuality = true } label: { Label(tr("Size, frame rate and quality"), systemImage: "slider.horizontal.3") }
+                    .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-outputs-quality")
+            }
         }
         if let outputsExtra { outputsExtra }
         StudioCard(tr("Backup and network")) {

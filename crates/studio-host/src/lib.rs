@@ -1354,6 +1354,9 @@ pub struct Rig {
     /// What the page should say about the last thing that finished (a saved recording).
     note: String,
     recording_dir: Option<std::path::PathBuf>,
+    /// What the last finished recording left, for the app's "Recording saved" card and Recordings list (state item `recording.last`).
+    last_recording: Option<Value>,
+    recording_seq: u64,
     /// The folder of a recording whose files are still being opened.
     pending: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
@@ -1466,6 +1469,16 @@ impl Rig {
                 }
             }
         }
+        self.recording_seq += 1;
+        self.last_recording = Some(serde_json::json!({
+            "seq": self.recording_seq,
+            "folder": place,
+            "program": m.program,
+            "length_us": m.length_us,
+            "sources": m.sources.len(),
+            "problems": m.problems,
+            "notes": m.notes,
+        }));
         self.note.push_str(audio_note);
         // Things to know that are not problems (for example: the files are WebM because no
         // H.264 encoder is installed).
@@ -1499,6 +1512,9 @@ impl Rig {
             Ok(m) => {
                 self.finish_note(m, "");
                 self.note = format!("Recording stopped: {}. {}", failed.reason, self.note);
+                if let Some(l) = self.last_recording.as_mut() {
+                    l["stopped"] = failed.reason.clone().into();
+                }
             }
             Err(e) => {
                 let place = self
@@ -1510,6 +1526,14 @@ impl Rig {
                     "Recording stopped: {}. The files in {place} could not be finished: {e}",
                     failed.reason
                 );
+                self.recording_seq += 1;
+                self.last_recording = Some(serde_json::json!({
+                    "seq": self.recording_seq,
+                    "folder": place,
+                    "program": null,
+                    "stopped": failed.reason,
+                    "problems": [format!("the files could not be finished: {e}")],
+                }));
             }
         }
     }
@@ -1548,6 +1572,7 @@ impl Rig {
             *e = EditorPart::default();
         }
         self.recording_dir = Some(dir);
+        self.last_recording = None;
     }
 
     /// The engine cannot open files, so `media_import {path}` is turned into the engine's own
@@ -1794,6 +1819,9 @@ impl Surface for RigSurface {
         }});
         if let Some(us) = elapsed {
             recording["elapsed_us"] = us.into();
+        }
+        if let Some(last) = &g.last_recording {
+            recording["last"] = last.clone();
         }
         s.items.push(recording);
         let editing = g
@@ -2342,6 +2370,8 @@ fn start(
         captions: Captions::default(),
         note: String::new(),
         recording_dir: None,
+        last_recording: None,
+        recording_seq: 0,
         pending: None,
         editor: editor.clone(),
         pictures: Mutex::new(Default::default()),
@@ -4145,6 +4175,27 @@ mod tests {
         assert!(
             m["problems"].to_string().contains("recording stopped"),
             "the manifest keeps the reason: {m}"
+        );
+        // The state tells the app what was left, so it can say so and show where the files are.
+        let r = handle(&s, &json!({"op": "state"}));
+        let rec = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "recording")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            rec["last"]["stopped"]
+                .as_str()
+                .is_some_and(|t| t.contains("gave up")),
+            "the state says why it stopped: {rec}"
+        );
+        assert!(
+            rec["last"]["folder"]
+                .as_str()
+                .is_some_and(|f| !f.is_empty()),
+            "{rec}"
         );
         s.stop();
         let _ = std::fs::remove_dir_all(dir);

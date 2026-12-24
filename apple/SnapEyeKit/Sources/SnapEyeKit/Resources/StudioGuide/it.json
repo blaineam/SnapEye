@@ -1020,6 +1020,13 @@
        ]
       },
       {
+       "text": "Oppure premi [[Registrazioni dello Studio]] nel pannello [[Uscite]] per vederle tutte, con l'esito di ciascuna. Quando una registrazione finisce, compare anche una scheda con [[Guarda]] e [[Mostra in File]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
        "text": "Nel menu SnapEye scegli [[Rivedi una registrazione…]]. Apre la cartella in cui Studio tiene le sue registrazioni e ti permette di riprodurle, accorciarle o ricavarne fermi immagine. Nella versione che scarichi dal sito web quella cartella è Filmati, dentro SnapEye Studio.",
        "only": [
         "mac"
@@ -2814,6 +2821,21 @@
     "Continua a gestire lo show dal telecomando."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "Una registrazione si è interrotta da sola",
+   "cause": "Uno dei file in scrittura non è riuscito a tenere il passo, oppure il suo scrittore è andato in errore. Il guasto del file proprio di una fotocamera non termina più la registrazione: viene escluso con una nota e il file del programma continua. Solo il guasto del file del programma la termina.",
+   "fix": [
+    "Apri [[Registrazioni dello Studio]] nel pannello [[Uscite]]. La registrazione dice perché è finita, con le parole dello scrittore stesso, e quali file delle fotocamere sono stati esclusi.",
+    "In [[Dimensione, frequenza fotogrammi e qualità]] disattiva [[Registra ogni sorgente separatamente]] per salvare solo il file del programma. Pesa molto meno sul telefono.",
+    "Se il telefono è caldo, scegli una dimensione o una frequenza più bassa nello stesso posto. La scelta è tua e puoi sempre rialzarla."
+   ]
   },
   {
    "id": "recording-where",

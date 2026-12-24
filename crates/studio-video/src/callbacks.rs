@@ -303,6 +303,46 @@ pub fn reader_callbacks() -> Option<ReaderCallbacks> {
     *READERS.lock().expect("reader callbacks lock")
 }
 
+/// Fills `buf` (at most `cap` bytes, UTF-8, no terminator needed) with the writer's own words for why its last call failed (or
+/// what it skipped) and returns how many bytes it wrote; 0 when it has nothing to say. Optional: without it a failure reads
+/// only as the call's number.
+pub type ReasonFn =
+    extern "C" fn(user: *mut c_void, handle: *mut c_void, buf: *mut c_char, cap: usize) -> usize;
+
+static REASON: Mutex<Option<(ReasonFn, usize)>> = Mutex::new(None);
+
+/// Register (or, with `None`, clear) the writer's reason callback.
+pub fn set_reason_callback(user: *mut c_void, f: Option<ReasonFn>) {
+    *REASON.lock().expect("reason callback lock") = f.map(|f| (f, user as usize));
+}
+
+/// The writer's own words for a failure of `handle`, empty when it gave none.
+fn writer_reason(handle: *mut c_void) -> String {
+    let Some((f, user)) = *REASON.lock().expect("reason callback lock") else {
+        return String::new();
+    };
+    let mut buf = vec![0u8; 512];
+    let n = f(
+        user as *mut c_void,
+        handle,
+        buf.as_mut_ptr().cast(),
+        buf.len(),
+    )
+    .min(buf.len());
+    buf.truncate(n);
+    String::from_utf8_lossy(&buf).trim().to_string()
+}
+
+/// ` — <reason>` for an error text, or nothing.
+fn with_reason(handle: *mut c_void) -> String {
+    let r = writer_reason(handle);
+    if r.is_empty() {
+        r
+    } else {
+        format!(": {r}")
+    }
+}
+
 /// Files written through the app's callbacks.
 pub struct CallbackSinks(pub SinkCallbacks);
 
@@ -311,6 +351,10 @@ struct CallbackSink {
     handle: *mut c_void,
     path: String,
     written: u64,
+    /// Pictures the writer skipped (its answer 1: the encoder was behind; the file holds a gap, nothing else is lost), and the
+    /// recording-clock time of the first.
+    skipped: u64,
+    first_skip_us: Option<u64>,
 }
 
 // SAFETY: see the callbacks' own promise above; the handle is only used by this sink.
@@ -338,6 +382,8 @@ impl SinkFactory for CallbackSinks {
             handle,
             path: path.display().to_string(),
             written: 0,
+            skipped: 0,
+            first_skip_us: None,
         }))
     }
 }
@@ -354,10 +400,17 @@ impl FrameSink for CallbackSink {
             f.width * 4,
             f.pts,
         );
+        if rc == 1 {
+            // Answer 1: the picture was not taken because this file's encoder was behind. A gap in a file, said at the end.
+            self.skipped += 1;
+            self.first_skip_us.get_or_insert(f.pts);
+            return Ok(());
+        }
         if rc != 0 {
             return Err(RecordError::Sink(format!(
-                "the app could not write a picture to {} ({rc})",
-                self.path
+                "the app could not write a picture to {} ({rc}){}",
+                self.path,
+                with_reason(self.handle)
             )));
         }
         self.written += 1;
@@ -379,8 +432,9 @@ impl FrameSink for CallbackSink {
         );
         if rc != 0 {
             return Err(RecordError::Sink(format!(
-                "the app could not write audio to {} ({rc})",
-                self.path
+                "the app could not write audio to {} ({rc}){}",
+                self.path,
+                with_reason(self.handle)
             )));
         }
         Ok(())
@@ -390,12 +444,25 @@ impl FrameSink for CallbackSink {
         self.cb.write_audio.is_some()
     }
 
+    fn note(&self) -> Option<String> {
+        (self.skipped > 0).then(|| {
+            format!(
+                "{} pictures were left out of its own file because the video encoder was behind (the first at {:.1} s); the file has gaps there",
+                self.skipped,
+                self.first_skip_us.unwrap_or(0) as f64 / 1e6
+            )
+        })
+    }
+
     fn finish(self: Box<Self>) -> Result<u64, RecordError> {
+        let reason_handle = self.handle;
         let n = (self.cb.finish)(self.cb.user, self.handle);
         if n < 0 {
+            // The handle is released by `finish`; the writer keeps its last words in a place that outlives it.
             return Err(RecordError::Sink(format!(
-                "the app could not finish {} ({n})",
-                self.path
+                "the app could not finish {} ({n}){}",
+                self.path,
+                with_reason(reason_handle)
             )));
         }
         Ok(n as u64)

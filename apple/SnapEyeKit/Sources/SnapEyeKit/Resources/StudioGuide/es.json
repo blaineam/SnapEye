@@ -1020,6 +1020,13 @@
        ]
       },
       {
+       "text": "O pulsa [[Grabaciones del Studio]] en el panel [[Salidas]] para verlas todas, con cómo terminó cada una. Cuando termina una grabación, una tarjeta también ofrece [[Ver]] y [[Mostrar en Archivos]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
        "text": "En el menú SnapEye, elige [[Revisar una grabación…]]. Abre la carpeta donde Studio guarda sus grabaciones y te deja reproducir, recortar o sacar imágenes fijas. En la versión que descargas del sitio web esa carpeta es Películas, dentro de SnapEye Studio.",
        "only": [
         "mac"
@@ -2814,6 +2821,21 @@
     "Sigue llevando el programa desde el mando."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "Una grabación se detuvo sola",
+   "cause": "Uno de los archivos que se escribían no pudo seguir el ritmo o su escritor falló. Que falle el archivo propio de una cámara ya no termina la grabación: se descarta con una nota y el archivo del programa continúa. Solo termina si falla el archivo del programa.",
+   "fix": [
+    "Abre [[Grabaciones del Studio]] en el panel [[Salidas]]. La grabación dice por qué terminó, con las palabras del propio escritor, y qué archivos de cámara se descartaron.",
+    "En [[Tamaño, velocidad de imagen y calidad]], desactiva [[Grabar cada fuente por separado]] para guardar solo el archivo del programa. Carga mucho menos el teléfono.",
+    "Si el teléfono está caliente, elige un tamaño o una velocidad menores en el mismo sitio. Es tu decisión y siempre puedes volver a subirlos."
+   ]
   },
   {
    "id": "recording-where",

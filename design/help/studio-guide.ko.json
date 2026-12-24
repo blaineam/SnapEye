@@ -1831,6 +1831,12 @@
        ]
       },
       {
+       "text": "또는 [[Outputs]] 패널에서 [[Studio recordings]]를 누르면 모든 녹화와 각각이 어떻게 끝났는지 볼 수 있습니다. 녹화가 끝나면 [[Watch]]와 [[Show in Files]]가 있는 카드도 나타납니다.",
+       "only": [
+        "touch"
+       ]
+      },
+      {
        "text": "SnapEye 메뉴에서 [[Review a Recording…]]를 선택합니다. Studio가 녹화를 보관하는 폴더가 열리고, 재생하거나 다듬거나 정지 화면을 뽑을 수 있습니다. 웹사이트에서 내려받는 버전에서는 그 폴더가 동영상 안의 SnapEye Studio입니다.",
        "only": [
         "mac"
@@ -4188,6 +4194,20 @@
     "리모컨에서 쇼 진행을 이어 갑니다."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "녹화가 저절로 중단되었습니다",
+   "cause": "기록 중이던 파일 하나가 따라가지 못했거나 기록 장치가 실패했습니다. 카메라 자체 파일이 실패해도 이제 녹화는 끝나지 않습니다. 메모와 함께 그 파일만 제외되고 프로그램 파일은 계속 녹화됩니다. 프로그램 파일이 실패할 때만 녹화가 끝납니다.",
+   "fix": [
+    "[[Outputs]] 패널에서 [[Studio recordings]]를 엽니다. 녹화가 끝난 이유가 기록 장치의 표현 그대로, 그리고 제외된 카메라 파일이 표시됩니다.",
+    "[[Size, frame rate and quality]]에서 [[Record each source separately]]를 끄면 프로그램 파일만 저장합니다. 휴대전화에 훨씬 가볍습니다.",
+    "휴대전화가 뜨거우면 같은 곳에서 더 낮은 크기나 프레임 속도를 고르세요. 선택은 여러분의 몫이고 언제든 다시 높일 수 있습니다."
+   ]
   },
   {
    "id": "recording-where",

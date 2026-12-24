@@ -171,7 +171,7 @@ final class StudioController: ObservableObject {
     init() {
         // A UI test starts from Automatic (what an earlier test chose is not kept), unless it relaunches to see the choice kept.
         if Self.uiTest, !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_KEEP_QUALITY") {
-            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key, CameraQualityModel.eachSourceKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         qualityModel = CameraQualityModel(quality: CameraQuality.load(), detail: PictureDetail.load(), output: OutputSize.load())
         if !Self.uiTest || ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP") {   // UI tests keep the small copy; store captures do not
@@ -193,6 +193,10 @@ final class StudioController: ObservableObject {
         if safe != qualityModel.quality { qualityModel.quality = safe; safe.save() }
         // 60 pictures a second only when the person chose it: the program, its recording and the streams follow at the next start.
         snapeye_studio_set_program_fps(safe.fps == 60 ? 60 : 0)
+        qualityModel.markRunning(output: chosen, fps: safe.fps == 60 ? 60 : 30)
+        // Each source's own file beside the program: on unless the person turned it off (a lighter recording, one encoder).
+        snapeye_studio_set_light_recording(qualityModel.recordEachSource ? 0 : 1)
+        qualityModel.onRecordEachSource = { on in snapeye_studio_set_light_recording(on ? 0 : 1) }
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -587,7 +591,7 @@ struct StudioScreen: View {
                    slidesAccessory: AnyView(SlidesHostControls(model: env.presentation)),
                    settingsExtra: AnyView(Button { showAbout = true } label: { Label("About and support", systemImage: "info.circle") }
                        .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-about")),
-                   panelRequest: $env.studioPanelRequest, qualityCard: AnyView(CameraQualityCard(model: controller.qualityModel)))
+                   panelRequest: $env.studioPanelRequest, qualityCard: AnyView(CameraQualityCard(model: controller.qualityModel)), qualityModel: controller.qualityModel)
             // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab.
             .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
             .environment(\.studioPlan, controller.plan)

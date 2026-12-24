@@ -54,6 +54,14 @@ public struct StudioView: View {
     var settingsExtra: AnyView?
     /// The quality setting's cards (the iPhone app), in the Settings panel.
     var qualityCard: AnyView?
+    /// The quality setting's model (the iPhone app): the chip beside Record and Go Live and the sheet it opens.
+    var qualityModel: CameraQualityModel?
+    @State var showQuality = false
+    /// The recording that just ended ("Recording saved"), the list of all of them, and the one being watched.
+    @State var savedRecording: StudioRecordingEntry?
+    @State var showRecordings = false
+    @State var watching: StudioRecordingEntry?
+    @State var lastRecordingSeq = 0
     /// A panel the host asks to open (the app's Present command); cleared once it is open.
     var panelRequest: Binding<StudioPanel?>?
     @State var projectName = ""
@@ -99,8 +107,8 @@ public struct StudioView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dynamicTypeSize) var typeSize
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil, qualityCard: AnyView? = nil) {
-        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest; self.qualityCard = qualityCard
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil, qualityCard: AnyView? = nil, qualityModel: CameraQualityModel? = nil) {
+        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest; self.qualityCard = qualityCard; self.qualityModel = qualityModel
         self.slides = slides; self.openSlides = openSlides; self.hostMenu = hostMenu
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle

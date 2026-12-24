@@ -306,15 +306,15 @@ extension StudioView {
         if rows > 1 {
             VStack(spacing: StudioTheme.s1) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; Spacer(minLength: 0) }
-                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; Spacer(minLength: 0) }
+                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; qualityChip; Spacer(minLength: 0) }
+                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip; Spacer(minLength: 0) }
                 }
                 HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut }
             }
         } else {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; Spacer(minLength: 0); takeCut }
-                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; Spacer(minLength: 0); takeCut }
+                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; qualityChip; Spacer(minLength: 0); takeCut }
+                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip; Spacer(minLength: 0); takeCut }
             }
         }
     }

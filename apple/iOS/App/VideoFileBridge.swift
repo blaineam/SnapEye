@@ -246,20 +246,31 @@ enum VideoFileBridge {
         snapeye_studio_set_sink_callbacks(nil, { _, path, w, h, num, den in
             guard let path else { return nil }
             let fps = den == 0 ? 30 : Double(num) / Double(den)
-            guard let writer = try? MP4Writer(url: URL(fileURLWithPath: String(cString: path)), width: Int(w), height: Int(h), fps: fps, audio: true) else { ReaderTrace.note("writer open FAILED \(URL(fileURLWithPath: String(cString: path)).lastPathComponent)"); return nil }
-            ReaderTrace.note("writer open \(URL(fileURLWithPath: String(cString: path)).lastPathComponent) \(w)x\(h)")
-            return Unmanaged.passRetained(writer).toOpaque()
+            let name = URL(fileURLWithPath: String(cString: path)).lastPathComponent
+            guard let writer = try? MP4Writer(url: URL(fileURLWithPath: String(cString: path)), width: Int(w), height: Int(h), fps: fps, audio: true, tolerant: MP4WriterReasons.isTolerant(fileName: name)) else { ReaderTrace.note("writer open FAILED \(name)"); return nil }
+            ReaderTrace.note("writer open \(name) \(w)x\(h)")
+            let handle = Unmanaged.passRetained(writer).toOpaque()
+            MP4WriterReasons.opened(writer, handle: handle)
+            return handle
         }, { _, handle, bgra, w, h, stride, pts in
             guard let handle, let bgra else { return -1 }
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeUnretainedValue()
             if let from = VideoFileBridge.failFromPicture { VideoFileBridge.pictures += 1; if VideoFileBridge.pictures >= from { return -1 } }
-            return writer.append(bgra: bgra, width: Int(w), height: Int(h), stride: Int(stride), ptsMicros: Int64(pts)) ? 0 : -1
+            // 0 written, 1 left out (a source's own file whose encoder is behind: the engine counts it and says so), -1 failed.
+            switch writer.appendPicture(bgra: bgra, width: Int(w), height: Int(h), stride: Int(stride), ptsMicros: Int64(pts)) {
+            case .written: return 0
+            case .skipped: return 1
+            case .failed: ReaderTrace.note("writer FAILED: \(writer.failureMessage ?? "?")"); return -1
+            }
         }, { _, handle in
             guard let handle else { return -1 }
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeRetainedValue()
             let started = Date()
             ReaderTrace.note("writer finish begin")
-            let n = Int64((try? writer.finish()) ?? -1)
+            var words: String?
+            let n: Int64
+            do { n = Int64(try writer.finish()) } catch { n = -1; words = (error as? MP4Error)?.message ?? error.localizedDescription }
+            MP4WriterReasons.closed(handle: handle, words: words ?? writer.failureMessage)
             ReaderTrace.note("writer finish \(n) pictures in \(String(format: "%.0f", Date().timeIntervalSince(started) * 1000)) ms")
             return n
         }, { _, handle, samples, frames, channels, rate, atUs in
@@ -267,6 +278,12 @@ enum VideoFileBridge {
             let writer = Unmanaged<MP4Writer>.fromOpaque(handle).takeUnretainedValue()
             return writer.appendAudio(samples: samples, frames: Int(frames), channels: Int(channels), rate: Int(rate), atMicros: Int64(atUs)) ? 0 : -1
         })
+        snapeye_studio_set_sink_reason_callback(nil) { _, handle, buf, cap in
+            guard let handle, let buf, cap > 0 else { return 0 }
+            let bytes = Array(MP4WriterReasons.reason(handle: handle).utf8.prefix(Int(cap)))
+            bytes.withUnsafeBufferPointer { p in if let b = p.baseAddress { memcpy(buf, b, bytes.count) } }
+            return UInt(bytes.count)
+        }
         snapeye_studio_set_reader_callbacks(nil, { _, path, w, h in
             guard let path, let w, let h,
                   let reader = ReaderQueue.run({ try? MP4Reader(url: URL(fileURLWithPath: String(cString: path))) }) else { return nil }

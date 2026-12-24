@@ -188,9 +188,20 @@ struct CaptureScreen: View {
     @State private var picker = BroadcastPicker.Box()
     @State private var opened: ScreenRecording?
     @State private var deleting: PendingDelete?
+    /// Studio recordings (Documents/SnapEye Studio) are listed in their own sheet: they are folders of several files, not one clip.
+    @State private var studioRecordings: [StudioRecordingEntry] = []
+    @State private var showStudioRecordings = false
 
     /// The list's delete question: the recording it was asked about (its file, never its place in the list, which can change
     /// while the question is open) and what that file looked like then.
+    private func reloadStudioRecordings() {
+        guard let root = StudioRecordings.defaultRoot() else { return }
+        Task.detached(priority: .utility) {
+            let found = StudioRecordings.scan(root: root)
+            await MainActor.run { studioRecordings = found }
+        }
+    }
+
     struct PendingDelete: Identifiable {
         let recording: ScreenRecording
         let stamp: RecordingLibrary.Stamp?
@@ -240,12 +251,20 @@ struct CaptureScreen: View {
                     }
                 }
             }
+            SECard {
+                Text("Studio recordings").font(.headline)
+                Text(studioRecordings.isEmpty ? tr("Recordings made in the Studio are listed here, with how each one ended.") : trf("%lld recordings made in the Studio, newest first.", studioRecordings.count))
+                    .font(.subheadline).foregroundStyle(SE.muted).accessibilityIdentifier("studio-recordings-summary")
+                Button { showStudioRecordings = true } label: { Label("Open Studio recordings", systemImage: "film.stack") }
+                    .buttonStyle(SEPrimaryButtonStyle(recording: false)).accessibilityIdentifier("open-studio-recordings")
+            }
             if let m = model.message {
                 Text(m).font(.footnote).foregroundStyle(SE.muted).accessibilityIdentifier("capture-message")
             }
         }
-        .onAppear { model.refresh() }
-        .onChange(of: phase) { _, p in if p == .active { model.refresh() } }
+        .onAppear { model.refresh(); reloadStudioRecordings() }
+        .sheet(isPresented: $showStudioRecordings, onDismiss: reloadStudioRecordings) { StudioRecordingsSheet() }
+        .onChange(of: phase) { _, p in if p == .active { model.refresh(); reloadStudioRecordings() } }
         .onChange(of: env.screenshotTick) { _, _ in Task { await model.screenshot() } }
         .fullScreenCover(item: $opened) { r in RecordingPlayer(recording: r, model: model) { opened = nil } }
         .alert(tr("Delete this recording?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { asked in

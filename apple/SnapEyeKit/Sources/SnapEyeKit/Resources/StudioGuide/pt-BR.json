@@ -1020,6 +1020,13 @@
        ]
       },
       {
+       "text": "Ou toque em [[Gravações do Studio]] no painel [[Saídas]] para ver todas, com o resultado de cada uma. Quando uma gravação termina, um cartão também oferece [[Assistir]] e [[Mostrar em Arquivos]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
        "text": "No menu SnapEye, escolha [[Revisar uma gravação…]]. Ele abre a pasta onde o Studio guarda as gravações e permite reproduzir, aparar ou tirar imagens estáticas. Na versão que você baixa do site, essa pasta é Filmes, dentro de SnapEye Studio.",
        "only": [
         "mac"
@@ -2814,6 +2821,21 @@
     "Continue conduzindo o programa pelo controle remoto."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "Uma gravação parou sozinha",
+   "cause": "Um dos arquivos que estavam sendo gravados não acompanhou o ritmo, ou o gravador dele falhou. A falha do arquivo próprio de uma câmera não encerra mais a gravação: ele é descartado com uma nota e o arquivo do programa continua. Só a falha do arquivo do programa a encerra.",
+   "fix": [
+    "Abra [[Gravações do Studio]] no painel [[Saídas]]. A gravação diz por que terminou, com as palavras do próprio gravador, e quais arquivos de câmera foram descartados.",
+    "Em [[Tamanho, taxa de quadros e qualidade]], desative [[Gravar cada fonte separadamente]] para salvar só o arquivo do programa. Pesa muito menos no telefone.",
+    "Se o telefone estiver quente, escolha um tamanho ou uma taxa menor no mesmo lugar. A escolha é sua e você pode aumentar de novo quando quiser."
+   ]
   },
   {
    "id": "recording-where",

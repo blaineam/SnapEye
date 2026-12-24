@@ -673,6 +673,53 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
     }
 
+    /// Owner report 2026-12-24: with Studio on, the plan sheet still offered "Keep trying everything else", was mostly empty and ended in a
+    /// hard-edged grey slab. With a plan the sheet says Done, shows the plan and offers Manage subscription; nothing offers to keep trying.
+    func testThePlanSheetWithStudioOnSaysDoneAndNeverOffersToKeepTrying() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        openPanel("settings")
+        let plan = app.buttons["studio-plan-open"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 20), "Settings has the plan row")
+        if !plan.isHittable { scrollPanel(to: plan, listWith: "studio-settings-how") }
+        plan.tap()
+        XCTAssertTrue(app.buttons["studio-manage"].waitForExistence(timeout: 10), "a held plan offers Manage subscription")
+        XCTAssertTrue(app.buttons["studio-paywall-done"].exists, "and a plain Done")
+        XCTAssertFalse(app.buttons["studio-paywall-close"].exists, "never Keep trying everything else while Studio is on")
+        XCTAssertFalse(app.buttons["studio-subscribe"].exists, "nothing to subscribe to")
+        XCTAssertTrue(app.otherElements["studio-plan-row"].exists || app.staticTexts["SnapEye Studio is on"].exists, "the plan is shown")
+        app.buttons["studio-paywall-done"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-manage"])], timeout: 10) == .completed, "Done closes the sheet")
+    }
+
+    /// Owner could not find capture size, frame rate or output size: a chip beside Record and Go Live says what the program is recorded at
+    /// and opens all the choices.
+    func testTheOutputChipBesideRecordShowsTheSizeAndRateAndOpensTheChoices() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        let chip = app.buttons["studio-quality-chip"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "the chip is beside Record and Go Live")
+        XCTAssertTrue(chip.label.contains("1080p"), "it says the size and rate: \(chip.label)")
+        chip.tap()
+        XCTAssertTrue(app.staticTexts["studio-quality-summary"].waitForExistence(timeout: 10), "the sheet states what is recorded now")
+        XCTAssertTrue(app.buttons["studio-quality-size-auto"].waitForExistence(timeout: 10), "capture size is there")
+        XCTAssertTrue(app.buttons["studio-quality-rate-auto"].exists, "and frame rate")
+        XCTAssertTrue(app.buttons["studio-quality-output-p720"].exists, "and the size of the recording and stream")
+        XCTAssertTrue(app.switches["studio-record-each-source"].exists, "and whether each source is recorded on its own")
+        app.buttons["studio-quality-done"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-quality-done"])], timeout: 10) == .completed)
+    }
+
+    /// Studio recordings are listed where the person looks: the Outputs panel and the Capture tab.
+    func testStudioRecordingsCanBeOpenedFromTheOutputsPanel() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        openPanel("destinations")
+        let open = app.buttons["studio-outputs-recordings"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "the Outputs panel has the list")
+        if !open.isHittable { scrollPanel(to: open, listWith: "studio-recording-state") }
+        open.tap()
+        XCTAssertTrue(app.buttons["studio-recordings-done"].waitForExistence(timeout: 10), "the list opens")
+        app.buttons["studio-recordings-done"].tap()
+    }
+
     /// Help and the plan open over an open panel (on iPhone they used to wait behind the panel's sheet).
     func testSettingsOpensHelpAndThePlanOverThePanel() {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])

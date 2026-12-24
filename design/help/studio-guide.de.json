@@ -1831,6 +1831,12 @@
        ]
       },
       {
+       "text": "Oder drücke im Bereich [[Outputs]] auf [[Studio recordings]], um alle zu sehen, mit dem Ergebnis jeder einzelnen. Wenn eine Aufnahme endet, bietet auch eine Karte [[Watch]] und [[Show in Files]] an.",
+       "only": [
+        "touch"
+       ]
+      },
+      {
        "text": "Wähle im Menü „SnapEye“ den Eintrag [[Review a Recording…]]. Er öffnet den Ordner, in dem Studio seine Aufnahmen ablegt, und lässt dich abspielen, kürzen oder Standbilder entnehmen. In der Version, die du von der Website lädst, ist das der Ordner „Filme“, darin SnapEye Studio.",
        "only": [
         "mac"
@@ -4188,6 +4194,20 @@
     "Fahre die Show weiter von der Fernbedienung aus."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "Eine Aufnahme hat von selbst aufgehört",
+   "cause": "Eine der Dateien, die geschrieben werden, kam nicht mehr mit oder ihr Schreiber ist ausgefallen. Fällt die eigene Datei einer Kamera aus, endet die Aufnahme nicht mehr: sie wird mit einem Hinweis weggelassen und die Programmdatei läuft weiter. Nur wenn die Programmdatei ausfällt, endet sie.",
+   "fix": [
+    "Öffne im Bereich [[Outputs]] die [[Studio recordings]]. Die Aufnahme nennt den Grund in den Worten des Schreibers und welche Kameradateien weggelassen wurden.",
+    "Schalte unter [[Size, frame rate and quality]] die Option [[Record each source separately]] aus, um nur die Programmdatei zu speichern. Das entlastet das iPhone deutlich.",
+    "Ist das iPhone heiß, wähle dort eine kleinere Größe oder Bildrate. Das ist deine Entscheidung, und du kannst sie jederzeit wieder erhöhen."
+   ]
   },
   {
    "id": "recording-where",

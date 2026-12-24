@@ -1,0 +1,312 @@
+{
+ "Saved": {
+  "de": "Gespeichert",
+  "es": "Guardada",
+  "fr": "Enregistrée",
+  "it": "Salvata",
+  "ja": "保存済み",
+  "ko": "저장됨",
+  "pt-BR": "Salva",
+  "zh-Hans": "已保存"
+ },
+ "Saved, with problems": {
+  "de": "Gespeichert, mit Problemen",
+  "es": "Guardada, con problemas",
+  "fr": "Enregistrée, avec des problèmes",
+  "it": "Salvata, con problemi",
+  "ja": "保存済み(問題あり)",
+  "ko": "저장됨, 문제 있음",
+  "pt-BR": "Salva, com problemas",
+  "zh-Hans": "已保存,但有问题"
+ },
+ "Stopped early": {
+  "de": "Vorzeitig beendet",
+  "es": "Se detuvo antes de tiempo",
+  "fr": "Arrêtée prématurément",
+  "it": "Interrotta prima del tempo",
+  "ja": "途中で停止",
+  "ko": "중간에 중단됨",
+  "pt-BR": "Parou antes do fim",
+  "zh-Hans": "提前停止"
+ },
+ "Not finished": {
+  "de": "Nicht abgeschlossen",
+  "es": "Sin terminar",
+  "fr": "Non terminée",
+  "it": "Non terminata",
+  "ja": "未完了",
+  "ko": "완료되지 않음",
+  "pt-BR": "Não finalizada",
+  "zh-Hans": "未完成"
+ },
+ "No video was saved": {
+  "de": "Es wurde kein Video gespeichert",
+  "es": "No se guardó ningún vídeo",
+  "fr": "Aucune vidéo n'a été enregistrée",
+  "it": "Nessun video è stato salvato",
+  "ja": "動画は保存されませんでした",
+  "ko": "저장된 영상이 없습니다",
+  "pt-BR": "Nenhum vídeo foi salvo",
+  "zh-Hans": "没有保存视频"
+ },
+ "The recording stopped on its own after %@. %@": {
+  "de": "Die Aufnahme wurde nach %@ von selbst beendet. %@",
+  "es": "La grabación se detuvo sola después de %@. %@",
+  "fr": "L'enregistrement s'est arrêté de lui-même après %@. %@",
+  "it": "La registrazione si è interrotta da sola dopo %@. %@",
+  "ja": "録画は %@ 後に自動的に停止しました。%@",
+  "ko": "녹화가 %@ 후에 저절로 중단되었습니다. %@",
+  "pt-BR": "A gravação parou sozinha após %@. %@",
+  "zh-Hans": "录制在 %@ 后自行停止。%@"
+ },
+ "The app closed or was stopped while this was recording, so it was never finished. The pictures that reached the file may still play.": {
+  "de": "Die App wurde während der Aufnahme geschlossen oder beendet, daher wurde sie nie abgeschlossen. Die Bilder, die in der Datei ankamen, lassen sich vielleicht noch abspielen.",
+  "es": "La app se cerró o se detuvo durante la grabación, así que nunca se terminó. Es posible que las imágenes que llegaron al archivo aún se reproduzcan.",
+  "fr": "L'app s'est fermée ou a été arrêtée pendant l'enregistrement, qui n'a donc jamais été terminé. Les images arrivées dans le fichier peuvent encore être lues.",
+  "it": "L'app è stata chiusa o interrotta durante la registrazione, che quindi non è mai stata terminata. Le immagini arrivate nel file potrebbero ancora essere riproducibili.",
+  "ja": "録画中にアプリが閉じられたか停止されたため、録画は完了しませんでした。ファイルに届いた映像は再生できる場合があります。",
+  "ko": "녹화 중에 앱이 닫히거나 중지되어 녹화가 끝나지 않았습니다. 파일에 기록된 화면은 재생될 수도 있습니다.",
+  "pt-BR": "O app foi fechado ou interrompido durante a gravação, então ela nunca foi finalizada. As imagens que chegaram ao arquivo ainda podem ser reproduzidas.",
+  "zh-Hans": "录制期间应用被关闭或停止,因此录制没有完成。已写入文件的画面可能仍可播放。"
+ },
+ "The recording has no program video.": {
+  "de": "Die Aufnahme enthält kein Programmvideo.",
+  "es": "La grabación no tiene vídeo del programa.",
+  "fr": "L'enregistrement ne contient pas de vidéo du programme.",
+  "it": "La registrazione non contiene il video del programma.",
+  "ja": "この録画にはプログラム映像がありません。",
+  "ko": "이 녹화에는 프로그램 영상이 없습니다.",
+  "pt-BR": "A gravação não tem vídeo do programa.",
+  "zh-Hans": "这次录制没有节目输出视频。"
+ },
+ "this folder": {
+  "de": "diesem Ordner",
+  "es": "esta carpeta",
+  "fr": "ce dossier",
+  "it": "questa cartella",
+  "ja": "このフォルダ",
+  "ko": "이 폴더",
+  "pt-BR": "esta pasta",
+  "zh-Hans": "此文件夹"
+ },
+ "Files > On My iPhone > SnapEye > SnapEye Studio": {
+  "de": "Dateien > Auf meinem iPhone > SnapEye > SnapEye Studio",
+  "es": "Archivos > En mi iPhone > SnapEye > SnapEye Studio",
+  "fr": "Fichiers > Sur mon iPhone > SnapEye > SnapEye Studio",
+  "it": "File > Su iPhone > SnapEye > SnapEye Studio",
+  "ja": "ファイル > このiPhone内 > SnapEye > SnapEye Studio",
+  "ko": "파일 > 나의 iPhone > SnapEye > SnapEye Studio",
+  "pt-BR": "Arquivos > No meu iPhone > SnapEye > SnapEye Studio",
+  "zh-Hans": "文件 > 我的 iPhone > SnapEye > SnapEye Studio"
+ },
+ "Recording saved": {
+  "de": "Aufnahme gespeichert",
+  "es": "Grabación guardada",
+  "fr": "Enregistrement terminé",
+  "it": "Registrazione salvata",
+  "ja": "録画を保存しました",
+  "ko": "녹화가 저장되었습니다",
+  "pt-BR": "Gravação salva",
+  "zh-Hans": "录制已保存"
+ },
+ "It is in %@.": {
+  "de": "Sie liegt unter %@.",
+  "es": "Está en %@.",
+  "fr": "Elle se trouve dans %@.",
+  "it": "Si trova in %@.",
+  "ja": "保存場所: %@",
+  "ko": "위치: %@",
+  "pt-BR": "Ela está em %@.",
+  "zh-Hans": "位置:%@。"
+ },
+ "Watch": {
+  "de": "Ansehen",
+  "es": "Ver",
+  "fr": "Regarder",
+  "it": "Guarda",
+  "ja": "再生",
+  "ko": "보기",
+  "pt-BR": "Assistir",
+  "zh-Hans": "观看"
+ },
+ "Show in Files": {
+  "de": "In Dateien zeigen",
+  "es": "Mostrar en Archivos",
+  "fr": "Afficher dans Fichiers",
+  "it": "Mostra in File",
+  "ja": "“ファイル”で表示",
+  "ko": "파일에서 보기",
+  "pt-BR": "Mostrar em Arquivos",
+  "zh-Hans": "在“文件”中显示"
+ },
+ "All recordings": {
+  "de": "Alle Aufnahmen",
+  "es": "Todas las grabaciones",
+  "fr": "Tous les enregistrements",
+  "it": "Tutte le registrazioni",
+  "ja": "すべての録画",
+  "ko": "모든 녹화",
+  "pt-BR": "Todas as gravações",
+  "zh-Hans": "所有录制"
+ },
+ "Studio recordings are kept in %@.": {
+  "de": "Studio-Aufnahmen liegen unter %@.",
+  "es": "Las grabaciones del Studio se guardan en %@.",
+  "fr": "Les enregistrements du Studio sont conservés dans %@.",
+  "it": "Le registrazioni dello Studio si trovano in %@.",
+  "ja": "Studioの録画は %@ に保存されます。",
+  "ko": "Studio 녹화는 %@에 보관됩니다.",
+  "pt-BR": "As gravações do Studio ficam em %@.",
+  "zh-Hans": "Studio 录制保存在 %@。"
+ },
+ "No Studio recordings yet. Press Record in the Studio and they are listed here.": {
+  "de": "Noch keine Studio-Aufnahmen. Drücke im Studio auf Aufnehmen, dann erscheinen sie hier.",
+  "es": "Aún no hay grabaciones del Studio. Pulsa Grabar en el Studio y aparecerán aquí.",
+  "fr": "Aucun enregistrement du Studio pour le moment. Appuyez sur Enregistrer dans le Studio : ils apparaîtront ici.",
+  "it": "Ancora nessuna registrazione dello Studio. Premi Registra nello Studio e compariranno qui.",
+  "ja": "Studioの録画はまだありません。Studioで録画を押すと、ここに表示されます。",
+  "ko": "아직 Studio 녹화가 없습니다. Studio에서 녹화를 누르면 여기에 표시됩니다.",
+  "pt-BR": "Ainda não há gravações do Studio. Toque em Gravar no Studio e elas aparecerão aqui.",
+  "zh-Hans": "还没有 Studio 录制。在 Studio 中按下录制后,它们会列在这里。"
+ },
+ "Studio recordings": {
+  "de": "Studio-Aufnahmen",
+  "es": "Grabaciones del Studio",
+  "fr": "Enregistrements du Studio",
+  "it": "Registrazioni dello Studio",
+  "ja": "Studioの録画",
+  "ko": "Studio 녹화",
+  "pt-BR": "Gravações do Studio",
+  "zh-Hans": "Studio 录制"
+ },
+ "Recording and streaming still use %@. They change to %@ the next time SnapEye opens: close it from the app switcher and open it again.": {
+  "de": "Aufnahme und Streaming nutzen weiterhin %@. Beim nächsten Start von SnapEye wechseln sie zu %@: Schließe die App im App-Umschalter und öffne sie erneut.",
+  "es": "La grabación y la transmisión siguen usando %@. Cambiarán a %@ la próxima vez que se abra SnapEye: ciérrala desde el selector de apps y vuelve a abrirla.",
+  "fr": "L'enregistrement et la diffusion utilisent encore %@. Ils passeront à %@ à la prochaine ouverture de SnapEye : fermez l'app depuis le sélecteur d'apps puis rouvrez-la.",
+  "it": "Registrazione e streaming usano ancora %@. Passeranno a %@ alla prossima apertura di SnapEye: chiudi l'app dal selettore app e riaprila.",
+  "ja": "録画と配信は引き続き %@ です。次にSnapEyeを開くときに %@ になります。アプリスイッチャーで終了してから開き直してください。",
+  "ko": "녹화와 스트리밍은 계속 %@를 사용합니다. 다음에 SnapEye를 열 때 %@로 바뀝니다. 앱 전환기에서 앱을 닫고 다시 여세요.",
+  "pt-BR": "A gravação e a transmissão ainda usam %@. Elas mudam para %@ na próxima vez que o SnapEye abrir: feche o app pelo seletor de apps e abra de novo.",
+  "zh-Hans": "录制和推流目前仍使用 %@。下次打开 SnapEye 时会改为 %@:请在应用切换器中关闭应用后重新打开。"
+ },
+ "Recording and streaming now": {
+  "de": "Aufnahme und Streaming jetzt",
+  "es": "Grabación y transmisión ahora",
+  "fr": "Enregistrement et diffusion actuels",
+  "it": "Registrazione e streaming ora",
+  "ja": "現在の録画と配信",
+  "ko": "현재 녹화 및 스트리밍",
+  "pt-BR": "Gravação e transmissão agora",
+  "zh-Hans": "当前录制和推流"
+ },
+ "Capture size and frame rate are for the cameras. The recording and streaming size is set below.": {
+  "de": "Aufnahmegröße und Bildrate gelten für die Kameras. Die Größe für Aufnahme und Streaming stellst du unten ein.",
+  "es": "El tamaño y la velocidad de imagen de captura son de las cámaras. El tamaño de grabación y transmisión se ajusta más abajo.",
+  "fr": "La taille et la fréquence d'images de capture concernent les caméras. La taille d'enregistrement et de diffusion se règle plus bas.",
+  "it": "Dimensione e frequenza fotogrammi di acquisizione riguardano le fotocamere. La dimensione di registrazione e streaming si imposta sotto.",
+  "ja": "キャプチャのサイズとフレームレートはカメラ用です。録画と配信のサイズは下で設定します。",
+  "ko": "캡처 크기와 프레임 속도는 카메라용입니다. 녹화 및 스트리밍 크기는 아래에서 설정합니다.",
+  "pt-BR": "O tamanho e a taxa de quadros de captura são das câmeras. O tamanho da gravação e da transmissão é definido abaixo.",
+  "zh-Hans": "采集尺寸和帧率针对摄像头。录制和推流的尺寸在下方设置。"
+ },
+ "Recording files": {
+  "de": "Aufnahmedateien",
+  "es": "Archivos de grabación",
+  "fr": "Fichiers d'enregistrement",
+  "it": "File di registrazione",
+  "ja": "録画ファイル",
+  "ko": "녹화 파일",
+  "pt-BR": "Arquivos de gravação",
+  "zh-Hans": "录制文件"
+ },
+ "Record each source separately": {
+  "de": "Jede Quelle einzeln aufnehmen",
+  "es": "Grabar cada fuente por separado",
+  "fr": "Enregistrer chaque source séparément",
+  "it": "Registra ogni sorgente separatamente",
+  "ja": "ソースごとに別々に録画",
+  "ko": "소스별로 따로 녹화",
+  "pt-BR": "Gravar cada fonte separadamente",
+  "zh-Hans": "分别录制每个信号源"
+ },
+ "On: every camera and source is also saved as its own file beside the program file, to edit later. Off: only the program file is saved, which is lighter on the phone. Applies to the next recording.": {
+  "de": "An: Jede Kamera und Quelle wird zusätzlich als eigene Datei neben der Programmdatei gespeichert, um sie später zu bearbeiten. Aus: Nur die Programmdatei wird gespeichert, das schont das iPhone. Gilt ab der nächsten Aufnahme.",
+  "es": "Activado: cada cámara y fuente se guarda también como archivo propio junto al archivo del programa, para editar después. Desactivado: solo se guarda el archivo del programa, lo que carga menos el teléfono. Se aplica a la próxima grabación.",
+  "fr": "Activé : chaque caméra et chaque source est aussi enregistrée dans son propre fichier à côté du fichier du programme, pour un montage ultérieur. Désactivé : seul le fichier du programme est enregistré, ce qui ménage le téléphone. S'applique au prochain enregistrement.",
+  "it": "Attivo: ogni fotocamera e sorgente viene salvata anche in un file proprio accanto al file del programma, per modificarla dopo. Disattivo: viene salvato solo il file del programma, più leggero per il telefono. Vale dalla prossima registrazione.",
+  "ja": "オン: 各カメラとソースも、あとで編集できるようにプログラムのファイルとは別に保存されます。オフ: プログラムのファイルだけを保存し、本体の負荷が軽くなります。次の録画から有効です。",
+  "ko": "켜짐: 각 카메라와 소스도 나중에 편집할 수 있도록 프로그램 파일 옆에 별도 파일로 저장됩니다. 꺼짐: 프로그램 파일만 저장되어 휴대전화 부담이 줄어듭니다. 다음 녹화부터 적용됩니다.",
+  "pt-BR": "Ativado: cada câmera e fonte também é salva como arquivo próprio ao lado do arquivo do programa, para editar depois. Desativado: só o arquivo do programa é salvo, o que pesa menos no telefone. Vale a partir da próxima gravação.",
+  "zh-Hans": "开启:每个摄像头和信号源还会在节目文件旁另存为单独文件,方便以后编辑。关闭:只保存节目文件,对手机负担更小。从下一次录制起生效。"
+ },
+ "Output %@": {
+  "de": "Ausgabe %@",
+  "es": "Salida %@",
+  "fr": "Sortie %@",
+  "it": "Uscita %@",
+  "ja": "出力 %@",
+  "ko": "출력 %@",
+  "pt-BR": "Saída %@",
+  "zh-Hans": "输出 %@"
+ },
+ "Output %@. Capture size, frame rate and output size.": {
+  "de": "Ausgabe %@. Aufnahmegröße, Bildrate und Ausgabegröße.",
+  "es": "Salida %@. Tamaño de captura, velocidad de imagen y tamaño de salida.",
+  "fr": "Sortie %@. Taille de capture, fréquence d'images et taille de sortie.",
+  "it": "Uscita %@. Dimensione di acquisizione, frequenza fotogrammi e dimensione di uscita.",
+  "ja": "出力 %@。キャプチャのサイズ、フレームレート、出力サイズ。",
+  "ko": "출력 %@. 캡처 크기, 프레임 속도, 출력 크기.",
+  "pt-BR": "Saída %@. Tamanho de captura, taxa de quadros e tamanho de saída.",
+  "zh-Hans": "输出 %@。采集尺寸、帧率和输出尺寸。"
+ },
+ "Recorded and streamed at %@.": {
+  "de": "Aufnahme und Streaming mit %@.",
+  "es": "Se graba y transmite a %@.",
+  "fr": "Enregistré et diffusé en %@.",
+  "it": "Registrato e trasmesso a %@.",
+  "ja": "録画と配信は %@ です。",
+  "ko": "%@로 녹화 및 스트리밍합니다.",
+  "pt-BR": "Gravado e transmitido em %@.",
+  "zh-Hans": "以 %@ 录制和推流。"
+ },
+ "Size, frame rate and quality": {
+  "de": "Größe, Bildrate und Qualität",
+  "es": "Tamaño, velocidad de imagen y calidad",
+  "fr": "Taille, fréquence d'images et qualité",
+  "it": "Dimensione, frequenza fotogrammi e qualità",
+  "ja": "サイズ、フレームレート、画質",
+  "ko": "크기, 프레임 속도, 화질",
+  "pt-BR": "Tamanho, taxa de quadros e qualidade",
+  "zh-Hans": "尺寸、帧率和画质"
+ },
+ "Recordings made in the Studio are listed here, with how each one ended.": {
+  "de": "Im Studio gemachte Aufnahmen stehen hier, mit dem Ergebnis jeder einzelnen.",
+  "es": "Las grabaciones hechas en el Studio aparecen aquí, con cómo terminó cada una.",
+  "fr": "Les enregistrements faits dans le Studio sont listés ici, avec la façon dont chacun s'est terminé.",
+  "it": "Le registrazioni fatte nello Studio sono elencate qui, con l'esito di ciascuna.",
+  "ja": "Studioで行った録画がここに表示され、それぞれの終了状況もわかります。",
+  "ko": "Studio에서 만든 녹화가 여기에 표시되며, 각각 어떻게 끝났는지도 알 수 있습니다.",
+  "pt-BR": "As gravações feitas no Studio aparecem aqui, com o resultado de cada uma.",
+  "zh-Hans": "在 Studio 中进行的录制会列在这里,并显示每次的结束情况。"
+ },
+ "%lld recordings made in the Studio, newest first.": {
+  "de": "%lld im Studio gemachte Aufnahmen, die neueste zuerst.",
+  "es": "%lld grabaciones hechas en el Studio, la más reciente primero.",
+  "fr": "%lld enregistrements faits dans le Studio, le plus récent en premier.",
+  "it": "%lld registrazioni fatte nello Studio, la più recente per prima.",
+  "ja": "Studioでの録画が %lld 件、新しい順です。",
+  "ko": "Studio에서 만든 녹화 %lld개, 최신순입니다.",
+  "pt-BR": "%lld gravações feitas no Studio, a mais recente primeiro.",
+  "zh-Hans": "Studio 中共有 %lld 次录制,最新的在前。"
+ },
+ "Open Studio recordings": {
+  "de": "Studio-Aufnahmen öffnen",
+  "es": "Abrir grabaciones del Studio",
+  "fr": "Ouvrir les enregistrements du Studio",
+  "it": "Apri registrazioni dello Studio",
+  "ja": "Studioの録画を開く",
+  "ko": "Studio 녹화 열기",
+  "pt-BR": "Abrir gravações do Studio",
+  "zh-Hans": "打开 Studio 录制"
+ }
+}

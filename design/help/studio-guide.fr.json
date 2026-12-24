@@ -1831,6 +1831,12 @@
        ]
       },
       {
+       "text": "Ou appuyez sur [[Studio recordings]] dans le panneau [[Outputs]] pour toutes les voir, avec la façon dont chacun s'est terminé. Quand un enregistrement se termine, une carte propose aussi [[Watch]] et [[Show in Files]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
        "text": "Dans le menu SnapEye, choisissez [[Review a Recording…]]. Il ouvre le dossier où Studio range ses enregistrements et vous permet de les lire, de les raccourcir ou d’en extraire des images fixes. Dans la version que vous téléchargez depuis le site web, ce dossier est Vidéos, à l’intérieur de SnapEye Studio.",
        "only": [
         "mac"
@@ -4188,6 +4194,20 @@
     "Continuez à mener l’émission depuis la télécommande."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "Un enregistrement s'est arrêté de lui-même",
+   "cause": "L'un des fichiers en cours d'écriture n'a pas pu suivre, ou son écriture a échoué. L'échec du fichier propre à une caméra ne met plus fin à l'enregistrement : il est abandonné avec une note et le fichier du programme continue. Seul l'échec du fichier du programme y met fin.",
+   "fix": [
+    "Ouvrez [[Studio recordings]] dans le panneau [[Outputs]]. L'enregistrement dit pourquoi il s'est terminé, avec les mots de l'écriture elle-même, et quels fichiers de caméra ont été abandonnés.",
+    "Dans [[Size, frame rate and quality]], désactivez [[Record each source separately]] pour n'enregistrer que le fichier du programme. C'est beaucoup plus léger pour le téléphone.",
+    "Si le téléphone chauffe, choisissez une taille ou une fréquence plus basse au même endroit. C'est votre choix et vous pouvez toujours la remonter."
+   ]
   },
   {
    "id": "recording-where",

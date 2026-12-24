@@ -344,3 +344,45 @@ final class CameraQualityTests: XCTestCase {
         XCTAssertNotNil(m.outputNote(.p2160))
     }
 }
+
+/// The output chip beside Record and Go Live and the honest "next launch" line (owner could not find size and rate).
+@MainActor
+final class OutputSummaryTests: XCTestCase {
+    func testTheSummaryIsTheSizeAndRateTheProgramRunsAt() {
+        XCTAssertEqual(CameraQualityModel().outputSummary, "1080p 30", "Automatic is 1080p at 30")
+        XCTAssertEqual(CameraQualityModel(quality: CameraQuality(height: 1080, fps: 60), output: .p720).outputSummary, "720p 60")
+        XCTAssertEqual(CameraQualityModel(output: .p2160).outputSummary, "2160p 30")
+    }
+
+    func testAChoiceAfterLaunchIsSaidToApplyAtTheNextLaunch() {
+        let m = CameraQualityModel(output: .p1080)
+        XCTAssertNil(m.nextLaunchSummary, "nothing waits")
+        m.memory = 16_000_000_000; m.encoder4K = true
+        m.chooseOutput(.p2160)
+        XCTAssertEqual(m.outputSummary, "1080p 30", "what runs now does not change")
+        XCTAssertEqual(m.nextLaunchSummary, "2160p 30")
+        m.chooseOutput(.p1080)
+        XCTAssertNil(m.nextLaunchSummary, "back to what runs: nothing waits")
+    }
+
+    func testTheCameraRateChangeIsPendingToo() {
+        let m = CameraQualityModel()
+        m.memory = 16_000_000_000
+        m.chooseRate(60)
+        XCTAssertEqual(m.nextLaunchSummary, "1080p 60", "the program follows 60 only the next time SnapEye opens")
+    }
+
+    func testRecordEachSourceDefaultsOnAndIsRemembered() {
+        let key = CameraQualityModel.eachSourceKey
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { if let saved { UserDefaults.standard.set(saved, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertTrue(CameraQualityModel.loadEachSource(), "each source is recorded unless the person turns it off")
+        let m = CameraQualityModel()
+        var told: Bool?
+        m.onRecordEachSource = { told = $0 }
+        m.chooseEachSource(false)
+        XCTAssertEqual(told, false)
+        XCTAssertFalse(CameraQualityModel.loadEachSource())
+    }
+}

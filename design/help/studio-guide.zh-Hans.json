@@ -1831,6 +1831,12 @@
        ]
       },
       {
+       "text": "或者在 [[Outputs]] 面板中按 [[Studio recordings]],查看全部录制以及每次的结束情况。录制结束时,还会出现带有 [[Watch]] 和 [[Show in Files]] 的卡片。",
+       "only": [
+        "touch"
+       ]
+      },
+      {
        "text": "在 SnapEye 菜单中选择“[[Review a Recording…]]”。它会打开 Studio 存放录制内容的文件夹，让你播放、修剪或截取静帧。在从网站下载的版本里，这个文件夹是“影片”中的 SnapEye Studio。",
        "only": [
         "mac"
@@ -4188,6 +4194,20 @@
     "继续用遥控器操作节目。"
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "录制自行停止了",
+   "cause": "正在写入的某个文件跟不上,或者它的写入器出错了。摄像头自己的文件出错不再会结束录制:它会被舍弃并留下一条说明,节目文件继续录制。只有节目文件出错才会结束录制。",
+   "fix": [
+    "在 [[Outputs]] 面板中打开 [[Studio recordings]]。录制会用写入器自己的话说明结束的原因,以及哪些摄像头文件被舍弃。",
+    "在 [[Size, frame rate and quality]] 中关闭 [[Record each source separately]],只保存节目文件。这样对手机轻松得多。",
+    "如果手机发烫,可在同一处选择更低的尺寸或帧率。这是你的选择,随时可以再调高。"
+   ]
   },
   {
    "id": "recording-where",

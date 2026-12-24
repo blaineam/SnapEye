@@ -1020,6 +1020,13 @@
        ]
       },
       {
+       "text": "Or press [[Studio recordings]] in the [[Outputs]] panel to see them all, with how each one ended. When a recording ends, a card also offers [[Watch]] and [[Show in Files]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
        "text": "In the SnapEye menu choose [[Review a Recording…]]. It opens the folder where Studio keeps its recordings and lets you play, trim or take stills. In the version you download from the website that folder is Movies, inside SnapEye Studio.",
        "only": [
         "mac"
@@ -2814,6 +2821,21 @@
     "Carry on running the show from the remote."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "A recording stopped on its own",
+   "cause": "One of the files being written could not keep up, or its writer failed. A camera's own file failing does not end the recording any more: it is dropped with a note and the program file carries on. Only the program file failing ends it.",
+   "fix": [
+    "Open [[Studio recordings]] in the [[Outputs]] panel. The recording says why it ended, in the writer's own words, and which camera files were dropped.",
+    "In [[Size, frame rate and quality]], switch off [[Record each source separately]] to save only the program file. It is much lighter for the phone.",
+    "If the phone is hot, choose a lower size or rate in the same place. It is your choice and you can always raise it again."
+   ]
   },
   {
    "id": "recording-where",

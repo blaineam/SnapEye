@@ -22,11 +22,22 @@ public final class MP4Writer: @unchecked Sendable {
     public private(set) var count = 0
     private var failed: String?
     public var failureMessage: String? { lock.lock(); defer { lock.unlock() }; return failed }
+    /// A file made beside the program (a source's own file) does not hold up the show: when its encoder is behind, the picture is
+    /// left out of that file (a gap, counted in `skipped`) instead of the engine waiting for it, and the file fails only when its
+    /// encoder takes nothing for `skipLimit` pictures in a row. The program file waits (see `maxWaitSteps`) and never skips.
+    public let tolerant: Bool
+    public private(set) var skipped = 0
+    private var consecutiveSkips = 0
+    private let skipLimit: Int
+    private var lastPTS: Int64 = 0
+    private let startedAt = Date()
 
     /// `width` and `height` are rounded down to even numbers, which H.264 needs.
     /// With `audio`, the file also gets an AAC track (48 kHz stereo) fed by `appendAudio`.
-    public init(url: URL, width: Int, height: Int, fps: Double, audio: Bool = false) throws {
+    public init(url: URL, width: Int, height: Int, fps: Double, audio: Bool = false, tolerant: Bool = false) throws {
         self.width = max(2, width & ~1); self.height = max(2, height & ~1)
+        self.tolerant = tolerant
+        skipLimit = max(30, Int((fps * 5).rounded()))     // five seconds of pictures
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -50,8 +61,33 @@ public final class MP4Writer: @unchecked Sendable {
             writer.add(a)
             audioInput = a
         } else { audioInput = nil }
-        guard writer.startWriting() else { throw MP4Error(message: writer.error?.localizedDescription ?? "The video file could not be started.") }
+        guard writer.startWriting() else { throw MP4Error(message: Self.describe(writer.error) ?? "The video file could not be started.") }
     }
+
+    /// The writer's own words for an error: its text, domain and code, and what lies under it. "The operation could not be
+    /// completed" alone says nothing; the code is what can be looked up.
+    static func describe(_ error: Error?) -> String? {
+        guard let e = error as NSError? else { return nil }
+        var text = "\(e.localizedDescription) [\(e.domain) \(e.code)"
+        if let u = e.userInfo[NSUnderlyingErrorKey] as? NSError { text += "; under it \(u.domain) \(u.code): \(u.localizedDescription)" }
+        return text + "]"
+    }
+
+    private static func statusName(_ s: AVAssetWriter.Status) -> String {
+        switch s { case .unknown: return "unknown"; case .writing: return "writing"; case .completed: return "completed"; case .failed: return "failed"; case .cancelled: return "cancelled"; @unknown default: return "?" }
+    }
+
+    /// Fails the file with a reason that says what was happening: the picture count, the time, the writer's status and error.
+    /// Call with the lock held.
+    private func fail(_ why: String) {
+        var text = why + " (" + "\(count) pictures written, at \(String(format: "%.1f", Double(lastPTS) / 1e6)) s of the recording, writer \(Self.statusName(writer.status))"
+        if let d = Self.describe(writer.error) { text += ", " + d }
+        text += ", \(String(format: "%.1f", Date().timeIntervalSince(startedAt))) s after it opened)"
+        failed = text
+    }
+
+    /// What `append` did with a picture.
+    public enum AppendResult: Equatable { case written, skipped, failed }
 
     /// How many 5 ms steps an append waits for the file to take more before it gives up and fails the file (1 s by default, which is
     /// right for a live recording; an offline generator on a loaded machine sets this much higher).
@@ -60,14 +96,32 @@ public final class MP4Writer: @unchecked Sendable {
     /// One picture. `bgra` points at `height` rows of `stride` bytes. Returns false when the file failed.
     @discardableResult
     public func append(bgra: UnsafePointer<UInt8>, width w: Int, height h: Int, stride: Int, ptsMicros: Int64) -> Bool {
+        appendPicture(bgra: bgra, width: w, height: h, stride: stride, ptsMicros: ptsMicros) != .failed
+    }
+
+    /// As `append`, saying whether the picture was written, left out (a tolerant file whose encoder is behind) or the file failed.
+    public func appendPicture(bgra: UnsafePointer<UInt8>, width w: Int, height h: Int, stride: Int, ptsMicros: Int64) -> AppendResult {
         lock.lock(); defer { lock.unlock() }
-        guard failed == nil else { return false }
+        guard failed == nil else { return .failed }
         startIfNeeded()
+        lastPTS = ptsMicros
         var waited = 0
-        while !input.isReadyForMoreMediaData && waited < maxWaitSteps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
-        guard input.isReadyForMoreMediaData, let pool = adaptor.pixelBufferPool else { failed = "The video file is not keeping up."; return false }
+        let steps = tolerant ? 0 : maxWaitSteps
+        while !input.isReadyForMoreMediaData && waited < steps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
+        if !input.isReadyForMoreMediaData {
+            // A writer that has failed is not "behind": say what it says.
+            if writer.status == .failed { fail("The video file's writer failed."); return .failed }
+            if tolerant {
+                skipped += 1; consecutiveSkips += 1
+                if consecutiveSkips > skipLimit { fail("The video file's encoder took no picture for five seconds."); return .failed }
+                return .skipped
+            }
+            fail("The video file is not keeping up."); return .failed
+        }
+        consecutiveSkips = 0
+        guard let pool = adaptor.pixelBufferPool else { fail("The video file has no picture memory."); return .failed }
         var pb: CVPixelBuffer?
-        guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb) == kCVReturnSuccess, let buf = pb else { failed = "Out of memory for a video picture."; return false }
+        guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb) == kCVReturnSuccess, let buf = pb else { fail("Out of memory for a video picture."); return .failed }
         CVPixelBufferLockBaseAddress(buf, [])
         if let dst = CVPixelBufferGetBaseAddress(buf)?.assumingMemoryBound(to: UInt8.self) {
             let dstStride = CVPixelBufferGetBytesPerRow(buf)
@@ -76,10 +130,10 @@ public final class MP4Writer: @unchecked Sendable {
         }
         CVPixelBufferUnlockBaseAddress(buf, [])
         guard adaptor.append(buf, withPresentationTime: CMTime(value: ptsMicros, timescale: 1_000_000)) else {
-            failed = writer.error?.localizedDescription ?? "A video picture could not be written."; return false
+            fail("A video picture could not be written."); return .failed
         }
         count += 1
-        return true
+        return .written
     }
 
     private func startIfNeeded() { if !started { writer.startSession(atSourceTime: .zero); started = true } }
@@ -117,7 +171,7 @@ public final class MP4Writer: @unchecked Sendable {
         guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blk, formatDescription: fmt, sampleCount: outFrames, presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &sb) == noErr, let buf = sb else { failed = "A sound block could not be made."; return false }
         var waited = 0
         while !audioInput.isReadyForMoreMediaData && waited < maxWaitSteps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
-        guard audioInput.isReadyForMoreMediaData, audioInput.append(buf) else { failed = writer.error?.localizedDescription ?? "The sound could not be written."; return false }
+        guard audioInput.isReadyForMoreMediaData, audioInput.append(buf) else { fail(audioInput.isReadyForMoreMediaData ? "The sound could not be written." : "The sound track is not keeping up."); return false }
         return true
     }
 
@@ -130,7 +184,7 @@ public final class MP4Writer: @unchecked Sendable {
         writer.finishWriting { done.signal() }
         done.wait()
         if let failed { throw MP4Error(message: failed) }
-        if writer.status != .completed { throw MP4Error(message: writer.error?.localizedDescription ?? "The video file could not be finished.") }
+        if writer.status != .completed { throw MP4Error(message: (Self.describe(writer.error)).map { "The video file could not be finished. " + $0 } ?? "The video file could not be finished.") }
         return count
     }
 }
@@ -448,4 +502,34 @@ public enum ClipTrace {
     }
     nonisolated(unsafe) static var counter = 0
     static func nextID() -> Int { counter += 1; return counter }
+}
+
+/// What each open writer last said about itself, by the handle the engine holds, so the engine can put the writer's own words in
+/// a recording's problem text after a call returns -1 (and after `finish`, when the writer is already gone). Without it every
+/// failure reads "(-1)" and nothing says which of the writer's several reasons it was.
+public enum MP4WriterReasons {
+    nonisolated(unsafe) private static var live: [UInt: MP4Writer] = [:]
+    nonisolated(unsafe) private static var last: [UInt: String] = [:]
+    private static let lock = NSLock()
+
+    /// Tolerant (a source's own file, which skips a picture when behind) unless the file is the program's.
+    public static func isTolerant(fileName: String) -> Bool { !fileName.hasPrefix("program") }
+
+    public static func opened(_ writer: MP4Writer, handle: UnsafeMutableRawPointer) {
+        lock.lock(); live[UInt(bitPattern: handle)] = writer; lock.unlock()
+    }
+    /// The file was closed: its last words (the failure, or why finishing failed) are kept for the call that asks next.
+    public static func closed(handle: UnsafeMutableRawPointer, words: String?) {
+        lock.lock(); live[UInt(bitPattern: handle)] = nil
+        if let words, !words.isEmpty { last[UInt(bitPattern: handle)] = words }
+        if last.count > 64 { last.removeValue(forKey: last.keys.first!) }
+        lock.unlock()
+    }
+    /// The writer's own words, or "" for none.
+    public static func reason(handle: UnsafeMutableRawPointer) -> String {
+        lock.lock(); defer { lock.unlock() }
+        let key = UInt(bitPattern: handle)
+        if let w = live[key] { return w.failureMessage ?? "" }
+        return last.removeValue(forKey: key) ?? ""
+    }
 }

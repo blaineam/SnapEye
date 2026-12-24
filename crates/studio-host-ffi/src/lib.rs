@@ -647,6 +647,7 @@ type SinkWriteAudio =
 type ReaderOpen = extern "C" fn(*mut c_void, *const c_char, *mut u32, *mut u32) -> *mut c_void;
 type ReaderNext = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
 type ReaderRewind = extern "C" fn(*mut c_void, *mut c_void) -> i32;
+type SinkReason = studio_video::callbacks::ReasonFn;
 type ReaderClose = extern "C" fn(*mut c_void, *mut c_void);
 type ReaderReadAudio = extern "C" fn(*mut c_void, *mut c_void, u64, u32, *mut f32) -> i32;
 
@@ -674,6 +675,20 @@ pub extern "C" fn snapeye_studio_set_sink_callbacks(
         }),
         _ => None,
     });
+}
+
+/// Register (NULL clears) the writer's reason callback: `reason(user, handle, buf, cap)` fills `buf` with at most `cap` bytes of
+/// UTF-8 saying why the writer's last call failed and returns the byte count (0: nothing to say). The engine puts it after
+/// the number it gets from `write`, `write_audio` or `finish`, so the recording's problem text carries the writer's own words.
+/// It is only ever given a handle `create` returned, and may be given it after `finish` (so keep the words, not the object).
+/// A `write` that returns 1 means "this picture was left out, the encoder is behind": a gap in that file, counted and said at
+/// the end; any other non-zero answer is a failure.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_sink_reason_callback(
+    user: *mut c_void,
+    reason: Option<SinkReason>,
+) {
+    studio_video::callbacks::set_reason_callback(user, reason);
 }
 
 /// Register the app's own MP4 reader (AVAssetReader in Swift) for re-rendering ISO recordings. Pass NULL for any
