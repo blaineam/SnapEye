@@ -80,13 +80,11 @@ public struct CameraQualityCard: View {
             Text("The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered.").studioHelper()
             Text("Changing the quality restarts the cameras for a moment.").studioHelper()
         }
-        .accessibilityIdentifier("studio-quality-camera")
         StudioCard(tr("Picture on screen")) {
             Text("How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.").studioHelper()
             QualityRow(title: tr("Automatic"), selected: model.detail == .automatic, note: tr("Up to 1080p, and 720p on a device with under 4 GB of memory."), enabled: true, id: "studio-quality-detail-auto") { model.chooseDetail(.automatic) }
             QualityRow(title: tr("Full screen detail"), selected: model.detail == .full, note: tr("The screen's own pixels, up to 4K. Uses more memory and battery."), enabled: true, id: "studio-quality-detail-full") { model.chooseDetail(.full) }
         }
-        .accessibilityIdentifier("studio-quality-detail")
         StudioCard(tr("Recording and streaming size")) {
             Text("The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.").studioHelper()
             ForEach(OutputSize.allCases, id: \.self) { o in
@@ -94,6 +92,5 @@ public struct CameraQualityCard: View {
             }
             Text("A new size starts the next time SnapEye opens.").studioHelper().accessibilityIdentifier("studio-quality-output-later")
         }
-        .accessibilityIdentifier("studio-quality-output")
     }
 }
