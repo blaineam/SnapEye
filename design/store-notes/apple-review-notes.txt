@@ -1,7 +1,7 @@
 Answers to the Guideline 2.1 questions, in order. Capture, camera, remote and Studio are free; recording and going live need an optional in-app purchase (answer 7). No sign-in or demo account.
 
 1. SCREEN RECORDING
-Attached to the Resolution Center reply: a physical iPhone, from launch through every tab. No accounts; no user-generated content is shared.
+No recording is attached to this submission. Every step in answer 3 works on a physical iPhone from launch, through every tab. No accounts; no user-generated content is shared.
 
 2. PURPOSE, AUDIENCE, PROBLEM, VALUE
 A pocket production studio for people who present, teach, record or live-stream, which normally takes several apps and hardware. One app does it on the device, with no account or ads, and doubles as a wireless camera and remote for a computer.
