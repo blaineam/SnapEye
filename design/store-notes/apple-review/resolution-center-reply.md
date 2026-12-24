@@ -22,7 +22,7 @@ SnapEye Studio is a pocket production studio for people who present, teach, reco
 3. SET-UP AND MAIN FEATURES (no login; samples are built in)
 On this device alone:
 - Studio tab > Studio: a sample studio. Tap a scene, then Take or Cut to put it on air. Scenes: switch on a camera. Titles and Audio. Outputs: add a streaming destination. Record makes a recording (SnapEye folder in Files); it needs the optional plan (answer 7).
-- Studio tab > Slides button in the side rail opens the Slides panel: a sample deck; Next steps through it, Present shows it on a second screen.
+- Slides: the Slides button in Studio's side rail opens the Slides panel: a sample deck; Next steps through it, Present shows it on a second screen, Open slides... opens a deck; AirPlay and presenter view are there.
 - Capture tab: Record screen, choose SnapEye Broadcast, Start; use any app; stop and return. Open the recording to trim a copy, save stills, or save to Photos.
 - Camera and Remote tabs > Try without a computer: this device's camera on screen, sent nowhere; a sample remote.
 With the free SnapEye companion app on a computer, same Wi-Fi (https://wemiller.com/tools/snapeye/):

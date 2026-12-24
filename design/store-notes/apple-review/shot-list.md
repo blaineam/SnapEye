@@ -24,7 +24,7 @@ The labels below are the ones in the 1.0.0 build (checked in code, not tried on 
 | 7 | Audio: speak; the meter moves. | Mixer and inputs (Microphone prompt). |
 | 8 | Outputs: tap a service to show its form; do not type a key; go back. | Streaming goes only to a service the person enters. |
 | 9 | Record, wait 3 seconds, Stop. | A recording. |
-| 10 | Top switch: Slides. Present, Next, Next, Previous, then stop presenting. | The sample deck. |
+| 10 | Side rail: Slides button opens the Slides panel. Present, Next, Next, Previous, then stop presenting. | The sample deck. |
 | 11 | Capture tab: Record screen, choose SnapEye Broadcast, Start Broadcast. Go to the Home Screen for 5 seconds, stop from the red status bar indicator, return to SnapEye. | Screen recording through the system sheet. |
 | 12 | Open that recording: Mark this moment twice, Save all marked frames (allow Photos); then trim and Save trimmed copy. | Stills and trim. |
 | 13 | About (top right): show Version and Privacy Policy. | No account. |

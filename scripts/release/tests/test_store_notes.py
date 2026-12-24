@@ -18,6 +18,13 @@ class StoreNotes(unittest.TestCase):
             self.assertTrue(text, name)
             self.assertLessEqual(len(text), limit, name)
 
+    def test_app_review_notes_fit_app_store_connect(self):
+        text = (NOTES / "apple-review-notes.txt").read_text(encoding="utf-8").strip()
+        self.assertLess(len(text), 4000, f"{len(text)} characters; App Store Connect keeps 4000")
+        self.assertNotIn("Studio tab > Slides", text)
+        for p in OTHER_PLATFORMS:
+            self.assertNotIn(p, text.lower().replace("google.com", ""), p) if p != "google" else None
+
     def test_no_forbidden_words_or_banned_colours(self):
         for name in LIMITS:
             text = (NOTES / name).read_text().lower()
