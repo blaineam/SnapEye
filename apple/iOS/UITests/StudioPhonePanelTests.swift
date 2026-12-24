@@ -431,7 +431,7 @@ final class StudioPhonePanelTests: XCTestCase {
     @discardableResult
     func reachInScenes(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = element(id)
-        XCTAssertTrue(PanelReach.reach(app, e, listWith: id), "\(id) is in reach in the Scenes panel", file: file, line: line)
+        XCTAssertTrue(PanelReach.reach(app, e, listWith: id, inPanel: "scenes"), "\(id) is in reach in the Scenes panel", file: file, line: line)
         return e
     }
 
