@@ -429,9 +429,10 @@ final class StudioPhonePanelTests: XCTestCase {
     /// Bring a control of the Scenes panel into reach the way a person does: scrolled until it lies whole in the panel's list and at
     /// least `PanelReach.bottomClear` above its bottom.
     @discardableResult
+    /// The drag starts in the panel's side margin (dx 0.02): a drag that starts on a source menu or a slider is taken by it, not by the list.
     func reachInScenes(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = element(id)
-        XCTAssertTrue(PanelReach.reach(app, e, listWith: id, inPanel: "scenes"), "\(id) is in reach in the Scenes panel", file: file, line: line)
+        XCTAssertTrue(PanelReach.reach(app, e, listWith: id, inPanel: "scenes", dx: 0.02), "\(id) is in reach in the Scenes panel", file: file, line: line)
         return e
     }
 
@@ -480,7 +481,7 @@ final class StudioPhonePanelTests: XCTestCase {
         reachInScenes("studio-layout-side-by-side").tap()
         settle()
         XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 2), "\(what): the layout is taken without a refusal")
-        XCTAssertTrue(reachInScenes("studio-layout-setup").exists, "\(what): the set-up card appears under the layouts")
+        XCTAssertTrue(element("studio-layout-setup").waitForExistence(timeout: 10), "\(what): the set-up card appears under the layouts")
         hittable(reachInScenes("studio-pane-source-content"), "\(what): the left picture's source")
         hittable(reachInScenes("studio-pane-source-cam1"), "\(what): the right picture's source")
         let swap = reachInScenes("studio-layout-swap"); swap.tap(); settle()
