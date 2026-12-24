@@ -85,7 +85,10 @@ struct StudioLayoutSetupCard: View {
                 Text("Back to the standard layout").fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }.buttonStyle(StudioButtonStyle(.quiet, wide: true)).disabled(!setup.isCustom && setup.layoutID == setup.kind.presetID)
                 .accessibilityIdentifier("studio-layout-reset")
-        }.accessibilityIdentifier("studio-layout-setup")
+        }
+        // A container that is its own element: an identifier put on a plain container is put on every control inside it, over their own
+        // (the first CI run found the sources, swap, sliders and reset all named "studio-layout-setup").
+        .accessibilityElement(children: .contain).accessibilityIdentifier("studio-layout-setup")
     }
 
     // MARK: who goes where
@@ -196,7 +199,7 @@ struct StudioLayoutSetupCard: View {
                             }
                         }
                     }.padding(.top, StudioTheme.s1)
-                }.accessibilityIdentifier("studio-frame-trim")
+                }
                 Button {
                     Task { await model.editLayoutTiles { Self.update($0, slot) { $0.zoom = 1; $0.zoomAt = [0.5, 0.5]; $0.crop = [0, 0, 0, 0] } } }
                 } label: { Text("Reset this picture").frame(maxWidth: .infinity) }
