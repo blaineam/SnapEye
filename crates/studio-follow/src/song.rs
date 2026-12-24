@@ -255,7 +255,7 @@ impl SongTracker {
                 den += b;
             }
         }
-        (den > 0.0).then(|| ((num / den) as f32, den as f32))
+        (den > 0.0).then_some(((num / den) as f32, den as f32))
     }
 
     /// The place the tracker has committed to (hysteresis applied), if any.
