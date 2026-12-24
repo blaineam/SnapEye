@@ -4,7 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -32,6 +32,11 @@ import org.junit.Test
  * itself, not the app.
  */
 class RealStudioTest {
+    // The v1 rule (androidx.compose.ui.test.junit4) runs the composition and every LaunchedEffect on an
+    // UnconfinedTestDispatcher: after the Remote tab's network call a coroutine resumed on an IO thread,
+    // and recomposition/applyChanges ran there, leaving the slot table half applied; the activity's destroy
+    // then crashed in SlotWriter.moveSlotGapTo (negative index) about every second run on API 35. The v2 rule
+    // composes on a StandardTestDispatcher driven from the main thread.
     @get:Rule val compose = createEmptyComposeRule()
     private val args = InstrumentationRegistry.getArguments()
     private val control = args.getString("studioControl")?.toInt()

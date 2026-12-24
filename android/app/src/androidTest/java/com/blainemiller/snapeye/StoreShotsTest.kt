@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION") // the v1 compose rule; only RealStudioTest needs the v2 rule (see CHANGELOG)
+
 package com.blainemiller.snapeye
 
 import com.blainemiller.snapeye.capture.Mp4Recorder
