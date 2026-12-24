@@ -3,7 +3,7 @@ import SwiftUI
 /// The sentence every paywall and plan row carries (App Store guideline 2.3.2): what is paid, that paying is optional, and what it
 /// funds. The nine translations come from the shared `Licensing/i18n/optional-support.json`, with the app's name filled in.
 enum StudioSupportNote {
-    static let text = tr("Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated.")
+    static let text = tr("Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated.")
     static let free = tr("The free app stays free either way.")
     static let paidThings = tr("Recording, going live and sending the picture to other apps or screens are the paid parts of Studio. Capture and trying everything else are free.")
 }

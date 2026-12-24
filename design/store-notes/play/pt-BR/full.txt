@@ -8,6 +8,6 @@ Grátis no computador: capturas de tela, gravação de tela com som, a câmera s
 
 Plano SnapEye Studio opcional: no Studio, no computador, gravar o programa e transmitir ao vivo (transmissão, NDI, câmera e microfone virtuais e envio de slides para outra tela) exigem um plano SnapEye Studio. Você o compra no computador (Windows, Linux ou Mac) ou nos apps SnapEye para iPhone e iPad. Este app Android não vende nada; o Remote apenas mostra o plano do computador com o qual você o pareou.
 
-Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa, no tempo livre, junto com mais de vinte e quatro outros apps, e não rende o suficiente para viver. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.
+Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa como hobby, não como emprego em tempo integral, junto com mais de vinte e quatro outros apps. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.
 
 Sua câmera, seu microfone e sua tela só são usados quando você inicia. Nada chega até nós: imagem e som vão apenas para um computador que você pareia. E o código é público para você conferir.

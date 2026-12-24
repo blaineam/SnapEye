@@ -257,7 +257,7 @@
     <string name="paywall_reason">Enregistrer et passer en direct demandent SnapEye Studio. Vous pouvez essayer tout le reste.</string>
     <string name="paywall_keep">Continuer à essayer tout le reste</string>
     <string name="lock_needs">Demande SnapEye Studio</string>
-    <string name="paywall_optional">Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne, sur son temps libre, en plus de plus de vingt-quatre autres apps, et ne rapporte pas de quoi vivre. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.</string>
+    <string name="paywall_optional">Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne comme un projet de loisir, et non comme un emploi à plein temps, en plus de plus de vingt-quatre autres apps. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.</string>
     <string name="camera_flip">Changer</string>
     <string name="camera_fit">Ajuster</string>
     <string name="camera_fit_desc">Afficher toute l’image</string>

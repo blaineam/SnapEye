@@ -8,6 +8,6 @@ Gratis sul computer: screenshot, registrazione dello schermo con audio, l'overla
 
 Piano SnapEye Studio facoltativo: in Studio sul computer, registrare il programma e andare in diretta (streaming, NDI, fotocamera e microfono virtuali, invio delle slide a un altro schermo) richiedono un piano SnapEye Studio. Lo acquisti sul computer (Windows, Linux o Mac) o nelle app SnapEye per iPhone e iPad. Questa app Android non vende nulla; il suo Telecomando mostra solo il piano del computer con cui l'hai abbinata.
 
-Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona, nel tempo libero, insieme a più di ventiquattro altre app, e non rende abbastanza per vivere. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.
+Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona come progetto per passione, non come lavoro a tempo pieno, insieme a più di ventiquattro altre app. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.
 
 Fotocamera, microfono e schermo vengono usati solo quando li avvii. A noi non arriva nulla: immagine e audio vanno solo a un computer che abbini. E il codice è pubblico, così puoi verificare.

@@ -76,8 +76,8 @@ terms. We do not claim the check is enforced against a build you make yourself. 
 the official, signed, store-delivered builds, their updates, support and the licence service.
 
 Paid features are completely optional. Paying funds new features and the fixes each new device or
-operating system update requires. SnapEye is made and kept up by one person, in spare time,
-alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it
+operating system update requires. SnapEye is made and kept up by one person as a hobby
+project, not a full-time job, alongside more than twenty-four other apps. If you find it
 useful, your support is appreciated. The free app stays free either way.
 
 ## Where it runs
