@@ -15,6 +15,7 @@ use crate::stream::{Backoff, Connect, Packet, Recorder, StreamState, Streamer};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -27,6 +28,47 @@ pub enum DestKind {
     Rtmp,
     Srt,
     Whip,
+}
+
+/// The person's chosen output size (Studio settings, "Output size"), packed width << 32 | height; 0 = none, each destination
+/// sends its own size. When set, every destination is encoded at this size (the canvas's own pixels, so nothing is scaled), with
+/// the bitrate raised in step with the picture area, capped at [`STREAM_KBPS_CAP`].
+static SIZE_OVERRIDE: AtomicU64 = AtomicU64::new(0);
+
+/// The most the bitrate is raised to for a larger picture, in kbps (the range [`Broadcast::add`] accepts is wider).
+pub const STREAM_KBPS_CAP: u32 = 51_000;
+
+/// Set or clear (0 or 0) the output size every destination is encoded at.
+pub fn set_size_override(width: u32, height: u32) {
+    let v = if width < 16 || height < 16 {
+        0
+    } else {
+        (u64::from(width) << 32) | u64::from(height)
+    };
+    SIZE_OVERRIDE.store(v, AtomicOrdering::Relaxed);
+}
+
+/// The destination as it is sent when an output size is chosen: that size, and a bitrate that grows with the picture area
+/// (never lowered below the destination's own).
+pub fn with_size_override(mut spec: DestSpec) -> DestSpec {
+    let v = SIZE_OVERRIDE.load(AtomicOrdering::Relaxed);
+    if v == 0 {
+        return spec;
+    }
+    let (w, h) = ((v >> 32) as u32, v as u32);
+    let (old, new) = (
+        u64::from(spec.width) * u64::from(spec.height),
+        u64::from(w) * u64::from(h),
+    );
+    if new > old && old > 0 {
+        let scaled = u64::from(spec.video_kbps) * new / old;
+        spec.video_kbps = spec
+            .video_kbps
+            .max(scaled.min(u64::from(STREAM_KBPS_CAP)) as u32);
+    }
+    spec.width = w;
+    spec.height = h;
+    spec
 }
 
 /// What a destination is, without its key.
@@ -405,6 +447,7 @@ impl Broadcaster {
             .specs
             .get(id)
             .cloned()
+            .map(with_size_override)
             .ok_or("That destination does not exist.")?;
         let connector = self.connector(&spec)?;
         let srt = spec.kind == DestKind::Srt;

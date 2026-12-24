@@ -343,6 +343,19 @@
      ]
     },
     {
+     "title": "Escolher a qualidade da câmera",
+     "only": [
+      "touch"
+     ],
+     "steps": [
+      "Abra o painel [[Settings]] e encontre [[Camera quality]].",
+      "Em [[Picture size]], deixe [[Automatic]] ligado ou escolha um tamanho. Em [[Frame rate]], faça o mesmo. Um tamanho ou uma taxa escolhida nunca é reduzida quando o dispositivo esquenta.",
+      "Um tamanho que as câmeras não conseguem fazer aparece desligado, com o motivo. Um tamanho marcado como funcionando com uma câmera por vez assume as câmeras enquanto estiver ativo.",
+      "Em [[Picture on screen]], escolha a nitidez do programa e da prévia nesta tela. Em [[Recording and streaming size]], escolha o tamanho do que é gravado e transmitido; ele vale a partir da próxima vez que o SnapEye abrir.",
+      "Escolha [[Automatic]] de novo para voltar a reduzir as câmeras quando o dispositivo esquentar."
+     ]
+    },
+    {
      "title": "Usar uma câmera conectada por cabo ou uma placa de captura",
      "only": [
       "ipad",
@@ -441,7 +454,13 @@
       "web"
      ]
     },
-    "Uma imagem estática ou uma tela ao vivo não podem ser adicionadas como fonte própria. Use um slide para uma imagem estática em tela cheia, uma sobreposição de imagem para um logotipo e um clipe gravado para conteúdo de tela."
+    "Uma imagem estática ou uma tela ao vivo não podem ser adicionadas como fonte própria. Use um slide para uma imagem estática em tela cheia, uma sobreposição de imagem para um logotipo e um clipe gravado para conteúdo de tela.",
+    {
+     "text": "A qualidade da câmera é você quem define: o SnapEye só reduz as câmeras por calor enquanto estiver em Automático. Uma escolha fixa permanece, e se o dispositivo esquentar demais o próprio sistema pode parar as câmeras; o Studio então avisa na câmera.",
+     "only": [
+      "touch"
+     ]
+    }
    ],
    "tryThis": [
     {

@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Escolher a qualidade da câmera",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Abra o painel [[Ajustes]] e encontre [[Qualidade da câmera]].",
+      "Em [[Tamanho da imagem]], deixe [[Automático]] ligado ou escolha um tamanho. Em [[Taxa de quadros]], faça o mesmo. Um tamanho ou uma taxa escolhida nunca é reduzida quando o dispositivo esquenta.",
+      "Um tamanho que as câmeras não conseguem fazer aparece desligado, com o motivo. Um tamanho marcado como funcionando com uma câmera por vez assume as câmeras enquanto estiver ativo.",
+      "Em [[Imagem na tela]], escolha a nitidez do programa e da prévia nesta tela. Em [[Tamanho de gravação e transmissão]], escolha o tamanho do que é gravado e transmitido; ele vale a partir da próxima vez que o SnapEye abrir.",
+      "Escolha [[Automático]] de novo para voltar a reduzir as câmeras quando o dispositivo esquentar."
+     ]
+    },
+    {
      "title": "Usar uma câmera conectada por cabo ou uma placa de captura",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "A imagem é colocada de pé para você, não importa como o dispositivo é segurado. Se ainda parecer errada, veja o tópico sobre os efeitos.",
-    "Uma imagem estática ou uma tela ao vivo não podem ser adicionadas como fonte própria. Use um slide para uma imagem estática em tela cheia, uma sobreposição de imagem para um logotipo e um clipe gravado para conteúdo de tela."
+    "Uma imagem estática ou uma tela ao vivo não podem ser adicionadas como fonte própria. Use um slide para uma imagem estática em tela cheia, uma sobreposição de imagem para um logotipo e um clipe gravado para conteúdo de tela.",
+    {
+     "text": "A qualidade da câmera é você quem define: o SnapEye só reduz as câmeras por calor enquanto estiver em Automático. Uma escolha fixa permanece, e se o dispositivo esquentar demais o próprio sistema pode parar as câmeras; o Studio então avisa na câmera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Ligue uma câmera e depois toque alternadamente na miniatura dela e na de uma cena de exemplo. Agora você está trocando uma imagem ao vivo."

@@ -47,6 +47,13 @@ public enum CameraHold: String, Equatable, Sendable, CaseIterable {
     case unavailable
     /// The person has not allowed the app to use the camera.
     case noAccess
+    /// At the camera quality the person chose this camera only runs on its own (the system does not allow that picture size in a
+    /// multi-camera session), and another camera has the cameras now.
+    case qualityAlone
+    /// At the camera quality the person chose, the device's camera hardware cannot run this many cameras.
+    case qualityTooMuch
+    /// This camera has no picture of the quality the person chose.
+    case qualityNotOffered
 
     /// The sentence shown with the camera in the list and over its picture.
     public var words: String {
@@ -62,14 +69,17 @@ public enum CameraHold: String, Equatable, Sendable, CaseIterable {
         case .noPicture: return tr("No picture is arriving from this camera.")
         case .unavailable: return tr("This camera could not be started. Use its switch to try again.")
         case .noAccess: return tr("SnapEye is not allowed to use the camera. Allow it in Settings.")
+        case .qualityAlone: return tr("Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.")
+        case .qualityTooMuch: return tr("Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings.")
+        case .qualityNotOffered: return tr("This camera has no picture at the camera quality you chose. Choose another quality in Settings.")
         }
     }
 
     /// One word for the small picture in the scene strip.
     public var badge: String {
         switch self {
-        case .notTogether, .tooMuch: return tr("Waiting")
-        case .failed, .noPicture, .unavailable, .noAccess: return tr("Stopped")
+        case .notTogether, .tooMuch, .qualityTooMuch: return tr("Waiting")
+        case .failed, .noPicture, .unavailable, .noAccess, .qualityNotOffered: return tr("Stopped")
         default: return tr("Paused")
         }
     }
@@ -119,6 +129,7 @@ public enum CameraPlan {
     /// a small tile (the capture size is the step's, measured in design/STUDIO-HEAT.md), so three or more cameras start one step
     /// down (24 pictures a second) instead of finding that out from the device getting hot.
     public static func startStep(cameras: Int) -> Int { cameras >= 3 ? 1 : 0 }
+    // The person's own quality (a fixed size and/or rate) is in CameraQuality.swift.
 
     /// May these cameras all run at the same moment on this device?
     public static func together(_ ids: Set<String>, _ a: CameraRigAbility) -> Bool {
@@ -130,8 +141,23 @@ public enum CameraPlan {
     /// Of the cameras the person switched on (oldest first), which run and which wait, and why.
     /// Where several can run, the ones already on keep running and a camera that does not fit waits. Where only one can,
     /// the newest has the camera and the older ones are paused.
-    public static func choose(wanted: [String], ability a: CameraRigAbility) -> (run: [String], held: [String: CameraHold]) {
+    ///
+    /// `alone` are cameras that, at the person's camera quality, can only run in a session of their own: one of them runs when it is the
+    /// newest camera (and nothing else does); otherwise it waits until the cameras that run are switched off.
+    public static func choose(wanted: [String], ability a: CameraRigAbility, alone: Set<String> = []) -> (run: [String], held: [String: CameraHold]) {
         var run: [String] = [], held: [String: CameraHold] = [:]
+        let solo = alone.subtracting(a.free)
+        if !solo.isEmpty, !a.independent {
+            if let newest = wanted.last, solo.contains(newest) {
+                for id in wanted where id != newest { held[id] = .qualityAlone }
+                return ([newest], held)
+            }
+            var rest = wanted
+            for id in wanted where solo.contains(id) { held[id] = .qualityAlone }
+            rest.removeAll { solo.contains($0) }
+            let inner = choose(wanted: rest, ability: a)
+            return (inner.run, held.merging(inner.held) { a, _ in a })
+        }
         if a.independent || a.multiCam {
             for id in wanted {
                 if together(Set(run + [id]), a) { run.append(id) } else { held[id] = .notTogether }
@@ -213,6 +239,16 @@ public protocol CameraHardware: AnyObject {
     /// Start again what should be running (after an error, or when the Studio comes back).
     func restart()
     var onEvent: (@Sendable (CameraHardwareEvent) -> Void)? { get set }
+    /// The person's camera quality. A fixed size or rate is applied as it is: no step lowers it. Called before the cameras are
+    /// (re)attached, with every camera detached.
+    func setQuality(_ q: CameraQuality)
+    /// What this camera can do of this quality (asked of the camera's real formats).
+    func offer(_ id: String, quality q: CameraQuality) -> CameraQualityOffer
+}
+
+extension CameraHardware {
+    public func setQuality(_ q: CameraQuality) {}
+    public func offer(_ id: String, quality q: CameraQuality) -> CameraQualityOffer { .together }
 }
 
 /// Owns the decision for all Studio cameras: the person's switches go in (`want`, `release`), each camera's state comes out
@@ -237,6 +273,8 @@ public final class CameraDirector: @unchecked Sendable {
     private var seen: [String: Int] = [:], quiet: [String: Int] = [:], moving: [String: Int] = [:]
     private var hadPicture = Set<String>(), stalled = Set<String>()
     private var failedFor: [String: Int] = [:]
+    private var quality = CameraQuality.automatic
+    private var aloneOnly = Set<String>()
 
     private let lock = NSLock()
     private var shown: [String: CameraState] = [:]
@@ -276,6 +314,22 @@ public final class CameraDirector: @unchecked Sendable {
         }
     }
 
+    /// The person chose another camera quality. Every running camera is taken out and put back at the new quality, which stops
+    /// its picture for a moment: a change of size cannot be made to a running multi-camera session without it.
+    public func setQuality(_ q: CameraQuality) {
+        queue.async { [self] in
+            guard q != quality else { return }
+            quality = q
+            for id in attached { drop(id) }
+            refused = [:]; costStep = 0; applied = 0
+            hardware.setQuality(q)
+            if !wanted.isEmpty { replan("quality \(q)") }
+        }
+    }
+
+    /// The camera quality now.
+    public var currentQuality: CameraQuality { queue.sync { quality } }
+
     /// The list of cameras changed (one was plugged in or removed): ask the system again what may run together.
     public func camerasChanged() {
         queue.async { [self] in ability = nil; if !wanted.isEmpty { replan("cameras changed") } }
@@ -309,8 +363,10 @@ public final class CameraDirector: @unchecked Sendable {
     // MARK: on the queue
 
     /// The lowest step the cameras may start at: heat's, or the one the number of cameras asks for.
-    private func heatFloor(running n: Int) -> Int { max(floorStep, CameraPlan.startStep(cameras: n)) }
-    private var step: Int { min(max(costStep, heatFloor(running: attached.count + 1)), CameraPlan.steps.count - 1) }
+    private func heatFloor(running n: Int) -> Int { CameraPlan.startFloor(heat: floorStep, cameras: n, quality: quality) }
+    private var step: Int { min(max(costStep, heatFloor(running: attached.count + 1)), CameraPlan.lastStep(quality: quality)) }
+    /// A camera that does not fit says so in words that name the quality when the person fixed it.
+    private var tooMuch: CameraHold { quality.isAutomatic ? .tooMuch : .qualityTooMuch }
 
     private func startWatching() {
         guard timer == nil, let every = watchEvery else { return }
@@ -333,7 +389,18 @@ public final class CameraDirector: @unchecked Sendable {
             let a = ability ?? hardware.ability()
             if ability == nil { log("camera rig: multiCam=\(a.multiCam) independent=\(a.independent) sets=\(a.sets.map { $0.sorted() })") }
             ability = a
-            let plan = CameraPlan.choose(wanted: wanted.filter { refused[$0] == nil }, ability: a)
+            // A fixed quality: a camera with no such picture is left out, one that has it only alone runs alone.
+            aloneOnly = []
+            if !quality.isAutomatic {
+                for id in wanted where refused[id] == nil {
+                    switch hardware.offer(id, quality: quality) {
+                    case .none: refused[id] = .qualityNotOffered
+                    case .aloneOnly: aloneOnly.insert(id)
+                    case .together: break
+                    }
+                }
+            }
+            let plan = CameraPlan.choose(wanted: wanted.filter { refused[$0] == nil }, ability: a, alone: aloneOnly)
             planHeld = plan.held
             for id in attached where !plan.run.contains(id) { drop(id) }
             var refusedOne = false
@@ -350,14 +417,14 @@ public final class CameraDirector: @unchecked Sendable {
         let before = costStep
         guard let first = hardware.attach(id, step: step) else { refused[id] = .unavailable; return false }
         if first.hardware > 1 {      // not even the smallest picture fits beside the others: it was not added
-            refused[id] = .tooMuch; costStep = before; settleStep()
+            refused[id] = tooMuch; costStep = before; settleStep()
             return false
         }
         let fit = hardware.fit(from: heatFloor(running: attached.count + 1))
         costStep = fit.step; applied = fit.step
         log("camera rig: \(id) fits at step \(fit.step) (hardware \(fit.cost.hardware), heat \(fit.cost.pressure))")
         if fit.cost.hardware > 1 {
-            hardware.detach(id); refused[id] = .tooMuch; costStep = before
+            hardware.detach(id); refused[id] = tooMuch; costStep = before
             settleStep()
             return false
         }
@@ -386,8 +453,8 @@ public final class CameraDirector: @unchecked Sendable {
             // Heat is reported again by every camera that leaves, every plan and every notification, mostly with the step it already
             // was; each `settleStep` reconfigures every running camera's session (a multi-camera commit stops all their pictures
             // for a moment). Only a change of step does that.
-            let floor = min(max(s, 0), CameraPlan.steps.count - 1)
-            if floor != floorStep { floorStep = floor; settleStep() }
+            let floor = min(max(s, 0), CameraPlan.steps.count - 1)       // kept for the note, whatever the quality
+            if floor != floorStep { floorStep = floor; if !quality.isFullyFixed { settleStep() } }
         }
         log("camera rig: \(e)")
         publish()

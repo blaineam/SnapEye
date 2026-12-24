@@ -740,6 +740,10 @@ pub fn starter_project() -> Project {
 /// and slower: for a test machine with no real graphics card (a simulator renders in software, and
 /// a full-size 30 fps canvas takes most of a core). Anything else in the variables is ignored.
 pub fn apply_env_overrides(p: &mut Project) {
+    if let Some((w, h)) = canvas_override() {
+        p.canvas.width = w;
+        p.canvas.height = h;
+    }
     if let Some((w, h)) = std::env::var("SNAPEYE_STUDIO_CANVAS")
         .ok()
         .and_then(|v| parse_canvas(&v))
@@ -753,6 +757,32 @@ pub fn apply_env_overrides(p: &mut Project) {
         .filter(|n| (1..=60).contains(n))
     {
         p.fps = studio_core::time::Fps { num: n, den: 1 };
+    }
+}
+
+/// The output size the person chose (Studio settings, "Output size"): packed width << 32 | height, 0 = none.
+static CANVAS_CHOICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Choose the size the Studio's program is made at, and so what is recorded and streamed (zero for either goes back to the
+/// project's own canvas). It takes effect when the engine next starts (the next launch, or a project opened). Destinations
+/// that are streaming are sent at this size too, from the next time each starts. Sides are made even and kept within 7680 by
+/// 4320.
+pub fn set_canvas_override(width: u32, height: u32) {
+    let ok = (16..=7680).contains(&width) && (16..=4320).contains(&height);
+    let v = if ok {
+        (u64::from(width & !1) << 32) | u64::from(height & !1)
+    } else {
+        0
+    };
+    CANVAS_CHOICE.store(v, Ordering::Relaxed);
+    studio_io::broadcast::set_size_override((v >> 32) as u32, v as u32);
+}
+
+/// The chosen output size, if any.
+pub fn canvas_override() -> Option<(u32, u32)> {
+    match CANVAS_CHOICE.load(Ordering::Relaxed) {
+        0 => None,
+        v => Some(((v >> 32) as u32, v as u32)),
     }
 }
 

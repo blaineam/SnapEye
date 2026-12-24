@@ -1286,6 +1286,64 @@
         }
       }
     },
+    "%lld pictures a second": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Bilder pro Sekunde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pictures a second"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld imágenes por segundo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld images par seconde"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld immagini al secondo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎秒%lldフレーム"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초당 %lld프레임"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld quadros por segundo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒 %lld 帧"
+          }
+        }
+      }
+    },
     "%lld slides": {
       "extractionState": "manual",
       "localizations": {
@@ -1636,6 +1694,64 @@
         }
       }
     },
+    "1080p": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1080p"
+          }
+        }
+      }
+    },
     "2. Paste the phone's answer here.": {
       "localizations": {
         "de": {
@@ -1694,6 +1810,122 @@
         }
       }
     },
+    "4K (2160p)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4K (2160p)"
+          }
+        }
+      }
+    },
+    "540p": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        }
+      }
+    },
     "7-day free trial": {
       "localizations": {
         "de": {
@@ -1748,6 +1980,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "7 天免费试用"
+          }
+        }
+      }
+    },
+    "720p": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "720p"
           }
         }
       }
@@ -1980,6 +2270,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示在画面角落的标志或标签,支持背景透明的 PNG、SVG 或 WebP。"
+          }
+        }
+      }
+    },
+    "A new size starts the next time SnapEye opens.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine neue Größe gilt ab dem nächsten Öffnen von SnapEye."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new size starts the next time SnapEye opens."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tamaño nuevo se aplica la próxima vez que se abra SnapEye."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une nouvelle taille s'applique à la prochaine ouverture de SnapEye."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una nuova dimensione si applica alla prossima apertura di SnapEye."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいサイズは、次にSnapEyeを開いたときから有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 크기는 다음에 SnapEye를 열 때부터 적용됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um novo tamanho vale a partir da próxima vez que o SnapEye abrir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新尺寸会在下次打开 SnapEye 时生效。"
           }
         }
       }
@@ -5415,6 +5763,122 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch senkt die Kameras, wenn das Gerät warm wird oder die Kameras zu viel kosten. Eine Größe oder Rate, die du wählst, senkt SnapEye nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático baja las cámaras cuando el dispositivo se calienta o las cámaras cuestan demasiado. Un tamaño o una frecuencia que elijas, SnapEye nunca los baja."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique baisse les caméras quand l'appareil chauffe ou que les caméras coûtent trop. Une taille ou une cadence que vous choisissez n'est jamais abaissée par SnapEye."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica abbassa le fotocamere quando il dispositivo si scalda o le fotocamere costano troppo. Una dimensione o una frequenza che scegli non viene mai abbassata da SnapEye."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「自動」は、本体が熱くなったときやカメラの負荷が大きすぎるときにカメラの画質を下げます。選んだサイズやレートは、SnapEyeが下げることはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동은 기기가 뜨거워지거나 카메라 부하가 너무 클 때 카메라 화질을 낮춥니다. 직접 고른 크기나 프레임 속도는 SnapEye가 절대 낮추지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático reduz as câmeras quando o dispositivo esquenta ou as câmeras custam demais. Um tamanho ou uma taxa que você escolher nunca é reduzido pelo SnapEye."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“自动”会在设备发热或摄像头负载过大时降低摄像头画质。你选定的尺寸或帧率，SnapEye 绝不会降低。"
+          }
+        }
+      }
+    },
     "Autopilot sensitivity": {
       "extractionState": "manual",
       "localizations": {
@@ -7865,6 +8329,64 @@
         }
       }
     },
+    "Camera quality": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kameraqualität"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera quality"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calidad de la cámara"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité de la caméra"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualità della fotocamera"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラの画質"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라 화질"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualidade da câmera"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摄像头画质"
+          }
+        }
+      }
+    },
     "Can't reach the computer: %@": {
       "localizations": {
         "de": {
@@ -8913,6 +9435,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "更改此场景的布局，直到再次更改为止。"
+          }
+        }
+      }
+    },
+    "Changing the quality restarts the cameras for a moment.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Ändern der Qualität starten die Kameras kurz neu."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the quality restarts the cameras for a moment."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al cambiar la calidad, las cámaras se reinician un momento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer la qualité redémarre les caméras un instant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando la qualità le fotocamere si riavviano per un attimo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画質を変更すると、カメラが一瞬再起動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화질을 바꾸면 카메라가 잠시 다시 시작됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar a qualidade reinicia as câmeras por um instante."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改画质时，摄像头会短暂重新启动。"
           }
         }
       }
@@ -17621,13 +18201,13 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotogramas por segundo"
+            "value": "Frecuencia de imagen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fréquence d'images"
+            "value": "Cadence d'images"
           }
         },
         "it": {
@@ -18124,6 +18704,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "全屏"
+          }
+        }
+      }
+    },
+    "Full screen detail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volle Bildschirmschärfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full screen detail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalle a pantalla completa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détail plein écran"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettaglio a schermo intero"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面いっぱいの精細さ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 전체 해상도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalhe em tela cheia"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全屏细节"
           }
         }
       }
@@ -20105,6 +20743,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "旋转后的效果"
+          }
+        }
+      }
+    },
+    "How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie scharf Programm und Vorschau auf diesem Bildschirm sind. Aufnahme und Stream hängen nicht davon ab."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué tan nítidos se ven el programa y la previsualización en esta pantalla. Lo que se graba y se transmite no depende de esto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La netteté du programme et de la prévisualisation sur cet écran. L'enregistrement et la diffusion n'en dépendent pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto sono nitidi programma e anteprima su questo schermo. Ciò che viene registrato e trasmesso non dipende da questo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスクリーンでのプログラムとプレビューの鮮明さです。録画や配信はこの設定に左右されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 화면에서 프로그램과 프리뷰가 얼마나 선명한지 정합니다. 녹화와 스트림에는 영향이 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quão nítidos são o programa e a prévia nesta tela. O que é gravado e transmitido não depende disso."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此屏幕上节目输出和预览的清晰度。录制和推流不受它影响。"
           }
         }
       }
@@ -27045,6 +27741,180 @@
         }
       }
     },
+    "No camera on this device offers this rate at this size.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Kamera dieses Geräts bietet diese Rate in dieser Größe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera on this device offers this rate at this size."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna cámara de este dispositivo ofrece esta frecuencia con este tamaño."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune caméra de cet appareil ne propose cette cadence à cette taille."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna fotocamera di questo dispositivo offre questa frequenza con questa dimensione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種のカメラには、このサイズでこのレートがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 카메라 중 이 크기에서 이 프레임 속도를 지원하는 카메라가 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma câmera deste dispositivo oferece esta taxa neste tamanho."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上没有摄像头在该尺寸下提供这个帧率。"
+          }
+        }
+      }
+    },
+    "No camera on this device offers this size at this rate.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Kamera dieses Geräts bietet diese Größe mit dieser Rate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera on this device offers this size at this rate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna cámara de este dispositivo ofrece este tamaño con esta frecuencia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune caméra de cet appareil ne propose cette taille à cette cadence."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna fotocamera di questo dispositivo offre questa dimensione a questa frequenza."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種のカメラには、このレートでこのサイズがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 카메라 중 이 프레임 속도로 이 크기를 지원하는 카메라가 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma câmera deste dispositivo oferece este tamanho nesta taxa."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上没有摄像头在该帧率下提供这个尺寸。"
+          }
+        }
+      }
+    },
+    "No camera on this device offers this size.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Kamera dieses Geräts bietet diese Größe."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera on this device offers this size."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna cámara de este dispositivo ofrece este tamaño."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune caméra de cet appareil ne propose cette taille."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna fotocamera di questo dispositivo offre questa dimensione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種のカメラには、このサイズがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 카메라 중 이 크기를 지원하는 카메라가 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma câmera deste dispositivo oferece este tamanho."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上没有摄像头提供这个尺寸。"
+          }
+        }
+      }
+    },
     "No change": {
       "localizations": {
         "de": {
@@ -33165,6 +34035,64 @@
         }
       }
     },
+    "Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausiert. Bei der gewählten Kameraqualität kann auf diesem Gerät nur eine Kamera gleichzeitig laufen. Schalte die andere Kamera aus oder wähle in den Einstellungen eine niedrigere Qualität."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En pausa. Con la calidad de cámara elegida, este dispositivo solo puede usar una cámara a la vez. Apaga la otra cámara o elige una calidad menor en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En pause. À la qualité de caméra choisie, cet appareil ne peut faire fonctionner qu'une caméra à la fois. Éteignez l'autre caméra ou choisissez une qualité plus basse dans Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In pausa. Con la qualità della fotocamera scelta, questo dispositivo può usare una sola fotocamera alla volta. Spegni l'altra fotocamera o scegli una qualità più bassa in Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止中。選んだカメラの画質では、この機種で同時に動かせるカメラは1台だけです。もう1台のカメラをオフにするか、設定で画質を下げてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일시 중지됨. 선택한 카메라 화질에서는 이 기기에서 카메라를 한 번에 하나만 쓸 수 있습니다. 다른 카메라를 끄거나 설정에서 화질을 낮추세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausada. Na qualidade de câmera escolhida, este dispositivo só roda uma câmera por vez. Desligue a outra câmera ou escolha uma qualidade menor em Ajustes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停。在你选的摄像头画质下，此设备一次只能运行一个摄像头。请关闭另一个摄像头，或在设置中选更低的画质。"
+          }
+        }
+      }
+    },
     "Paused. This device is too hot or too busy to run its cameras. They come back by themselves.": {
       "localizations": {
         "de": {
@@ -34213,6 +35141,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 的画面"
+          }
+        }
+      }
+    },
+    "Picture on screen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild auf dem Bildschirm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture on screen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen en pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image à l'écran"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immagine sullo schermo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 표시"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagem na tela"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕画面"
+          }
+        }
+      }
+    },
+    "Picture size": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildgröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de imagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de l'image"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione dell'immagine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面サイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho da imagem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面尺寸"
           }
         }
       }
@@ -38644,6 +39688,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制和直播需要 Studio 方案。其他功能都可以试用。"
+          }
+        }
+      }
+    },
+    "Recording and streaming size": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe für Aufnahme und Stream"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording and streaming size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de grabación y transmisión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille d'enregistrement et de diffusion"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione di registrazione e streaming"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録画と配信のサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹화 및 스트리밍 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho de gravação e transmissão"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制和推流尺寸"
           }
         }
       }
@@ -54112,6 +55214,64 @@
         }
       }
     },
+    "The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Studio erzeugt sein Bild 30-mal pro Sekunde, deshalb wird keine Kamerarate über 30 angeboten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Studio makes its picture 30 times a second, so a camera rate above 30 is not offered."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Studio genera su imagen 30 veces por segundo, por eso no se ofrece una frecuencia de cámara superior a 30."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Studio produit son image 30 fois par seconde, donc aucune cadence de caméra supérieure à 30 n'est proposée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo Studio produce la sua immagine 30 volte al secondo, quindi non viene offerta una frequenza della fotocamera superiore a 30."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Studioは映像を毎秒30回作るため、30を超えるカメラのレートは選べません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스튜디오는 화면을 초당 30번 만들기 때문에 30을 넘는 카메라 프레임 속도는 제공하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Studio produz a imagem 30 vezes por segundo, por isso não é oferecida taxa de câmera acima de 30."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作室每秒生成 30 次画面，因此不提供高于 30 的摄像头帧率。"
+          }
+        }
+      }
+    },
     "The big picture is on air: it is what viewers, the recording and the stream get. A red outline marks what is on air. A green outline marks the scene picked next; it is not on air yet.": {
       "localizations": {
         "de": {
@@ -55458,6 +56618,64 @@
         }
       }
     },
+    "The screen's own pixels, up to 4K. Uses more memory and battery.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eigenen Pixel des Bildschirms, bis 4K. Braucht mehr Speicher und Akku."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screen's own pixels, up to 4K. Uses more memory and battery."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los píxeles propios de la pantalla, hasta 4K. Usa más memoria y batería."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pixels propres de l'écran, jusqu'à la 4K. Utilise plus de mémoire et de batterie."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I pixel propri dello schermo, fino a 4K. Usa più memoria e batteria."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面そのもののピクセル数（最大4K）。メモリとバッテリーを多く使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 자체 픽셀(최대 4K). 메모리와 배터리를 더 사용합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os pixels da própria tela, até 4K. Usa mais memória e bateria."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕自身的像素，最高 4K。占用更多内存和电量。"
+          }
+        }
+      }
+    },
     "The show goes on to the next step after this long.": {
       "localizations": {
         "de": {
@@ -55512,6 +56730,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "经过这段时间后，节目会进入下一个步骤。"
+          }
+        }
+      }
+    },
+    "The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Größe des Programms, das aufgenommen und gestreamt wird. Ein Streamingdienst, der die gewählte Größe nicht annimmt, kann den Stream ablehnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tamaño del programa que se graba y se transmite. Un servicio de transmisión que no acepte el tamaño elegido puede rechazar la transmisión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La taille du programme enregistré et diffusé. Un service de diffusion qui n'accepte pas la taille choisie peut refuser le flux."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dimensione del programma registrato e trasmesso. Un servizio di streaming che non accetta la dimensione scelta può rifiutare lo stream."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録画・配信されるプログラムのサイズです。選んだサイズに対応していない配信サービスは、配信を拒否することがあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹화 및 스트리밍되는 프로그램의 크기입니다. 선택한 크기를 받지 않는 스트리밍 서비스는 스트림을 거부할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho do programa que é gravado e transmitido. Um serviço de transmissão que não aceite o tamanho escolhido pode recusar a transmissão."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制和推流的节目输出尺寸。不支持你所选尺寸的直播服务可能会拒绝推流。"
           }
         }
       }
@@ -56804,6 +58080,64 @@
         }
       }
     },
+    "This camera has no picture at the camera quality you chose. Choose another quality in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Kamera hat kein Bild in der gewählten Kameraqualität. Wähle in den Einstellungen eine andere Qualität."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This camera has no picture at the camera quality you chose. Choose another quality in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cámara no tiene imagen con la calidad de cámara elegida. Elige otra calidad en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette caméra n'a pas d'image à la qualité de caméra choisie. Choisissez une autre qualité dans Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa fotocamera non ha un'immagine alla qualità scelta. Scegli un'altra qualità in Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このカメラには、選んだ画質の映像がありません。設定で別の画質を選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 카메라는 선택한 카메라 화질의 화면이 없습니다. 설정에서 다른 화질을 고르세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta câmera não tem imagem na qualidade de câmera escolhida. Escolha outra qualidade em Ajustes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此摄像头没有你所选画质的画面。请在设置中选择其他画质。"
+          }
+        }
+      }
+    },
     "This camera stopped. SnapEye is starting it again.": {
       "localizations": {
         "de": {
@@ -56917,6 +58251,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台电脑不在手机能访问的网络中。"
+          }
+        }
+      }
+    },
+    "This device does not have enough memory for a 4K program.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät hat nicht genug Speicher für ein 4K-Programm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device does not have enough memory for a 4K program."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no tiene memoria suficiente para un programa en 4K."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil n'a pas assez de mémoire pour un programme en 4K."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo dispositivo non ha memoria sufficiente per un programma in 4K."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種にはメモリが足りず、4Kのプログラムは作れません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기는 메모리가 부족해 4K 프로그램을 만들 수 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo não tem memória suficiente para um programa em 4K."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备内存不足，无法制作 4K 节目输出。"
           }
         }
       }
@@ -57096,6 +58488,64 @@
         }
       }
     },
+    "This device is hot. Your camera quality is fixed, so SnapEye did not lower it, and the system may stop the cameras. Choose Automatic or let the device cool.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gerät ist heiß. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt, und das System kann die Kameras stoppen. Wähle Automatisch oder lass das Gerät abkühlen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is hot. Your camera quality is fixed, so SnapEye did not lower it, and the system may stop the cameras. Choose Automatic or let the device cool."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dispositivo está caliente. La calidad de la cámara está fijada, así que SnapEye no la bajó, y el sistema puede detener las cámaras. Elige Automático o deja que el dispositivo se enfríe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil est chaud. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée, et le système peut arrêter les caméras. Choisissez Automatique ou laissez l'appareil refroidir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il dispositivo è caldo. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata, e il sistema può fermare le fotocamere. Scegli Automatica o lascia raffreddare il dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が熱くなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。システムがカメラを止めることがあります。「自動」を選ぶか、本体が冷めるのを待ってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기가 뜨겁습니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았으며, 시스템이 카메라를 멈출 수 있습니다. 자동을 고르거나 기기가 식을 때까지 기다리세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dispositivo está quente. A qualidade da câmera está fixa, então o SnapEye não a reduziu, e o sistema pode parar as câmeras. Escolha Automático ou deixe o dispositivo esfriar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备很烫。摄像头画质已固定，SnapEye 没有降低它，系统可能会停止摄像头。请选择“自动”或让设备降温。"
+          }
+        }
+      }
+    },
     "This device is warm, so SnapEye lowered the cameras' picture rate. It goes back up when the device cools.": {
       "localizations": {
         "de": {
@@ -57150,6 +58600,180 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备已发热，SnapEye 已降低摄像头的画面帧率。设备降温后会自动恢复。"
+          }
+        }
+      }
+    },
+    "This device is warm, so SnapEye lowered the part of the camera quality you left on Automatic.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gerät ist warm, deshalb hat SnapEye den Teil der Kameraqualität gesenkt, den du auf Automatisch gelassen hast."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is warm, so SnapEye lowered the part of the camera quality you left on Automatic."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dispositivo está templado, así que SnapEye bajó la parte de la calidad de la cámara que dejaste en Automático."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil est tiède : SnapEye a donc abaissé la partie de la qualité de la caméra que vous avez laissée sur Automatique."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il dispositivo è tiepido, quindi SnapEye ha abbassato la parte della qualità della fotocamera lasciata su Automatica."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が温かいため、SnapEyeはカメラの画質のうち「自動」のままにした部分を下げました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기가 따뜻해서 SnapEye가 카메라 화질 중 자동으로 둔 부분을 낮췄습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dispositivo está morno, então o SnapEye reduziu a parte da qualidade da câmera que você deixou em Automático."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备有些发热，因此 SnapEye 降低了摄像头画质中你保留为“自动”的部分。"
+          }
+        }
+      }
+    },
+    "This device is warm. Your camera quality is fixed, so SnapEye did not lower it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gerät ist warm. Deine Kameraqualität ist festgelegt, SnapEye hat sie nicht gesenkt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is warm. Your camera quality is fixed, so SnapEye did not lower it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dispositivo está templado. La calidad de la cámara está fijada, así que SnapEye no la bajó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil est tiède. La qualité de la caméra est fixée, SnapEye ne l'a donc pas abaissée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il dispositivo è tiepido. La qualità della fotocamera è fissa, quindi SnapEye non l'ha abbassata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が温かくなっています。カメラの画質は固定されているため、SnapEyeは下げませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기가 따뜻합니다. 카메라 화질이 고정되어 있어 SnapEye는 낮추지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dispositivo está morno. A qualidade da câmera está fixa, então o SnapEye não a reduziu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备有些发热。摄像头画质已固定，SnapEye 没有降低它。"
+          }
+        }
+      }
+    },
+    "This device's video encoder does not take 4K.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Videoencoder dieses Geräts unterstützt kein 4K."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device's video encoder does not take 4K."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El codificador de vídeo de este dispositivo no admite 4K."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'encodeur vidéo de cet appareil ne prend pas la 4K en charge."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codificatore video di questo dispositivo non supporta il 4K."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種のビデオエンコーダーは4Kに対応していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 비디오 인코더는 4K를 지원하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O codificador de vídeo deste dispositivo não aceita 4K."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备的视频编码器不支持 4K。"
           }
         }
       }
@@ -60720,6 +62344,64 @@
         }
       }
     },
+    "Up to 1080p, and 720p on a device with under 4 GB of memory.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis 1080p, und 720p auf einem Gerät mit weniger als 4 GB Speicher."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 1080p, and 720p on a device with under 4 GB of memory."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta 1080p, y 720p en un dispositivo con menos de 4 GB de memoria."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jusqu'à 1080p, et 720p sur un appareil de moins de 4 Go de mémoire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fino a 1080p, e 720p su un dispositivo con meno di 4 GB di memoria."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大1080p。メモリが4 GB未満の機種では720pです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최대 1080p, 메모리가 4GB 미만인 기기에서는 720p입니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até 1080p, e 720p em um dispositivo com menos de 4 GB de memória."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高 1080p；内存不足 4 GB 的设备为 720p。"
+          }
+        }
+      }
+    },
     "Update SnapEye on the computer and scan the new code.": {
       "extractionState": "manual",
       "localizations": {
@@ -61765,6 +63447,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待电脑"
+          }
+        }
+      }
+    },
+    "Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet. Bei der gewählten Kameraqualität kann dieses Gerät nicht so viele Kameras gleichzeitig betreiben. Schalte eine aus oder wähle in den Einstellungen eine niedrigere Qualität."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting. At the camera quality you chose, this device cannot run this many cameras at once. Switch one off or choose a lower quality in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En espera. Con la calidad de cámara elegida, este dispositivo no puede usar tantas cámaras a la vez. Apaga una o elige una calidad menor en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente. À la qualité de caméra choisie, cet appareil ne peut pas faire fonctionner autant de caméras à la fois. Éteignez-en une ou choisissez une qualité plus basse dans Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa. Con la qualità della fotocamera scelta, questo dispositivo non può usare tante fotocamere insieme. Spegnine una o scegli una qualità più bassa in Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中。選んだカメラの画質では、この機種でこれだけ多くのカメラを同時に動かせません。1台オフにするか、設定で画質を下げてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중. 선택한 카메라 화질에서는 이 기기에서 이만큼 많은 카메라를 동시에 쓸 수 없습니다. 하나를 끄거나 설정에서 화질을 낮추세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando. Na qualidade de câmera escolhida, este dispositivo não consegue rodar tantas câmeras ao mesmo tempo. Desligue uma ou escolha uma qualidade menor em Ajustes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中。在你选的摄像头画质下，此设备无法同时运行这么多摄像头。请关闭一个，或在设置中选更低的画质。"
           }
         }
       }
@@ -63104,6 +64844,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "要跟随的文字"
+          }
+        }
+      }
+    },
+    "Works with one camera at a time on this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft auf diesem Gerät nur mit einer Kamera gleichzeitig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works with one camera at a time on this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En este dispositivo funciona con una cámara a la vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur cet appareil, fonctionne avec une seule caméra à la fois."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su questo dispositivo funziona con una fotocamera alla volta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この機種では、カメラ1台ずつの場合に使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서는 카메라 한 대씩만 쓸 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neste dispositivo, funciona com uma câmera por vez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上一次只能配合一个摄像头使用。"
           }
         }
       }

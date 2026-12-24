@@ -863,6 +863,7 @@ extension StudioView {
             Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
+        if let qualityCard { qualityCard }
         if let settingsExtra { StudioCard(tr("About")) { settingsExtra } }
         if plan != nil {
             StudioCard(tr("Studio plan")) {

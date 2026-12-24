@@ -23,7 +23,7 @@ The microphone call into the engine costs 0.002 ms a block. It is not where the 
 
 ## Read from the code, not measured
 
-- The capture side already asks for 720 lines or under at 30 (`CameraPlan.steps`), in a multi-camera session, binned where offered, SDR 32BGRA, so no 4K or HDR is selected. Every running camera runs whether or not it is on air (a tile needs its picture); this is unchanged.
+- The capture side already asks for 720 lines or under at 30 (`CameraPlan.steps`), in a multi-camera session, binned where offered, SDR 32BGRA, so no 4K or HDR is selected. **Since build .311 that is only Automatic:** the person can fix a size and rate that heat does not lower, see `design/STUDIO-CAMERA-QUALITY.md`. Every running camera runs whether or not it is on air (a tile needs its picture); this is unchanged.
 - The Swift capture callback still copies each picture once (`Data(bytes:)`, 3.7 MB) before the engine call; removing it means calling the engine inside the callback, which holds the engine's one lock longer. Not done.
 - The microphone path (a 1024-frame tap, de-interleave, mix, resample only when the device is not at 48 kHz) allocates a few small arrays per block; at about 47 blocks a second that is small next to a camera picture. Adding the microphone also puts the audio session in play-and-record, which the phone's hardware may charge for; not measurable here.
 - The picture pump read the program and the preview ten times a second, each into a freshly zeroed 8 MB buffer. It now reuses one buffer.

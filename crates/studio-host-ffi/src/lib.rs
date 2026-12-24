@@ -287,6 +287,13 @@ pub extern "C" fn snapeye_studio_set_view_size(width: u32, height: u32) {
     studio_host::set_view_size(width, height);
 }
 
+/// Choose the size the Studio's program is made at, and so what is recorded and streamed (3840 by 2160 is 4K). Zero for
+/// either restores the project's own canvas. Takes effect when the engine next starts.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_output_size(width: u32, height: u32) {
+    studio_host::set_canvas_override(width, height);
+}
+
 /// 1 when the autopilot is armed and wants the microphone, else 0.
 ///
 /// # Safety

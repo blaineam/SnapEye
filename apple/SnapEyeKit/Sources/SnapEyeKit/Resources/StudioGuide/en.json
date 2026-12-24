@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Choose the camera quality",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Open the [[Settings]] panel and find [[Camera quality]].",
+      "Under [[Picture size]], leave [[Automatic]] on, or pick a size. Under [[Frame rate]], do the same. A size or rate you pick is never lowered when the device gets warm.",
+      "A size the cameras cannot do is shown switched off with the reason. A size marked as working with one camera at a time takes the cameras over while it runs.",
+      "Under [[Picture on screen]], choose how sharp the program and preview are on this screen. Under [[Recording and streaming size]], choose the size of what is recorded and streamed; it starts the next time SnapEye opens.",
+      "Pick [[Automatic]] again to go back to lowering the cameras when the device is warm."
+     ]
+    },
+    {
      "title": "Use a plugged-in camera or capture card",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "The picture is stood upright for you however the device is held. If it still looks wrong, see the Effects topic.",
-    "A still picture or a live screen cannot be added as a source of its own. Use a slide for a full-screen still, a picture overlay for a logo, and a recorded clip for screen content."
+    "A still picture or a live screen cannot be added as a source of its own. Use a slide for a full-screen still, a picture overlay for a logo, and a recorded clip for screen content.",
+    {
+     "text": "Camera quality is yours to set: SnapEye lowers the cameras for heat only while it is on Automatic. A fixed choice stays, and if the device gets too hot the system itself may stop the cameras; Studio then says so on the camera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Switch on one camera, then tap its tile and the tile of a sample scene in turn. You are now switching a live picture."

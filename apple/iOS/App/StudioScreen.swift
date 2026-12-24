@@ -5,6 +5,7 @@ import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
 import SnapEyeKit
+import VideoToolbox
 
 extension StudioHost: StudioTransport {
     func send(_ request: String) -> String? { dispatch(json: request) }
@@ -95,6 +96,7 @@ final class StudioController: ObservableObject {
     }
     private lazy var cameraDirector: CameraDirector = {
         let d = CameraDirector(hardware: rig, log: { ReaderTrace.note($0) })
+        d.setQuality(CameraQuality.load())      // the person's own choice, before any camera starts
         d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras(); self?.reconcileDead(states) } }
         return d
     }()
@@ -145,18 +147,46 @@ final class StudioController: ObservableObject {
     func clearSamples() { demo.clear(); demoLoaded = false; Task { await model.refresh() } }
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
-    static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
-        let cap = memory < 4_000_000_000 ? 1280 : 1920
-        let w = max(640, min(longEdge, cap)) / 2 * 2
-        return (w, w * 9 / 16 / 2 * 2)
+    static func viewSize(longEdge: Int, memory: UInt64, detail: PictureDetail = .automatic) -> (width: Int, height: Int) {
+        detail.viewSize(longEdge: longEdge, memory: memory)
+    }
+
+    /// The quality setting (Settings panel): camera size and rate, the detail of the pictures on screen, the recording and streaming size.
+    let qualityModel: CameraQualityModel
+
+    /// Whether the system's video encoder takes 4K here, asked of the system (a hardware fact, not a list of models).
+    nonisolated static func encoderTakes4K() -> Bool {
+        var props: CFDictionary?
+        return VTCopySupportedPropertyDictionaryForEncoder(width: 3840, height: 2160, codecType: kCMVideoCodecType_H264, encoderSpecification: nil,
+                                                           encoderIDOut: nil, supportedPropertiesOut: &props) == noErr
+    }
+
+    /// What this screen shows of a 16:9 picture, at the detail the person chose; told to the engine at once (it applies to the next picture).
+    private func applyViewSize() {
+        let px = UIScreen.main.nativeBounds.size
+        let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: qualityModel.detail)
+        snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
     }
 
     init() {
+        // A UI test starts from Automatic (what an earlier test chose is not kept), unless it relaunches to see the choice kept.
+        if Self.uiTest, !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_KEEP_QUALITY") {
+            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        qualityModel = CameraQualityModel(quality: CameraQuality.load(), detail: PictureDetail.load(), output: OutputSize.load())
         if !Self.uiTest || ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP") {   // UI tests keep the small copy; store captures do not
             let px = UIScreen.main.nativeBounds.size
-            let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory)
+            let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: PictureDetail.load())
             snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
         }
+        // The size of the program, and so of what is recorded and streamed: the person's choice, read before the engine starts.
+        // A saved size this device cannot make now (less memory, no encoder) is not used; the setting falls back to Automatic.
+        var chosen = OutputSize.load()
+        let can4K = Self.encoderTakes4K()
+        if chosen.unavailable(memory: ProcessInfo.processInfo.physicalMemory, encoder4K: can4K) != nil { chosen = .automatic; OutputSize.automatic.save() }
+        if let d = chosen.dimensions { snapeye_studio_set_output_size(UInt32(d.width), UInt32(d.height)) }
+        qualityModel.encoder4K = can4K
+        qualityModel.output = chosen
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -173,6 +203,10 @@ final class StudioController: ObservableObject {
         snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        qualityModel.onQuality = { [weak self] q in q.save(); self?.cameraDirector.setQuality(q) }
+        qualityModel.onDetail = { [weak self] d in d.save(); self?.applyViewSize() }
+        qualityModel.onOutput = { o in o.save() }      // read when the engine next starts
+        if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") { qualityModel.cameraFormats = Self.testFormats; qualityModel.multiCamDevice = true }
         plan.start { [host] grant in host.setEntitlement(grant) }
         reportOutputs()
         MonitorOutputs.watch { [weak self] in self?.monitorPlayer.routeChanged(); self?.reportOutputs() }
@@ -268,12 +302,32 @@ final class StudioController: ObservableObject {
         cameraChoices = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         cameraOrder = list.map(\.id)
         rig.setChoices(list)
+        if !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") {
+            // What each camera really offers, asked of the system off the main thread (the menus show only that).
+            let listed = list, multi = AVCaptureMultiCamSession.isMultiCamSupported && !ProcessInfo.processInfo.isiOSAppOnMac
+            Task.detached { [weak self] in
+                let formats: [[CameraFormatInfo]] = listed.compactMap { c in
+                    guard c.deviceType != nil else { return nil }
+                    let device: AVCaptureDevice? = c.deviceID.flatMap { AVCaptureDevice(uniqueID: $0) } ?? c.deviceType.flatMap { AVCaptureDevice.default($0, for: .video, position: c.position) }
+                    return device.map { StudioCameraRig.infos($0) }
+                }
+                await MainActor.run { self?.qualityModel.cameraFormats = formats; self?.qualityModel.multiCamDevice = multi }
+            }
+        }
         if !cameraOn.isEmpty { cameraDirector.camerasChanged() }
         publishCameras()
         // A camera that is on and has left the list (unplugged) has no switch to turn it off: it is released here.
         for id in cameraOn where cameraChoices[id] == nil { Task { @MainActor in await switchOff(id, note: nil) } }
     }
     private var cameraOrder: [String] = []
+    /// UI tests with `-SNAPEYE_TEST_QUALITY_FORMATS`: a back camera that does 4K only alone and 1080p/720p beside others, and a front
+    /// camera with no 4K, so the quality menus can be driven without a real camera.
+    nonisolated static let testFormats: [[CameraFormatInfo]] = [
+        [CameraFormatInfo(width: 3840, height: 2160, minFPS: 1, maxFPS: 30, binned: false, multiCam: false),
+         CameraFormatInfo(width: 1920, height: 1080, minFPS: 1, maxFPS: 60, binned: false, multiCam: true),
+         CameraFormatInfo(width: 1280, height: 720, minFPS: 1, maxFPS: 30, binned: true, multiCam: true)],
+        [CameraFormatInfo(width: 1920, height: 1080, minFPS: 1, maxFPS: 30, binned: false, multiCam: true),
+         CameraFormatInfo(width: 1280, height: 720, minFPS: 1, maxFPS: 30, binned: false, multiCam: true)]]
 
     /// The camera list as the Studio shows it: on or off, and in words why one gives no picture.
     private func publishCameras() {
@@ -418,8 +472,10 @@ final class StudioController: ObservableObject {
         // The cameras are lowered when the device warms up (the rig does that); the person is told once, in a few words.
         thermalWatch = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.cameraOn.isEmpty, let note = CameraThermal.note(step: StudioCameraRig.thermalStep) else { return }
-                Task { await self.model.showMessage(note, kind: .hint) }
+                guard let self else { return }
+                let note = self.cameraOn.isEmpty ? nil : CameraThermal.note(step: StudioCameraRig.thermalStep, quality: self.qualityModel.quality)
+                self.qualityModel.heatNote = note
+                if let note { Task { await self.model.showMessage(note, kind: .hint) } }
             }
         }
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
@@ -512,7 +568,7 @@ struct StudioScreen: View {
                    slidesAccessory: AnyView(SlidesHostControls(model: env.presentation)),
                    settingsExtra: AnyView(Button { showAbout = true } label: { Label("About and support", systemImage: "info.circle") }
                        .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-about")),
-                   panelRequest: $env.studioPanelRequest)
+                   panelRequest: $env.studioPanelRequest, qualityCard: AnyView(CameraQualityCard(model: controller.qualityModel)))
             // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab.
             .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
             .environment(\.studioPlan, controller.plan)
