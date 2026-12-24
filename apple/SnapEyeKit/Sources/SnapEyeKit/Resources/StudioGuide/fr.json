@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Choisir la qualité de la caméra",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Ouvrez le panneau [[Réglages]] et trouvez [[Qualité de la caméra]].",
+      "Sous [[Taille de l'image]], laissez [[Automatique]] activé ou choisissez une taille. Sous [[Cadence d'images]], faites de même. Une taille ou une cadence choisie n'est jamais abaissée quand l'appareil chauffe.",
+      "Une taille que les caméras ne savent pas faire est grisée avec la raison. Une taille indiquée comme fonctionnant avec une caméra à la fois prend la main sur les caméras tant qu'elle est active.",
+      "Sous [[Image à l'écran]], choisissez la netteté du programme et de la prévisualisation sur cet écran. Sous [[Taille d'enregistrement et de diffusion]], choisissez la taille de ce qui est enregistré et diffusé ; elle s'applique à la prochaine ouverture de SnapEye.",
+      "Choisissez de nouveau [[Automatique]] pour que les caméras soient abaissées quand l'appareil chauffe."
+     ]
+    },
+    {
      "title": "Utiliser une caméra branchée ou une carte d’acquisition",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "L’image est redressée pour vous, quelle que soit la façon dont l’appareil est tenu. Si elle paraît encore incorrecte, consultez la rubrique sur les effets.",
-    "Une image fixe ou un écran en direct ne peuvent pas être ajoutés comme source à part entière. Utilisez une diapositive pour une image fixe plein écran, une incrustation d’image pour un logo et un clip enregistré pour un contenu d’écran."
+    "Une image fixe ou un écran en direct ne peuvent pas être ajoutés comme source à part entière. Utilisez une diapositive pour une image fixe plein écran, une incrustation d’image pour un logo et un clip enregistré pour un contenu d’écran.",
+    {
+     "text": "La qualité de la caméra, c'est vous qui la fixez : SnapEye n'abaisse les caméras à cause de la chaleur que sur Automatique. Un choix fixe reste en place, et si l'appareil devient trop chaud, le système peut lui-même arrêter les caméras ; Studio l'indique alors sur la caméra.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Activez une caméra, puis touchez tour à tour sa vignette et celle d’une scène d’exemple. Vous basculez maintenant une image en direct."

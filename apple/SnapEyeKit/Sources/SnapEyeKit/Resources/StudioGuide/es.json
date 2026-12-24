@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Elegir la calidad de la cámara",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Abre el panel [[Ajustes]] y busca [[Calidad de la cámara]].",
+      "En [[Tamaño de imagen]], deja [[Automático]] activado o elige un tamaño. En [[Frecuencia de imagen]], haz lo mismo. Un tamaño o una frecuencia que elijas nunca se baja cuando el dispositivo se calienta.",
+      "Un tamaño que las cámaras no pueden hacer aparece desactivado con el motivo. Un tamaño marcado como válido con una cámara a la vez toma las cámaras mientras está activo.",
+      "En [[Imagen en pantalla]], elige qué tan nítidos se ven el programa y la previsualización en esta pantalla. En [[Tamaño de grabación y transmisión]], elige el tamaño de lo que se graba y se transmite; se aplica la próxima vez que se abra SnapEye.",
+      "Elige [[Automático]] otra vez para volver a bajar las cámaras cuando el dispositivo se caliente."
+     ]
+    },
+    {
      "title": "Usar una cámara conectada por cable o una capturadora",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "La imagen se endereza por ti sea cual sea la posición del dispositivo. Si aun así se ve mal, consulta el tema sobre los efectos.",
-    "Una imagen fija o una pantalla en vivo no se pueden añadir como fuente propia. Usa una diapositiva para una imagen fija a pantalla completa, una superposición de imagen para un logotipo y un clip grabado para el contenido de pantalla."
+    "Una imagen fija o una pantalla en vivo no se pueden añadir como fuente propia. Usa una diapositiva para una imagen fija a pantalla completa, una superposición de imagen para un logotipo y un clip grabado para el contenido de pantalla.",
+    {
+     "text": "La calidad de la cámara la decides tú: SnapEye solo baja las cámaras por calor mientras está en Automático. Una elección fija se mantiene, y si el dispositivo se calienta demasiado el propio sistema puede detener las cámaras; Studio lo indica entonces en la cámara.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Enciende una cámara y luego toca por turnos su miniatura y la de una escena de ejemplo. Ya estás cambiando una imagen en vivo."

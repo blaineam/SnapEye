@@ -52,6 +52,8 @@ public struct StudioView: View {
     var slidesAccessory: AnyView?
     /// The host's About, in the Settings panel (the phone and iPad have no title bar to carry it).
     var settingsExtra: AnyView?
+    /// The quality setting's cards (the iPhone app), in the Settings panel.
+    var qualityCard: AnyView?
     /// A panel the host asks to open (the app's Present command); cleared once it is open.
     var panelRequest: Binding<StudioPanel?>?
     @State var projectName = ""
@@ -97,8 +99,8 @@ public struct StudioView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dynamicTypeSize) var typeSize
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil) {
-        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil, qualityCard: AnyView? = nil) {
+        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest; self.qualityCard = qualityCard
         self.slides = slides; self.openSlides = openSlides; self.hostMenu = hostMenu
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle

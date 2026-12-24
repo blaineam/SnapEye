@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Scegliere la qualità della fotocamera",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Apri il pannello [[Impostazioni]] e trova [[Qualità della fotocamera]].",
+      "Sotto [[Dimensione dell'immagine]], lascia [[Automatica]] attivo o scegli una dimensione. Sotto [[Frequenza fotogrammi]], fai lo stesso. Una dimensione o una frequenza che scegli non viene mai abbassata quando il dispositivo si scalda.",
+      "Una dimensione che le fotocamere non possono fare appare disattivata con il motivo. Una dimensione indicata come funzionante con una fotocamera alla volta prende il controllo delle fotocamere finché è attiva.",
+      "Sotto [[Immagine sullo schermo]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Dimensione di registrazione e streaming]], scegli la dimensione di ciò che viene registrato e trasmesso; vale dalla prossima apertura di SnapEye.",
+      "Scegli di nuovo [[Automatica]] per tornare ad abbassare le fotocamere quando il dispositivo si scalda."
+     ]
+    },
+    {
      "title": "Usare una videocamera collegata via cavo o una scheda di acquisizione",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "L’immagine viene raddrizzata per te comunque sia tenuto il dispositivo. Se sembra ancora sbagliata, leggi l’argomento sugli effetti.",
-    "Un’immagine fissa o uno schermo dal vivo non si possono aggiungere come sorgente a sé. Usa una diapositiva per un’immagine fissa a tutto schermo, una sovrimpressione con immagine per un logo e una clip registrata per i contenuti dello schermo."
+    "Un’immagine fissa o uno schermo dal vivo non si possono aggiungere come sorgente a sé. Usa una diapositiva per un’immagine fissa a tutto schermo, una sovrimpressione con immagine per un logo e una clip registrata per i contenuti dello schermo.",
+    {
+     "text": "La qualità della fotocamera la decidi tu: SnapEye abbassa le fotocamere per il calore solo su Automatica. Una scelta fissa resta, e se il dispositivo diventa troppo caldo può essere il sistema stesso a fermare le fotocamere; Studio lo indica allora sulla fotocamera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Accendi una videocamera, poi tocca a turno il suo riquadro e quello di una scena di esempio. Ora stai cambiando un’immagine dal vivo."

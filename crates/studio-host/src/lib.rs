@@ -740,6 +740,13 @@ pub fn starter_project() -> Project {
 /// and slower: for a test machine with no real graphics card (a simulator renders in software, and
 /// a full-size 30 fps canvas takes most of a core). Anything else in the variables is ignored.
 pub fn apply_env_overrides(p: &mut Project) {
+    if program_fps() == Some(60) {
+        p.fps = studio_core::time::Fps::F60;
+    }
+    if let Some((w, h)) = canvas_override() {
+        p.canvas.width = w;
+        p.canvas.height = h;
+    }
     if let Some((w, h)) = std::env::var("SNAPEYE_STUDIO_CANVAS")
         .ok()
         .and_then(|v| parse_canvas(&v))
@@ -753,6 +760,71 @@ pub fn apply_env_overrides(p: &mut Project) {
         .filter(|n| (1..=60).contains(n))
     {
         p.fps = studio_core::time::Fps { num: n, den: 1 };
+    }
+}
+
+/// The output size the person chose (Studio settings, "Output size"): packed width << 32 | height, 0 = none.
+static CANVAS_CHOICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Choose the size the Studio's program is made at, and so what is recorded and streamed (zero for either goes back to the
+/// project's own canvas). It takes effect when the engine next starts (the next launch, or a project opened). Destinations
+/// that are streaming are sent at this size too, from the next time each starts. Sides are made even and kept within 7680 by
+/// 4320.
+pub fn set_canvas_override(width: u32, height: u32) {
+    let ok = (16..=7680).contains(&width) && (16..=4320).contains(&height);
+    let v = if ok {
+        (u64::from(width & !1) << 32) | u64::from(height & !1)
+    } else {
+        0
+    };
+    CANVAS_CHOICE.store(v, Ordering::Relaxed);
+    studio_io::broadcast::set_size_override((v >> 32) as u32, v as u32);
+}
+
+/// The person's chosen program rate (Studio settings, camera quality 60 pictures a second): 60 or 0 for "as before". Only 60 changes
+/// anything: Automatic, 24 and 30 keep the 33 ms turn and the project's 30.
+static PROGRAM_FPS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Choose 60 pictures a second for the program, its recording and the streams (anything but 60 clears it). It takes effect when the
+/// engine next starts, like the output size. It is never the default and never set by the engine itself.
+pub fn set_program_fps(fps: u32) {
+    PROGRAM_FPS.store(if fps == 60 { 60 } else { 0 }, Ordering::Relaxed);
+    studio_io::broadcast::set_fps_override(if fps == 60 { 60 } else { 0 });
+}
+
+/// The chosen program rate, if any.
+pub fn program_fps() -> Option<u32> {
+    match PROGRAM_FPS.load(Ordering::Relaxed) {
+        0 => None,
+        n => Some(n),
+    }
+}
+
+/// The length of one engine turn: 16.7 ms at the chosen 60, otherwise the 33 ms it has always been.
+pub fn tick_period_for(fps: Option<u32>) -> Duration {
+    match fps {
+        Some(60) => Duration::from_micros(16_667),
+        _ => FRAME,
+    }
+}
+
+/// When the next turn is due. A turn that ran far over (more than four turns late: a heavy picture size or rate on a device that
+/// cannot keep up) does not leave a debt that the engine then runs flat out to repay: the missed turns are dropped and the engine
+/// goes on from now, so it never works harder because it is behind.
+pub fn next_tick(due: Instant, now: Instant, period: Duration) -> Instant {
+    let next = due + period;
+    if now.saturating_duration_since(next) > period * 4 {
+        now + period
+    } else {
+        next
+    }
+}
+
+/// The chosen output size, if any.
+pub fn canvas_override() -> Option<(u32, u32)> {
+    match CANVAS_CHOICE.load(Ordering::Relaxed) {
+        0 => None,
+        v => Some(((v >> 32) as u32, v as u32)),
     }
 }
 
@@ -2444,6 +2516,7 @@ fn start(
     let thread = std::thread::Builder::new()
         .name("studio-tick".into())
         .spawn(move || {
+            let period = tick_period_for(program_fps());
             let mut next = Instant::now();
             let mut audio_done: u64 = 0;
             // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
@@ -2888,7 +2961,7 @@ fn start(
                     }
                 }
                 tick_no = tick_no.wrapping_add(1);
-                next += FRAME;
+                next = next_tick(next, Instant::now(), period);
                 let wait = next.saturating_duration_since(Instant::now());
                 std::thread::sleep(wait);
             }
@@ -4411,6 +4484,34 @@ mod tests {
         };
         let uri = jpeg_uri(frame, 32).expect("a picture");
         assert!(uri.starts_with("data:image/jpeg;base64,/9j/"), "{uri}");
+    }
+
+    #[test]
+    fn the_engine_turn_is_33_ms_unless_60_was_chosen_and_never_runs_flat_out_to_catch_up() {
+        assert_eq!(tick_period_for(None), Duration::from_millis(33));
+        assert_eq!(
+            tick_period_for(Some(30)),
+            Duration::from_millis(33),
+            "24 and 30 keep today's turn"
+        );
+        assert_eq!(tick_period_for(Some(24)), Duration::from_millis(33));
+        assert_eq!(tick_period_for(Some(60)), Duration::from_micros(16_667));
+        let t0 = Instant::now();
+        let p = Duration::from_micros(16_667);
+        // On time or a little late: the next turn is one period after the last was due.
+        assert_eq!(next_tick(t0, t0, p), t0 + p);
+        assert_eq!(next_tick(t0, t0 + p * 3, p), t0 + p);
+        // Far behind (a turn that took ten periods): the missed turns are dropped, the next is one period from now, never in the past.
+        let late = t0 + p * 10;
+        assert_eq!(next_tick(t0, late, p), late + p);
+        // Over many such turns the engine never has a debt to repay.
+        let mut due = t0;
+        let mut now = t0;
+        for _ in 0..100 {
+            now += p * 7;
+            due = next_tick(due, now, p);
+            assert!(due > now);
+        }
     }
 
     #[test]

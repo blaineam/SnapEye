@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Die Kameraqualität wählen",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Öffne den Bereich [[Einstellungen]] und suche [[Kameraqualität]].",
+      "Lass unter [[Bildgröße]] [[Automatisch]] eingeschaltet oder wähle eine Größe. Mache unter [[Bildrate]] dasselbe. Eine gewählte Größe oder Rate wird nie gesenkt, wenn das Gerät warm wird.",
+      "Eine Größe, die die Kameras nicht können, ist ausgegraut und nennt den Grund. Eine Größe mit dem Hinweis, dass sie nur mit einer Kamera gleichzeitig läuft, übernimmt die Kameras, solange sie läuft.",
+      "Wähle unter [[Bild auf dem Bildschirm]], wie scharf Programm und Vorschau auf diesem Bildschirm sind. Wähle unter [[Größe für Aufnahme und Stream]] die Größe von Aufnahme und Stream; sie gilt ab dem nächsten Öffnen von SnapEye.",
+      "Wähle wieder [[Automatisch]], damit die Kameras bei einem warmen Gerät wieder gesenkt werden."
+     ]
+    },
+    {
      "title": "Eine angeschlossene Kamera oder Capture-Karte verwenden",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "Das Bild wird für dich aufrecht gestellt, egal wie das Gerät gehalten wird. Sieht es trotzdem falsch aus, lies das Thema zu den Effekten.",
-    "Ein Standbild oder ein Live-Bildschirm lässt sich nicht als eigene Quelle hinzufügen. Nimm eine Folie für ein bildschirmfüllendes Standbild, eine Bildeinblendung für ein Logo und einen aufgenommenen Clip für Bildschirminhalte."
+    "Ein Standbild oder ein Live-Bildschirm lässt sich nicht als eigene Quelle hinzufügen. Nimm eine Folie für ein bildschirmfüllendes Standbild, eine Bildeinblendung für ein Logo und einen aufgenommenen Clip für Bildschirminhalte.",
+    {
+     "text": "Die Kameraqualität bestimmst du: SnapEye senkt die Kameras nur dann wegen Hitze, wenn sie auf Automatisch steht. Eine feste Wahl bleibt, und wird das Gerät zu heiß, kann das System selbst die Kameras stoppen; Studio sagt das dann an der Kamera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Schalte eine Kamera ein und tippe dann abwechselnd auf ihre Kachel und auf die Kachel einer Beispielszene. Jetzt schaltest du ein Live-Bild um."

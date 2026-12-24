@@ -1,0 +1,115 @@
+import SwiftUI
+
+// The Studio's quality setting: camera picture size and rate, the detail of the pictures on screen, and the size of what is
+// recorded and streamed. The shell (the iPhone app) answers what the device can do; this is what the person sees and chooses.
+
+/// The state behind the card. The host fills in what the device offers and reacts to a choice.
+@MainActor public final class CameraQualityModel: ObservableObject {
+    @Published public var quality: CameraQuality
+    @Published public var detail: PictureDetail
+    @Published public var output: OutputSize
+    /// The formats of every camera the Studio can use (empty until the host has asked the system).
+    @Published public var cameraFormats: [[CameraFormatInfo]] = []
+    /// A note about the device's heat, shown when the cameras are on and the device is warm.
+    @Published public var heatNote: String?
+    public var multiCamDevice = false
+    public var memory: UInt64 = ProcessInfo.processInfo.physicalMemory
+    public var encoder4K = true
+    public var onQuality: (CameraQuality) -> Void = { _ in }
+    public var onDetail: (PictureDetail) -> Void = { _ in }
+    public var onOutput: (OutputSize) -> Void = { _ in }
+
+    public init(quality: CameraQuality = .automatic, detail: PictureDetail = .automatic, output: OutputSize = .automatic) {
+        self.quality = quality; self.detail = detail; self.output = output
+    }
+
+    public var sizes: [CameraQualityOption] {
+        CameraQualityMenu.limited(CameraQualityMenu.sizes(cameras: cameraFormats, rate: quality.fps, multiCamDevice: multiCamDevice), kind: .size, current: quality, output: output, memory: memory)
+    }
+    public var rates: [CameraQualityOption] {
+        CameraQualityMenu.limited(CameraQualityMenu.rates(cameras: cameraFormats, height: quality.height, multiCamDevice: multiCamDevice), kind: .rate, current: quality, output: output, memory: memory)
+    }
+    public func outputNote(_ o: OutputSize) -> String? {
+        if let why = o.unavailable(memory: memory, encoder4K: encoder4K) { return why }
+        return QualityGuard.problem(quality: quality, output: o, memory: memory)
+    }
+
+    /// A choice the device cannot carry is refused here too (the menus already switch it off).
+    public func chooseSize(_ h: Int?) {
+        var t = quality; t.height = h
+        guard QualityGuard.problem(quality: t, output: output, memory: memory) == nil else { return }
+        quality = t; onQuality(quality)
+    }
+    public func chooseRate(_ r: Int?) {
+        var t = quality; t.fps = r
+        guard QualityGuard.problem(quality: t, output: output, memory: memory) == nil else { return }
+        quality = t; onQuality(quality)
+    }
+    public func chooseDetail(_ d: PictureDetail) { detail = d; onDetail(d) }
+    public func chooseOutput(_ o: OutputSize) {
+        guard outputNote(o) == nil else { return }
+        output = o; onOutput(o)
+    }
+}
+
+/// One choice in a list: a button with a check, greyed out with its reason when the device cannot do it.
+private struct QualityRow: View {
+    let title: String
+    let selected: Bool
+    let note: String?
+    let enabled: Bool
+    let id: String
+    let action: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button(action: action) {
+                HStack(spacing: StudioTheme.s1) {
+                    Text(title)
+                    Spacer(minLength: 0)
+                    if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)) }
+                }
+            }
+            .buttonStyle(StudioButtonStyle(.secondary, selected: selected, wide: true))
+            .disabled(!enabled)
+            .accessibilityIdentifier(id)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            if let note { Text(note).studioHelper().accessibilityIdentifier(id + "-note") }
+        }
+    }
+}
+
+public struct CameraQualityCard: View {
+    @ObservedObject var model: CameraQualityModel
+    public init(model: CameraQualityModel) { self.model = model }
+
+    public var body: some View {
+        StudioCard(tr("Camera quality")) {
+            Text("Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.").studioHelper()
+            if let heat = model.heatNote { Text(heat).studioHelper().accessibilityIdentifier("studio-quality-heat") }
+            Text("Picture size").font(StudioTheme.helper.weight(.semibold))
+            QualityRow(title: tr("Automatic"), selected: model.quality.height == nil, note: nil, enabled: true, id: "studio-quality-size-auto") { model.chooseSize(nil) }
+            ForEach(model.sizes) { o in
+                QualityRow(title: o.title, selected: model.quality.height == o.value, note: o.note, enabled: o.available, id: "studio-quality-size-\(o.value)") { model.chooseSize(o.value) }
+            }
+            Text("Frame rate").font(StudioTheme.helper.weight(.semibold))
+            QualityRow(title: tr("Automatic"), selected: model.quality.fps == nil, note: nil, enabled: true, id: "studio-quality-rate-auto") { model.chooseRate(nil) }
+            ForEach(model.rates) { o in
+                QualityRow(title: o.title, selected: model.quality.fps == o.value, note: o.note, enabled: o.available, id: "studio-quality-rate-\(o.value)") { model.chooseRate(o.value) }
+            }
+            Text("60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.").studioHelper()
+            Text("Changing the quality restarts the cameras for a moment.").studioHelper()
+        }
+        StudioCard(tr("Picture on screen")) {
+            Text("How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.").studioHelper()
+            QualityRow(title: tr("Automatic"), selected: model.detail == .automatic, note: tr("Up to 1080p, and 720p on a device with under 4 GB of memory."), enabled: true, id: "studio-quality-detail-auto") { model.chooseDetail(.automatic) }
+            QualityRow(title: tr("Full screen detail"), selected: model.detail == .full, note: tr("The screen's own pixels, up to 4K. Uses more memory and battery."), enabled: true, id: "studio-quality-detail-full") { model.chooseDetail(.full) }
+        }
+        StudioCard(tr("Recording and streaming size")) {
+            Text("The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.").studioHelper()
+            ForEach(OutputSize.allCases, id: \.self) { o in
+                QualityRow(title: o.title, selected: model.output == o, note: model.outputNote(o), enabled: model.outputNote(o) == nil, id: "studio-quality-output-\(o.rawValue)") { model.chooseOutput(o) }
+            }
+            Text("A new size starts the next time SnapEye opens.").studioHelper().accessibilityIdentifier("studio-quality-output-later")
+        }
+    }
+}

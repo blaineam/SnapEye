@@ -97,6 +97,8 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     private var multiObservers: [NSObjectProtocol] = []
     private var units: [String: Unit] = [:]
     private var step = 0
+    /// The person's camera quality (the director sets it before cameras are attached).
+    private var quality = CameraQuality.automatic
 
     private var thermalWatch: NSObjectProtocol?
 
@@ -175,12 +177,13 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         out.setSampleBufferDelegate(unit, queue: unit.queue)
         unit.input = input; unit.output = out
         var added = Added.refused
-        if (kind ?? .single) == .multi {
+        if (kind ?? .single) == .multi, offer(id, quality: quality) != .aloneOnly {
             added = addToShared(unit, device: device, step: step)
             // A camera the multi-camera session does not take (an external one, say) still runs when it is the only one:
             // in a session of its own, as before the rig existed.
             if added == .refused, !units.values.contains(where: { $0.session === multi }) { added = addAlone(unit, device: device, step: step) ? .yes : .refused }
         } else {
+            // One camera at a time, or a picture the multi-camera session does not allow (the director made sure nothing else runs).
             added = addAlone(unit, device: device, step: step) ? .yes : .refused
         }
         if added == .overBudget { out.setSampleBufferDelegate(nil, queue: nil); return CameraCost(hardware: 9) }   // not added: it does not fit
@@ -215,7 +218,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         let connection = AVCaptureConnection(inputPorts: [port], output: out)
         guard s.canAddConnection(connection) else { s.removeOutput(out); s.removeInput(input); s.commitConfiguration(); return .refused }
         s.addConnection(connection)
-        Self.applyFormat(device, step: others ? CameraPlan.steps.count - 1 : step, multiCam: true)
+        Self.applyFormat(device, step: others ? CameraPlan.lastStep(quality: quality) : step, multiCam: true, quality: quality)
         if others, s.hardwareCost > 1 {
             s.removeConnection(connection); s.removeOutput(out); s.removeInput(input); s.commitConfiguration()
             return .overBudget
@@ -238,7 +241,7 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         guard s.canAddOutput(out) else { s.removeInput(input); s.commitConfiguration(); return false }
         s.addOutput(out)
         if let connection = out.connection(with: .video) { unit.connection = connection; unit.standUpright(connection) }
-        Self.applyFormat(device, step: step, multiCam: false)
+        Self.applyFormat(device, step: step, multiCam: false, quality: quality)
         s.commitConfiguration()
         unit.session = s; unit.ownSession = true
         unit.observers = watchSession(s, ids: [unit.id])
@@ -281,11 +284,14 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
     /// is committed, so a step that is over budget is replaced by a lower one without ever running; it is read again after
     /// the commit in case the system only counts it then.
     func fit(from step: Int) -> (step: Int, cost: CameraCost) {
-        let last = CameraPlan.steps.count - 1
+        let last = CameraPlan.lastStep(quality: quality)
         var s = min(max(step, 0), last)
-        func over(_ c: CameraCost) -> Bool { c.hardware > 1 || c.pressure > 1 }
+        // A fixed quality is not lowered because the system says it can only run for a while (that is its heat); only a set-up the
+        // hardware cannot run at all is refused.
+        let fixed = quality.isFullyFixed
+        func over(_ c: CameraCost) -> Bool { c.hardware > 1 || (!fixed && c.pressure > 1) }
         func applyAll(_ s: Int) -> CameraCost {
-            for u in units.values { if let d = u.device { Self.applyFormat(d, step: s, multiCam: !u.ownSession) } }
+            for u in units.values { if let d = u.device { Self.applyFormat(d, step: s, multiCam: !u.ownSession, quality: quality) } }
             return cost()
         }
         while true {
@@ -298,6 +304,15 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             self.step = s
             return (s, c)
         }
+    }
+
+    func setQuality(_ q: CameraQuality) { quality = q }
+
+    /// What this camera can do of a quality, from its real formats (a camera of the test rig can do anything).
+    func offer(_ id: String, quality q: CameraQuality) -> CameraQualityOffer {
+        guard !q.isAutomatic else { return .together }
+        guard let c = choice(id), c.deviceType != nil, let device = Self.device(for: c) else { return .together }
+        return CameraPlan.offer(Self.infos(device), quality: q, multiCamDevice: kind == .multi)
     }
 
     func delivered(_ id: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[id] ?? 0 }
@@ -360,18 +375,24 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         onEvent?(.pressure(step: max(worst, Self.thermalStep)))
     }
 
-    /// The picture size and rate for a step: a format the session allows (in a multi-camera session only the formats the
-    /// system marks for it), 720 lines or under, binned where offered, at the step's rate.
-    static func applyFormat(_ device: AVCaptureDevice, step: Int, multiCam: Bool) {
-        let formats = device.formats
-        let infos = formats.map { f -> CameraFormatInfo in
+    /// The device's formats as the planner sees them.
+    static func infos(_ device: AVCaptureDevice) -> [CameraFormatInfo] {
+        device.formats.map { f in
             let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
             let r = f.videoSupportedFrameRateRanges
             return CameraFormatInfo(width: Int(d.width), height: Int(d.height), minFPS: r.map(\.minFrameRate).min() ?? 1,
                                     maxFPS: r.map(\.maxFrameRate).max() ?? 30, binned: f.isVideoBinned, multiCam: f.isMultiCamSupported)
         }
-        let st = CameraPlan.steps[min(max(step, 0), CameraPlan.steps.count - 1)]
-        guard let i = CameraPlan.pickFormat(infos, step: st, multiCam: multiCam),
+    }
+
+    /// The picture size and rate for a step under the person's quality: a format the session allows (in a multi-camera session only
+    /// the formats the system marks for it). Automatic: 720 lines or under, binned where offered, at the step's rate. A fixed size
+    /// is exactly that size; a camera that has none is left as it was (the director has already refused it).
+    static func applyFormat(_ device: AVCaptureDevice, step: Int, multiCam: Bool, quality: CameraQuality = .automatic) {
+        let formats = device.formats
+        let infos = infos(device)
+        let st = CameraPlan.step(step, quality: quality)
+        guard let i = CameraPlan.pickFormat(infos, step: st, multiCam: multiCam, quality: quality),
               let range = formats[i].videoSupportedFrameRateRanges.max(by: { $0.maxFrameRate < $1.maxFrameRate }) else { return }
         let fps = CameraPlan.rate(for: st, in: infos[i])
         // One picture every 1/fps s, kept inside what the format can do.
