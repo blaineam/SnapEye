@@ -3932,7 +3932,9 @@ mod tests {
         );
         eprintln!("preview test: first ask made");
         let mut got = None;
-        for _ in 0..100 {
+        // The deadline is a minute, not ten seconds: on a hosted Windows runner the software renderer shares the machine with the
+        // other engine tests running beside this one (the whole suite takes ten minutes there) and a picture can take that long.
+        for _ in 0..600 {
             std::thread::sleep(Duration::from_millis(100));
             if let Some(f) = s.preview_frame() {
                 got = Some(f);
