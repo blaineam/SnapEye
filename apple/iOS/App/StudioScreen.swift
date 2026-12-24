@@ -313,6 +313,26 @@ final class StudioController: ObservableObject {
     }
     private var busy = Set<String>()
 
+    /// `-SNAPEYE_DIAG -SNAPEYE_DIAG_CAMS n` (profiling on a real device, nothing taps for us): n cameras are switched on one by one,
+    /// three seconds apart, the way a person would do it in the camera list.
+    func diagAutoRun() {
+        let a = ProcessInfo.processInfo.arguments
+        guard ReaderTrace.diag, let i = a.firstIndex(of: "-SNAPEYE_DIAG_CAMS"), i + 1 < a.count, let n = Int(a[i + 1]), n > 0, !diagRan else { return }
+        diagRan = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            for k in 0..<n {
+                guard let self, k < self.cameraOrder.count else { break }
+                let id = self.cameraOrder[k]
+                ReaderTrace.note("DIAG switching on \(id)")
+                await self.toggleCameraNow(id)
+                try? await Task.sleep(for: .seconds(3))
+            }
+            ReaderTrace.note("DIAG cameras requested")
+        }
+    }
+    private var diagRan = false
+
     /// A camera goes off: switched off by the person, its source gone from the engine, the camera dead, or no longer in the list.
     /// It needs no entry in the list (a camera that left it is still stopped), and a change already under way for it is not doubled.
     private func switchOff(_ id: String, note: CameraHold?, takeOut: Bool = true) async {
@@ -512,7 +532,7 @@ struct StudioScreen: View {
                 photo = nil
             }
         }
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { MainThreadWatchdog.start() }; controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start() }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { MainThreadWatchdog.start() }; controller.importTestClipIfAsked(); controller.loadCameras(testPattern: ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")); controller.start(); controller.diagAutoRun() }
         .onDisappear { controller.stop() }
         .overlay(alignment: .topLeading) { if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") { BridgeTraceProbe() } }
     }

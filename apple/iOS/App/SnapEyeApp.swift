@@ -57,6 +57,7 @@ final class AppEnvironment: ObservableObject {
         let args = ProcessInfo.processInfo.arguments
         var after: Duration?
         if let i = args.firstIndex(of: "-SNAPEYE_CAMERA_CONNECT_AFTER"), i + 1 < args.count, let s = Double(args[i + 1]) { after = .milliseconds(Int(s * 1000)) }
+        if ReaderTrace.diag { MainThreadWatchdog.start() }
         camera = CameraModel(uiTest: args.contains("-SNAPEYE_UITEST"), connectAfter: after)
         // UI tests cannot drive the system document picker, so they name a file to open through the same code path.
         let a = ProcessInfo.processInfo.arguments

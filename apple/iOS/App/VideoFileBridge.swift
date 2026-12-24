@@ -26,7 +26,12 @@ enum ReaderTrace {
         h.seekToEndOfFile(); h.write("---- app launch\n".data(using: .utf8)!)
         return h
     }()
-    private static func mirror(_ line: String) { if let h = mirrorHandle, let d = (line + "\n").data(using: .utf8) { h.write(d) } }
+    /// `-SNAPEYE_DIAG` (a build run from Xcode or devicectl on a real device): the diary goes to the console as `APPDIAG` lines.
+    static let diag = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DIAG")
+    private static func mirror(_ line: String) {
+        if let h = mirrorHandle, let d = (line + "\n").data(using: .utf8) { h.write(d) }
+        if diag, let d = ("APPDIAG " + line + "\n").data(using: .utf8) { FileHandle.standardError.write(d) }
+    }
     private static var nextCalls = 0, windowStart = Date(), windowCount = 0, windowMax = 0.0
     /// A `next` call: logged for the first few, when slow or at the end, and as one summary line per second.
     static func noteNext(readerID: Int, ms: Double, result: String, status: String) {
@@ -146,7 +151,7 @@ func callStack(of thread: thread_t, limit: Int = 40) -> String {
 /// on which thread. A step that was entered and not left is named by the watchdog when the main thread goes silent, so a stall
 /// at start says which call it is in. Outside UI tests this only runs the work.
 enum StartStep {
-    private static let on = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
+    private static let on = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST") || ReaderTrace.diag
     private static let lock = NSLock()
     nonisolated(unsafe) private static var entered: [String: (Date, Bool)] = [:]
     static func run<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
