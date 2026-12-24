@@ -63,3 +63,18 @@ public enum AudioChannelMapper {
         }
     }
 }
+
+/// Which route changes of the audio session are worth reading the inputs again and restarting the capture for. Starting the capture
+/// (category, preferred input, engine start) changes the route itself and tells us so: answering that with another restart is a loop
+/// that blocked the main thread for seconds at a time, so only a device that came or went (or an unknown change) counts.
+public enum AudioRouteChange {
+    /// `AVAudioSession.RouteChangeReason` raw values: 0 unknown, 1 new device, 2 old device gone, 3 category change, 4 override,
+    /// 6 wake from sleep, 7 no suitable route, 8 route configuration change.
+    public static func needsRestart(reasonRaw: UInt?) -> Bool {
+        guard let r = reasonRaw else { return true }
+        switch r {
+        case 0, 1, 2: return true
+        default: return false
+        }
+    }
+}

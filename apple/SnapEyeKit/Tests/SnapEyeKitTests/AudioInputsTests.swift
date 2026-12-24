@@ -149,4 +149,12 @@ final class CleanupSwitchTests: XCTestCase {
         XCTAssertEqual(CleanupSwitch.presses(on: true, channel: "a", cleanup: try item(bypass: true, on: true)).map(\.id), ["cleanup_bypass"])
         XCTAssertEqual(CleanupSwitch.presses(on: true, channel: "a", cleanup: try item(bypass: false, on: false)).map(\.id), ["cleanup_bypass", "cleanup_feature", "cleanup_feature", "cleanup_feature"])
     }
+
+    func testOnlyADeviceComingOrGoingRestartsTheCapture() {
+        XCTAssertTrue(AudioRouteChange.needsRestart(reasonRaw: 1))   // new device
+        XCTAssertTrue(AudioRouteChange.needsRestart(reasonRaw: 2))   // old device gone
+        XCTAssertTrue(AudioRouteChange.needsRestart(reasonRaw: 0))   // unknown
+        XCTAssertTrue(AudioRouteChange.needsRestart(reasonRaw: nil))
+        for own in [3, 4, 6, 7, 8] as [UInt] { XCTAssertFalse(AudioRouteChange.needsRestart(reasonRaw: own), "reason \(own) is what starting the capture does itself") }
+    }
 }

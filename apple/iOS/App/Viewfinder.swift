@@ -55,7 +55,13 @@ final class ViewfinderView: UIView {
 
     override func layoutSubviews() { super.layoutSubviews(); turn() }
 
-    func release() { observation?.invalidate(); observation = nil; coordinator = nil; preview.session = nil }
+    /// Taking the session off the layer waits for the session's own queue, and that is busy for seconds while the camera is starting
+    /// (`startRunning`): on the main thread it froze the app when the Camera tab was left for another tab. Done on a queue of its own.
+    func release() {
+        observation?.invalidate(); observation = nil; coordinator = nil
+        let layer = preview
+        DispatchQueue.global(qos: .userInitiated).async { layer.session = nil }
+    }
 }
 
 /// Reports how the window is laid out (which way the home indicator is) whenever it lays out, so the controls can sit at the

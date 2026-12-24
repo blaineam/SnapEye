@@ -29,8 +29,10 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         super.init()
         selectedDeviceID = defaults.string(forKey: Self.key)
         refreshDevices()
-        observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refreshDevices(); self?.restartIfWanted() }
+        observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue
+            ReaderTrace.note("audio route change, reason \(reason.map(String.init) ?? "none")")
+            Task { @MainActor in self?.refreshDevices(); if AudioRouteChange.needsRestart(reasonRaw: reason) { self?.restartIfWanted() } }
         })
     }
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
@@ -112,10 +114,14 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         onChange?()
     }
 
+    /// The capture is (re)started off the main thread: the audio session answers over XPC and each of its calls took seconds on a
+    /// phone with a Studio session that binds a microphone, which froze the whole app. A restart for what is already captured
+    /// (the same device, the engine running) does nothing: the tap reads `routing` as it goes, so a new routing needs no restart.
     private func restartIfWanted() {
+        if Self.uiTest { stopCapture(); return }
+        guard !routing.isEmpty, let id = selectedDeviceID else { stopCapture(); return }
+        if capturing, capturedID == id { return }
         stopCapture()
-        if Self.uiTest { return }
-        guard !routing.isEmpty, let id = selectedDeviceID else { return }
         switch AVAudioApplication.shared.recordPermission {
         case .denied: state = .denied; onChange?(); return
         case .undetermined:
@@ -123,19 +129,9 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
             return
         default: break
         }
-        let session = AVAudioSession.sharedInstance()
-        guard let port = session.availableInputs?.first(where: { $0.uid == id }) else { state = .missing; onChange?(); return }
-        do {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP, .defaultToSpeaker])
-            try session.setPreferredInput(port)
-            try session.setPreferredSampleRate(48_000)
-            try session.setActive(true)
-        } catch { state = .missing; onChange?(); return }
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.channelCount > 0, format.sampleRate > 0 else { state = .missing; onChange?(); return }
-        let rate = format.sampleRate, channels = Int(format.channelCount)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+        capturing = true; capturedID = id
+        let token = captureToken, box = EngineBox(engine)
+        let tap: (AVAudioPCMBuffer, Double, Int) -> Void = { [weak self] buffer, rate, channels in
             guard let self, let data = buffer.floatChannelData else { return }
             let frames = Int(buffer.frameLength)
             var inter = [Float](repeating: 0, count: frames * channels)
@@ -143,12 +139,59 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
             let mixed = AudioChannelMapper.mix(interleaved: inter, channels: channels, bindings: self.routing)
             for (id, mono) in mixed { self.feed(id, AudioChannelMapper.resampleTo48k(mono, from: rate)) }
         }
-        do { try engine.start(); capturing = true; state = .ok } catch { input.removeTap(onBus: 0); state = .missing }
-        onChange?()
+        Self.captureQueue.async { [weak self] in
+            let outcome = StartStep.run("audio capture start") { Self.startEngine(box.engine, id: id, token: token, tap: tap) }
+            Task { @MainActor in
+                guard let self, !token.cancelled else { return }
+                switch outcome {
+                case .running: self.state = .ok
+                case .missing: self.capturing = false; self.capturedID = nil; self.state = .missing
+                case .cancelled: break
+                }
+                self.onChange?()
+            }
+        }
+    }
+
+    private enum StartOutcome { case running, missing, cancelled }
+    private final class EngineBox: @unchecked Sendable { let engine: AVAudioEngine; init(_ e: AVAudioEngine) { engine = e } }
+    /// Ends the work a start has queued (the capture was stopped or restarted for another device before it began).
+    private final class CaptureToken: @unchecked Sendable {
+        private let lock = NSLock(); private var flag = false
+        var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return flag }
+        func cancel() { lock.lock(); flag = true; lock.unlock() }
+    }
+    private var captureToken = CaptureToken()
+    private var capturedID: String?
+    private static let captureQueue = DispatchQueue(label: "snapeye.audio-capture", qos: .userInitiated)
+
+    /// Runs on `captureQueue`, never on the main thread.
+    nonisolated private static func startEngine(_ engine: AVAudioEngine, id: String, token: CaptureToken,
+                                                tap: @escaping (AVAudioPCMBuffer, Double, Int) -> Void) -> StartOutcome {
+        if token.cancelled { return .cancelled }
+        let session = AVAudioSession.sharedInstance()
+        guard let port = session.availableInputs?.first(where: { $0.uid == id }) else { return .missing }
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP, .defaultToSpeaker])
+            try session.setPreferredInput(port)
+            try session.setPreferredSampleRate(48_000)
+            try session.setActive(true)
+        } catch { return .missing }
+        if token.cancelled { return .cancelled }
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.channelCount > 0, format.sampleRate > 0 else { return .missing }
+        let rate = format.sampleRate, channels = Int(format.channelCount)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in tap(buffer, rate, channels) }
+        do { try engine.start() } catch { input.removeTap(onBus: 0); return .missing }
+        return .running
     }
 
     private func stopCapture() {
         guard capturing else { return }
-        engine.inputNode.removeTap(onBus: 0); engine.stop(); capturing = false
+        capturing = false; capturedID = nil
+        captureToken.cancel(); captureToken = CaptureToken()
+        let box = EngineBox(engine)
+        Self.captureQueue.async { box.engine.inputNode.removeTap(onBus: 0); box.engine.stop() }
     }
 }
