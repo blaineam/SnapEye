@@ -383,8 +383,11 @@ public final class CameraDirector: @unchecked Sendable {
         case .failed(let ids):
             each(ids) { stops[$0] = .failed; failedFor[$0] = 0; moving[$0] = 0; seen[$0] = hardware.delivered($0) }
         case .pressure(let s):
-            floorStep = min(max(s, 0), CameraPlan.steps.count - 1)
-            settleStep()
+            // Heat is reported again by every camera that leaves, every plan and every notification, mostly with the step it already
+            // was; each `settleStep` reconfigures every running camera's session (a multi-camera commit stops all their pictures
+            // for a moment). Only a change of step does that.
+            let floor = min(max(s, 0), CameraPlan.steps.count - 1)
+            if floor != floorStep { floorStep = floor; settleStep() }
         }
         log("camera rig: \(e)")
         publish()

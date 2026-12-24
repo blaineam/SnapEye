@@ -6,7 +6,13 @@ import SnapEyeKit
 /// wire format of `design/STUDIO-PROTOCOL.md`, the same the Windows and Linux app speaks.
 final class StudioHost: @unchecked Sendable {
     private var handle: OpaquePointer?
+    /// Serialises requests (dispatch, refusal, entitlement, thumbnails). It is NOT held across the feeds (a camera's picture, a block
+    /// of sound, the autopilot's sound) or the picture reads: the engine has its own locks for those, and under one lock a holder
+    /// the system had descheduled (a hot phone, three camera queues) kept the main thread's requests and the microphone waiting
+    /// (design/STUDIO-HEAT.md, "One lock").
     private let lock = NSLock()
+    /// The picture reads' own: they share `readBuffer`, nothing else.
+    private let readLock = NSLock()
 
     /// The monitor output, when there is one (channels then offer a Monitor switch).
     private let monitor: MonitorPlayer?
@@ -89,14 +95,14 @@ final class StudioHost: @unchecked Sendable {
         return String(cString: p)
     }
 
-    /// Read under `lock` only.
+    /// Read under `readLock` only.
     private var readBuffer = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
 
     /// The newest program (or preview) picture as RGBA, nil until the engine has made one. The preview is only
     /// produced once it has been asked for, so the first call for it returns nil.
     func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
         FFIFlight.begin("frame"); defer { FFIFlight.end() }
-        lock.lock(); defer { lock.unlock() }
+        readLock.lock(); defer { readLock.unlock() }
         var w: UInt32 = 0, h: UInt32 = 0
         // One buffer for every read, under the lock: the program and the preview were each allocated and zeroed at 8 MB, ten
         // times a second, to hold a picture of under 1 MB (design/STUDIO-HEAT.md).
@@ -106,11 +112,10 @@ final class StudioHost: @unchecked Sendable {
     }
 
     /// Whether the autopilot is armed and wants the microphone.
-    var pilotListening: Bool { lock.lock(); defer { lock.unlock() }; return snapeye_studio_pilot_listening(handle) != 0 }
+    var pilotListening: Bool { snapeye_studio_pilot_listening(handle) != 0 }
 
     /// Microphone samples for the autopilot.
     func pilotFeed(_ samples: [Float], rate: Int) {
-        lock.lock(); defer { lock.unlock() }
         samples.withUnsafeBufferPointer { snapeye_studio_pilot_feed(handle, $0.baseAddress, UInt($0.count), UInt32(rate)) }
     }
 
@@ -118,7 +123,6 @@ final class StudioHost: @unchecked Sendable {
     @discardableResult
     func pushFrame(source: String, width: Int, height: Int, rgba: Data) -> Int {
         FFIFlight.begin("pushFrame"); defer { FFIFlight.end() }
-        lock.lock(); defer { lock.unlock() }
         return rgba.withUnsafeBytes { raw -> Int in
             guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
             return Int(snapeye_studio_source_frame(handle, source, UInt32(width), UInt32(height), p, UInt(raw.count)))
@@ -129,7 +133,6 @@ final class StudioHost: @unchecked Sendable {
     @discardableResult
     func pushFrame(source: String, frame: PictureFrame) -> Int {
         FFIFlight.begin("pushFrame"); defer { FFIFlight.end() }
-        lock.lock(); defer { lock.unlock() }
         guard frame.bgra.count >= frame.bytesPerRow * frame.height else { return -1 }
         return frame.bgra.withUnsafeBytes { raw -> Int in
             guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
@@ -142,7 +145,6 @@ final class StudioHost: @unchecked Sendable {
     @discardableResult
     func feedAudio(input: String, mono48k: [Float]) -> Int {
         FFIFlight.begin("feedAudio"); defer { FFIFlight.end() }
-        lock.lock(); defer { lock.unlock() }
         return mono48k.withUnsafeBufferPointer { Int(snapeye_studio_feed_audio(handle, input, $0.baseAddress, UInt($0.count))) }
     }
 }

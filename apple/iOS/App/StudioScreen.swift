@@ -414,6 +414,7 @@ final class StudioController: ObservableObject {
             Task { @MainActor in await model.refresh(); if demo.resumeIfRestored() { demoLoaded = true } }
         }
         model.startPolling()
+        StudioPerf.shared.start()
         // The cameras are lowered when the device warms up (the rig does that); the person is told once, in a few words.
         thermalWatch = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -445,15 +446,19 @@ final class StudioController: ObservableObject {
             while !Task.isCancelled {
                 // The strip's pictures are asked for again every few seconds (the request lapses by itself) and read about twice a second.
                 let ids = self?.model.state.scenes.map(\.itemID) ?? []
+                // Off the main thread: this task runs on it, and a request waits for the host's lock behind any other request.
                 if turn % (Self.uiTest ? 10 : 30) == 0, !ids.isEmpty {
-                    _ = host.dispatch(["op": "press", "id": "thumbnails_watch", "arg": ["client": "ios-strip", "scenes": ids, "max_w": 320, "fps": 3]])
+                    await Task.detached { _ = host.dispatch(["op": "press", "id": "thumbnails_watch", "arg": ["client": "ios-strip", "scenes": ids, "max_w": 320, "fps": 3]]) }.value
                 }
                 let wantThumbs = turn % (Self.uiTest ? 4 : 5) == 1 ? ids : []
                 turn += 1
+                let turnStarted = Date()
                 let frames = await Task.detached { (host.frame(preview: false), host.frame(preview: true), host.pilotListening, wantThumbs.compactMap { id in host.thumbnail(id).map { (id, $0) } }) }.value
                 guard let self else { return }
                 for (id, t) in frames.3 { thumbs[id] = Self.image(t) }
+                let drawStarted = Date()
                 self.pictures = StudioPictures(program: frames.0.flatMap(Self.image), preview: frames.1.flatMap(Self.image), thumbs: thumbs)
+                StudioPerf.shared.turn(read: drawStarted.timeIntervalSince(turnStarted) * 1000, mainWork: Date().timeIntervalSince(drawStarted) * 1000)
                 if Self.uiTest, !self.firstTurnNoted {   // the main thread has taken the Studio's first picture turn: it is drawing and answering
                     self.firstTurnNoted = true
                     ReaderTrace.note("studio start: answering, first picture turn \(Int(Date().timeIntervalSince(self.built) * 1000)) ms after the Studio was built")
@@ -473,7 +478,7 @@ final class StudioController: ObservableObject {
     nonisolated static let uiTest = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_UITEST")
 
     private var thermalWatch: NSObjectProtocol?
-    func stop() { if let thermalWatch { NotificationCenter.default.removeObserver(thermalWatch); self.thermalWatch = nil }; demo.stop(); model.stopPolling(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
+    func stop() { if let thermalWatch { NotificationCenter.default.removeObserver(thermalWatch); self.thermalWatch = nil }; demo.stop(); model.stopPolling(); StudioPerf.shared.stop(); pump?.cancel(); pump = nil; mic.stop(); speech.stop() }
 
     nonisolated static func image(_ f: (width: Int, height: Int, rgba: Data)) -> CGImage? {
         guard let provider = CGDataProvider(data: f.rgba as CFData) else { return nil }

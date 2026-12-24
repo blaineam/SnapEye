@@ -249,3 +249,211 @@ fn engine_tick_picture_work() {
         },
     );
 }
+
+/// What the app's one `StudioHost.lock` (an `NSLock` held across every engine call: each camera's picture, each block of
+/// microphone sound, each picture read, every request) does to the main thread's requests while three cameras and a
+/// microphone are feeding the engine. `HEAT_LOCK=wide` is the app as built (every call under the one lock), `narrow` takes the
+/// feeds and the picture reads out from under it (the engine has its own locks), leaving it for requests only.
+/// "main" is a thread that asks for the state every 100 ms the way a tap or the model's refresh does, and prints how long
+/// it waited for the lock and how long the engine took.
+#[test]
+#[ignore = "a measurement, run by hand"]
+fn host_lock_contention_main_waits() {
+    use std::sync::{Arc, Mutex};
+    let (w, hh, stride) = (1280usize, 720usize, 1280usize * 4 + 64);
+    let secs: f64 = std::env::var("HEAT_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(10.0);
+    let cams: usize = std::env::var("HEAT_CAMS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(3);
+    let wide = std::env::var("HEAT_LOCK")
+        .map(|v| v != "narrow")
+        .unwrap_or(true);
+    let rotation: u32 = std::env::var("HEAT_ROT")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(90);
+    let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+    let all = ["hx1", "hx2", "hx3"];
+    let ids = &all[..cams];
+    for id in ids {
+        let r = call(
+            h,
+            &format!(
+                r#"{{"op":"press","id":"source_add","arg":{{"id":"{id}","name":"{id}","kind":"external"}}}}"#
+            ),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+    }
+    let mut bgra = vec![0u8; stride * hh];
+    for (i, b) in bgra.iter_mut().enumerate() {
+        *b = (i * 31 % 251) as u8;
+    }
+    let cids: Vec<CString> = ids.iter().map(|s| CString::new(*s).unwrap()).collect();
+    let mut up = false;
+    for _ in 0..60 {
+        // SAFETY: live host, NUL-terminated id, stride * hh readable bytes.
+        if unsafe {
+            snapeye_studio_source_frame_bgra_rotated(
+                h,
+                cids[0].as_ptr(),
+                w as u32,
+                hh as u32,
+                stride,
+                bgra.as_ptr(),
+                1,
+                rotation,
+            )
+        } == 1
+        {
+            up = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if !up {
+        eprintln!("no engine here");
+        unsafe { snapeye_studio_free(h) };
+        return;
+    }
+    let _ = call(h, r#"{"op":"press","id":"preview:hx1","arg":null}"#);
+    let swift_lock = Arc::new(Mutex::new(()));
+    let hostp = h as usize;
+    let start = Instant::now();
+    let stats = |mut v: Vec<f64>| -> String {
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let n = v.len().max(1);
+        format!(
+            "n={} mean {:.2} p50 {:.2} p99 {:.2} max {:.2} ms",
+            v.len(),
+            v.iter().sum::<f64>() / n as f64,
+            v.get(n / 2).copied().unwrap_or(0.0),
+            v.get((n * 99 / 100).min(n - 1)).copied().unwrap_or(0.0),
+            v.last().copied().unwrap_or(0.0)
+        )
+    };
+    let mut threads = vec![];
+    for cid in cids.iter() {
+        let cid = cid.clone();
+        let (bgra, lk) = (bgra.clone(), swift_lock.clone());
+        threads.push(std::thread::spawn(move || {
+            let h = hostp as *mut StudioHost;
+            let (mut lat, mut held) = (vec![], vec![]);
+            let mut next = Instant::now();
+            while start.elapsed().as_secs_f64() < secs {
+                let copy = bgra.clone(); // Data(bytes:count:)
+                let t = Instant::now();
+                let g = wide.then(|| lk.lock().unwrap());
+                let t2 = Instant::now();
+                unsafe {
+                    snapeye_studio_source_frame_bgra_rotated(
+                        h,
+                        cid.as_ptr(),
+                        w as u32,
+                        hh as u32,
+                        stride,
+                        copy.as_ptr(),
+                        1,
+                        rotation,
+                    )
+                };
+                held.push(t2.elapsed().as_secs_f64() * 1000.0);
+                drop(g);
+                lat.push(t.elapsed().as_secs_f64() * 1000.0);
+                next += std::time::Duration::from_micros(33_333);
+                if let Some(s) = next.checked_duration_since(Instant::now()) {
+                    std::thread::sleep(s);
+                }
+            }
+            (lat, held)
+        }));
+    }
+    let mic = {
+        let lk = swift_lock.clone();
+        std::thread::spawn(move || {
+            let h = hostp as *mut StudioHost;
+            let id = CString::new("mic1").unwrap();
+            let block = vec![0.1f32; 1024];
+            let mut lat = vec![];
+            let mut next = Instant::now();
+            while start.elapsed().as_secs_f64() < secs {
+                let t = Instant::now();
+                let g = wide.then(|| lk.lock().unwrap());
+                unsafe { snapeye_studio_feed_audio(h, id.as_ptr(), block.as_ptr(), block.len()) };
+                drop(g);
+                lat.push(t.elapsed().as_secs_f64() * 1000.0);
+                next += std::time::Duration::from_micros(21_333);
+                if let Some(s) = next.checked_duration_since(Instant::now()) {
+                    std::thread::sleep(s);
+                }
+            }
+            lat
+        })
+    };
+    // the picture pump: program and preview at 10 Hz
+    let pump = {
+        let lk = swift_lock.clone();
+        std::thread::spawn(move || {
+            let h = hostp as *mut StudioHost;
+            let mut buf = vec![0u8; 1920 * 1080 * 4];
+            let mut next = Instant::now();
+            while start.elapsed().as_secs_f64() < secs {
+                for preview in [0, 1] {
+                    let g = wide.then(|| lk.lock().unwrap());
+                    let (mut ww, mut h2) = (0u32, 0u32);
+                    unsafe {
+                        snapeye_studio_frame(
+                            h,
+                            preview,
+                            &mut ww,
+                            &mut h2,
+                            buf.as_mut_ptr(),
+                            buf.len(),
+                        )
+                    };
+                    std::hint::black_box(
+                        buf[..(ww as usize * h2 as usize * 4).min(buf.len())].to_vec(),
+                    );
+                    drop(g);
+                }
+                next += std::time::Duration::from_millis(100);
+                if let Some(s) = next.checked_duration_since(Instant::now()) {
+                    std::thread::sleep(s);
+                }
+            }
+        })
+    };
+    // "main": a request every 100 ms, always under the lock (the model's refresh, a tap, the entitlement, the strip's watch)
+    let (mut waits, mut took) = (vec![], vec![]);
+    let mut next = Instant::now();
+    while start.elapsed().as_secs_f64() < secs {
+        let t = Instant::now();
+        let g = swift_lock.lock().unwrap();
+        waits.push(t.elapsed().as_secs_f64() * 1000.0);
+        let t2 = Instant::now();
+        let _ = call(h, r#"{"op":"state"}"#);
+        took.push(t2.elapsed().as_secs_f64() * 1000.0);
+        drop(g);
+        next += std::time::Duration::from_millis(100);
+        if let Some(s) = next.checked_duration_since(Instant::now()) {
+            std::thread::sleep(s);
+        }
+    }
+    println!(
+        "lock={} cameras={cams}",
+        if wide { "wide" } else { "narrow" }
+    );
+    println!("main  wait for the lock : {}", stats(waits));
+    println!("main  engine took (state): {}", stats(took));
+    for (n, t) in threads.into_iter().enumerate() {
+        let (lat, held) = t.join().unwrap();
+        println!("cam {n} call incl. wait   : {}", stats(lat));
+        println!("cam {n} held the lock for : {}", stats(held));
+    }
+    println!("mic   call incl. wait   : {}", stats(mic.join().unwrap()));
+    pump.join().unwrap();
+    unsafe { snapeye_studio_free(h) };
+}

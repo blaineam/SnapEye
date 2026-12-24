@@ -209,6 +209,25 @@ final class CameraRigTests: XCTestCase {
     }
 
 
+    // MARK: heat reported again (design/STUDIO-HEAT.md, "Reconfiguring")
+
+    /// Heat is reported again by every camera that leaves, every plan and every thermal notification, mostly with the step it
+    /// already was. Each of those reconfigured every running camera's session (`fit`); only a change of step may.
+    func testHeatReportedAgainAtTheSameStepDoesNotReconfigureTheCameras() {
+        let (rig, d) = make(CameraRigAbility(multiCam: true, sets: [Set(four)]))
+        d.want("cam-front"); d.want("cam-back"); d.want("cam-ultrawide"); d.settle()
+        rig.onEvent?(.pressure(step: 1)); d.settle()
+        let fits = { rig.calls.filter { $0.hasPrefix("fit") }.count }
+        let before = fits()
+        for _ in 0..<20 { rig.onEvent?(.pressure(step: 1)); d.settle() }     // a warm phone: twenty reports of "fair"
+        XCTAssertEqual(fits(), before, "same step again: nothing reconfigured (it was 20 full multi-camera reconfigurations)")
+        rig.onEvent?(.pressure(step: 2)); d.settle()
+        XCTAssertEqual(fits(), before + 1, "a new step is one reconfiguration")
+        XCTAssertEqual(rig.step, 2)
+        rig.onEvent?(.pressure(step: 0)); d.settle()
+        XCTAssertEqual(fits(), before + 2); XCTAssertEqual(rig.step, 1, "three cameras come back up to 24, not 30")
+    }
+
     // MARK: heat budget (design/STUDIO-HEAT.md)
 
     /// Three or more cameras start at 24 pictures a second; one or two at 30. Every step stays at 720 lines or under, so no
