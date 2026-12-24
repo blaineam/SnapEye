@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "レイアウトを設定する",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "［[[Layout]]］カードで［[[Side by side]]］、［[[Picture in picture]]］、［[[Four across]]］のいずれかを選びます。下に設定用のカードが表示されます。",
+      "各映像の下で、その映像に入れるソースを選びます。［[[Swap pictures]]］で2つを入れ替えられます。",
+      "左右に並べる場合は［[[Left picture width]]］をドラッグして分割位置を変えます。ピクチャ・イン・ピクチャの場合は隅を選び、［[[Small picture size]]］をドラッグします。",
+      "［[[Crop and position]]］で映像を選び、［[[Zoom]]］、［[[Side to side]]］、［[[Up and down]]］、［[[Trim edges]]］で見せたい部分だけを表示します。［[[Reset this picture]]］で元に戻ります。",
+      "変更はオンエア中のシーンに反映され、プロジェクトとともに保存されます。［[[Back to the standard layout]]］で組み込みのレイアウトに戻ります。"
+     ]
+    },
+    {
      "title": "レイアウトを選ぶ",
      "only": [
       "web"

@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Configurar um layout",
+     "steps": [
+      "Escolha [[Lado a lado]], [[Imagem em imagem]] ou [[Quatro em grade]] no cartão [[Layout]]. Um cartão para configurá-lo aparece abaixo.",
+      "Sob cada imagem, escolha a fonte que a preenche. [[Trocar imagens]] troca as duas.",
+      "Lado a lado: arraste [[Largura da imagem da esquerda]] para mudar a divisão. Imagem em imagem: escolha um canto e arraste [[Tamanho da imagem pequena]].",
+      "Em [[Corte e posição]], escolha uma imagem e use [[Zoom]], [[Lateral]], [[Para cima e para baixo]] e [[Aparar bordas]] para mostrar só a parte que quiser. [[Redefinir esta imagem]] a restaura.",
+      "Suas alterações valem para a cena no ar e são salvas com o projeto. [[Voltar ao layout padrão]] volta ao layout integrado."
+     ]
+    },
+    {
      "title": "Receber ajuda para trocar",
      "steps": [
       "No painel [[Cenas]], encontre o cartão [[Ajuda na troca de cenas]] e ative [[Diretor automático]].",

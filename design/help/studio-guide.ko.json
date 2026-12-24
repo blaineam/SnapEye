@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "레이아웃 설정하기",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "[[Layout]] 카드에서 [[Side by side]], [[Picture in picture]] 또는 [[Four across]]를 선택합니다. 아래에 설정 카드가 나타납니다.",
+      "각 화면 아래에서 그 화면을 채울 소스를 선택합니다. [[Swap pictures]]는 두 화면을 서로 바꿉니다.",
+      "나란히: [[Left picture width]]를 끌어 분할을 바꿉니다. 화면 속 화면: 모서리를 고르고 [[Small picture size]]를 끕니다.",
+      "[[Crop and position]]에서 화면을 고른 다음 [[Zoom]], [[Side to side]], [[Up and down]], [[Trim edges]]로 원하는 부분만 보이게 합니다. [[Reset this picture]]는 원래대로 되돌립니다.",
+      "변경 사항은 온에어 중인 장면에 적용되고 프로젝트와 함께 저장됩니다. [[Back to the standard layout]]는 기본 레이아웃으로 되돌립니다."
+     ]
+    },
+    {
      "title": "레이아웃 고르기",
      "only": [
       "web"

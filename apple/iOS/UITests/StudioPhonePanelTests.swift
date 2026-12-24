@@ -424,6 +424,146 @@ final class StudioPhonePanelTests: XCTestCase {
         }
     }
 
+    // MARK: layouts: set up on a phone (design/STUDIO-LAYOUTS-PHONE.md)
+
+    /// Bring a control of the Scenes panel into reach the way a person does: scrolled until it lies whole in the panel's list and at
+    /// least `PanelReach.bottomClear` above its bottom.
+    @discardableResult
+    func reachInScenes(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let e = element(id)
+        XCTAssertTrue(PanelReach.reach(app, e, listWith: id), "\(id) is in reach in the Scenes panel", file: file, line: line)
+        return e
+    }
+
+    /// A choice's words are whole: its text lies inside the control, the control is a finger tall and inside the panel's width.
+    func assertChoiceWhole(_ id: String, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let b = reachInScenes(id, file: file, line: line)
+        let f = b.frame, p = panel("scenes").frame
+        XCTAssertGreaterThanOrEqual(f.height, 43.5, "\(what): \(id) is a finger tall", file: file, line: line)
+        XCTAssertTrue(p.insetBy(dx: -1, dy: 0).contains(CGRect(x: f.minX, y: p.minY, width: f.width, height: 1)), "\(what): \(id) \(f) is inside the panel width \(p)", file: file, line: line)
+        let words = b.staticTexts.firstMatch
+        if words.exists {
+            // The words wrap to more lines instead of ending in an ellipsis: their frame is inside the control's and the label is the whole name.
+            XCTAssertTrue(f.insetBy(dx: -1, dy: -1).contains(words.frame), "\(what): the words of \(id) \(words.frame) lie inside it \(f)", file: file, line: line)
+            XCTAssertFalse(words.label.hasSuffix("…"), "\(what): \(id) is not cut off: \(words.label)", file: file, line: line)
+            XCTAssertEqual(words.label, b.label, "\(what): \(id) shows its whole name", file: file, line: line)
+        }
+    }
+
+    /// The layout names and the transition names ("Picture in pict…" and "Dip to bl…" were cut) are whole.
+    func assertLayoutAndTransitionNamesWhole(_ what: String) {
+        open("scenes")
+        for id in ["studio-layout-full-content", "studio-layout-pip-br", "studio-layout-side-by-side", "studio-layout-gallery-4"] { assertChoiceWhole(id, what) }
+        for t in ["cut", "fade", "dip", "slide", "wipe"] where element("studio-transition-" + t).exists || t == "dip" { assertChoiceWhole("studio-transition-" + t, what) }
+        shot("layout-names-\(what.replacingOccurrences(of: " ", with: "-"))")
+        closeOpenPanel()
+    }
+
+    func testUprightLayoutAndTransitionNamesAreWhole() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        assertLayoutAndTransitionNamesWhole("upright")
+    }
+
+    func testUprightLayoutAndTransitionNamesAreWholeAtLargeTextAndInGerman() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        assertLayoutAndTransitionNamesWhole("large text")
+        app.terminate()
+        launch(["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        assertLayoutAndTransitionNamesWhole("german")
+    }
+
+    /// Side by side can be set up: a source in each pane, the panes swapped, the split moved, a picture zoomed and moved.
+    func checkSideBySideSetup(_ what: String) {
+        open("scenes")
+        reachInScenes("studio-layout-side-by-side").tap()
+        settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 2), "\(what): the layout is taken without a refusal")
+        XCTAssertTrue(reachInScenes("studio-layout-setup").exists, "\(what): the set-up card appears under the layouts")
+        hittable(reachInScenes("studio-pane-source-content"), "\(what): the left picture's source")
+        hittable(reachInScenes("studio-pane-source-cam1"), "\(what): the right picture's source")
+        let swap = reachInScenes("studio-layout-swap"); swap.tap(); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "\(what): swapping is not refused")
+        let split = reachInScenes("studio-layout-split")
+        split.adjust(toNormalizedSliderPosition: 0.75); settle()
+        let shown = Int((split.value as? String ?? "").filter(\.isNumber)) ?? 0
+        XCTAssertTrue((60...80).contains(shown), "\(what): the split follows the slider (\(split.value ?? "")), kept within 20 to 80")
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "\(what): the split is saved without a refusal")
+        for pane in ["content", "cam1"] { hittable(reachInScenes("studio-frame-pane-" + pane), "\(what): the \(pane) picture can be chosen to adjust") }
+        reachInScenes("studio-frame-pane-cam1").tap()
+        let zoom = reachInScenes("studio-frame-zoom"); zoom.adjust(toNormalizedSliderPosition: 0.5); settle()
+        reachInScenes("studio-frame-x").adjust(toNormalizedSliderPosition: 0.3)
+        reachInScenes("studio-frame-y").adjust(toNormalizedSliderPosition: 0.6)
+        let reset = reachInScenes("studio-frame-reset")
+        XCTAssertTrue(reset.isEnabled, "\(what): a framed picture can be reset")
+        reset.tap(); settle()
+        XCTAssertFalse(reachInScenes("studio-frame-reset").isEnabled, "\(what): the reset picture is as it came")
+        reachInScenes("studio-layout-reset").tap(); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "\(what): back to the standard layout is not refused")
+        shot("layout-side-by-side-\(what.replacingOccurrences(of: " ", with: "-"))")
+        closeOpenPanel()
+    }
+
+    func testUprightSideBySideCanBeSetUp() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        checkSideBySideSetup("upright")
+    }
+
+    func testLandscapeSideBySideCanBeSetUp() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        rotate()
+        checkSideBySideSetup("landscape")
+    }
+
+    func testUprightSideBySideSetupInGermanAtLargeText() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch(["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        checkSideBySideSetup("german large text")
+    }
+
+    /// Picture in picture: a source for the large and the small picture, a corner, a size.
+    func testUprightPictureInPictureCanBeSetUp() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("scenes")
+        reachInScenes("studio-layout-pip-br").tap(); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 2), "picture in picture is taken without a refusal")
+        hittable(reachInScenes("studio-pane-source-content"), "the large picture's source")
+        hittable(reachInScenes("studio-pane-source-cam1"), "the small picture's source")
+        for corner in ["tl", "tr", "bl", "br"] {
+            let c = reachInScenes("studio-pip-corner-" + corner)
+            c.tap(); settle()
+            XCTAssertTrue(reachInScenes("studio-pip-corner-" + corner).isSelected, "the \(corner) corner is the chosen one")
+            XCTAssertFalse(app.staticTexts["studio-message"].exists, "the \(corner) corner is not refused")
+        }
+        let size = reachInScenes("studio-pip-size")
+        size.adjust(toNormalizedSliderPosition: 1); settle()
+        XCTAssertTrue((40...50).contains(Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0), "the size follows the slider and stops at 50 (\(size.value ?? ""))")
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "the size is saved without a refusal")
+        XCTAssertTrue(reachInScenes("studio-layout-swap").exists, "the two pictures can be swapped")
+        shot("layout-pip")
+        closeOpenPanel()
+    }
+
+    /// Four across: a source in each of the four places, each picture can be framed. (The grid has no split or swap.)
+    func testUprightFourAcrossCanBeSetUp() throws {
+        try XCTSkipUnless(isPhone, "phones only")
+        launch()
+        open("scenes")
+        reachInScenes("studio-layout-gallery-4").tap(); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 2), "four across is taken without a refusal")
+        for slot in ["cam1", "cam2", "cam3", "cam4"] { hittable(reachInScenes("studio-pane-source-" + slot), "the source of \(slot)") }
+        XCTAssertFalse(element("studio-layout-swap").exists, "four across has no swap")
+        reachInScenes("studio-frame-pane-cam3").tap()
+        reachInScenes("studio-frame-zoom").adjust(toNormalizedSliderPosition: 0.4); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "framing a picture is not refused")
+        shot("layout-four-across")
+        closeOpenPanel()
+    }
+
     // MARK: iPad
 
     /// The iPad keeps its floating panel: Slides open, on its side, as before.

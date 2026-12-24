@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Impostare un layout",
+     "steps": [
+      "Scegli [[Affiancati]], [[Immagine nell’immagine]] o [[Quattro in griglia]] nella scheda [[Layout]]. Sotto compare una scheda per impostarlo.",
+      "Sotto ogni immagine scegli la sorgente che la riempie. [[Scambia le immagini]] scambia le due.",
+      "Affiancati: trascina [[Larghezza dell’immagine a sinistra]] per cambiare la divisione. Immagine nell’immagine: scegli un angolo e trascina [[Dimensione dell’immagine piccola]].",
+      "In [[Ritaglio e posizione]] scegli un’immagine, poi usa [[Zoom]], [[Da lato a lato]], [[Su e giù]] e [[Taglia i bordi]] per mostrare solo la parte che vuoi. [[Ripristina questa immagine]] la ripristina.",
+      "Le modifiche valgono per la scena in onda e vengono salvate con il progetto. [[Torna al layout standard]] torna al layout integrato."
+     ]
+    },
+    {
      "title": "Farsi aiutare nei cambi",
      "steps": [
       "Nel pannello [[Scene]], trova il riquadro [[Aiuto per la regia]] e attiva [[Regia automatica]].",

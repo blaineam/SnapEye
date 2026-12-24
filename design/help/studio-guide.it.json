@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "Impostare un layout",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "Scegli [[Side by side]], [[Picture in picture]] o [[Four across]] nella scheda [[Layout]]. Sotto compare una scheda per impostarlo.",
+      "Sotto ogni immagine scegli la sorgente che la riempie. [[Swap pictures]] scambia le due.",
+      "Affiancati: trascina [[Left picture width]] per cambiare la divisione. Immagine nell’immagine: scegli un angolo e trascina [[Small picture size]].",
+      "In [[Crop and position]] scegli un’immagine, poi usa [[Zoom]], [[Side to side]], [[Up and down]] e [[Trim edges]] per mostrare solo la parte che vuoi. [[Reset this picture]] la ripristina.",
+      "Le modifiche valgono per la scena in onda e vengono salvate con il progetto. [[Back to the standard layout]] torna al layout integrato."
+     ]
+    },
+    {
      "title": "Scegliere un layout",
      "only": [
       "web"

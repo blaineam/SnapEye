@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Ein Layout einrichten",
+     "steps": [
+      "Wähle in der Karte [[Layout]] [[Nebeneinander]], [[Bild im Bild]] oder [[Vier nebeneinander]]. Darunter erscheint eine Karte zum Einrichten.",
+      "Wähle unter jedem Bild die Quelle, die es füllt. Mit [[Bilder tauschen]] tauschst du die beiden.",
+      "Nebeneinander: Ziehe [[Breite des linken Bilds]], um die Teilung zu ändern. Bild im Bild: Wähle eine Ecke und ziehe [[Größe des kleinen Bilds]].",
+      "Wähle unter [[Zuschnitt und Position]] ein Bild und zeige mit [[Zoom]], [[Seitlich]], [[Hoch und runter]] und [[Ränder beschneiden]] nur den Teil, den du willst. [[Dieses Bild zurücksetzen]] stellt es wieder her.",
+      "Deine Änderungen gelten für die Szene auf Sendung und werden mit dem Projekt gespeichert. [[Zurück zum Standardlayout]] kehrt zum eingebauten Layout zurück."
+     ]
+    },
+    {
      "title": "Hilfe beim Umschalten bekommen",
      "steps": [
       "Such im Bereich [[Szenen]] die Karte [[Hilfe beim Umschalten]] und schalte [[Autoregie]] ein.",

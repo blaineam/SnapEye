@@ -132,6 +132,17 @@ public struct StudioView: View {
         s.preview["layout"]?["current"]?.string ?? s.items("layout").first { $0.raw["active"]?.bool == true }?.itemID
     }
 
+    /// Which of the three set-up layouts is on air (a built-in, or the project's own copy that carries the person's changes).
+    var currentLayoutKind: StudioLayoutKind? {
+        guard let id = currentLayout else { return nil }
+        let item = s.items("layout").first { $0.itemID == id }
+        return StudioLayoutKind.of(id: id, name: item?.raw["name"]?.string, custom: item?.raw["custom"]?.bool ?? false)
+    }
+    /// The project's own copy of a layout kind, once the person has changed it: tapping the layout again brings that back.
+    func customLayoutID(_ kind: StudioLayoutKind) -> String? {
+        s.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName }?.itemID
+    }
+
     var scenes: some View {
         VStack(spacing: StudioTheme.s2) {
             if let clearSamples, !SampleMarks.hidden(), s.scenes.contains(where: { DemoStudioManifest.isSample($0.itemID) }) {
@@ -142,28 +153,37 @@ public struct StudioView: View {
             }
             StudioCard(tr("Layout")) {
                 Text("How the sources sit on screen. The sources themselves are in the strip below the picture.").studioHelper()
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: StudioTheme.s1)], spacing: StudioTheme.s1) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: StudioTheme.s1, alignment: .top)], spacing: StudioTheme.s1) {
                     ForEach(StudioLayoutChoice.all) { c in
-                        let on = currentLayout == c.id
+                        let on = c.kind != nil ? currentLayoutKind == c.kind : currentLayout == c.id
                         let shape = RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous)
-                        Button { Task { await model.press("layout:" + c.id) } } label: {
+                        Button { Task { await model.press("layout:" + (c.kind.flatMap(customLayoutID) ?? c.id)) } } label: {
                             VStack(spacing: StudioTheme.s0 + 2) {
                                 c.icon.frame(height: 44).frame(maxWidth: .infinity)
                                     .background(on ? StudioTheme.accentSoft : StudioTheme.surface2, in: shape)
                                     .overlay(shape.strokeBorder(on ? StudioTheme.accent : StudioTheme.line, lineWidth: 1))
-                                Text(tr(c.name)).font(StudioTheme.helper).foregroundStyle(on ? StudioTheme.accent : StudioTheme.text).lineLimit(1).minimumScaleFactor(0.8)
+                                // The name wraps to a second line: "Picture in pict…" was cut at the narrowest phone, and in German and at large text.
+                                Text(tr(c.name)).font(StudioTheme.helper).foregroundStyle(on ? StudioTheme.accent : StudioTheme.text)
+                                    .multilineTextAlignment(.center).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                             }
                         }.buttonStyle(.plain).help(tr(c.name)).accessibilityLabel(tr(c.name)).accessibilityAddTraits(on ? .isSelected : [])
                             .accessibilityIdentifier("studio-layout-" + c.id)
                     }
                 }
             }
+            StudioLayoutSetupCard(model: model)
             StudioCard(tr("Transition")) {
                 if let t = s.option("transition") {
                     Text("Take with").studioHelper()
-                    Picker("Take with", selection: Binding(get: { t.text }, set: { v in Task { await model.set("transition", v) } })) {
-                        ForEach(t.choices ?? [], id: \.first) { c in Text(tr(c.last ?? "")).tag(c.first ?? "") }
-                    }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("studio-transition")
+                    // Names wrap instead of ending in "…" ("Dip to bl…" in a segmented control on a phone).
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: StudioTheme.s1, alignment: .top)], spacing: StudioTheme.s1) {
+                        ForEach(t.choices ?? [], id: \.first) { c in
+                            let value = c.first ?? ""
+                            Button { Task { await model.set("transition", value) } } label: { StudioChoiceChip(title: tr(c.last ?? ""), selected: t.text == value) }
+                                .buttonStyle(.plain).accessibilityLabel(tr(c.last ?? "")).accessibilityAddTraits(t.text == value ? .isSelected : [])
+                                .accessibilityIdentifier("studio-transition-" + value)
+                        }
+                    }.accessibilityElement(children: .contain).accessibilityIdentifier("studio-transition")
                 }
                 // The length only means something for a transition that takes time.
                 if let d = s.option("duration_ms"), s.option("transition")?.text != "cut" {
@@ -445,6 +465,7 @@ struct ClipScrubber: View {
 /// The built-in layouts the engine switches to with `layout:<id>`, each drawn as a small diagram.
 struct StudioLayoutChoice: Identifiable {
     let id: String, name: String, rects: [CGRect]
+    var kind: StudioLayoutKind? { StudioLayoutKind.of(id: id) }
     var icon: some View {
         Canvas { ctx, size in
             let inset = CGRect(x: 8, y: 6, width: size.width - 16, height: size.height - 12)

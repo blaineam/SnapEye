@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "Configurar un diseño",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "Elige [[Side by side]], [[Picture in picture]] o [[Four across]] en la tarjeta [[Layout]]. Debajo aparece una tarjeta para configurarlo.",
+      "Bajo cada imagen, elige la fuente que la llena. [[Swap pictures]] intercambia las dos.",
+      "Lado a lado: arrastra [[Left picture width]] para cambiar la división. Imagen en imagen: elige una esquina y arrastra [[Small picture size]].",
+      "En [[Crop and position]], elige una imagen y usa [[Zoom]], [[Side to side]], [[Up and down]] y [[Trim edges]] para mostrar solo la parte que quieras. [[Reset this picture]] la deja como estaba.",
+      "Tus cambios se aplican a la escena en el aire y se guardan con el proyecto. [[Back to the standard layout]] vuelve al diseño integrado."
+     ]
+    },
+    {
      "title": "Elegir una disposición",
      "only": [
       "web"

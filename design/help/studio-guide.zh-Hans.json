@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "设置布局",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "在 [[Layout]] 卡片中选择 [[Side by side]]、[[Picture in picture]] 或 [[Four across]]。下方会出现用于设置它的卡片。",
+      "在每个画面下方，选择填充它的来源。[[Swap pictures]] 可交换两个画面。",
+      "并排：拖动 [[Left picture width]] 来改变分割。画中画：选择一个角，并拖动 [[Small picture size]]。",
+      "在 [[Crop and position]] 下选择一个画面，然后用 [[Zoom]]、[[Side to side]]、[[Up and down]] 和 [[Trim edges]] 只显示你想要的部分。[[Reset this picture]] 可恢复原样。",
+      "更改会应用到直播中的场景，并随项目保存。[[Back to the standard layout]] 会回到内置布局。"
+     ]
+    },
+    {
      "title": "选择布局",
      "only": [
       "web"

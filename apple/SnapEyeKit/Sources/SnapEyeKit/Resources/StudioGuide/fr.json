@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Régler une disposition",
+     "steps": [
+      "Choisissez [[Côte à côte]], [[Image dans l’image]] ou [[Quatre en grille]] dans la carte [[Disposition]]. Une carte de réglage apparaît dessous.",
+      "Sous chaque image, choisissez la source qui la remplit. [[Échanger les images]] échange les deux.",
+      "Côte à côte : faites glisser [[Largeur de l’image de gauche]] pour changer la répartition. Image dans l’image : choisissez un coin et faites glisser [[Taille de la petite image]].",
+      "Sous [[Recadrage et position]], choisissez une image, puis servez-vous de [[Zoom]], [[Horizontalement]], [[Verticalement]] et [[Rogner les bords]] pour n’en montrer que la partie voulue. [[Réinitialiser cette image]] la remet comme avant.",
+      "Vos changements s’appliquent à la scène à l’antenne et sont conservés avec le projet. [[Revenir à la disposition standard]] revient à la disposition intégrée."
+     ]
+    },
+    {
      "title": "Se faire aider pour basculer",
      "steps": [
       "Dans le panneau [[Scènes]], repérez la carte [[Aide à la commutation]] et activez [[Réalisation auto]].",

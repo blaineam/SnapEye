@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "Ein Layout einrichten",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "Wähle in der Karte [[Layout]] [[Side by side]], [[Picture in picture]] oder [[Four across]]. Darunter erscheint eine Karte zum Einrichten.",
+      "Wähle unter jedem Bild die Quelle, die es füllt. Mit [[Swap pictures]] tauschst du die beiden.",
+      "Nebeneinander: Ziehe [[Left picture width]], um die Teilung zu ändern. Bild im Bild: Wähle eine Ecke und ziehe [[Small picture size]].",
+      "Wähle unter [[Crop and position]] ein Bild und zeige mit [[Zoom]], [[Side to side]], [[Up and down]] und [[Trim edges]] nur den Teil, den du willst. [[Reset this picture]] stellt es wieder her.",
+      "Deine Änderungen gelten für die Szene auf Sendung und werden mit dem Projekt gespeichert. [[Back to the standard layout]] kehrt zum eingebauten Layout zurück."
+     ]
+    },
+    {
      "title": "Ein Layout wählen",
      "only": [
       "web"

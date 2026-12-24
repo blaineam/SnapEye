@@ -612,6 +612,19 @@
      ]
     },
     {
+     "title": "Régler une disposition",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      "Choisissez [[Side by side]], [[Picture in picture]] ou [[Four across]] dans la carte [[Layout]]. Une carte de réglage apparaît dessous.",
+      "Sous chaque image, choisissez la source qui la remplit. [[Swap pictures]] échange les deux.",
+      "Côte à côte : faites glisser [[Left picture width]] pour changer la répartition. Image dans l’image : choisissez un coin et faites glisser [[Small picture size]].",
+      "Sous [[Crop and position]], choisissez une image, puis servez-vous de [[Zoom]], [[Side to side]], [[Up and down]] et [[Trim edges]] pour n’en montrer que la partie voulue. [[Reset this picture]] la remet comme avant.",
+      "Vos changements s’appliquent à la scène à l’antenne et sont conservés avec le projet. [[Back to the standard layout]] revient à la disposition intégrée."
+     ]
+    },
+    {
      "title": "Choisir une disposition",
      "only": [
       "web"

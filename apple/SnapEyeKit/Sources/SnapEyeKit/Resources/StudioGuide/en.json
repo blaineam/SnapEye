@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Set up a layout",
+     "steps": [
+      "Choose [[Side by side]], [[Picture in picture]] or [[Four across]] in the card [[Layout]]. A card to set it up appears below.",
+      "Under each picture, choose the source that fills it. [[Swap pictures]] exchanges the two.",
+      "Side by side: drag [[Left picture width]] to change the split. Picture in picture: choose a corner and drag [[Small picture size]].",
+      "Under [[Crop and position]], choose a picture, then use [[Zoom]], [[Side to side]], [[Up and down]] and [[Trim edges]] to show only the part you want. [[Reset this picture]] puts it back.",
+      "Your changes are made to the scene on air and kept with the project. [[Back to the standard layout]] returns to the built-in one."
+     ]
+    },
+    {
      "title": "Get help with switching",
      "steps": [
       "In the [[Scenes]] panel, find the card [[Switching help]] and turn on [[Auto-director]].",

@@ -1,0 +1,204 @@
+import XCTest
+@testable import SnapEyeKit
+
+/// Setting up a layout on a phone (design/STUDIO-LAYOUTS-PHONE.md): the arithmetic of the controls, the reading of the engine's
+/// `layout` and `scene_layout` items, and the presses that go back.
+@MainActor
+final class StudioLayoutSetupTests: XCTestCase {
+    // MARK: fixtures
+    static func tile(_ slot: String, _ x: Double, _ y: Double, _ w: Double, _ h: Double, extra: String = "") -> String {
+        #"{"slot":"\#(slot)","rect":{"x":\#(x),"y":\#(y),"w":\#(w),"h":\#(h)},"z":0,"style":{"border":null,"corner_radius":0.0,"shadow":false,"label":false,"highlight_speaking":false,"mirror":false,"crop":[0.0,0.0,0.0,0.0],"zoom":1.0,"zoom_at":[0.5,0.5],"luma_key":null\#(extra)}}"#
+    }
+    static let sideBySide = "[" + tile("content", 0, 0, 0.5, 1) + "," + tile("cam1", 0.5, 0, 0.5, 1) + "]"
+    static let pipBR = "[" + tile("content", 0, 0, 1, 1) + "," + tile("cam1", 0.73, 0.7075, 0.25, 0.140625) + "]"
+    static let four = "[" + [("cam1", 0.003, 0.003), ("cam2", 0.503, 0.003), ("cam3", 0.003, 0.503), ("cam4", 0.503, 0.503)].map { tile($0.0, $0.1, $0.2, 0.494, 0.494) }.joined(separator: ",") + "]"
+
+    /// A state with the layouts given as `(id, name, custom, tiles)`, the one on air, and the program scene's slots.
+    static func state(layouts: [(String, String, Bool, String)], current: String, slots: String = #"{"content":"cam-a","cam1":"cam-b"}"#) -> String {
+        let items = layouts.map { #"{"kind":"layout","id":"\#($0.0)","name":"\#($0.1)","custom":\#($0.2),"active":\#($0.0 == current),"tiles":\#($0.3)}"# }
+        let scenes = #"{"kind":"scene","id":"wide","name":"Wide","program":true,"preview":false},{"kind":"scene","id":"talk","name":"Talk","program":false,"preview":true}"#
+        let sources = #"{"kind":"source_orient","id":"cam-a","name":"Camera A"},{"kind":"source_orient","id":"cam-b","name":"Camera B"},{"kind":"source_orient","id":"deck","name":"Slides"}"#
+        return #"{"ok":true,"state":{"title":"T","status":"","live":false,"controls":[],"options":[],"items":[\#(scenes),\#(sources),{"kind":"scene_layout","scene":"wide","layout":"full-content","slots":\#(slots)},\#(items.joined(separator: ","))],"preview":{"program":"wide","layout":{"current":"\#(current)","scene":"wide"}}}}"#
+    }
+    static let standard = [("side-by-side", "Side by side", false, sideBySide), ("pip-br", "Picture in picture", false, pipBR), ("gallery-4", "Gallery", false, four)]
+
+    func setup(_ json: String) throws -> StudioLayoutSetup {
+        let s = try StudioClient(transport: FakeStudio([json])).state()
+        return try XCTUnwrap(StudioLayoutSetup(s))
+    }
+    func request(_ s: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(s.utf8)) as! [String: Any] }
+
+    // MARK: pane and slot assignment, swap
+    func testSwapExchangesTheTwoSources() {
+        XCTAssertEqual(StudioLayoutMaths.swapped(["content": "a", "cam1": "b"], "content", "cam1"), ["content": "b", "cam1": "a"])
+    }
+    func testSwapMovesASourceIntoAnEmptyPane() {
+        XCTAssertEqual(StudioLayoutMaths.swapped(["content": "a"], "content", "cam1"), ["cam1": "a"])
+        XCTAssertEqual(StudioLayoutMaths.swapped([:], "content", "cam1"), [:])
+    }
+    func testAssigningFillsAndEmptiesAPane() {
+        let s = StudioLayoutMaths.assigning(["content": "a"], slot: "cam1", source: "b")
+        XCTAssertEqual(s, ["content": "a", "cam1": "b"])
+        XCTAssertEqual(StudioLayoutMaths.assigning(s, slot: "content", source: nil), ["cam1": "b"])
+    }
+
+    // MARK: split
+    func testSplitIsClampedAndTheTwoPanesAlwaysFillTheWidth() {
+        XCTAssertEqual(StudioLayoutMaths.clampSplit(0.01), 0.2); XCTAssertEqual(StudioLayoutMaths.clampSplit(0.99), 0.8)
+        XCTAssertEqual(StudioLayoutMaths.clampSplit(.nan), 0.2)
+        let tiles = try! setup(Self.state(layouts: Self.standard, current: "side-by-side")).tiles
+        for v in [0.0, 0.3, 0.5, 0.65, 1.0] {
+            let out = StudioLayoutMaths.sideBySide(tiles, split: v)
+            let l = out.first { $0.slot == "content" }!, r = out.first { $0.slot == "cam1" }!
+            XCTAssertEqual(l.x, 0); XCTAssertEqual(l.w + r.w, 1, accuracy: 1e-9); XCTAssertEqual(r.x, l.w, accuracy: 1e-9)
+            XCTAssertEqual(StudioLayoutMaths.split(of: out), StudioLayoutMaths.clampSplit(v), accuracy: 1e-9)
+        }
+    }
+
+    // MARK: picture in picture
+    func testPipRectIsTheEnginesCornerMapping() {
+        // Rect::pip(corner, 0.25, 16/9, 0.02): the engine's own preset for the bottom right is x 0.73, y 0.859375.
+        let br = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: 0.25)
+        XCTAssertEqual(br.x, 0.73, accuracy: 1e-9); XCTAssertEqual(br.w, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(br.h, 0.140625, accuracy: 1e-9); XCTAssertEqual(br.y, 1 - 0.02 - 0.140625, accuracy: 1e-9)
+        let tl = StudioLayoutMaths.pipRect(corner: .topLeft, fraction: 0.25)
+        XCTAssertEqual(tl.x, 0.02, accuracy: 1e-9); XCTAssertEqual(tl.y, 0.02, accuracy: 1e-9)
+        let tr = StudioLayoutMaths.pipRect(corner: .topRight, fraction: 0.4)
+        XCTAssertEqual(tr.x, 1 - 0.02 - 0.4, accuracy: 1e-9); XCTAssertEqual(tr.y, 0.02, accuracy: 1e-9)
+    }
+    func testPipSizeIsClampedAndTheCornerIsReadBack() {
+        var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles
+        for c in StudioPipCorner.allCases {
+            for f in [0.0, 0.15, 0.3, 0.5, 2.0] {
+                tiles = StudioLayoutMaths.pip(tiles, corner: c, fraction: f)
+                let small = tiles.first { $0.slot == "cam1" }!
+                XCTAssertEqual(StudioLayoutMaths.pipCorner(of: small), c)
+                XCTAssertEqual(small.w, StudioLayoutMaths.clamp(f, StudioLayoutMaths.pipSizeRange), accuracy: 1e-9)
+                XCTAssertGreaterThanOrEqual(small.x, 0); XCTAssertLessThanOrEqual(small.x + small.w, 1.0000001)
+                XCTAssertGreaterThanOrEqual(small.y, 0); XCTAssertLessThanOrEqual(small.y + small.h, 1.0000001)
+            }
+        }
+        // the large picture is not touched
+        let main = tiles.first { $0.slot == "content" }!
+        XCTAssertEqual([main.x, main.y, main.w, main.h], [0, 0, 1, 1])
+    }
+
+    // MARK: crop and position
+    func testCropSidesStayInRangeAndOppositeSidesLeaveAPicture() {
+        XCTAssertEqual(StudioLayoutMaths.crop([0, 0, 0, 0], side: 0, to: 0.9)[0], 0.45)
+        XCTAssertEqual(StudioLayoutMaths.crop([0, 0, 0, 0], side: 1, to: -1)[1], 0)
+        XCTAssertEqual(StudioLayoutMaths.crop([0.45, 0, 0.4, 0], side: 0, to: 0.45)[0], 0.45)       // 0.45 + 0.4 <= 0.9
+        let c = StudioLayoutMaths.crop([0, 0, 0.45, 0], side: 0, to: 0.45)
+        XCTAssertLessThanOrEqual(c[0] + c[2], 0.9 + 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.crop([0.1], side: 0, to: 0.2), [0.2, 0, 0, 0])             // a malformed crop is read as none
+        XCTAssertEqual(StudioLayoutMaths.crop([0, 0, 0, 0], side: 7, to: 0.2), [0, 0, 0, 0])
+    }
+    func testZoomAndPositionAreClamped() {
+        XCTAssertEqual(StudioLayoutMaths.clampZoom(0.5), 1); XCTAssertEqual(StudioLayoutMaths.clampZoom(9), 3)
+        XCTAssertEqual(StudioLayoutMaths.clampPosition(-1), 0); XCTAssertEqual(StudioLayoutMaths.clampPosition(2), 1)
+        var t = StudioLayoutTile(slot: "cam1", x: 0.9, y: 0.9, w: 0.5, h: 0.5, style: [:])
+        t.zoom = 7; t.zoomAt = [3, -3]
+        let n = StudioLayoutMaths.normalised([t])[0]
+        XCTAssertEqual(n.zoom, 3); XCTAssertEqual(n.zoomAt, [1, 0])
+        XCTAssertEqual(n.x, 0.5, accuracy: 1e-9); XCTAssertEqual(n.y, 0.5, accuracy: 1e-9)           // kept inside the canvas
+        XCTAssertFalse(StudioLayoutTile(slot: "x", x: 0, y: 0, w: 1, h: 1).isFramed)
+        XCTAssertTrue(n.isFramed)
+    }
+    func testATileKeepsEveryStyleFieldItWasNotAskedToChange() throws {
+        let s = try setup(Self.state(layouts: [("side-by-side", "Side by side", false, "[" + Self.tile("content", 0, 0, 0.5, 1, extra: #","border_note":"keep""#) + "," + Self.tile("cam1", 0.5, 0, 0.5, 1) + "]")], current: "side-by-side"))
+        var t = s.tiles[0]
+        t.zoom = 2
+        let style = t.wire["style"] as! [String: Any]
+        XCTAssertEqual(style["border_note"] as? String, "keep"); XCTAssertEqual(style["zoom"] as? Double, 2)
+        XCTAssertEqual((style["crop"] as? [Double]), [0, 0, 0, 0])
+        XCTAssertTrue(style["border"] is NSNull)
+    }
+
+    // MARK: reading the engine
+    func testTheThreeLayoutsAreRecognisedAndTheirPanesNamed() throws {
+        let sbs = try setup(Self.state(layouts: Self.standard, current: "side-by-side"))
+        XCTAssertEqual(sbs.kind, .sideBySide); XCTAssertEqual(sbs.scene, "wide")
+        XCTAssertEqual(sbs.panes.map(sbs.paneName), ["Left picture", "Right picture"])
+        XCTAssertEqual(sbs.sourceName(in: "content"), "Camera A"); XCTAssertEqual(sbs.sources.map(\.name), ["Camera A", "Camera B", "Slides"])
+        let pip = try setup(Self.state(layouts: Self.standard, current: "pip-br"))
+        XCTAssertEqual(pip.kind, .pictureInPicture); XCTAssertEqual(pip.panes.map(pip.paneName), ["Main picture", "Small picture"])
+        let four = try setup(Self.state(layouts: Self.standard, current: "gallery-4", slots: #"{"cam1":"cam-a","cam3":"deck"}"#))
+        XCTAssertEqual(four.kind, .fourAcross)
+        XCTAssertEqual(four.panes.map(four.paneName), ["Top left", "Top right", "Bottom left", "Bottom right"])
+        XCTAssertEqual(four.slots, ["cam1": "cam-a", "cam3": "deck"]); XCTAssertNil(four.sourceName(in: "cam2"))
+    }
+    func testOtherLayoutsHaveNoSetupCard() throws {
+        let full = Self.standard + [("full-content", "Full screen content", false, "[" + Self.tile("content", 0, 0, 1, 1) + "]")]
+        XCTAssertNil(StudioLayoutSetup(try StudioClient(transport: FakeStudio([Self.state(layouts: full, current: "full-content")])).state()))
+        XCTAssertNil(StudioLayoutSetup(try StudioClient(transport: FakeStudio([Self.state(layouts: Self.standard, current: "nope")])).state()))
+    }
+    func testTheProjectsOwnCopyIsFoundByItsName() throws {
+        let own = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName, true, Self.pipBR), ("custom-2", "My own", true, Self.pipBR)]
+        let on = try setup(Self.state(layouts: own, current: "custom-1"))
+        XCTAssertEqual(on.kind, .pictureInPicture); XCTAssertTrue(on.isCustom); XCTAssertEqual(on.customID, "custom-1")
+        XCTAssertEqual(try setup(Self.state(layouts: own, current: "pip-br")).customID, "custom-1")
+        XCTAssertNil(try setup(Self.state(layouts: own, current: "side-by-side")).customID)
+        XCTAssertNil(StudioLayoutSetup(try StudioClient(transport: FakeStudio([Self.state(layouts: own, current: "custom-2")])).state()))
+        XCTAssertEqual(StudioLayoutKind.of(id: "pip-tl"), .pictureInPicture); XCTAssertNil(StudioLayoutKind.of(id: "gallery-9"))
+    }
+
+    // MARK: the presses
+    func testChoosingASourceSendsTheWholeSlotListToTheSceneOnAir() async throws {
+        let first = Self.state(layouts: Self.standard, current: "side-by-side")
+        let t = FakeStudio([first, first, first])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.setLayoutSlots(StudioLayoutMaths.assigning(try XCTUnwrap(StudioLayoutSetup(m.state)).slots, slot: "cam1", source: "deck"))
+        let r = request(t.requests[1])
+        XCTAssertEqual(r["op"] as? String, "press"); XCTAssertEqual(r["id"] as? String, "layout:side-by-side")
+        let arg = try XCTUnwrap(r["arg"] as? [String: Any])
+        XCTAssertEqual(arg["scene"] as? String, "wide"); XCTAssertEqual(arg["slots"] as? [String: String], ["content": "cam-a", "cam1": "deck"])
+    }
+    func testASplitIsSavedAsTheProjectsOwnCopyAndPutOnAir() async throws {
+        let before = Self.state(layouts: Self.standard, current: "side-by-side")
+        let moved = "[" + Self.tile("content", 0, 0, 0.7, 1) + "," + Self.tile("cam1", 0.7, 0, 0.3, 1) + "]"
+        let saved = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "side-by-side")
+        let onAir = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let t = FakeStudio([before, saved, onAir])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { StudioLayoutMaths.sideBySide($0, split: 0.7) }
+        XCTAssertEqual(t.requests.count, 3)
+        let save = request(t.requests[1]); XCTAssertEqual(save["id"] as? String, "layout_save")
+        let arg = try XCTUnwrap(save["arg"] as? [String: Any])
+        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.sideBySide.customName); XCTAssertNil(arg["id"])
+        let tiles = try XCTUnwrap(arg["tiles"] as? [[String: Any]])
+        XCTAssertEqual((tiles[0]["rect"] as? [String: Double])?["w"], 0.7); XCTAssertEqual((tiles[1]["rect"] as? [String: Double])?["x"], 0.7)
+        let go = request(t.requests[2]); XCTAssertEqual(go["id"] as? String, "layout:custom-1")
+        XCTAssertEqual((go["arg"] as? [String: Any])?["scene"] as? String, "wide")
+    }
+    func testASecondChangeUpdatesTheSameCopy() async throws {
+        let own = Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, Self.sideBySide)]
+        let before = Self.state(layouts: own, current: "custom-1")
+        let moved = "[" + Self.tile("content", 0, 0, 0.4, 1) + "," + Self.tile("cam1", 0.4, 0, 0.6, 1) + "]"
+        let after = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let t = FakeStudio([before, after])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { StudioLayoutMaths.sideBySide($0, split: 0.4) }
+        XCTAssertEqual(t.requests.count, 2, "already on air: no second press")
+        XCTAssertEqual((request(t.requests[1])["arg"] as? [String: Any])?["id"] as? String, "custom-1")
+    }
+    func testARefusedSaveChangesNothingElse() async {
+        let before = Self.state(layouts: Self.standard, current: "side-by-side")
+        let t = FakeStudio([before, #"{"ok":false,"error":"tile 'cam1' is empty or outside the canvas"}"#])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { StudioLayoutMaths.sideBySide($0, split: 0.7) }
+        XCTAssertEqual(t.requests.count, 2, "no layout press after a refusal")
+        XCTAssertNotNil(m.message)
+    }
+    func testAChangeThatChangesNothingSendsNothing() async {
+        let before = Self.state(layouts: Self.standard, current: "side-by-side")
+        let t = FakeStudio([before])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { $0 }
+        XCTAssertEqual(t.requests.count, 1)
+    }
+}

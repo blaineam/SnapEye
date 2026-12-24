@@ -1,0 +1,192 @@
+{
+ "Main picture": {
+  "de": "Hauptbild",
+  "es": "Imagen principal",
+  "fr": "Image principale",
+  "it": "Immagine principale",
+  "ja": "メイン映像",
+  "ko": "메인 화면",
+  "pt-BR": "Imagem principal",
+  "zh-Hans": "主画面"
+ },
+ "Small picture": {
+  "de": "Kleines Bild",
+  "es": "Imagen pequeña",
+  "fr": "Petite image",
+  "it": "Immagine piccola",
+  "ja": "小さい映像",
+  "ko": "작은 화면",
+  "pt-BR": "Imagem pequena",
+  "zh-Hans": "小画面"
+ },
+ "Left picture": {
+  "de": "Linkes Bild",
+  "es": "Imagen izquierda",
+  "fr": "Image de gauche",
+  "it": "Immagine a sinistra",
+  "ja": "左の映像",
+  "ko": "왼쪽 화면",
+  "pt-BR": "Imagem da esquerda",
+  "zh-Hans": "左侧画面"
+ },
+ "Right picture": {
+  "de": "Rechtes Bild",
+  "es": "Imagen derecha",
+  "fr": "Image de droite",
+  "it": "Immagine a destra",
+  "ja": "右の映像",
+  "ko": "오른쪽 화면",
+  "pt-BR": "Imagem da direita",
+  "zh-Hans": "右侧画面"
+ },
+ "Set up Side by side": {
+  "de": "Nebeneinander einrichten",
+  "es": "Configurar Lado a lado",
+  "fr": "Régler Côte à côte",
+  "it": "Imposta Affiancati",
+  "ja": "「左右に並べる」を設定",
+  "ko": "나란히 설정",
+  "pt-BR": "Configurar Lado a lado",
+  "zh-Hans": "设置并排"
+ },
+ "Set up Picture in picture": {
+  "de": "Bild im Bild einrichten",
+  "es": "Configurar Imagen en imagen",
+  "fr": "Régler Image dans l’image",
+  "it": "Imposta Immagine nell’immagine",
+  "ja": "「ピクチャ・イン・ピクチャ」を設定",
+  "ko": "화면 속 화면 설정",
+  "pt-BR": "Configurar Imagem em imagem",
+  "zh-Hans": "设置画中画"
+ },
+ "Set up Four across": {
+  "de": "Vier nebeneinander einrichten",
+  "es": "Configurar Cuatro en fila",
+  "fr": "Régler Quatre en grille",
+  "it": "Imposta Quattro in griglia",
+  "ja": "「4分割」を設定",
+  "ko": "4분할 설정",
+  "pt-BR": "Configurar Quatro em grade",
+  "zh-Hans": "设置四宫格"
+ },
+ "These changes are made to the scene on air.": {
+  "de": "Diese Änderungen gelten für die Szene auf Sendung.",
+  "es": "Estos cambios se aplican a la escena en el aire.",
+  "fr": "Ces changements s’appliquent à la scène à l’antenne.",
+  "it": "Queste modifiche valgono per la scena in onda.",
+  "ja": "この変更はオンエア中のシーンに反映されます。",
+  "ko": "이 변경 사항은 온에어 중인 장면에 적용됩니다.",
+  "pt-BR": "Estas alterações valem para a cena no ar.",
+  "zh-Hans": "这些更改会应用到直播中的场景。"
+ },
+ "Back to the standard layout": {
+  "de": "Zurück zum Standardlayout",
+  "es": "Volver al diseño estándar",
+  "fr": "Revenir à la disposition standard",
+  "it": "Torna al layout standard",
+  "ja": "標準のレイアウトに戻す",
+  "ko": "기본 레이아웃으로 되돌리기",
+  "pt-BR": "Voltar ao layout padrão",
+  "zh-Hans": "恢复标准布局"
+ },
+ "Nothing": {
+  "de": "Nichts",
+  "es": "Nada",
+  "fr": "Rien",
+  "it": "Niente",
+  "ja": "なし",
+  "ko": "없음",
+  "pt-BR": "Nada",
+  "zh-Hans": "无"
+ },
+ "Swap pictures": {
+  "de": "Bilder tauschen",
+  "es": "Intercambiar imágenes",
+  "fr": "Échanger les images",
+  "it": "Scambia le immagini",
+  "ja": "映像を入れ替える",
+  "ko": "화면 바꾸기",
+  "pt-BR": "Trocar imagens",
+  "zh-Hans": "交换画面"
+ },
+ "Left picture width": {
+  "de": "Breite des linken Bilds",
+  "es": "Ancho de la imagen izquierda",
+  "fr": "Largeur de l’image de gauche",
+  "it": "Larghezza dell’immagine a sinistra",
+  "ja": "左の映像の幅",
+  "ko": "왼쪽 화면 너비",
+  "pt-BR": "Largura da imagem da esquerda",
+  "zh-Hans": "左侧画面宽度"
+ },
+ "Small picture size": {
+  "de": "Größe des kleinen Bilds",
+  "es": "Tamaño de la imagen pequeña",
+  "fr": "Taille de la petite image",
+  "it": "Dimensione dell’immagine piccola",
+  "ja": "小さい映像のサイズ",
+  "ko": "작은 화면 크기",
+  "pt-BR": "Tamanho da imagem pequena",
+  "zh-Hans": "小画面大小"
+ },
+ "Crop and position": {
+  "de": "Zuschnitt und Position",
+  "es": "Recorte y posición",
+  "fr": "Recadrage et position",
+  "it": "Ritaglio e posizione",
+  "ja": "トリミングと位置",
+  "ko": "자르기 및 위치",
+  "pt-BR": "Corte e posição",
+  "zh-Hans": "裁剪与位置"
+ },
+ "Picture to adjust": {
+  "de": "Bild zum Anpassen",
+  "es": "Imagen que ajustar",
+  "fr": "Image à ajuster",
+  "it": "Immagine da regolare",
+  "ja": "調整する映像",
+  "ko": "조정할 화면",
+  "pt-BR": "Imagem a ajustar",
+  "zh-Hans": "要调整的画面"
+ },
+ "Side to side": {
+  "de": "Seitlich",
+  "es": "De lado a lado",
+  "fr": "Horizontalement",
+  "it": "Da lato a lato",
+  "ja": "左右",
+  "ko": "좌우",
+  "pt-BR": "Lateral",
+  "zh-Hans": "左右"
+ },
+ "Up and down": {
+  "de": "Hoch und runter",
+  "es": "Arriba y abajo",
+  "fr": "Verticalement",
+  "it": "Su e giù",
+  "ja": "上下",
+  "ko": "상하",
+  "pt-BR": "Para cima e para baixo",
+  "zh-Hans": "上下"
+ },
+ "Trim edges": {
+  "de": "Ränder beschneiden",
+  "es": "Recortar bordes",
+  "fr": "Rogner les bords",
+  "it": "Taglia i bordi",
+  "ja": "端をトリミング",
+  "ko": "가장자리 자르기",
+  "pt-BR": "Aparar bordas",
+  "zh-Hans": "裁剪边缘"
+ },
+ "Reset this picture": {
+  "de": "Dieses Bild zurücksetzen",
+  "es": "Restablecer esta imagen",
+  "fr": "Réinitialiser cette image",
+  "it": "Ripristina questa immagine",
+  "ja": "この映像をリセット",
+  "ko": "이 화면 초기화",
+  "pt-BR": "Redefinir esta imagem",
+  "zh-Hans": "重置此画面"
+ }
+}

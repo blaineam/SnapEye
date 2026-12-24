@@ -379,6 +379,16 @@
      ]
     },
     {
+     "title": "Configurar un diseño",
+     "steps": [
+      "Elige [[Lado a lado]], [[Imagen en imagen]] o [[Cuatro en fila]] en la tarjeta [[Disposición]]. Debajo aparece una tarjeta para configurarlo.",
+      "Bajo cada imagen, elige la fuente que la llena. [[Intercambiar imágenes]] intercambia las dos.",
+      "Lado a lado: arrastra [[Ancho de la imagen izquierda]] para cambiar la división. Imagen en imagen: elige una esquina y arrastra [[Tamaño de la imagen pequeña]].",
+      "En [[Recorte y posición]], elige una imagen y usa [[Zoom]], [[De lado a lado]], [[Arriba y abajo]] y [[Recortar bordes]] para mostrar solo la parte que quieras. [[Restablecer esta imagen]] la deja como estaba.",
+      "Tus cambios se aplican a la escena en el aire y se guardan con el proyecto. [[Volver al diseño estándar]] vuelve al diseño integrado."
+     ]
+    },
+    {
      "title": "Recibir ayuda para cambiar",
      "steps": [
       "En el panel [[Escenas]], busca la tarjeta [[Ayuda para conmutar]] y activa [[Realizador automático]].",
