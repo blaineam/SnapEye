@@ -447,7 +447,9 @@ final class SnapEyeUITests: XCTestCase {
         openTab("Studio")
         openPanel("settings")
         let about = app.buttons["studio-about"]
-        XCTAssertTrue(scrollPanel(to: about, listWith: "studio-settings-how"), "About in the Studio's Settings panel")
+        // The drag starts in the panel's side margin (dx 0.02): the Settings list has a menu Picker ("When Studio starts") right where
+        // a centred drag begins, and a press-and-drag that starts on it moves nothing (run 51463672798: scroll bar 0% after two drags).
+        XCTAssertTrue(PanelReach.reach(app, about, listWith: "studio-settings-how", dx: 0.02, timeout: 30), "About in the Studio's Settings panel")
         about.tap()
         XCTAssertTrue(app.descendants(matching: .any)["settings-version"].waitForExistence(timeout: 10), "it opens About")
         app.buttons["settings-done"].tap()
