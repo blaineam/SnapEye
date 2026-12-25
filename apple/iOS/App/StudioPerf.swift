@@ -47,6 +47,13 @@ final class StudioPerf {
         last = now; ticks += 1
         stallMax = max(stallMax, late)
         if late > 100 { stalls100 += 1 }
+        // `-SNAPEYE_DIAG` runs are measurements, never to be left cooking a phone: at "serious" or worse the app writes
+        // the reason and quits, whoever started the run and whatever is on screen.
+        if ReaderTrace.diag, ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+            let stop = "DIAG stop: the device reached thermal state \(ProcessInfo.processInfo.thermalState.rawValue) (serious or worse); the measurement ends here"
+            ReaderTrace.note(stop); log.notice("\(stop, privacy: .public)")
+            exit(0)
+        }
         guard now.timeIntervalSince(windowStart) >= 5 else { return }
         let line = String(format: "studio perf 5s: main stall max %.0f ms (%d over 100 ms), pump %d turns, read max %.0f ms, main draw max %.1f ms, thermal %d, cpu %.1f s",
                           stallMax, stalls100, turns, readMax, drawMax, ProcessInfo.processInfo.thermalState.rawValue, Self.cpuSeconds())
