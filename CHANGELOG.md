@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
 - Layouts can be set up on iPhone, iPad and Mac (Studio, Scenes panel; `design/STUDIO-LAYOUTS-PHONE.md`). Under the layout cards a card "Set up …" appears for Side by side, Picture in picture and Four across: choose the source for each picture, swap the two pictures, change the split (Side by side), choose the corner and the size of the small picture (Picture in picture), and zoom, move or trim the picture in each place. It uses the engine's own presses (`layout:<id>` with the slot list, `layout_save`); changes are kept as one project layout per kind and "Back to the standard layout" returns to the built-in one. Labels fixed: "Picture in picture" and "Dip to black" were cut off on a phone; layout and transition names now wrap. Tests: unit tests for the pane assignment, swap, split, corner and size, crop and zoom; UI tests for the phone panel upright, on its side, at large text and in German.
 - Studio on iPhone and iPad: the app locked up and slowed down with the cameras on (build 1000099.304 report). The one `StudioHost.lock` (an `NSLock`) was held across every engine call: each camera's picture, each block of microphone sound, each picture read and every request, so the main thread's requests and the microphone waited behind whichever camera call the system had descheduled. Measured on the engine (three 720p cameras, a microphone, picture reads, a request every 100 ms, Mac under load 90 to 150 standing in for a throttled phone): the main thread's wait for the lock averaged 8.7 to 9.0 ms and reached 72 to 80 ms, the microphone averaged 4.2 to 4.5 ms and reached 58 to 70 ms; with the feeds and reads out from under the lock the main thread's wait is 0.00 ms (0.10 ms worst) and the microphone averages 0.7 to 1.6 ms. The feeds and picture reads no longer take the request lock (the engine has its own locks); the picture pump's `thumbnails_watch` request no longer runs on the main thread. Heat reported again at the step it already was (every camera that leaves, every plan, every thermal notification) no longer reconfigures every camera's session: twenty reports of "fair" made 20 full reconfigurations, now none (unit test). A light meter (`StudioPerf`) writes one line every five seconds to the app's diary and the unified log (`studio perf 5s: main stall max, pump read, main draw, thermal`). `design/STUDIO-HEAT.md`.
 - Studio heat (iPhone, iPad, Mac; engine): three cameras and a microphone made a phone hot and throttled. Measured on the engine at three 720p cameras: the engine's tick made a full-picture thumbnail of every source on every picture (now five times a second) and scaled the program view with per-pixel arithmetic done again for every pixel (the same bytes, 2.3 times faster); each camera picture went through three passes, two full-size buffers and a clone (one pass, no clone); CPU seconds per 8 s fell from 7.5 to 4.1 with three cameras and from 5.7 to 3.4 with none feeding. Three or more cameras now start at 24 pictures a second; the device's own heat (fair, serious, critical) lowers every camera's rate and size and says so in a short note; the picture pump reuses one read buffer instead of allocating 8 MB twice a tick. Tests pin the one-pass conversion, the thumbnail and the scaler against the plain versions, and the start step and heat steps. design/STUDIO-HEAT.md has the numbers.
@@ -151,6 +153,338 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Studio layouts: pressing a layout on a scene with no slots filled no longer fails with "has no slots filled in". The press can carry `slots` (the sources for its positions, applied together with the layout); without them the scene's own sources and then the project's others fill the positions in a stated order. A refusal now carries a stable `code` for the UIs to translate.
 - Studio recording: a file writer that fails ends the recording at once (the files that can be finished are finished, the reason is in the manifest and the note) instead of leaving the page on "recording".
 - Studio cameras (iPhone, iPad, Mac): a camera switch that is on can always be turned off. Reported: "Once a camera is added the toggle can't be turned off, not even after deleting the camera scene." Switching off used to ask the engine to remove the camera's source first and stopped the camera only if no message was showing afterwards, so a refusal (the scene is on air, in preview, or a layout shows it), a message left over from anything else, or a source already gone (deleting a camera's scene removes its source, so the request itself was refused) left the capture running with the switch stuck on. Now the camera stops first whatever the engine answers; the engine is asked to remove the source only when it has one, and what is left is read from the engine's state, not from a message. A source that stays is told in words (its scene is on air, in preview, or another scene or layout still shows it, and how to remove it), in nine languages, and switching the camera on again uses it instead of being refused as a duplicate. The switches follow the engine: a camera whose source is gone (its scene was deleted) is stopped and reads off, and on iPhone and iPad a camera the rig gave up on (it could not be started, or stopped and did not come back) reads off with its reason. The Mac had the same fault and gets the same fix. Shared logic in SnapEyeKit `CameraSwitch`. Tests: SnapEyeKit `CameraSwitchTests`, iOS `StudioCamerasTests` (real engine), UI tests `testACameraWhoseSceneIsInPreviewStillSwitchesOff` and `testDeletingACamerasSceneSwitchesItOff`, macOS `MacCamerasTests`.
+
+### Commits in this release
+### Changed
+- Bump the all group with 4 updates (#11)
+- Fix CI: tests module last in studio-vst3 remote.rs (Rust 1.101 clippy); match Italian/Spanish 'oro' as a whole word
+- studio-follow: use then_some (Rust 1.101 clippy unnecessary_lazy_evaluations)
+- Optional-support note: a hobby project, not a full-time job (all languages)
+- App Review notes: do not claim an attached recording that is not attached [ci skip]
+- App Review notes: trim under the 4,000-character limit, current Slides wording, add a length test [ci skip]
+- Studio: set up Side by side, Picture in picture and Four across on a phone (sources per picture, swap, split, corner, size, crop and position); layout and transition names wrap instead of being cut off
+- Studio and Capture lock-ups on a phone: audio capture restarts off the main thread and no longer answers its own route change; the viewfinder lets go of its session off the main thread
+- Studio lock-up: feeds and picture reads off the request lock, heat reports reconfigure only on a change, main-thread meter
+- Diagnostics: -SNAPEYE_DIAG prints the app diary and watchdog on a device; -SNAPEYE_DIAG_CAMS n switches cameras on by itself
+- UI test: reach About in Studio Settings with a drag that starts in the panel margin
+- Studio Settings: the About button gets its own identifier, apart from the camera screen's About button
+- Phone panels: end room under the last control (Effects 48 pt, other scrolling panels +24 pt); UI tests: empty Slides panel judged against its content, Preview first tapped on the switch itself
+- CI fixes: clippy chunks_exact_to_as_chunks (studio-video thumb/scaled, studio-host-ffi upright), UI test Slides-switch count query
+- App Review notes: slides are in Studio's Slides panel now (the Studio / Slides switch is gone) [ci skip]
+- Remote camera: a choice of lens (iPhone/iPad menu, Android, browser page), nine languages, guide step; heat notes and CHANGELOG
+- Front camera: the capture connection turns the picture by the system's angle and never mirrors it (Studio rig, remote sender, Mac); the engine turns only what is left
+- Studio (iPhone, iPad): remove the Studio / Slides switch; everything the Slides page had is in the Slides panel
+- Heat: thermal-state response for the cameras, three or more cameras start at 24 pictures a second, one read buffer for the picture pump
+- Studio: Record and Go Live side by side in one row with equal widths on the upright phone and the web Studio at phone width
+- Studio Effects (iPhone): the panel scrolls to the end of its content, so the line under Straighten is whole
+- Heat: the engine's per-picture work for several cameras, measured and cut (source thumbnails 5 a second, one-pass camera conversion with no copy, faster scaling); measurement harness
+- UI tests: panel swipes never start on the picture stage's handles or the Straighten dial (their 44 pt squares reach 22 pt past the stage, into the panel margin, and took every swipe there as a crop); the iPad rail tap is repeated once only when it verifiably was not taken
+- Use one Icon Composer file as the app icon [ci skip]
+- UI tests: panel swipes start at the panel's very edge (a landscape stage corner took them and cropped 90%), controls are brought clear of the panel's rounded bottom before a tap, and the SE recording test no longer scans the live tree for a pill it did not raise
+- UI tests: phone panel menu lookup no longer uses an invalid hittable predicate; panel reach scrolls the innermost list holding the control and stops when a scroll moves nothing (landscape Effects test hung 15 min)
+- Plans offer: build the center in a function, as Swift 6 needs [ci skip]
+- Studio (Apple): offer the plan to people who keep working in the Studio, as it opens and before anything is under way [ci skip]
+- UI tests: Effects tiles checked at rest and stage/tools compared at one scroll offset; camera screen word strip replaces tab-bar check; menu lookups are one query
+- iPhone/iPad CI fixes: scene strip rebuilt around panel open/close, Effects scrolls in a landscape phone panel, Media import stacks in the narrow panel, UI tests reach panel controls whole inside the list
+- Windows CI: the monitored-output test waits for the app to hear it up to a generous bound (a starved runner took 5 s per engine tick)
+- Integration CI fixes: help search redraws (guide no longer Equatable-gated), Help/take/keyboard taps retried, Rundown/Scenes/Effects tests reach controls of a floating phone panel by expanding and scrolling it
+- Effects on a floating phone panel: the panel reports its content height (it was header-high) and the upright column scrolls and expands like the other long panels; tests reach controls the way a person does
+- Android recording delete: the question and its result are state written on the main thread, so the dialog is never composed on a worker
+- iPhone landscape panel test: the picture may give way by the panel's own wider need (titles), as the layout documents
+- Web Studio paid-outputs test: the Mixer's headphone output picker needs the editable mixer the fake engine gives with &inputs=1
+- iPhone upright Studio: the tall column (program and Next share the height) starts at a screen height 1.3 times its width, so the smallest phone keeps its room for panels
+- Integration fixes found by the first CI pass: the slim poll moves the layer-kind catalog into the titles catalog (Windows was 89 bytes over), the web Studio's phone layouts and tests agree after the merge (empty Rundown button first, full-screen Effects panel not capped, one large picture beside its Next chip, 48 px clicker, guide says step, Mixer tab, token radius), and the Mac host test no longer depends on the process-wide view size
+- Review fixes: step counts in the web library, dead cue strings pruned, landscape Help glyph, held-camera banner clear of panels, docs
+- Studio: person-facing words say step outside the Rundown panel too
+- Studio guide: the Rundown speaks the step vocabulary and the new behaviour, in nine languages
+- Studio page (rundown): Finish editing is a quiet button (no second accent beside Next), and the key on a quiet Next is readable
+- Studio page (rundown): the translated 'Puts this scene on air' line is marked so the user-content names check skips it
+- iPhone landscape rail Help opens the guide through openGuide(.resume); review notes
+- Studio guide: the Mac virtual microphone, second displays, program monitor window, virtual camera and iPhone/iPad Present on a second screen are labelled as part of the paid plan in all nine languages; bundles regenerated; open decisions closed
+- iOS clip playback test: wait for the recording's manifest instead of a fixed second before reading the file
+- iPhone landscape Studio: no Studio/Slides row, Slides and About in the Go to menu; notes and changelog
+- Mac capture window: draw the display list's lock from the stored grant
+- Gate the monitor's sound output choice through the Studio plan gate
+- Studio rundown: Follow speech's words box has a Hide keyboard button (Load was left under the keyboard), tests follow the de-duplicated row text, the web check wording
+- Recording viewer: at a large text size the Android toolbar's two-line words grow their row instead of being cut, and the iPhone's date line shrinks before it is cut
+- Recording viewer Android tests: the delete question's words are checked either side of the date, since Japanese puts the date first
+- Studio rundown review fixes: an empty panel that says why and shows the examples, one test for empty (row, Next style, line under it), rows that do not repeat the scene name, quiet empty notes, Finish editing / Close on both platforms, wrapped editor choices, Follow speech without kinds of words and with kept words, richer gallery
+- Recording viewer Android tests: the language test sets the activity's own locale (the dialog read English); the tablet test checks the top bar against the panel maximum and is skipped where the system keeps a dialog phone-sized
+- CHANGELOG: camera switch can always be turned off
+- Studio cameras: review fixes for the switch (a camera that left the list is released, one change per camera at a time, project change guards the watch at once, a dead camera keeps its scene, truthful wording for other refusals)
+- Recording viewer (iPhone, iPad, Android): review fixes. Done and the title scale together and the date and length take a line each at big text, the toolbar keeps its words before it drops them, the marked-frames chip keeps its words on its side, Trim says the original is kept, the delete question is the viewer's own dark card with a teal Cancel and reads as a sentence, a recording that cannot be played offers only Share and Delete, the viewer's diary carries error codes and never the system's words, a copy of a copy is numbered the same on both platforms, Android panels are darker over a light picture, its toolbar words break at their space on a narrow screen, its list row is quiet, and its filmstrip is photographed once its pictures are in. New pictures: playing, large text, a tablet window, German and Japanese, the list's menu and question, the saving state, the trim note, the share menu.
+- iOS UI test: the rundown's edit button reads Finish editing in edit mode
+- Studio cameras: a camera switch that is on can always be turned off
+- Studio rundown (Apple): edit mode ends with Finish editing (two Done buttons stacked on a phone), and a step that does nothing yet is not offered as the big primary
+- Studio rundown tests: the removal-asks-first source check follows the confirmation's perform(step)
+- Recording viewer UI tests (iPhone, iPad): playing-mark test on a two-minute clip so a slow machine cannot reach the end; the edge check uses the top and bottom centre, where a phone-shaped clip fills a tablet too
+- UI-test window: centred on the whole screen, not on what the status bar leaves
+- Studio samples (review 2): a starter channel with a changed fader, pan or mute stays; closing the Studio mid-restore does not save; a refused Clear samples is not remembered; empty mixer line also when read-only; the clean-up tests fail instead of skipping
+- Browser camera page: the round control is as wide as its place
+- Recording viewer UI tests (iPhone, iPad): the mark made while playing is judged once paused and reports the chip's count; the hidden-controls check compares widths
+- Browser camera page: the code box shows exactly two lines, captions fit their places at 375 px
+- Studio guide review fixes: auto-ducking is on the web, the Mac's virtual camera has its task, the plan names the subscriptions and the support note stands beside every plan statement, a web rundown comes from the sample project, undo and test mode are explained, topics rank above glossary words in the web search, one phone can run a whole example, US spelling, Japanese wording
+- Camera rig test: wait for the director before reading the step
+- Phone camera screen: review fixes (panels never clip, one status, scan stops from the round control, balanced controls, upright-stamp flat check, dim wakes on leaving, dark Remote and Capture, Try note, small-window and extra gallery states)
+- Recording viewer UI tests (iPhone, iPad): the video's reported frame may stop at the safe area; the picture reaching every corner is checked from the screen's own pixels
+- Web Studio on a phone: a large picture on its side, the Slides clicker compact in its panel, a whole two-column rail, Preview first beside the picture; store-capture tests follow the short panel; the landscape panel waits for its measure
+- CHANGELOG: the Mac's own outputs and Present on a second screen are part of the Studio plan
+- Mac paid outputs: tests for the real wiring (monitor window, virtual camera and microphone, display lists ask the gate)
+- Studio Effects review fixes: names wrap to two lines, On air and Next in words, hint to crop, arrow keys agree, tools use the room
+- Studio camera rig: the budget is read before a change is committed, a camera leaving re-checks the cost, no unsynchronised state
+- Studio rundown (Apple): Remove asks from the control it belongs to (the editor's button or the row), so the question is anchored on iPhone and iPad; Follow speech set-up closes with Close; the UI test dismisses the popover from outside it
+- Studio help (Apple): a control name in a troubleshooting question is drawn as a name, and the search never shows the markers
+- Studio Effects: Used in names two scenes and never cuts off; landscape gallery shots stand upright
+- Recording viewer (iPhone, iPad): the video's own frame is the whole window, filmstrip tiles never show a frame from outside their slot
+- iPhone and iPad: Present on a second screen is part of the Studio plan
+- Mac: the virtual camera and microphone, program monitor window and displays are part of the Studio plan
+- SnapEyeKit: public lock, paid label and paywall sheet; the second screen asks the plan; the paid sentence names outputs
+- Virtual microphone: moving a running one to another device is not a new start
+- Studio gate: the Mac's own outputs ask the engine (monitor_on, snapeye_studio_refusal, refused vcam/mic starts)
+- Camera UI tests: the picture covers the window (sideways iPhone bleeds 3 pt), About waits for its Done button
+- Studio samples (review): only the pack's own ids are samples; a cleaned file is kept as a project first; the blank start keeps what the person made theirs; channel ids the engine takes in any language
+- Studio help (Apple): the guide's place and reading live outside the sheet, so it opens over a phone's panel; Settings' How Studio works resumes too
+- Studio rundown (Apple): the step editor closes with Close, so Done means one thing (leave edit mode)
+- Recording viewer UI tests (iPhone, iPad): colour checks wait for the picture to be drawn instead of sleeping a fixed time; the list picture is taken before its menu opens
+- Studio web: the Slides panel's On screen chip sits on its picture (the clicker form), with a check
+- Mac Effects UI test: read the summary from value, where a Mac static text keeps its words
+- Studio camera rig: no picture from a camera after it is taken out
+- iPhone Studio: laid out below the Studio/Slides row, Black fits the upright Slides row, a wider panel on its side
+- Recording viewer (iPhone, iPad): when the player cannot start with sound, the picture is shown without it; the diary says what the player reported
+- Studio rundown UI tests: start from an empty rundown (-SNAPEYE_EMPTY_RUNDOWN; the starter project has three steps), a test of the starter rundown, lookups that tolerate nested elements
+- Studio help doc: how the web reader is built
+- i18n audit: the guide is closed with its Close button before the panels are walked
+- Studio help UI tests: the one-button check counts in the floating panel's header; the search is judged by the page it opens
+- Studio help (Apple): opening a page gives the keyboard back, and the page Help opened is the one remembered
+- Changelog: the recording viewer on Android [ci skip]
+- Recording viewer (Android): the spec says how the viewer's window is built on older and newer systems [ci skip]
+- Studio help (Apple): a page opens at the part that was asked for, the contents keep the open page in view
+- Studio guide (web Studio): closing and reopening at once no longer leaves an empty sheet
+- Changelog: the web Studio's guide
+- Studio guide (web Studio): Escape in a search that holds words clears the search, the next one closes
+- Recording viewer (Android): on older systems the viewer's window is the app's area between the bars, with black behind it
+- Studio help (Apple): UI tests on iPhone and iPad, the gallery, and the guide checked in CI
+- Studio guide (web Studio): the sheet is wide in a wide window, and only the list or the page scrolls
+- Studio guide tests: the key list is checked with the engine's key map and without one
+- Studio help (iPhone, iPad, Mac): the guide inside the app, with search and a help button in every panel
+- Changelog: the Android camera screen rebuilt as a camera
+- iOS camera screen: Dim covers the whole window, an iPad says iPad, a stale link event never closes a newer session
+- Studio guide tests: a link that is both in the list and on the page is clicked in the list
+- Studio guide (web Studio): the Help button opens the full guide
+- Studio help: the two headings the apps draw are translated, and the generator keeps them
+- Studio engine: source_orient keeps the slim poll in budget
+- Recording viewer (Android): nothing behind the viewer shows through, and its window is the whole screen on every system
+- Studio cameras UI test: the test device lets the waiting camera run once there is room
+- Studio help: fact-check applied, eight translations, a checker and a generator
+- Changelog: the browser camera page as a camera
+- Studio: a picture's chip in a panel sits on its picture; the design scan covers StudioPhoneLayout
+- Android camera screen: the microphone control's caption is short enough for a small phone (Mic, nine languages)
+- Studio page (rundown): a part of a step's summary stays whole in a narrow row
+- Recording viewer (Android): a trimmed copy starts on the key frame the handle shows, short recordings get exact filmstrip tiles, the date fits a narrow title
+- Changelog: the web Studio rundown
+- Studio page (rundown): the empty step's note no longer takes the page's .empty padding
+- Android camera screen: captions and the try label are never cut short (line heights, the round control's caption may pass its slot), the first panel keeps its sentence on a small phone on its side
+- Android camera screen: the answer code is plain text, not a read-only field that scrolls
+- Studio samples: removing them takes the sample clip's file out of the pool too; the clean-up's backup is not listed as a project
+- Recording viewer (Android): drop a message no screen says any more, in every language
+- Studio page (rundown): the step editor's Name label is translated; the example button lines up
+- Android camera screen: read the side edge's height outside the column (compile fix)
+- Studio page (rundown): the run bar and the rows fit the side panel
+- Studio samples: a Scene 1 the person changed stays when the samples are loaded; Mac UI check of the empty mixer
+- Recording viewer (Android): steps that run after a wait read the trim range afresh; a failed viewer test says what was on screen
+- Studio rundown (iPhone, iPad, Mac): a rundown that explains itself: steps, Next: <name>, rows that say what they do, a row tap chooses the next step, examples, an in-place step editor, remove asks first; Follow speech is one closed row until set up; kit and UI tests, gallery artifact
+- Studio page (rundown): a rundown that explains itself
+- CHANGELOG: the Studio Effects line covers the web Studio (Windows and Linux)
+- Recording viewer (iPhone, iPad): the spec as built, and the changelog line [ci skip]
+- Recording viewer (iPhone, iPad): UI tests for every state upright and on its side, and a gallery of pictures from CI
+- Studio Effects (web): switching source keeps the last drag's final value; the tests wait for a drag's last press
+- Studio page: an empty mixer says so and adding a channel is choosing its input; changelog
+- Studio Effects (iPhone, iPad, Mac): pick a source by its picture and frame it right on the picture
+- iOS camera screen: one id per picture element, a refused camera keeps the link field, openTab waits for the strip
+- Recording viewer (iPhone, iPad): full-screen video, a filmstrip that scrubs and trims, one toolbar, and Delete that asks first
+- Recording viewer (Android): the picture fills the window, a filmstrip scrubs and trims, one toolbar, nothing scrolls
+- Studio Effects (web): the chosen tile stays in view; the kept-size readout sits clear of the bottom handle
+- Web Studio at phone sizes: the panel never lies over the on-air picture
+- iOS camera screen rebuilt as a camera: full-window upright picture, one control edge, the screens as a word strip
+- Studio Effects (web): a value still queued from a drag is dropped when a button is pressed
+- iPhone Studio: panels float under the picture, and a landscape layout of its own
+- Studio (iPhone, iPad, Mac): a blank Studio holds nothing nobody added, and adding an input is choosing it
+- Studio engine (rundown): choose the next step without running it (cue_arm), add several steps as one edit (cue_add_many), undo for layout, clip and brand-mark edits, undo keeps the place in the show, a time set on the step that is on counts from then, the state carries the countdown
+- Studio help: the full guide as one content file, with its rules and a lint
+- Android camera screen: a camera, not a page (full-window upright picture, one control edge, the word strip, floating panels, no scroll)
+- Studio Effects (Windows/Linux): pick a source by its picture and frame it right on the picture
+- Studio protocol: project_samples, the samples field and the blank start
+- Studio engine: a Studio nobody set up is blank, and samples are only in a set-up whose owner chose them
+- Browser camera page: captions never break a word, no picture-in-picture button on the viewfinder
+- Screen recordings (iPhone, iPad): a recording made with the device on its side is written upright
+- Recording viewer (kit): the viewer's arithmetic, numbered trimmed copies, the poster moment and what Delete removes, with tests
+- Browser camera page: a camera, not a page (full-window picture, one control edge, floating panels, no scroll)
+- Studio cameras: one capture rig, so every camera keeps moving
+- Studio thumbnails: scene thumbnails show a source turned, mirrored and cropped as it is set
+- Studio Effects: shared framing maths (web) and the test vectors both platforms check against
+- Studio rundown: spec for a rundown that explains itself (design/STUDIO-RUNDOWN.md)
+- Studio engine: source_orient says kind, scenes, on air, next and adjustable; source thumbnails kept under source:<id>
+- Spec: phone panels decision list in order
+- Spec: Studio panels and the landscape Studio on a phone
+- Design: Studio Effects spec (pick by picture, frame on the picture, landscape first-class)
+- Design: camera screen spec gains the decisions made for the owner
+- Design: the camera screen spec (full-window picture, one control edge, the four screens as the word strip)
+- Recording viewer: design spec for the redesign (iPhone, iPad, Android)
+- UI tests: the clip test's doc line is back on the clip test (comment only)
+- Studio watchdog (UI tests): the main thread's call stack when it goes silent; cold-open guard's test-clock bound is 45 s
+- Studio cold-open guard: the app's own diary is held too (first picture turn within 10 s, no system question on the main thread)
+- Studio (iPhone, iPad, Mac): nothing waits for the system on the main thread at start
+- Studio start (iPhone, iPad): start steps in the app diary, a cold-open guard test, and the diary kept with a failed UI run
+- Studio (iPhone, iPad): the "…" menu button says it is an accessibility element
+- Studio (iPhone, iPad): a "…" menu belongs to a system button that keeps it while the list redraws
+- studio-host recording test: the length is held to the span time zero can lie in, not to a stopwatch started after it
+- Guest page test: the two quick choices arrive in one turn of the page, and exactly one switch is made
+- Guest page: one device switch at a time, newest choice wins; quick-choice test restored; streaming services recorded as an owner decision
+- Studio (Apple): a row's "…" menu keeps the system's own quiet button inside a panel
+- Studio (Apple): the Add a title or overlay grid lays out every chip at once
+- Studio (Apple): a floating panel comes first for accessibility, so its controls are found over the picture on the Mac; diagnostics removed
+- Studio (Apple): overlays can be added again on iPhone and iPad; title rows have one shape; Go Live no longer lies over Record in a narrow bar
+- Studio (Apple): temporary AXDIAG variants of the edit canvas and a diagnostic Mac UI test (to be removed in this lane)
+- Studio: Windows camera never delivers one picture twice; integration tests follow the picture overlay that waits for its file
+- Studio (Apple): a row's menu holds still while its list redraws; the selected editor tab keeps its word whole; UI tests scroll to a design below the fold
+- Studio engine: a picture overlay can be added before its picture is chosen; guest test makes one device choice at a time
+- Studio: the picture leaves room for the strip and the docked row; clean-up rows fit the floating panel; clippy
+- Studio web: streaming services back in the destination picker, network video worded as on the Apple app; studio-ui test fixes
+- Studio: panels float over the picture; other companies' names replaced with neutral wording
+- Studio polish pass: one titles list with Edit and a not-on-air preview, clearer controls, one design language
+- Bump playwright-core in /web-tests in the all group (#10)
+- QA: ship the slide-deck fixtures to the Mac CI guest (the deck tests read them through #filePath)
+- CI: IAP review shots workflow is manual only
+- IAP shots test: tab id is lowercase
+- scratch: push trigger for first run
+- CI: IAP review shots workflow and paywall capture test
+- studio-ui test: Hold here step waits on the clock and fails with a message instead of a 30 s crash
+- source_orient host test: wait on the clock and report the last colours seen (Windows CI flake)
+- FAQ: add 'Do I have to pay?' and 'How does the paid plan relate to the open source?'
+- DirectStudioPlan: name the closure argument; vendor the shared exp 0 revocation vector
+- Direct Mac Studio plan: snapeye-licence behind a C interface, DirectStudioPlan on StudioPlanProviding; lifetime (exp 0) tests
+- Store copy: capture and trying Studio are free; Studio recording and going live are an optional plan (Apple, Play, Microsoft Store, Flathub, README, site pages, 9 languages)
+- Bump actions/setup-node (#9)
+- Studio paywall: the sheet container no longer overrides its buttons' identifiers
+- Studio plan: StudioPlanProviding in front of the store so a licence-backed plan can use the same paywall
+- Apple Studio: the paid plan on iPhone, iPad and the Mac App Store (StoreKit 2 grant to the engine, lock marks, paywall, restore, manage, StoreKit test config, tests)
+- snapeye-licence tests: name the script's call and answer types (clippy type_complexity)
+- Format snapeye-licence and the plan commands (rustfmt)
+- Paid Studio design: how the licence reaches the engine on Windows, Linux and the direct Mac [ci skip]
+- Studio plan on Windows and Linux: snapeye-licence (offline SNP1 verifier, refresh, revocations, checkout and claim) feeding set_entitlement at launch and on every change; paywall plans, prices and restore by key
+- studio_host.h: include stdint.h (set_entitlement's int32_t made the StudioHostC Swift module fail to build)
+- studio-vst3: repeated-crash test without a needless vec
+- VST3 worker: a crash is reported as a crash, not a hang (no core dump, one last look at the exit when the deadline runs out), with a repeated-crash test
+- Android Remote: show the computer's Studio plan (free-preview mark, locked Record, paywall on a paid_feature refusal, plan card), nine languages
+- Studio gate: the entitlement item is compact (no sentence, no grace days, grant fields only when there is a grant) so the slim state poll stays in budget
+- Studio gate: a handle-level test that a state answer returns with and without a grant
+- Studio gate: reading the entitlement item took the grant lock twice on one thread, so every state answer hung (web-interop 'no offer from the host'); one lock, with a test
+- Studio gate: pres_output is read as the flat {id, on} the page and engine use
+- Paid Studio design: record owner decisions (slides gated, AGPL kept) [ci skip]
+- Studio: recording and going live are decided in one place (entitlement gate), with the paid Studio design
+- Studio paid-plan test: a refused NDI toggle snaps back, so click it instead of check()
+- Studio paid-plan test: count the panel's locks only (the footer Record has its own)
+- Studio page: the paid plan - free-preview mark, locked Record/Go live/outputs, paywall, Settings > Plan, store hook stub, nine languages, tests
+- Slides-out page: read only the t and view query names (CodeQL js/remote-property-injection)
+- Slides-out page: read the query string into a prototype-less object (CodeQL js/remote-property-injection)
+- CodeQL: scan the Studio UI and web tests too (javascript-typescript)
+- Studio: build record controls and notices with DOM APIs; confine i18n test server paths
+- Paid Studio design: what needs the plan, the entitlement model, product ids and per-platform proof [ci skip]
+- Windows tray-app check: print app.log when the replay or its shortcut saves nothing
+- Studio fake engine: a hold until continued (-1) is no longer released by the clock tick
+- deny: acknowledge ttf-parser unmaintained notice (RUSTSEC-2026-0192), transitive via fontdue
+- iPad UI: seek check compares progress to the slider, not a fixed 60%
+- CI: pin codeql-action to the v4 commit, not the tag object
+- CI: re-pin rust-toolchain and codeql-action so version comments match (clears zizmor ref-version-mismatch)
+- Changelog: Studio buttons and per-test cap
+- Studio projects: Rename and Delete are buttons; UI failure dump is one tree read (no per-element queries that hang)
+- Studio: layer kinds and Mirror are plain buttons (reachable by tests and assistive tools)
+- CI iPhone UI: preset chips not lazy, circle wait, 15-minute cap per test
+- Mac UI test: the panel-in-window test launches with --studio and measures the Studio window; the layout report names the window
+- Mac UI test: report the frames on success too (stderr)
+- Mac UI test: say where the window, rail, sample card and layouts are when a layout choice is missing
+- Mac UI test: self.add for the screenshot (a local named add shadows it)
+- Mac UI test: log whether the layouts are reachable without scrolling, with a screenshot
+- Mac UI test: scroll the layouts into view on a small window
+- Soren: mac-app suite runs the native Mac unit and UI tests in the Tart guest (scripts/fast/mac-ci.sh), not on the host
+- Mac Studio window takes the shared panels: Slides in the rail, first-run welcome (load samples), saved projects reopening; launch follows the saved choice
+- Mac Studio starts fresh at launch like the iPhone app: tests use a key folder of their own, every launch writes the default launch=blank
+- Studio: each side panel has its own scroll view, so it opens at its top
+- Studio clips: a seek cuts short a decoder that is stuck in a read when no second decoder can take over (sound and picture), with tests; the Linux silent-jump failure
+- studio-video clip tests: say why a clip could not be written and rewrite it when the writer reports losing the last pictures; the sound test says where the decoder stands when a jump gets no sound
+- Studio: side panels fill the window height and scroll from the top; Mac UI test
+- slim_state test: a clean-up item's detected source is live, so it is not compared between two reads
+- Studio tests: two flaky checks fixed (meter width measured before layout; Hold click on a redrawing button)
+- ios-ci guest lane: IOS_CI_DEVICE picks the simulator (iPad runs)
+- Soren: web-studio and web-i18n suites, both required for release
+- Studio: design pictures render one at a time; lazy preset cards; steadier UI tests on iPad
+- Studio (iPhone, iPad): Slides panel in the Studio rail (on screen, next, Back, Next, Black, Stop); UI test
+- Studio (iPhone, iPad, Mac): title preset previews, parts from the engine's list, shape picker; UI test
+- Studio (iPhone, iPad, Mac): Overlays card (ticker, countdown with clock controls, banner, look, placement, delete); UI test
+- Studio (iPhone, iPad, Mac): Picture card to turn, mirror and crop a source; UI test
+- Studio (iPhone, iPad, Mac): first-run welcome and help, saved projects, delete scenes and titles; iOS honours the engine's launch choice
+- Mac cameras: the live list is sorted by name; tests for hot-plug and for the mixer meter following the real input level
+- Mac: the phone camera section says "Connect a phone camera" (nine languages)
+- security: changelog entry for the 2026-12-09 audit [ci skip]
+- security: correct audited commit sha in SECURITY-AUDIT.md
+- security: add SECURITY-AUDIT.md (2026-12-09 audit)
+- security: bump serde_json to 1.0.157 (RUSTSEC-2026-0650/0649/0659) and serde 1.0.230 (yanked); percent_decode no longer panics on multibyte input [ci skip]
+- Android: a first-run welcome that explains the app, kept in About
+- Android: delete a recording from the Capture list
+- Android: a real microphone choice and a real level meter (camera and recordings)
+- Android phone camera: stood upright from the real sensor, not the screen
+- Overlays panel: entrance and exit movement, time on air, opacity (the rest of overlay_edit)
+- Studio titles: pick a preset to see a larger live preview, then Add this title
+- Studio Picture: drag the crop edges (pointer and arrow keys), with a drag test
+- design: behaviour and copy spec of the Studio panels for the native apps
+- Studio: the panel sits beside the picture from 761px up (the Take bar was hidden under it at 900px); test that top bar, picture, rail, panel and controls never overlap at four sizes
+- Studio: rename saved projects; Saved panel to save, use and delete rundowns, shows and looks
+- iOS tests: fill the test picture through typed Data subscripts (the byte subscript was ambiguous on CI's Xcode)
+- Studio: Slides in the rail (what is on screen and next, Back/Next, clear) without leaving the broadcast
+- Translations for the displays and program monitor strings (nine languages)
+- iOS: launch fresh despite the engine's saved last session; sample loader copes with a restored session; test
+- Studio i18n test: add title parts by the engine's layer kinds; drop the retired Add shape string
+- Studio overlays: text colour, box colour and text size (overlay_edit text_color, bg_color, text_scale), drawn by the renderer
+- iOS Studio: monitor bus on private audio routes with output_devices reported to the engine; the mixer captures the input a channel is bound to; tests
+- iOS cameras: the engine stands the picture upright (rotated frame API, as on the Mac) with a test that sends a half-turned frame and reads the program; drops .deskViewCamera, which does not exist on iOS and broke the iOS build on main
+- Changelog: Mac cameras, sound, displays, program monitor
+- Capture tab hidden when the iPhone app runs on a Mac; AirPlay answer for several outputs; camera hub design and size estimate (not built)
+- Mac displays and program monitor: any number of displays can show the audience picture at once; Studio's Mac outputs card lists displays and has a Program monitor window that can go full screen on a chosen display
+- Mixer: headphone output picker from the engine's monitor_output list
+- Mixer sound on the Mac: every device a channel is bound to is captured (not only the sheet's), the monitor plays on the output the person picks (output devices reported to the engine, falls back to the default)
+- Sideways cameras on the Mac: phone frames are stood upright from WebRTC's rotation; Mac cameras hand their orientation to the engine (rotated frame API) instead of turning pixels
+- Overlays panel: text colour, background colour and text size, Original look
+- Title designer: parts from the engine's layer kinds (box, circle, line, ...), shape choice, new part selected
+- Overlays panel: countdown Start/Pause/Reset/Restart, words at zero, wait-for-start, ticker direction
+- Picture panel: wire-format test against source_orient items
+- source_orient host test: wait for the engine to take the feed, skip where there is none
+- source_orient through the real host: a feed, the press and the turned, cropped program picture; Picture items only for sources with a picture
+- Studio: turn, mirror and crop any source before layout, at any angle (source_orient), with GPU render tests
+- Fix the older overlay render test for the new countdown and ticker fields
+- Studio overlays: countdown start, pause, reset and restart, words at zero, wait-for-Start; ticker direction; the countdown clock survives a re-render
+- Studio: the engine stands up a camera picture that arrives on its side (source_frame_bgra_rotated takes the sender's rotation), tested with a sideways frame
+- Studio titles: circle, oval and line shapes, six more animations, eight more designed presets, and a list of the layer kinds to add
+- studio-host listening test: count blocks of audio, not seconds (a slow runner renders a picture for over a second and the mixer waits with it)
+- Studio tests: the focus test's caret check uses an overlay text field (Quick titles are gone)
+- Studio: delete scenes (strip right-click and Scenes panel, on-air scene replaced first), Picture strings
+- Studio Picture panel: rotate, free angle, mirror, crop with live preview, reset
+- Mixer panel: input name, sample channels take a real input, Listen and Listen to program
+- Studio projects: clippy fix
+- Format projects module
+- Studio projects: save, open, launch choice, first-run sample or blank
+- Studio titles and overlays, owner feedback D9 D10 D12 D13: the sample titles are real designs (edit, move, delete), the old Quick titles panel is gone (Titles = presets with previews + my titles), a new Overlays panel gives every banner, news ticker and countdown its settings, on/off and Delete; engine test shows a deleted title leaves the list and the stage
+- Cameras on the Mac: every video input by name (built-in, USB, capture cards, virtual, Continuity), Studio switch no longer overlaps the tab bar, Mac wording for the Camera tab
+- App Review notes and a reply explain why the Mac app listens (com.apple.security.network.server) [ci skip]
+- Studio listening: solo is a listen on the monitor bus and never changes the program; monitor_program; apps report their output devices for the monitor
+- iOS Studio cameras: upright picture however the phone is held (rotation coordinator), plugged-in USB cameras and capture cards listed
+- Studio mixer: a real input takes over a sample channel; rows say input_name and source
+- Studio explains itself in place: how on air, next, Take, Cut, cues, Record and Go live work (red and green are what is drawn), in the help and the Rundown; nine languages
+- iOS UI tests: a lost tab tap is repeated until the tab reports it is selected (an iPad run stayed on Camera)
+- store-finish: print the head of the Play plan with awk (head closed the pipe under pipefail)
+- App Review notes, reply and recording list answer the seven Guideline 2.1 questions one by one [ci skip]
+- site: download links for v1.0.0 [ci skip]
+- studio-io broadcast test: wait for the sound to reach the server as well as the picture (a Linux run read the sound's format before its first packet arrived)
+- studio-host tests: wait for the first picture and for the widened choice as events, not for 5 s or a single read (a starved Windows runner took 5.4 s to render its first frame)
 
 ## [1.0.0] - 2026-12-06
 
