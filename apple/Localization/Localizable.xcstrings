@@ -14801,6 +14801,64 @@
         }
       }
     },
+    "Details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détails"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettagli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자세히"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalhes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详情"
+          }
+        }
+      }
+    },
     "Dim": {
       "localizations": {
         "de": {
@@ -20509,6 +20567,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏控制项"
+          }
+        }
+      }
+    },
+    "Hide details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide details"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar detalles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les détails"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi dettagli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細を隠す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자세히 숨기기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar detalhes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏详情"
           }
         }
       }
@@ -29307,6 +29423,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有收到此摄像头的画面。"
+          }
+        }
+      }
+    },
+    "No picture was recorded.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wurde kein Bild aufgenommen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No picture was recorded."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se grabó ninguna imagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune image n'a été enregistrée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stata registrata alcuna immagine."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像は録画されませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹화된 화면이 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma imagem foi gravada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有录到任何画面。"
           }
         }
       }
@@ -51825,6 +51999,64 @@
         }
       }
     },
+    "Something went wrong while this was recording.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Aufnehmen ist etwas schiefgegangen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong while this was recording."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo salió mal durante la grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un problème est survenu pendant l'enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualcosa è andato storto durante la registrazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録画中に問題が起きました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "녹화 중에 문제가 생겼습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo deu errado durante a gravação."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制时出了问题。"
+          }
+        }
+      }
+    },
     "Source": {
       "localizations": {
         "de": {
@@ -56837,6 +57069,238 @@
         }
       }
     },
+    "The %@'s own file is missing %@ pictures because the phone's video encoder was behind. The main recording was not affected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In der eigenen Datei von %@ fehlen %@ Bilder, weil der Videokodierer des Telefons im Rückstand war. Die Hauptaufnahme war nicht betroffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@'s own file is missing %@ pictures because the phone's video encoder was behind. The main recording was not affected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al archivo propio de %@ le faltan %@ imágenes porque el codificador de vídeo del teléfono iba retrasado. La grabación principal no se vio afectada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le fichier propre de %@, %@ images manquent parce que l'encodeur vidéo du téléphone était en retard. L'enregistrement principal n'a pas été touché."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nel file separato di %@ mancano %@ immagini perché il codificatore video del telefono era in ritardo. La registrazione principale non è stata toccata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の個別ファイルは、本体の動画エンコーダーが遅れたため、%@枚の画像が抜けています。メインの録画には影響ありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 개별 파일에서 기기의 영상 인코더가 늦어져 화면 %@장이 빠졌습니다. 메인 녹화는 영향을 받지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao arquivo próprio de %@ faltam %@ imagens porque o codificador de vídeo do telefone ficou atrasado. A gravação principal não foi afetada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@的单独文件缺少%@帧画面，因为手机的视频编码器落后了。主录制不受影响。"
+          }
+        }
+      }
+    },
+    "The %@'s own file stopped after %@ seconds because the phone ran out of video-encoding memory. The main recording was not affected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eigene Datei von %@ endete nach %@ Sekunden, weil dem Telefon der Speicher für die Videokodierung ausging. Die Hauptaufnahme war nicht betroffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@'s own file stopped after %@ seconds because the phone ran out of video-encoding memory. The main recording was not affected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo propio de %@ se detuvo a los %@ segundos porque el teléfono se quedó sin memoria para codificar vídeo. La grabación principal no se vio afectada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier propre de %@ s'est arrêté après %@ secondes, car le téléphone a manqué de mémoire pour l'encodage vidéo. L'enregistrement principal n'a pas été touché."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file separato di %@ si è fermato dopo %@ secondi perché il telefono ha esaurito la memoria per la codifica video. La registrazione principale non è stata toccata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の個別ファイルは、本体の動画エンコード用メモリが足りなくなったため、%@秒で止まりました。メインの録画には影響ありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 개별 파일이 %@초 후에 멈췄습니다. 기기의 영상 인코딩 메모리가 부족했기 때문입니다. 메인 녹화는 영향을 받지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo próprio de %@ parou após %@ segundos porque o telefone ficou sem memória para codificar vídeo. A gravação principal não foi afetada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@的单独文件在%@秒后停止，因为手机的视频编码内存不足。主录制不受影响。"
+          }
+        }
+      }
+    },
+    "The %@'s own file stopped after %@ seconds because the phone's video encoder could not keep up. The main recording was not affected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eigene Datei von %@ endete nach %@ Sekunden, weil der Videokodierer des Telefons nicht mithalten konnte. Die Hauptaufnahme war nicht betroffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@'s own file stopped after %@ seconds because the phone's video encoder could not keep up. The main recording was not affected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo propio de %@ se detuvo a los %@ segundos porque el codificador de vídeo del teléfono no pudo seguir el ritmo. La grabación principal no se vio afectada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier propre de %@ s'est arrêté après %@ secondes, car l'encodeur vidéo du téléphone n'a pas pu suivre. L'enregistrement principal n'a pas été touché."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file separato di %@ si è fermato dopo %@ secondi perché il codificatore video del telefono non riusciva a stare al passo. La registrazione principale non è stata toccata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の個別ファイルは、本体の動画エンコーダーが追いつかなかったため、%@秒で止まりました。メインの録画には影響ありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 개별 파일이 %@초 후에 멈췄습니다. 기기의 영상 인코더가 따라가지 못했기 때문입니다. 메인 녹화는 영향을 받지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo próprio de %@ parou após %@ segundos porque o codificador de vídeo do telefone não acompanhou. A gravação principal não foi afetada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@的单独文件在%@秒后停止，因为手机的视频编码器跟不上。主录制不受影响。"
+          }
+        }
+      }
+    },
+    "The %@'s own file stopped after %@ seconds. The main recording was not affected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eigene Datei von %@ endete nach %@ Sekunden. Die Hauptaufnahme war nicht betroffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@'s own file stopped after %@ seconds. The main recording was not affected."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo propio de %@ se detuvo a los %@ segundos. La grabación principal no se vio afectada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier propre de %@ s'est arrêté après %@ secondes. L'enregistrement principal n'a pas été touché."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file separato di %@ si è fermato dopo %@ secondi. La registrazione principale non è stata toccata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の個別ファイルは%@秒で止まりました。メインの録画には影響ありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 개별 파일이 %@초 후에 멈췄습니다. 메인 녹화는 영향을 받지 않았습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo próprio de %@ parou após %@ segundos. A gravação principal não foi afetada."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@的单独文件在%@秒后停止。主录制不受影响。"
+          }
+        }
+      }
+    },
     "The App Store could not confirm that purchase.": {
       "localizations": {
         "de": {
@@ -58002,6 +58466,238 @@
           "stringUnit": {
             "state": "translated",
             "value": "付款仍在处理中，请稍后再试。"
+          }
+        }
+      }
+    },
+    "The phone could not keep up with the picture rate you chose, so %@ pictures were skipped. The times in the file are true; the video just has fewer pictures a second.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Telefon konnte die gewählte Bildrate nicht halten, deshalb wurden %@ Bilder übersprungen. Die Zeiten in der Datei stimmen; das Video hat nur weniger Bilder pro Sekunde."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone could not keep up with the picture rate you chose, so %@ pictures were skipped. The times in the file are true; the video just has fewer pictures a second."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teléfono no pudo seguir la frecuencia de imagen elegida, así que se omitieron %@ imágenes. Los tiempos del archivo son correctos; el vídeo solo tiene menos imágenes por segundo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le téléphone n'a pas pu tenir la cadence d'images choisie : %@ images ont été sautées. Les durées du fichier sont exactes ; la vidéo a simplement moins d'images par seconde."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il telefono non è riuscito a mantenere la frequenza scelta, quindi %@ immagini sono state saltate. I tempi nel file sono corretti; il video ha solo meno immagini al secondo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだフレームレートに本体が追いつかず、%@枚の画像をとばしました。ファイル内の時間は正確で、1秒あたりの画像が少なくなっているだけです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 프레임 속도를 기기가 따라가지 못해 화면 %@장을 건너뛰었습니다. 파일의 시간은 정확하며, 초당 화면 수만 적습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O telefone não acompanhou a taxa de quadros escolhida, então %@ imagens foram puladas. Os tempos no arquivo estão corretos; o vídeo só tem menos imagens por segundo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机跟不上你选择的帧率，因此跳过了%@帧画面。文件中的时间是准确的，只是每秒的画面更少。"
+          }
+        }
+      }
+    },
+    "The phone could not keep up with writing the video.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Telefon konnte das Video nicht schnell genug schreiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone could not keep up with writing the video."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teléfono no pudo seguir el ritmo al escribir el vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le téléphone n'a pas pu suivre l'écriture de la vidéo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il telefono non è riuscito a stare al passo nella scrittura del video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が動画の書き込みに追いつきませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기가 영상을 쓰는 속도를 따라가지 못했습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O telefone não acompanhou a gravação do vídeo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机跟不上视频的写入速度。"
+          }
+        }
+      }
+    },
+    "The phone ran out of video-encoding memory.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dem Telefon ging der Speicher für die Videokodierung aus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone ran out of video-encoding memory."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El teléfono se quedó sin memoria para codificar vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le téléphone a manqué de mémoire pour l'encodage vidéo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il telefono ha esaurito la memoria per la codifica video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体の動画エンコード用メモリが足りなくなりました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기의 영상 인코딩 메모리가 부족했습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O telefone ficou sem memória para codificar vídeo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机的视频编码内存不足。"
+          }
+        }
+      }
+    },
+    "The picture froze for %@ seconds, %@ seconds in. The sound kept going.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Bild stand %@ Sekunden lang still, ab Sekunde %@. Der Ton lief weiter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture froze for %@ seconds, %@ seconds in. The sound kept going."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen se congeló %@ segundos, a los %@ segundos de empezar. El sonido siguió."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'image s'est figée pendant %@ secondes, à %@ secondes du début. Le son a continué."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'immagine si è bloccata per %@ secondi, al secondo %@. L'audio è continuato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "映像が%@秒間止まりました（開始から%@秒の時点）。音声は途切れませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면이 %@초 동안 멈췄습니다(시작 후 %@초 지점). 소리는 계속되었습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A imagem congelou por %@ segundos, aos %@ segundos de gravação. O som continuou."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面静止了%@秒（在第%@秒）。声音没有中断。"
           }
         }
       }
@@ -67286,6 +67982,122 @@
         }
       }
     },
+    "back camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rückkamera"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "back camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cámara trasera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caméra arrière"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fotocamera posteriore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背面カメラ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "후면 카메라"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "câmera traseira"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后置摄像头"
+          }
+        }
+      }
+    },
+    "front camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frontkamera"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "front camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cámara frontal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caméra avant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fotocamera anteriore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前面カメラ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전면 카메라"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "câmera frontal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前置摄像头"
+          }
+        }
+      }
+    },
     "iOS only lets an app capture its own window. To capture other apps, use the side button and volume, or record the whole screen.": {
       "localizations": {
         "de": {
@@ -67873,6 +68685,122 @@
         }
       }
     },
+    "pause card": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausenkarte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pause card"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarjeta de pausa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "carte de pause"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "schermata di pausa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止カード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일시정지 카드"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cartão de pausa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停卡"
+          }
+        }
+      }
+    },
+    "picked video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gewähltes Video"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "picked video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vídeo elegido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vidéo choisie"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "video scelto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ動画"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택한 영상"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vídeo escolhido"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选视频"
+          }
+        }
+      }
+    },
     "preview": {
       "extractionState": "manual",
       "localizations": {
@@ -67987,6 +68915,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "独奏中"
+          }
+        }
+      }
+    },
+    "sound picture": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klangbild"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sound picture"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "imagen del sonido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "image du son"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "immagine del suono"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンド画像"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사운드 화면"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "imagem do som"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音画面"
+          }
+        }
+      }
+    },
+    "telephoto camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teleobjektiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "telephoto camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cámara teleobjetivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caméra téléobjectif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fotocamera teleobiettivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "望遠カメラ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "망원 카메라"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "câmera teleobjetiva"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长焦摄像头"
           }
         }
       }
@@ -68163,6 +69207,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "此文件夹"
+          }
+        }
+      }
+    },
+    "ultra wide camera": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultraweitwinkelkamera"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ultra wide camera"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cámara ultra gran angular"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "caméra ultra grand-angle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fotocamera ultra grandangolare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超広角カメラ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초광각 카메라"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "câmera ultra grande-angular"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超广角摄像头"
           }
         }
       }

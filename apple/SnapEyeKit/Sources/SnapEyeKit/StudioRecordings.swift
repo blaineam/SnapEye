@@ -43,11 +43,16 @@ public struct StudioRecordingEntry: Identifiable, Equatable, Sendable {
     public var reason: String? {
         switch status {
         case .complete: return nil
-        case .stoppedEarly: return trf("The recording stopped on its own after %@. %@", Self.clock(lengthSeconds), stoppedReason ?? "")
-        case .withProblems: return problems.joined(separator: "\n")
+        case .stoppedEarly: return trf("The recording stopped on its own after %@. %@", Self.clock(lengthSeconds), stoppedReason.map { StudioRecordingWords.plain($0).sentence } ?? "")
+        case .withProblems: return StudioRecordingWords.sentences(problems).joined(separator: "\n")
         case .notFinished: return tr("The app closed or was stopped while this was recording, so it was never finished. The pictures that reached the file may still play.")
-        case .noVideo: return problems.isEmpty ? tr("The recording has no program video.") : problems.joined(separator: "\n")
+        case .noVideo: return problems.isEmpty ? tr("The recording has no program video.") : StudioRecordingWords.sentences(problems).joined(separator: "\n")
         }
+    }
+    /// The engine's own text for what went wrong (paths cut to file names), behind the "Details" tap. Nil when there is none.
+    public var technicalDetails: String? {
+        let lines = (stoppedReason.map { ["recording stopped: " + $0] } ?? []) + problems
+        return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
     }
     public static func clock(_ seconds: Double?) -> String {
         guard let seconds else { return "0:00" }
@@ -166,7 +171,8 @@ struct StudioRecordingSavedCard: View {
                 Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)) }
                     .buttonStyle(StudioButtonStyle(.quiet, height: 28)).accessibilityLabel(tr("Close")).accessibilityIdentifier("studio-saved-close")
             }
-            if let reason = entry.reason { Text(reason).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(5).accessibilityIdentifier("studio-saved-reason") }
+            if let reason = entry.reason { Text(reason).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(6).accessibilityIdentifier("studio-saved-reason") }
+            if let d = entry.technicalDetails { StudioProblemDetails(text: d, idPrefix: "studio-saved") }
             Text(trf("It is in %@.", StudioRecordings.placeText)).studioHelper().accessibilityIdentifier("studio-saved-place")
             HStack(spacing: StudioTheme.s1) {
                 if entry.programURL != nil { Button(tr("Watch"), action: open).buttonStyle(StudioButtonStyle(.primary, height: StudioTheme.barButtonHeight)).accessibilityIdentifier("studio-saved-open") }
@@ -223,7 +229,8 @@ public struct StudioRecordingsSheet: View {
                 Text(e.statusText).font(StudioTheme.helper).foregroundStyle(e.status == .complete ? StudioTheme.muted : StudioTheme.liveText)
             }
             Text(e.detail).studioHelper()
-            if let reason = e.reason { Text(reason).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(6) }
+            if let reason = e.reason { Text(reason).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(8) }
+            if let d = e.technicalDetails { StudioProblemDetails(text: d, idPrefix: "studio-recording-" + e.id) }
             HStack(spacing: StudioTheme.s1) {
                 if e.programURL != nil { Button(tr("Watch")) { playing = e }.buttonStyle(StudioButtonStyle(.primary, height: StudioTheme.barButtonHeight)).accessibilityIdentifier("studio-recording-watch-" + e.id) }
                 Button(tr("Show in Files")) { StudioRecordings.showInFiles(e.folder) }.buttonStyle(StudioButtonStyle(.secondary, height: StudioTheme.barButtonHeight)).accessibilityIdentifier("studio-recording-files-" + e.id)
@@ -238,10 +245,15 @@ public struct StudioRecordingsSheet: View {
 struct StudioRecordingPlayer: View {
     let entry: StudioRecordingEntry
     @Environment(\.dismiss) private var dismiss
+    /// One player for the life of the sheet. It used to be made inside `body`, and the Studio screen behind the sheet redraws on every
+    /// engine update, so the sheet's `body` ran again and again and each run made a new player: playback restarted and stuttered.
+    @State private var player: AVPlayer?
     var body: some View {
         NavigationStack {
-            Group { if let url = entry.programURL { VideoPlayer(player: AVPlayer(url: url)) } else { Text(tr("The recording has no program video.")).studioHelper() } }
+            Group { if let player { VideoPlayer(player: player) } else { Text(tr("The recording has no program video.")).studioHelper() } }
                 .background(Color.black)
+                .onAppear { if player == nil, let url = entry.programURL { player = AVPlayer(url: url) } }
+                .onDisappear { player?.pause() }
                 .navigationTitle(entry.title).inlineTitleOnPhone()
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() }.accessibilityIdentifier("studio-recording-player-done") } }
         }
@@ -255,5 +267,19 @@ private extension View {
         #else
         self
         #endif
+    }
+}
+
+/// "Details": the engine's own words for a problem, hidden until asked for.
+struct StudioProblemDetails: View {
+    let text: String
+    let idPrefix: String
+    @State private var shown = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button(shown ? tr("Hide details") : tr("Details")) { shown.toggle() }
+                .buttonStyle(StudioButtonStyle(.quiet, height: 28)).accessibilityIdentifier(idPrefix + "-details")
+            if shown { Text(text).font(StudioTheme.helper).foregroundStyle(StudioTheme.muted).textSelection(.enabled).accessibilityIdentifier(idPrefix + "-details-text") }
+        }
     }
 }

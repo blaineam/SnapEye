@@ -761,7 +761,7 @@ impl IsoRecorder {
                 }
                 // No file for this source (given up, or none made): its sound is taken off the channel and let go, so it does
                 // not pile up in memory.
-                None if self.abandoned.iter().any(|a| &a.source == id) => lane.discard(),
+                None if self.light || self.abandoned.iter().any(|a| &a.source == id) => lane.discard(),
                 None => {}
             }
         }

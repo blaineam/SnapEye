@@ -60,7 +60,31 @@ final class StudioRecordingsTests: XCTestCase {
         let dir = try folder(1_798_146_790, length: 10, problems: ["cam: its own file stopped at 4.0 s (the app could not write a picture (-1): The video file is not keeping up.); the program recording carried on"])
         let e = try XCTUnwrap(StudioRecordings.entry(folder: dir))
         XCTAssertEqual(e.status, .withProblems)
-        XCTAssertTrue(e.reason?.contains("the program recording carried on") == true)
+        XCTAssertTrue(e.reason?.contains("main recording was not affected") == true, e.reason ?? "")
+        XCTAssertTrue(e.technicalDetails?.contains("the program recording carried on") == true, "the engine's words stay behind Details")
+    }
+
+    /// Owner recordings 2026-12-24 (1080p 30 and 4K 60, every source saved separately): three camera files died at 0.1 to 0.6 s.
+    func testTheEncoderMemoryFailureReadsAsAPlainSentenceWithNoPathOrCode() {
+        let raw = "cam-back: its own file stopped at 0.6 s (the app could not write a picture to /var/mobile/Containers/Data/Application/958E/Documents/SnapEye Studio/SnapEye Studio 1798157321/iso-cam-back.mp4 (-1): The video file has no picture memory. (5 pictures written, at 0.6 s of the recording, writer failed, The operation could not be completed [AVFoundationErrorDomain -11800; under it NSOSStatusErrorDomain -16364: The operation couldn’t be completed. (OSStatus error -16364.)], 0.7 s after it opened)); the program recording carried on. Nothing usable was kept of it"
+        let p = StudioRecordingWords.plain(raw)
+        XCTAssertEqual(p.sentence, "The back camera's own file stopped after 0.6 seconds because the phone ran out of video-encoding memory. The main recording was not affected.")
+        for bad in ["/var", ".mp4", "-16364", "-11800", "AVFoundation", "OSStatus"] { XCTAssertFalse(p.sentence.contains(bad), bad) }
+        XCTAssertEqual(p.details, raw)
+        XCTAssertTrue(StudioRecordingWords.plain("tele: its own file stopped at 1.0 s (x (-1): The video file is not keeping up.)").sentence.contains("could not keep up"))
+        XCTAssertEqual(StudioRecordingWords.plain("the picture stalled for 2.5 s at 10.0 s").sentence, "The picture froze for 2.5 seconds, 10.0 seconds in. The sound kept going.")
+        XCTAssertEqual(StudioRecordingWords.plain("cam-front: 12 pictures were left out of its own file because the video encoder was behind (the first at 1.0 s); the file has gaps there").sentence,
+                       "The front camera's own file is missing 12 pictures because the phone's video encoder was behind. The main recording was not affected.")
+        XCTAssertEqual(StudioRecordingWords.plain("odd").sentence, "Something went wrong while this was recording.")
+    }
+
+    func testTheSavedCardShowsSentencesFirstAndKeepsTheEnginesTextForDetails() throws {
+        let raw = "cam-back: its own file stopped at 0.1 s (the app could not write a picture to /var/mobile/x/iso-cam-back.mp4 (-1): The video file has no picture memory. [AVFoundationErrorDomain -11800; under it NSOSStatusErrorDomain -16364: x])"
+        let dir = try folder(1_798_157_651, length: 27.3, problems: [raw])
+        let e = try XCTUnwrap(StudioRecordings.entry(folder: dir))
+        XCTAssertFalse(e.reason?.contains("-16364") == true || e.reason?.contains("iso-cam") == true, e.reason ?? "")
+        XCTAssertTrue(e.technicalDetails?.contains("-16364") == true)
+        XCTAssertFalse(e.technicalDetails?.contains("/var/mobile") == true, "paths are cut to file names even in the details")
     }
 
     func testAFolderThatWasNeverFinishedIsListedAsSuch() throws {
