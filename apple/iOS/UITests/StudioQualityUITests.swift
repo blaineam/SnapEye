@@ -103,4 +103,35 @@ final class StudioQualityUITests: XCTestCase {
         }
         XCTAssertTrue(reach("studio-quality-output-p1080").isEnabled)
     }
+    // MARK: Record each source separately: the one switch is reachable from Settings, from the Outputs panel and from the Output sheet.
+
+    func testTheSeparateFilesSwitchIsInSettings() {
+        launch()
+        let t = reach("studio-record-each-source")
+        XCTAssertTrue(t.exists, "Settings > Recording files")
+    }
+
+    func testTheSeparateFilesSwitchIsInTheOutputsPanelRecordingCard() {
+        launch()
+        let rail = app.buttons["studio-rail-destinations"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 20), "the Outputs rail button")
+        rail.tap()
+        let t = reach("studio-record-each-source")
+        XCTAssertTrue(t.exists, "Outputs > Recording")
+        let before = t.value as? String
+        t.tap()
+        XCTAssertNotEqual(t.value as? String, before, "tapping it changes it")
+        t.tap()
+    }
+
+    func testTheSeparateFilesSwitchIsFirstInTheOutputSheet() {
+        launch()
+        let chip = app.buttons["studio-quality-chip"]
+        if chip.waitForExistence(timeout: 10) {
+            chip.tap()
+            let t = element("studio-record-each-source")
+            XCTAssertTrue(t.waitForExistence(timeout: 10), "the Output sheet")
+            XCTAssertTrue(t.isHittable, "visible without scrolling")
+        }
+    }
 }

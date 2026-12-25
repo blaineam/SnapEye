@@ -580,8 +580,8 @@ pub fn trim_pipeline(from: &Path, to: &Path, count: u64) -> Vec<String> {
             "! qtdemux ! h264parse ! identity eos-after={} ! mp4mux ! filesink",
             count + 1
         )
-            .split_whitespace()
-            .map(String::from),
+        .split_whitespace()
+        .map(String::from),
     );
     a.push(format!("location=\"{}\"", to.display()));
     a

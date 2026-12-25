@@ -251,6 +251,20 @@ public enum QualityGuard {
         return nil
     }
 
+    /// A heavy recording, said BEFORE it starts (never a refusal: the person can record anyway, and nothing is lowered). Saving every
+    /// source as its own file runs one video encoder per source beside the program's. Evidence, owner's iPhone 2026-12-24: with three
+    /// cameras and two more sources saved separately, all three camera files stopped 0.1 to 0.6 s in ("no picture memory") at 1080p 30 and
+    /// at 4K 60, while the same scene with the switch off recorded cleanly at 1080p 30. The thresholds are judgements from that
+    /// (three cameras separately, or two with 4K or 60 pictures a second), not measurements of the limit; move them when it is measured.
+    public static func recordingNotice(output: OutputSize, fps: Int, separateFiles: Bool, cameras: Int) -> String? {
+        guard separateFiles else { return nil }
+        let heavy = output == .p2160 || fps >= 60
+        guard cameras >= 3 || (cameras >= 2 && heavy) else { return nil }
+        return heavy
+            ? tr("Saving each camera as its own file, at this size and rate, is more than this phone's video encoder may manage. The cameras' own files could stop early, or the picture rate could drop. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, choose 1080p, or record anyway.")
+            : tr("Saving each of your cameras as its own file is more than this phone's video encoder may manage. The cameras' own files could stop early. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, or record anyway.")
+    }
+
     /// A stored choice this device cannot carry now becomes Automatic for the part that cannot be.
     public static func safe(_ q: CameraQuality, output: OutputSize, memory: UInt64) -> CameraQuality {
         problem(quality: q, output: output, memory: memory) == nil ? q : CameraQuality(height: q.height, fps: nil)

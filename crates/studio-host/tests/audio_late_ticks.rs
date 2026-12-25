@@ -75,13 +75,21 @@ fn record(turn_ms: u64, seconds: u64, legacy: bool) -> (Vec<f32>, usize, u64) {
         let plan = if legacy {
             let due = target.saturating_sub(done) / 1600;
             let run = due.min(3);
-            studio_host::AudioPlan { run, skip: (due - run) * 1600 }
+            studio_host::AudioPlan {
+                run,
+                skip: (due - run) * 1600,
+            }
         } else {
             audio_catch_up(done, target, true)
         };
         for _ in 0..plan.run {
             let x: Vec<f32> = (0..BLOCK)
-                .map(|i| 0.4 * (((at_frame + i) as f32) * 2.0 * std::f32::consts::PI * 440.0 / RATE as f32).sin() + 0.01)
+                .map(|i| {
+                    0.4 * (((at_frame + i) as f32) * 2.0 * std::f32::consts::PI * 440.0
+                        / RATE as f32)
+                        .sin()
+                        + 0.01
+                })
                 .collect();
             at_frame += BLOCK;
             if legacy {
@@ -106,25 +114,40 @@ fn record(turn_ms: u64, seconds: u64, legacy: bool) -> (Vec<f32>, usize, u64) {
 fn legacy_policy_leaves_silent_gaps_when_turns_are_late() {
     // documents the measured fault: turns 150 ms apart (0.1 s of audio per turn, three blocks) drop sound and reset to the wall clock
     let (_, dead, _) = record(150, 10, true);
-    assert!(dead > 480, "the old policy was expected to leave a silent gap, longest {dead} frames");
+    assert!(
+        dead > 480,
+        "the old policy was expected to leave a silent gap, longest {dead} frames"
+    );
 }
 
 #[test]
 fn late_turns_do_not_put_silence_in_the_recorded_sound() {
     for turn_ms in [33u64, 100, 150, 208, 500, 1000] {
         let (s, dead, end_us) = record(turn_ms, 10, false);
-        assert!(dead < 8, "turns {turn_ms} ms apart: longest silent run {dead} frames");
+        assert!(
+            dead < 8,
+            "turns {turn_ms} ms apart: longest silent run {dead} frames"
+        );
         // and the sound is the length of the take, not shortened by gaps being dropped
         let frames = s.len() / 2;
         let want = (end_us * u64::from(RATE) / 1_000_000) as usize;
-        assert!(frames.abs_diff(want) <= 2 * BLOCK, "turns {turn_ms} ms: {frames} frames, wanted about {want}");
+        assert!(
+            frames.abs_diff(want) <= 2 * BLOCK,
+            "turns {turn_ms} ms: {frames} frames, wanted about {want}"
+        );
     }
 }
 
 #[test]
 fn catch_up_plan_is_bounded_and_owes_nothing_when_on_time() {
-    assert_eq!(audio_catch_up(0, 1599, true), studio_host::AudioPlan { run: 0, skip: 0 });
-    assert_eq!(audio_catch_up(0, 1600, true), studio_host::AudioPlan { run: 1, skip: 0 });
+    assert_eq!(
+        audio_catch_up(0, 1599, true),
+        studio_host::AudioPlan { run: 0, skip: 0 }
+    );
+    assert_eq!(
+        audio_catch_up(0, 1600, true),
+        studio_host::AudioPlan { run: 1, skip: 0 }
+    );
     assert_eq!(audio_catch_up(0, 1600 * 10, true).run, 10);
     // far behind while recording: two seconds mixed, the rest given up and counted
     let p = audio_catch_up(0, 1600 * 100, true);

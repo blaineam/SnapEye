@@ -728,7 +728,12 @@ impl Engine {
     /// `behind_frames` is how far the show clock is ahead of this block's first sample (the backlog still owed, this block
     /// included, in sample frames): the very first block of a recording is placed that far before the wall clock, so the sound
     /// starts where it belongs on the recording clock, not a late turn later.
-    pub fn process_follow(&mut self, inputs: &[(&str, &[f32])], frames: usize, behind_frames: u64) -> Output {
+    pub fn process_follow(
+        &mut self,
+        inputs: &[(&str, &[f32])],
+        frames: usize,
+        behind_frames: u64,
+    ) -> Output {
         self.follow = true;
         self.follow_behind_us = behind_frames * 1_000_000 / self.rate.max(1) as u64;
         let out = self.process_inner(None, inputs, frames);

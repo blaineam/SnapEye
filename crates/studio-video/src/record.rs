@@ -532,6 +532,9 @@ impl AudioLane {
     }
 }
 
+/// A source's file gets a picture at least this often, even when nothing changed.
+const UNCHANGED_KEEPALIVE_US: Micros = 1_000_000;
+
 /// A recording in progress.
 pub struct IsoRecorder {
     /// Taken from [`light_recording`] when the recording starts: only the program file is written,
@@ -548,6 +551,8 @@ pub struct IsoRecorder {
     want_program: bool,
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
+    /// Pictures of a source that were not written because they were the same as the last one (see `source_frame`).
+    unchanged_skipped: BTreeMap<String, u64>,
     titles: TitleTrack,
     audio_format: Option<AudioFormat>,
     /// The recording-clock time of the last program picture, to notice a stall.
@@ -609,6 +614,7 @@ impl IsoRecorder {
             want_program: record_program,
             program: None,
             frames_written: BTreeMap::new(),
+            unchanged_skipped: BTreeMap::new(),
             titles: TitleTrack::default(),
             audio_format: None,
             last_program_rel: None,
@@ -761,7 +767,9 @@ impl IsoRecorder {
                 }
                 // No file for this source (given up, or none made): its sound is taken off the channel and let go, so it does
                 // not pile up in memory.
-                None if self.light || self.abandoned.iter().any(|a| &a.source == id) => lane.discard(),
+                None if self.light || self.abandoned.iter().any(|a| &a.source == id) => {
+                    lane.discard()
+                }
                 None => {}
             }
         }
@@ -889,6 +897,20 @@ impl IsoRecorder {
                 }
             }
         };
+        // A picture identical to the last one written (a pause card, a still, a source that has not moved) is not encoded again: the
+        // file holds the last picture until the next, which is what a re-render and the end of the file already do (see
+        // `close_to`). One picture a second is still written, so the file never goes quiet. This is what stopped a still 4K source
+        // costing a whole 4K encoder session at the full rate.
+        if let Some(last) = &self.tracks[idx].last {
+            if rel.saturating_sub(last.pts) < UNCHANGED_KEEPALIVE_US
+                && last.width == f.width
+                && last.height == f.height
+                && last.rgba == f.rgba
+            {
+                *self.unchanged_skipped.entry(source.into()).or_default() += 1;
+                return Ok(());
+            }
+        }
         let mut out = f.clone();
         out.pts = rel;
         // The source's own file failing drops that file only (see `abandon`); the program is not touched.
@@ -947,6 +969,11 @@ impl IsoRecorder {
     /// Say something in the manifest's problems.
     pub fn note_problem(&mut self, text: String) {
         self.stalls.push(text);
+    }
+
+    /// How many pictures of `source` were left out of its file because they matched the one before.
+    pub fn unchanged_skipped(&self, source: &str) -> u64 {
+        self.unchanged_skipped.get(source).copied().unwrap_or(0)
     }
 
     pub fn frames_written(&self, source: &str) -> u64 {

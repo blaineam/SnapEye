@@ -385,4 +385,15 @@ final class OutputSummaryTests: XCTestCase {
         XCTAssertEqual(told, false)
         XCTAssertFalse(CameraQualityModel.loadEachSource())
     }
+
+    /// The heavy-recording notice (owner iPhone 2026-12-24): said before recording, never a refusal, only when every source is saved separately.
+    func testTheHeavyRecordingNoticeNamesTheCombinationAndNeverRefuses() {
+        XCTAssertNil(QualityGuard.recordingNotice(output: .p2160, fps: 60, separateFiles: false, cameras: 3), "switched off: nothing to warn about")
+        XCTAssertNil(QualityGuard.recordingNotice(output: .p1080, fps: 30, separateFiles: true, cameras: 1))
+        XCTAssertNil(QualityGuard.recordingNotice(output: .p1080, fps: 30, separateFiles: true, cameras: 2))
+        XCTAssertNotNil(QualityGuard.recordingNotice(output: .p1080, fps: 30, separateFiles: true, cameras: 3), "three cameras died at 1080p 30 on the phone")
+        let heavy = QualityGuard.recordingNotice(output: .p2160, fps: 60, separateFiles: true, cameras: 2)
+        XCTAssertTrue(heavy?.contains("Record each source separately") == true && heavy?.contains("1080p") == true && heavy?.contains("record anyway") == true, heavy ?? "")
+        XCTAssertFalse(heavy?.contains("-16364") == true)
+    }
 }

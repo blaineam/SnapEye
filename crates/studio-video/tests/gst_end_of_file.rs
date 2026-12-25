@@ -82,5 +82,9 @@ fn files_ended_on_a_starved_machine_keep_every_picture() {
     for b in burners {
         let _ = b.join();
     }
-    assert!(bad.is_empty(), "{} files lost pictures: {bad:#?}", bad.len());
+    assert!(
+        bad.is_empty(),
+        "{} files lost pictures: {bad:#?}",
+        bad.len()
+    );
 }

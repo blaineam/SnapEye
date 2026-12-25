@@ -110,11 +110,37 @@ private struct QualityRow: View {
     }
 }
 
-public struct CameraQualityCard: View {
+/// The one switch for saving every camera and source as its own file beside the program file. The same model backs it everywhere it is
+/// shown (the Output sheet, Settings, and the Outputs panel's Recording card), so they always agree, and it reaches the engine through
+/// `onRecordEachSource` (snapeye_studio_set_light_recording). One of it per screen.
+public struct StudioRecordingFilesToggle: View {
     @ObservedObject var model: CameraQualityModel
     public init(model: CameraQualityModel) { self.model = model }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(tr("Record each source separately"), isOn: Binding(get: { model.recordEachSource }, set: { model.chooseEachSource($0) }))
+                .accessibilityIdentifier("studio-record-each-source")
+            Text(tr("On: every camera and source is also saved as its own file beside the program file, to edit later. Off: only the program file is saved, which is lighter on the phone. Applies to the next recording.")).studioHelper()
+        }
+    }
+}
+
+public struct StudioRecordingFilesCard: View {
+    @ObservedObject var model: CameraQualityModel
+    public init(model: CameraQualityModel) { self.model = model }
+    public var body: some View {
+        StudioCard(tr("Recording files")) { StudioRecordingFilesToggle(model: model) }
+    }
+}
+
+public struct CameraQualityCard: View {
+    @ObservedObject var model: CameraQualityModel
+    /// Settings shows the recording-files switch first; the Output sheet shows it itself, right under the summary, and passes false.
+    let includeRecordingFiles: Bool
+    public init(model: CameraQualityModel, includeRecordingFiles: Bool = true) { self.model = model; self.includeRecordingFiles = includeRecordingFiles }
 
     public var body: some View {
+        if includeRecordingFiles { StudioRecordingFilesCard(model: model) }
         StudioCard(tr("Camera quality")) {
             Text("Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.").studioHelper()
             if let heat = model.heatNote { Text(heat).studioHelper().accessibilityIdentifier("studio-quality-heat") }
@@ -165,12 +191,8 @@ public struct StudioQualitySheet: View {
                         Text(model.outputSummary).font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-quality-summary")
                         Text(tr("Capture size and frame rate are for the cameras. The recording and streaming size is set below.")).studioHelper()
                     }
-                    StudioCard(tr("Recording files")) {
-                        Toggle(tr("Record each source separately"), isOn: Binding(get: { model.recordEachSource }, set: { model.chooseEachSource($0) }))
-                            .accessibilityIdentifier("studio-record-each-source")
-                        Text(tr("On: every camera and source is also saved as its own file beside the program file, to edit later. Off: only the program file is saved, which is lighter on the phone. Applies to the next recording.")).studioHelper()
-                    }
-                    CameraQualityCard(model: model)
+                    StudioRecordingFilesCard(model: model)
+                    CameraQualityCard(model: model, includeRecordingFiles: false)
                 }
                 .padding(StudioTheme.s3)
             }

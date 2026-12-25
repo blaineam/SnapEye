@@ -40153,6 +40153,64 @@
         }
       }
     },
+    "Record anyway": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record anyway"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar de todos modos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer quand même"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra comunque"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのまま録画する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그래도 녹화"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar mesmo assim"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然录制"
+          }
+        }
+      }
+    },
     "Record each source separately": {
       "localizations": {
         "de": {
@@ -46046,6 +46104,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
+          }
+        }
+      }
+    },
+    "Saving each camera as its own file, at this size and rate, is more than this phone's video encoder may manage. The cameras' own files could stop early, or the picture rate could drop. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, choose 1080p, or record anyway.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Kamera in einer eigenen Datei zu speichern ist bei dieser Größe und Rate möglicherweise mehr, als der Videokodierer dieses Telefons schafft. Die Kameradateien könnten vorzeitig enden oder die Bildrate könnte sinken. Die Hauptaufnahme wird in jedem Fall gespeichert. Du kannst „Jede Quelle einzeln aufnehmen“ im Ausgabe-Blatt ausschalten, 1080p wählen oder trotzdem aufnehmen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving each camera as its own file, at this size and rate, is more than this phone's video encoder may manage. The cameras' own files could stop early, or the picture rate could drop. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, choose 1080p, or record anyway."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar cada cámara en su propio archivo, con este tamaño y frecuencia, puede ser más de lo que logra el codificador de vídeo de este teléfono. Los archivos de las cámaras podrían detenerse antes de tiempo o bajar la frecuencia de imagen. La grabación principal se guarda en cualquier caso. Puedes desactivar «Grabar cada fuente por separado» en la hoja de salida, elegir 1080p o grabar de todos modos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer chaque caméra dans son propre fichier, à cette taille et cette cadence, peut dépasser ce que l'encodeur vidéo de ce téléphone sait gérer. Les fichiers des caméras pourraient s'arrêter tôt, ou la cadence d'images pourrait baisser. L'enregistrement principal est sauvegardé dans tous les cas. Vous pouvez désactiver « Enregistrer chaque source séparément » dans la feuille Sortie, choisir 1080p, ou enregistrer quand même."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare ogni fotocamera in un file separato, a questa dimensione e frequenza, può essere più di quanto il codificatore video di questo telefono riesce a gestire. I file delle fotocamere potrebbero fermarsi prima, o la frequenza delle immagini potrebbe calare. La registrazione principale viene salvata comunque. Puoi disattivare «Registra ogni sorgente separatamente» nel foglio Uscita, scegliere 1080p o registrare comunque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサイズとレートでカメラごとに個別ファイルへ保存すると、本体の動画エンコーダーの処理能力を超えるおそれがあります。カメラの個別ファイルが途中で止まったり、フレームレートが下がったりすることがあります。メインの録画はどちらの場合も保存されます。出力シートで「ソースごとに別々に録画」をオフにするか、1080pを選ぶか、そのまま録画できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 크기와 프레임 속도에서 카메라마다 개별 파일로 저장하면 이 기기의 영상 인코더가 감당하지 못할 수 있습니다. 카메라의 개별 파일이 일찍 멈추거나 프레임 속도가 떨어질 수 있습니다. 메인 녹화는 어느 경우든 저장됩니다. 출력 시트에서 ‘소스별로 따로 녹화’를 끄거나, 1080p를 선택하거나, 그래도 녹화할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar cada câmera em seu próprio arquivo, neste tamanho e taxa, pode ser mais do que o codificador de vídeo deste telefone consegue. Os arquivos das câmeras podem parar cedo ou a taxa de quadros pode cair. A gravação principal é salva de qualquer forma. Você pode desativar “Gravar cada fonte separadamente” na folha de saída, escolher 1080p ou gravar mesmo assim."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这个尺寸和帧率下把每个摄像头单独保存为文件，可能超出这台手机视频编码器的能力。摄像头的单独文件可能提前停止，或帧率下降。无论如何，主录制都会保存。你可以在输出面板中关闭“分别录制每个信号源”，选择 1080p，或仍然录制。"
+          }
+        }
+      }
+    },
+    "Saving each of your cameras as its own file is more than this phone's video encoder may manage. The cameras' own files could stop early. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, or record anyway.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede deiner Kameras in einer eigenen Datei zu speichern ist möglicherweise mehr, als der Videokodierer dieses Telefons schafft. Die Kameradateien könnten vorzeitig enden. Die Hauptaufnahme wird in jedem Fall gespeichert. Du kannst „Jede Quelle einzeln aufnehmen“ im Ausgabe-Blatt ausschalten oder trotzdem aufnehmen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving each of your cameras as its own file is more than this phone's video encoder may manage. The cameras' own files could stop early. The main recording is saved either way. You can turn off Record each source separately in the Output sheet, or record anyway."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar cada una de tus cámaras en su propio archivo puede ser más de lo que logra el codificador de vídeo de este teléfono. Los archivos de las cámaras podrían detenerse antes de tiempo. La grabación principal se guarda en cualquier caso. Puedes desactivar «Grabar cada fuente por separado» en la hoja de salida o grabar de todos modos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer chacune de vos caméras dans son propre fichier peut dépasser ce que l'encodeur vidéo de ce téléphone sait gérer. Les fichiers des caméras pourraient s'arrêter tôt. L'enregistrement principal est sauvegardé dans tous les cas. Vous pouvez désactiver « Enregistrer chaque source séparément » dans la feuille Sortie, ou enregistrer quand même."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare ogni fotocamera in un file separato può essere più di quanto il codificatore video di questo telefono riesce a gestire. I file delle fotocamere potrebbero fermarsi prima. La registrazione principale viene salvata comunque. Puoi disattivare «Registra ogni sorgente separatamente» nel foglio Uscita o registrare comunque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラごとに個別ファイルへ保存すると、本体の動画エンコーダーの処理能力を超えるおそれがあります。カメラの個別ファイルが途中で止まることがあります。メインの録画はどちらの場合も保存されます。出力シートで「ソースごとに別々に録画」をオフにするか、そのまま録画できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라마다 개별 파일로 저장하면 이 기기의 영상 인코더가 감당하지 못할 수 있습니다. 카메라의 개별 파일이 일찍 멈출 수 있습니다. 메인 녹화는 어느 경우든 저장됩니다. 출력 시트에서 ‘소스별로 따로 녹화’를 끄거나 그래도 녹화할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar cada uma das suas câmeras em seu próprio arquivo pode ser mais do que o codificador de vídeo deste telefone consegue. Os arquivos das câmeras podem parar cedo. A gravação principal é salva de qualquer forma. Você pode desativar “Gravar cada fonte separadamente” na folha de saída ou gravar mesmo assim."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把每个摄像头单独保存为文件，可能超出这台手机视频编码器的能力。摄像头的单独文件可能提前停止。无论如何，主录制都会保存。你可以在输出面板中关闭“分别录制每个信号源”，或仍然录制。"
           }
         }
       }
@@ -61800,6 +61974,64 @@
         }
       }
     },
+    "This recording is heavy": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme ist aufwendig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This recording is heavy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación es pesada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement est lourd"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione è pesante"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この録画は負荷が大きいです"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 녹화는 부하가 큽니다"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta gravação é pesada"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次录制负载较大"
+          }
+        }
+      }
+    },
     "This recording is no longer on this device.": {
       "extractionState": "manual",
       "localizations": {
@@ -64252,6 +64484,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "周二 上午9:41"
+          }
+        }
+      }
+    },
+    "Turn off separate files and record": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einzeldateien ausschalten und aufnehmen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off separate files and record"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar archivos separados y grabar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver les fichiers séparés et enregistrer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva i file separati e registra"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個別ファイルをオフにして録画する"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개별 파일을 끄고 녹화"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar arquivos separados e gravar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭单独文件并录制"
           }
         }
       }

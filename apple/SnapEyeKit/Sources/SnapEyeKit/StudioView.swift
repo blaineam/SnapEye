@@ -59,6 +59,9 @@ public struct StudioView: View {
     @State var showQuality = false
     /// The recording that just ended ("Recording saved"), the list of all of them, and the one being watched.
     @State var savedRecording: StudioRecordingEntry?
+    /// The "this is heavy" notice shown before a recording starts, and the notice already answered with "Record anyway" this session.
+    @State var heavyNotice: String?
+    @State var heavyAcknowledged: String?
     @State var showRecordings = false
     @State var watching: StudioRecordingEntry?
     @State var lastRecordingSeq = 0

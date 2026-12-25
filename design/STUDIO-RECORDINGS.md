@@ -45,3 +45,15 @@ writer's status, error domain and code, underlying error, pictures written and t
   Applies from the next recording.
 
 Apple documents no limit on concurrent hardware H.264 encoder sessions; none is relied on here.
+
+## Choppy sound and a low rate (build .311b, owner reports 2026-12-24)
+
+Evidence (five recordings, `_phone-recordings-backup-1224b`): the 4K 60 program file is 3840x2160, 511 pictures in 53.3 s (9.6 a second, gaps 64 to 208 ms), AAC packets regular, but the decoded sound has 281 runs of exact digital silence (22 % of 10 ms windows). The 1080p 30 program files (27.3 s and 57.5 s) are 30.3 a second, max gap 40 ms, with one and zero silent runs.
+
+**Proved (code + file):** the sound was produced on the engine's turn. `audio_catch_up` (studio-host) now mixes every owed block while recording, and the recording follows the show clock (`process_follow`), so a late picture can no longer become silence. The old rule (three blocks a turn, wall-clock placement past 40 ms) is kept in the test as the documented fault.
+**Proved (code):** the viewer made a new player on each redraw of its body. **Proved (manifest):** the pause card's own file was a 4K 60 encode of a still; a source's file now skips an unchanged picture.
+**Guess, needs the phone:** that the number of hardware encoder sessions (program + camera files + picked + pause card + visualizer) is what holds the turn at about 100 ms, and why the three 1080x1920 camera files fail with `-16364` after five pictures (same count at 1080p 30 and 4K 60, clean with Record each source separately off). The thresholds of the pre-record notice (`QualityGuard.recordingNotice`) are judgements from this and move when it is measured.
+
+Where the switch is: Output sheet (the "Output 1080p 30" chip beside Record), first card; Settings, first card of the quality area; Outputs panel, Recording card. One setting (`studio.recordEachSource`) reaches the engine as `snapeye_studio_set_light_recording`; off means the program file only (test `light_recording.rs`).
+
+Problems are said in a sentence first; the engine's text is under "Details".

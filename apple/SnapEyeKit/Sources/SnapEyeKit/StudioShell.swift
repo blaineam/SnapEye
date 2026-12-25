@@ -137,6 +137,11 @@ extension StudioView {
             Button("Cancel", role: .cancel) { deletingScene = nil }
         } message: { Text((deletingScene?.name ?? "") + (sceneDeleteNote.isEmpty ? "" : "\n" + sceneDeleteNote)) }
         .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-root"))   // a background: an id on the container would override every child's id
+        .confirmationDialog(tr("This recording is heavy"), isPresented: Binding(get: { heavyNotice != nil }, set: { if !$0 { heavyNotice = nil } }), titleVisibility: .visible) {
+            Button(tr("Record anyway")) { heavyAcknowledged = heavyNotice; heavyNotice = nil; Task { await model.press("record") } }.accessibilityIdentifier("studio-heavy-record-anyway")
+            Button(tr("Turn off separate files and record")) { qualityModel?.chooseEachSource(false); heavyNotice = nil; Task { await model.press("record") } }.accessibilityIdentifier("studio-heavy-turn-off")
+            Button(tr("Cancel"), role: .cancel) { heavyNotice = nil }
+        } message: { Text(heavyNotice ?? "") }
         .confirmationDialog("End the show?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End stream", role: .destructive) { Task { await model.press("stream_stop") } }
             Button("Keep going", role: .cancel) {}
@@ -699,6 +704,11 @@ extension StudioView {
                 // "Stopping…" never outlasts the engine: after 30 s the button shows what the engine says.
                 Task { try? await Task.sleep(for: .seconds(30)); stopping = false }
             }
+            if !s.recording, !s.preparingRecording, let m = qualityModel,
+               let note = QualityGuard.recordingNotice(output: m.runningOutput, fps: m.runningFPS, separateFiles: m.recordEachSource, cameras: cameras.count), heavyAcknowledged != note {
+                heavyNotice = note
+                return
+            }
             Task { await model.press("record") }
         } label: {
             if iconOnly { Label(tr(label), systemImage: recordLocked ? "lock.fill" : red ? "stop.circle.fill" : "record.circle").labelStyle(.iconOnly) }
@@ -838,6 +848,7 @@ extension StudioView {
                 Text(trf("Recorded and streamed at %@.", qualityModel.outputSummary)).studioHelper().accessibilityIdentifier("studio-recording-output")
                 Button { showQuality = true } label: { Label(tr("Size, frame rate and quality"), systemImage: "slider.horizontal.3") }
                     .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-outputs-quality")
+                StudioRecordingFilesToggle(model: qualityModel)
             }
         }
         if let outputsExtra { outputsExtra }
