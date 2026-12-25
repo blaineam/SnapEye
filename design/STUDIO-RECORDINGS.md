@@ -57,3 +57,15 @@ Evidence (five recordings, `_phone-recordings-backup-1224b`): the 4K 60 program 
 Where the switch is: Output sheet (the "Output 1080p 30" chip beside Record), first card; Settings, first card of the quality area; Outputs panel, Recording card. One setting (`studio.recordEachSource`) reaches the engine as `snapeye_studio_set_light_recording`; off means the program file only (test `light_recording.rs`).
 
 Problems are said in a sentence first; the engine's text is under "Details".
+
+## A source file that fails restarts as a new part (build .311b)
+
+When a source's own writer fails mid-recording, `IsoRecorder::abandon` keeps what the writer could close, waits one second times the part
+number, then makes `iso-<source>-2.<ext>` (up to three restarts) from the next picture. `Manifest.sources` lists every part that holds pictures
+in time order; a part after the first has `start_us`, its start on the recording clock. A re-render opens each part and reads the source
+through `PartsIso` (the part whose start is at or before the time, the previous part's last picture held across a gap). After the last
+restart the source is given up and the note says so. `problems` always carries "its own file stopped at N s (why); a new file part for it
+starts at about M s". Program pictures the engine did not draw are counted (`program_pictures`) and said as "N pictures were skipped to keep
+up" when more than 5 % are missing. Phone experiments still open (no phone builds were made): run a 1080p 30 recording with three cameras
+and the picked video playing with parts on and read `iso.json`; try the same with the picked video paused; try one camera file at a time
+to see whether the count of encoders or the picked video's decoder is what ends the files.

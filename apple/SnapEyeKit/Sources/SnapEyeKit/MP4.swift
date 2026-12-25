@@ -40,10 +40,21 @@ public final class MP4Writer: @unchecked Sendable {
         skipLimit = max(30, Int((fps * 5).rounded()))     // five seconds of pictures
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        var compression: [String: Any] = [AVVideoAverageBitRateKey: max(1_000_000, self.width * self.height * 4),
+                                          AVVideoExpectedSourceFrameRateKey: Int(fps.rounded())]
+        if tolerant {
+            // A source's own file runs beside the program's and the other sources' encoders, so it asks the hardware for as little as it
+            // can: no picture reordering (a reordering encoder holds a run of pictures before it gives the first one back, and the
+            // owner's phone lost every camera file after exactly five pictures: its failure arrived as the first pictures came back, with
+            // "no picture memory"), a key picture every two seconds, and an automatic profile level. A guess at the cause, not a proof:
+            // it only makes each of these encoders lighter, and a file that still fails is started again as a new part by the engine.
+            compression[AVVideoAllowFrameReorderingKey] = false
+            compression[AVVideoMaxKeyFrameIntervalKey] = max(1, Int(fps.rounded()) * 2)
+            compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
+        }
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: self.width, AVVideoHeightKey: self.height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(1_000_000, self.width * self.height * 4),
-                                              AVVideoExpectedSourceFrameRateKey: Int(fps.rounded())],
+            AVVideoCompressionPropertiesKey: compression,
         ])
         input.expectsMediaDataInRealTime = true
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [

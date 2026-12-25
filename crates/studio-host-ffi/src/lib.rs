@@ -958,9 +958,15 @@ mod tests {
     /// The app's "Record each source separately" switch reaches the engine's recording flag through this call (on = 0, off = 1).
     #[test]
     fn the_separate_files_switch_reaches_the_recorder() {
-        assert!(!studio_video::record::light_recording(), "each source is recorded unless turned off");
+        assert!(
+            !studio_video::record::light_recording(),
+            "each source is recorded unless turned off"
+        );
         snapeye_studio_set_light_recording(1);
-        assert!(studio_video::record::light_recording(), "off: the program file only");
+        assert!(
+            studio_video::record::light_recording(),
+            "off: the program file only"
+        );
         snapeye_studio_set_light_recording(0);
         assert!(!studio_video::record::light_recording());
     }

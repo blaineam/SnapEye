@@ -261,7 +261,10 @@ impl Engine {
         let fps = studio.project().fps;
         Engine {
             base_output: (
-                (studio.project().canvas.width, studio.project().canvas.height),
+                (
+                    studio.project().canvas.width,
+                    studio.project().canvas.height,
+                ),
                 fps,
             ),
             gpu: None,

@@ -43,6 +43,40 @@ impl IsoReader for MemoryIso {
     }
 }
 
+/// One source recorded in more than one file (its writer failed and the file was started again as a new part): each part is
+/// asked for the time it covers, and the picture before a part's first one is the previous part's newest.
+pub struct PartsIso {
+    /// (where the part starts on the recording clock, the part), in time order.
+    parts: Vec<(Micros, Box<dyn IsoReader>)>,
+}
+
+impl PartsIso {
+    pub fn new(parts: Vec<(Micros, Box<dyn IsoReader>)>) -> Self {
+        let mut parts = parts;
+        parts.sort_by_key(|(start, _)| *start);
+        PartsIso { parts }
+    }
+}
+
+impl IsoReader for PartsIso {
+    fn frame_at(&mut self, t: Micros) -> Option<Frame> {
+        let mut i = self
+            .parts
+            .iter()
+            .rposition(|(start, _)| *start <= t)
+            .unwrap_or(0);
+        loop {
+            if let Some(f) = self.parts[i].1.frame_at(t) {
+                return Some(f);
+            }
+            if i == 0 {
+                return None;
+            }
+            i -= 1;
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct RenderSummary {
     pub frames: u64,

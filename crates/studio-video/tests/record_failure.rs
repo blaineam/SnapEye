@@ -224,8 +224,14 @@ fn run_iso_failure(fail_picture: Option<usize>, fail_audio: Option<usize>) {
         "the program kept every picture: {}",
         frames.len()
     );
-    // The failed source is not listed as a file, and the reason is in the manifest, never silent.
-    assert!(m.sources.is_empty(), "{:?}", m.sources);
+    // A failed source's file is started again as a new part; whatever part held pictures is listed (never an empty file), and the reason
+    // is in the manifest, never silent.
+    for f in &m.sources {
+        assert!(
+            !store.frames(&dir.join(&f.file)).is_empty(),
+            "a listed file holds pictures: {f:?}"
+        );
+    }
     let note = m
         .problems
         .iter()

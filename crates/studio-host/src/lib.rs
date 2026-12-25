@@ -850,7 +850,10 @@ pub fn test_withhold_pictures(on: bool) {
 
 /// Why a chosen size or rate has not been applied yet, if it has not (shown as "Applies when this recording ends").
 pub fn output_waiting() -> Option<&'static str> {
-    OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()).filter(|_| OUTPUT_DIRTY.load(Ordering::Relaxed))
+    OUTPUT_WAIT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .filter(|_| OUTPUT_DIRTY.load(Ordering::Relaxed))
 }
 
 /// The fall-back the watchdog made, until it is cleared.
@@ -6901,14 +6904,26 @@ mod output_tests {
 
     #[test]
     fn the_watchdog_steps_down_one_combination_at_a_time_and_stops_at_the_lightest() {
-        assert_eq!(next_lower_output((3840, 2160), 60), Some(((3840, 2160), 30)));
-        assert_eq!(next_lower_output((3840, 2160), 30), Some(((1920, 1080), 60)));
-        assert_eq!(next_lower_output((1920, 1080), 60), Some(((1920, 1080), 30)));
+        assert_eq!(
+            next_lower_output((3840, 2160), 60),
+            Some(((3840, 2160), 30))
+        );
+        assert_eq!(
+            next_lower_output((3840, 2160), 30),
+            Some(((1920, 1080), 60))
+        );
+        assert_eq!(
+            next_lower_output((1920, 1080), 60),
+            Some(((1920, 1080), 30))
+        );
         assert_eq!(next_lower_output((1920, 1080), 30), Some(((1280, 720), 30)));
         assert_eq!(next_lower_output((1280, 720), 30), Some(((960, 540), 30)));
         assert_eq!(next_lower_output((960, 540), 30), None);
         // a size that is not on the list still goes to something lighter
-        assert_eq!(next_lower_output((2560, 1440), 30), Some(((1920, 1080), 30)));
+        assert_eq!(
+            next_lower_output((2560, 1440), 30),
+            Some(((1920, 1080), 30))
+        );
     }
 
     #[test]
