@@ -407,16 +407,16 @@ pub fn migrate(mut v: Value) -> Result<Value, ProjectError> {
     Ok(v)
 }
 
-/// Version 2's corner picture was built 3.2:1 on screen (25% of the width and 14% of the height of a
-/// 16:9 canvas, the aspect divided into canvas units). A saved layout whose `cam1` tile has exactly that
-/// geometry in a corner is the old default, never a choice, so it takes the 16:9 corner picture of the
-/// same width in the same corner. Any other geometry is the person's own and is left alone.
+/// Version 2's corner picture was built 3.2:1 on screen (the aspect divided into canvas units): `h = w x 9/16` of a 16:9
+/// canvas, at 25 % wide by default and any width the size slider gave it. Nobody could choose that shape (there was no
+/// Shape row), so a saved layout's `cam1` tile that is exactly that shape, sitting in a corner with the 2 % margin, becomes
+/// the 16:9 picture of the same width in the same corner. Any other geometry is the person's own and is left alone.
 fn v2_to_v3(mut v: Value) -> Value {
     let Some(o) = v.as_object_mut() else {
         return v;
     };
     o.insert("version".into(), json!(3));
-    let near = |x: Option<f64>, want: f64| x.is_some_and(|x| (x - want).abs() < 1e-4);
+    let near = |x: f64, want: f64| (x - want).abs() < 1e-4;
     if let Some(Value::Array(layouts)) = o.get_mut("layouts") {
         for l in layouts {
             let Some(Value::Array(tiles)) = l.get_mut("tiles") else {
@@ -431,15 +431,16 @@ fn v2_to_v3(mut v: Value) -> Value {
                 };
                 let g =
                     |k: &str, r: &serde_json::Map<String, Value>| r.get(k).and_then(Value::as_f64);
-                let (x, y) = (g("x", r), g("y", r));
-                let old_h = 0.25 * 9.0 / 16.0;
-                if !(near(g("w", r), 0.25) && near(g("h", r), old_h)) {
+                let (Some(x), Some(y), Some(w), Some(h)) =
+                    (g("x", r), g("y", r), g("w", r), g("h", r))
+                else {
+                    continue;
+                };
+                if !(0.05..=0.6).contains(&w) || !near(h, w * 9.0 / 16.0) {
                     continue;
                 }
-                let left = near(x, 0.02);
-                let right = near(x, 0.73);
-                let top = near(y, 0.02);
-                let bottom = near(y, 1.0 - 0.02 - old_h);
+                let (left, right) = (near(x, 0.02), near(x, 1.0 - 0.02 - w));
+                let (top, bottom) = (near(y, 0.02), near(y, 1.0 - 0.02 - h));
                 if (left || right) && (top || bottom) {
                     let c = match (left, top) {
                         (true, true) => Corner::TopLeft,
@@ -447,7 +448,7 @@ fn v2_to_v3(mut v: Value) -> Value {
                         (true, false) => Corner::BottomLeft,
                         (false, false) => Corner::BottomRight,
                     };
-                    let n = Rect::pip(c, crate::layout::presets::PIP_FRACTION, 16.0 / 9.0, 0.02);
+                    let n = Rect::pip(c, w as f32, 16.0 / 9.0, 0.02);
                     r.insert("x".into(), json!(n.x));
                     r.insert("y".into(), json!(n.y));
                     r.insert("w".into(), json!(n.w));
@@ -549,29 +550,32 @@ mod tests {
         p.layouts[0].tiles[1].rect
     }
 
-    /// The old default corner picture (a 3.2:1 strip) gets the 16:9 one.
+    /// The old corner picture (a 3.2:1 strip), at the default and at any size the slider gave it, keeps its width and corner and
+    /// becomes 16:9.
     #[test]
-    fn the_old_strip_default_migrates_to_the_16_9_corner_picture() {
-        let h = 0.25 * 9.0 / 16.0;
-        let corners = [
-            (0.73, 1.0 - 0.02 - h, Corner::BottomRight),
-            (0.02, 1.0 - 0.02 - h, Corner::BottomLeft),
-            (0.73, 0.02, Corner::TopRight),
-            (0.02, 0.02, Corner::TopLeft),
-        ];
-        for (x, y, c) in corners {
-            let p = Project::from_json(&v2_with_cam(x, y, 0.25, h)).unwrap();
-            assert_eq!(p.version, PROJECT_VERSION);
-            let want = Rect::pip(c, 0.3, 16.0 / 9.0, 0.02);
-            let got = cam_rect(&p);
-            assert!(
-                (got.x - want.x).abs() < 1e-6
-                    && (got.y - want.y).abs() < 1e-6
-                    && (got.w - want.w).abs() < 1e-6
-                    && (got.h - want.h).abs() < 1e-6,
-                "{c:?} {got:?} {want:?}"
-            );
-            assert!(((got.w * 16.0 / 9.0) / got.h - 16.0 / 9.0).abs() < 1e-4);
+    fn the_old_strip_at_any_size_migrates_to_16_9_in_the_same_corner() {
+        for w in [0.15f64, 0.25, 0.33, 0.5] {
+            let h = w * 9.0 / 16.0;
+            let corners = [
+                (1.0 - 0.02 - w, 1.0 - 0.02 - h, Corner::BottomRight),
+                (0.02, 1.0 - 0.02 - h, Corner::BottomLeft),
+                (1.0 - 0.02 - w, 0.02, Corner::TopRight),
+                (0.02, 0.02, Corner::TopLeft),
+            ];
+            for (x, y, c) in corners {
+                let p = Project::from_json(&v2_with_cam(x, y, w, h)).unwrap();
+                assert_eq!(p.version, PROJECT_VERSION);
+                let want = Rect::pip(c, w as f32, 16.0 / 9.0, 0.02);
+                let got = cam_rect(&p);
+                assert!(
+                    (got.x - want.x).abs() < 1e-6
+                        && (got.y - want.y).abs() < 1e-6
+                        && (got.w - want.w).abs() < 1e-6
+                        && (got.h - want.h).abs() < 1e-6,
+                    "{w} {c:?} {got:?} {want:?}"
+                );
+                assert!(((got.w * 16.0 / 9.0) / got.h - 16.0 / 9.0).abs() < 1e-4);
+            }
         }
     }
 
@@ -581,6 +585,8 @@ mod tests {
             (0.73, 0.859375, 0.3, 0.168),
             (0.4, 0.4, 0.25, 0.140625),
             (0.73, 0.859375, 0.25, 0.2),
+            (0.73, 0.859375, 0.3, 0.3),
+            (0.4, 0.4, 0.3, 0.16875),
             (0.72, 0.859375, 0.25, 0.140625),
         ] {
             let p = Project::from_json(&v2_with_cam(x, y, w, h)).unwrap();

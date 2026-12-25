@@ -93,6 +93,63 @@ final class StudioLayoutSetupTests: XCTestCase {
         XCTAssertTrue(StudioLayoutMaths.isOldStripShape(strip))
         strip.h = 0.15; XCTAssertFalse(StudioLayoutMaths.isOldStripShape(strip))
     }
+    // MARK: drag, pinch, snap
+    func pipTiles(x: Double, y: Double, w: Double, aspect: Double = 16.0 / 9.0) -> [StudioLayoutTile] {
+        [StudioLayoutTile(slot: "content", x: 0, y: 0, w: 1, h: 1),
+         StudioLayoutTile(slot: "cam1", x: x, y: y, w: w, h: w * StudioLayoutMaths.studioCanvasAspect / aspect)]
+    }
+    func cam(_ t: [StudioLayoutTile]) -> StudioLayoutTile { t.first { $0.slot == "cam1" }! }
+
+    func testDragMovesAnywhereAndStaysInsideTheMargin() {
+        let t = pipTiles(x: 0.3, y: 0.3, w: 0.3)
+        let m = cam(StudioLayoutMaths.pipMoved(t, dx: 0.1, dy: 0.1, snap: 0))
+        XCTAssertEqual(m.x, 0.4, accuracy: 1e-9); XCTAssertEqual(m.y, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipMoved(t, dx: 0.1, dy: 0, snap: 0).first { $0.slot == "content" }!.x, 0, "the large picture is left")
+        for (dx, dy) in [(5.0, 5.0), (-5.0, -5.0), (5.0, -5.0), (-5.0, 5.0)] {
+            let c = cam(StudioLayoutMaths.pipMoved(t, dx: dx, dy: dy, snap: 0))
+            XCTAssertGreaterThanOrEqual(c.x, 0.02 - 1e-9); XCTAssertLessThanOrEqual(c.x + c.w, 0.98 + 1e-9)
+            XCTAssertGreaterThanOrEqual(c.y, 0.02 - 1e-9); XCTAssertLessThanOrEqual(c.y + c.h, 0.98 + 1e-9)
+        }
+    }
+    func testDragSnapsToTheCornersEdgesAndCentreWithinTheThresholdOnly() {
+        let t = pipTiles(x: 0.3, y: 0.3, w: 0.3)
+        // Near the bottom right corner: onto it, exactly the corner's own place.
+        let br = cam(StudioLayoutMaths.pipMoved(t, dx: 0.66 - 0.3, dy: 0.66 - 0.3))
+        XCTAssertEqual(br.x, 0.68, accuracy: 1e-9); XCTAssertEqual(br.y, 0.68, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipCorner(of: br), .bottomRight)
+        // Near the centre line one way only.
+        let c = cam(StudioLayoutMaths.pipMoved(t, dx: 0.36 - 0.3, dy: 0.1))
+        XCTAssertEqual(c.x, 0.35, accuracy: 1e-9, "the horizontal centre"); XCTAssertEqual(c.y, 0.4, accuracy: 1e-9, "no guide near: left where it is")
+        XCTAssertTrue(StudioLayoutMaths.pipGuides(of: c).x); XCTAssertFalse(StudioLayoutMaths.pipGuides(of: c).y)
+        // Outside the threshold nothing is pulled.
+        let far = cam(StudioLayoutMaths.pipMoved(t, dx: 0.1 - 0.0, dy: 0.1))
+        XCTAssertEqual(far.x, 0.4, accuracy: 1e-9)
+    }
+    func testPinchResizesKeepingTheShapeAndStaysWithinTheSizeRange() {
+        for shape in StudioLayoutMaths.pipShapes {
+            let t = pipTiles(x: 0.68, y: 0.5, w: 0.3, aspect: shape)
+            let up = cam(StudioLayoutMaths.pipPinched(t, scale: 1.5, aspect: shape))
+            XCTAssertEqual(up.w, 0.45, accuracy: 1e-9)
+            XCTAssertEqual(StudioLayoutMaths.pipAspectOnScreen(of: up), shape, accuracy: 1e-9, "the shape is kept")
+            XCTAssertEqual(up.x + up.w, 0.98, accuracy: 1e-9, "it grows away from the nearest edge")
+            XCTAssertEqual(cam(StudioLayoutMaths.pipPinched(t, scale: 10, aspect: shape)).w, min(0.6, 0.96 * shape / (16.0 / 9.0)), accuracy: 1e-9)
+            XCTAssertEqual(cam(StudioLayoutMaths.pipPinched(t, scale: 0.01, aspect: shape)).w, 0.15, accuracy: 1e-9)
+            let big = cam(StudioLayoutMaths.pipPinched(t, scale: 10, aspect: shape))
+            XCTAssertGreaterThanOrEqual(big.x, 0.02 - 1e-9); XCTAssertLessThanOrEqual(big.y + big.h, 0.98 + 1e-9)
+        }
+        XCTAssertEqual(StudioLayoutMaths.pipPinched(pipTiles(x: 0.5, y: 0.5, w: 0.3), scale: .nan, aspect: 16.0 / 9.0), pipTiles(x: 0.5, y: 0.5, w: 0.3))
+    }
+    func testSizeAndShapeChipsKeepWhereThePictureIs() {
+        // Dragged to the middle left, then the shape changed: it stays on the left, same top-left corner side.
+        let t = pipTiles(x: 0.02, y: 0.3, w: 0.3)
+        let sq = cam(StudioLayoutMaths.pipResized(t, fraction: 0.3, aspect: 1))
+        XCTAssertEqual(sq.x, 0.02, accuracy: 1e-9); XCTAssertEqual(sq.y, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipShape(of: sq), 1)
+        // The same numbers the corner chips make.
+        let c = cam(StudioLayoutMaths.pip(t, corner: .topRight, fraction: 0.3))
+        XCTAssertEqual(StudioLayoutMaths.pipCorner(of: c), .topRight)
+        XCTAssertEqual(cam(StudioLayoutMaths.pipMoved(StudioLayoutMaths.pip(t, corner: .topRight, fraction: 0.3), dx: 0, dy: 0)), c, "a corner is already a snap point")
+    }
     func testPipSizeIsClampedAndTheCornerIsReadBack() {
         var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles
         for c in StudioPipCorner.allCases {

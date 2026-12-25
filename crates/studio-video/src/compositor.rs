@@ -729,8 +729,16 @@ impl Compositor {
                         place.mirror ^= o.mirror;
                         place.crop = merge_crop(o.crop, place.crop);
                     }
-                    (place.crop, place.size) =
-                        fit(place.crop, (img.width, img.height), place.size, whole);
+                    // A small tile keeps the upper part (faces); a whole-canvas picture is trimmed evenly.
+                    let small = place.size[0] < self.width as f32 * 0.99
+                        || place.size[1] < self.height as f32 * 0.99;
+                    (place.crop, place.size) = fit_anchored(
+                        place.crop,
+                        (img.width, img.height),
+                        place.size,
+                        whole,
+                        if small { FACE_ANCHOR_Y } else { 0.5 },
+                    );
                 }
             }
             if let Some(t) = fx.tiles.get(&(scene.id.clone(), i)) {

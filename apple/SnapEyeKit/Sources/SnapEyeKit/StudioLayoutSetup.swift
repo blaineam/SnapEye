@@ -114,7 +114,7 @@ public enum StudioLayoutMaths {
     /// How much of the width the left picture may take.
     public static let splitRange: ClosedRange<Double> = 0.2...0.8
     /// How wide the small picture may be, as a fraction of the picture's width.
-    public static let pipSizeRange: ClosedRange<Double> = 0.15...0.5
+    public static let pipSizeRange: ClosedRange<Double> = 0.15...0.6
     public static let zoomRange: ClosedRange<Double> = 1...3
     /// One trimmed side, and two opposite sides together, never take more than this of the picture.
     public static let cropSideMax = 0.45
@@ -186,6 +186,60 @@ public enum StudioLayoutMaths {
     /// 16:9 picture when it loads the project; this is for a picture the phone still holds.
     public static func isOldStripShape(_ t: StudioLayoutTile) -> Bool {
         abs(t.w - 0.25) < 1e-4 && abs(t.h - 0.25 * 9.0 / 16.0) < 1e-4
+    }
+
+    // MARK: free placement of the small picture (drag, pinch, snap)
+    /// How near (of the canvas, each way) an edge or the centre must be to a guide to be pulled onto it.
+    public static let pipSnapDistance = 0.03
+
+    /// `v` pulled onto the nearest of `guides` when within `distance`.
+    public static func snapped(_ v: Double, to guides: [Double], within distance: Double = pipSnapDistance) -> Double {
+        guard let g = guides.min(by: { abs($0 - v) < abs($1 - v) }), abs(g - v) <= distance else { return v }
+        return g
+    }
+    /// The small picture's lowest and highest top-left that keep `pipMargin` clear of every edge (a picture too big for the margins is centred).
+    static func pipBounds(size: Double) -> ClosedRange<Double> {
+        let lo = pipMargin, hi = 1 - pipMargin - size
+        return hi >= lo ? lo...hi : (0.5 - size / 2)...(0.5 - size / 2)
+    }
+    /// The small picture moved by (`dx`, `dy`) canvas units, kept inside the margins and pulled onto the four corners, the edges' margin lines and
+    /// the centre lines when it comes within `snap` of them.
+    public static func pipMoved(_ tiles: [StudioLayoutTile], dx: Double, dy: Double, snap: Double = pipSnapDistance) -> [StudioLayoutTile] {
+        tiles.map { t in
+            guard t.slot == "cam1" else { return t }
+            var t = t
+            let bx = pipBounds(size: t.w), by = pipBounds(size: t.h)
+            let x = clamp(t.x + dx, bx), y = clamp(t.y + dy, by)
+            t.x = snapped(x, to: [bx.lowerBound, 0.5 - t.w / 2, bx.upperBound], within: snap)
+            t.y = snapped(y, to: [by.lowerBound, 0.5 - t.h / 2, by.upperBound], within: snap)
+            return t
+        }
+    }
+    /// The small picture's guides it is on now: `x` and `y` are true when it sits on a margin line or the centre.
+    public static func pipGuides(of t: StudioLayoutTile) -> (x: Bool, y: Bool) {
+        let bx = pipBounds(size: t.w), by = pipBounds(size: t.h)
+        let on = { (v: Double, g: [Double]) in g.contains { abs($0 - v) < 1e-6 } }
+        return (on(t.x, [bx.lowerBound, 0.5 - t.w / 2, bx.upperBound]), on(t.y, [by.lowerBound, 0.5 - t.h / 2, by.upperBound]))
+    }
+    /// The small picture at a new width and shape, keeping the corner it is nearest to where it is (so the picture grows away from it), inside the margins.
+    public static func pipResized(_ tiles: [StudioLayoutTile], fraction: Double, aspect: Double) -> [StudioLayoutTile] {
+        tiles.map { t in
+            guard t.slot == "cam1" else { return t }
+            var t = t
+            let c = pipCorner(of: t)
+            // Never taller than the canvas less its margins (a square at 60 % of the width would be).
+            let w = min(clamp(fraction, pipSizeRange), (1 - 2 * pipMargin) * max(0.1, aspect) / studioCanvasAspect)
+            let h = w * studioCanvasAspect / max(0.1, aspect)
+            let left = c == .topLeft || c == .bottomLeft, top = c == .topLeft || c == .topRight
+            let x = left ? t.x : t.x + t.w - w, y = top ? t.y : t.y + t.h - h
+            t.x = clamp(x, pipBounds(size: w)); t.y = clamp(y, pipBounds(size: h)); t.w = w; t.h = h
+            return t
+        }
+    }
+    /// A pinch: the width times `scale`, the shape kept (`aspect` is the chosen Shape).
+    public static func pipPinched(_ tiles: [StudioLayoutTile], scale: Double, aspect: Double) -> [StudioLayoutTile] {
+        guard let t = tiles.first(where: { $0.slot == "cam1" }), scale.isFinite, scale > 0 else { return tiles }
+        return pipResized(tiles, fraction: t.w * scale, aspect: aspect)
     }
 
     /// A crop with one side set. The side stays within `cropSideMax`, and with its opposite side leaves at least a tenth of the

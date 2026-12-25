@@ -189,9 +189,9 @@ impl Thumbnails {
                             bottom: m[3],
                         };
                         tile.layer.transform.mirror ^= o.mirror;
-                        place(&mut px, (tw, th), src, &tile, whole, FACE_ANCHOR_Y);
+                        place(&mut px, (tw, th), src, &tile, whole, anchor(&tile));
                     }
-                    (None, None) => place(&mut px, (tw, th), src, tile, whole, FACE_ANCHOR_Y),
+                    (None, None) => place(&mut px, (tw, th), src, tile, whole, anchor(tile)),
                 }
             }
             self.newest
@@ -246,6 +246,16 @@ pub fn source_key(id: &str) -> String {
 
 /// Draw one tile into the scene thumbnail: its rectangle, its fit, crop and mirror, its opacity
 /// and its border.
+/// The vertical trim a tile takes: the upper part kept for a tile smaller than the canvas, even for a whole-canvas one.
+fn anchor(tile: &TileLayer) -> f32 {
+    let r = tile.layer.transform.rect;
+    if r.w < 0.99 || r.h < 0.99 {
+        FACE_ANCHOR_Y
+    } else {
+        0.5
+    }
+}
+
 /// A turned source is centred (as the compositor turns it); others keep the upper part (`anchor_y`).
 fn place(
     px: &mut [u8],
