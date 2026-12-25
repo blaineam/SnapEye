@@ -193,7 +193,10 @@ fn tiles_are_rounded_bordered_shadowed_and_labelled() {
     let Some(mut e) = engine() else { return };
     // The pip tile (framed: border, radius, shadow) over the slides.
     let f = show(&mut e, "pip-br", slots(Some("slides"), &["cam2"]), 0);
-    let l = presets::pip(studio_core::scene::Corner::BottomRight, 0.25);
+    let l = presets::pip(
+        studio_core::scene::Corner::BottomRight,
+        presets::PIP_FRACTION,
+    );
     let r = l.tiles[1].rect;
     let (x0, y0) = ((r.x * W as f32) as u32, (r.y * H as f32) as u32);
     let (x1, y1) = (

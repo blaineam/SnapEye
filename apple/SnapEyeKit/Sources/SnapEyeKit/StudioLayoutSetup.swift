@@ -120,6 +120,10 @@ public enum StudioLayoutMaths {
     public static let cropSideMax = 0.45
     public static let pipMargin = 0.02
     public static let pipAspect = 16.0 / 9.0
+    /// The studio canvas the built-in layouts are drawn for.
+    public static let studioCanvasAspect = 16.0 / 9.0
+    /// The default width of the corner picture (the engine's `PIP_FRACTION`): a whole face with headroom.
+    public static let pipDefaultFraction = 0.3
 
     public static func clamp(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(r.upperBound, max(r.lowerBound, v.isFinite ? v : r.lowerBound)) }
     public static func clampSplit(_ v: Double) -> Double { clamp(v, splitRange) }
@@ -139,17 +143,20 @@ public enum StudioLayoutMaths {
         clampSplit(tiles.first { $0.slot == "content" }?.w ?? 0.5)
     }
 
-    /// The small picture's rectangle (the engine's `Rect::pip`): `fraction` of the width, 16:9, `pipMargin` from the edges.
-    public static func pipRect(corner: StudioPipCorner, fraction: Double) -> (x: Double, y: Double, w: Double, h: Double) {
+    /// The small picture's rectangle (the engine's `Rect::pip_on`): `fraction` of the width, `aspect` wide over high *on screen*,
+    /// `pipMargin` from the edges. Rectangles are in canvas units, so the height is `w * canvasAspect / aspect`: dividing by the
+    /// aspect alone made the 16:9 corner picture 3.2:1 (a 285x90 strip in a 1141x643 picture) and cut a face to the forehead.
+    public static func pipRect(corner: StudioPipCorner, fraction: Double, aspect: Double = pipAspect, canvasAspect: Double = studioCanvasAspect)
+        -> (x: Double, y: Double, w: Double, h: Double) {
         let w = clamp(fraction, pipSizeRange)
-        let h = min(1, w / pipAspect)
+        let h = min(1, w * max(0.1, canvasAspect) / max(0.1, aspect))
         let left = corner == .topLeft || corner == .bottomLeft
         let top = corner == .topLeft || corner == .topRight
         return (left ? pipMargin : 1 - pipMargin - w, top ? pipMargin : 1 - pipMargin - h, w, h)
     }
-    /// Put the `cam1` tile in a corner at a size; the `content` tile is left as it is.
-    public static func pip(_ tiles: [StudioLayoutTile], corner: StudioPipCorner, fraction: Double) -> [StudioLayoutTile] {
-        let r = pipRect(corner: corner, fraction: fraction)
+    /// Put the `cam1` tile in a corner at a size and shape; the `content` tile is left as it is.
+    public static func pip(_ tiles: [StudioLayoutTile], corner: StudioPipCorner, fraction: Double, aspect: Double = pipAspect) -> [StudioLayoutTile] {
+        let r = pipRect(corner: corner, fraction: fraction, aspect: aspect)
         return tiles.map { t in
             var t = t
             if t.slot == "cam1" { t.x = r.x; t.y = r.y; t.w = r.w; t.h = r.h }
@@ -167,6 +174,19 @@ public enum StudioLayoutMaths {
         }
     }
     public static func pipFraction(of tile: StudioLayoutTile) -> Double { clamp(tile.w, pipSizeRange) }
+    /// How wide over high the small picture looks on screen.
+    public static func pipAspectOnScreen(of tile: StudioLayoutTile) -> Double { tile.h > 0 ? tile.w * studioCanvasAspect / tile.h : pipAspect }
+    /// The shape a small picture is closest to, and the shapes offered.
+    public static let pipShapes: [Double] = [16.0 / 9.0, 4.0 / 3.0, 1.0]
+    public static func pipShape(of tile: StudioLayoutTile) -> Double {
+        let a = pipAspectOnScreen(of: tile)
+        return pipShapes.min { abs($0 - a) < abs($1 - a) } ?? pipAspect
+    }
+    /// The geometry the version 2 setup gave the corner picture: 25% wide and 3.2:1 on screen. The engine moves a saved one to the
+    /// 16:9 picture when it loads the project; this is for a picture the phone still holds.
+    public static func isOldStripShape(_ t: StudioLayoutTile) -> Bool {
+        abs(t.w - 0.25) < 1e-4 && abs(t.h - 0.25 * 9.0 / 16.0) < 1e-4
+    }
 
     /// A crop with one side set. The side stays within `cropSideMax`, and with its opposite side leaves at least a tenth of the
     /// picture (the engine refuses nothing here, but a picture trimmed to nothing is a mistake the slider should not allow).

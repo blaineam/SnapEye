@@ -136,12 +136,13 @@ struct StudioLayoutSetupCard: View {
     func pip(_ setup: StudioLayoutSetup) -> some View {
         let small = setup.tile("cam1")
         let corner = small.map(StudioLayoutMaths.pipCorner) ?? .bottomRight
-        let size = small.map(StudioLayoutMaths.pipFraction) ?? 0.25
+        let shape = small.map(StudioLayoutMaths.pipShape) ?? StudioLayoutMaths.pipAspect
+        let size = small.map(StudioLayoutMaths.pipFraction) ?? StudioLayoutMaths.pipDefaultFraction
         return VStack(alignment: .leading, spacing: StudioTheme.s1) {
             Text("Corner").studioHelper()
             LazyVGrid(columns: [GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1)], spacing: StudioTheme.s1) {
                 ForEach([StudioPipCorner.topLeft, .topRight, .bottomLeft, .bottomRight], id: \.code) { c in
-                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: c, fraction: size) } } } label: {
+                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: c, fraction: size, aspect: shape) } } } label: {
                         StudioChoiceChip(title: Self.cornerName(c), selected: c == corner)
                     }.buttonStyle(.plain).accessibilityLabel(Self.cornerName(c)).accessibilityAddTraits(c == corner ? .isSelected : [])
                         .accessibilityIdentifier("studio-pip-corner-" + c.code)
@@ -149,8 +150,25 @@ struct StudioLayoutSetupCard: View {
             }
             StudioLayoutSlider(title: tr("Small picture size"), value: size, range: StudioLayoutMaths.pipSizeRange,
                                format: { "\(Int(($0 * 100).rounded())) %" }, id: "studio-pip-size") { v in
-                Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: corner, fraction: v) } }
+                Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: corner, fraction: v, aspect: shape) } }
             }
+            Text("Shape").studioHelper()
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1)], spacing: StudioTheme.s1) {
+                ForEach(Array(StudioLayoutMaths.pipShapes.enumerated()), id: \.offset) { i, a in
+                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: corner, fraction: size, aspect: a) } } } label: {
+                        StudioChoiceChip(title: Self.shapeName(i), selected: a == shape)
+                    }.buttonStyle(.plain).accessibilityLabel(Self.shapeName(i)).accessibilityAddTraits(a == shape ? .isSelected : [])
+                        .accessibilityIdentifier("studio-pip-shape-\(i)")
+                }
+            }
+        }
+    }
+
+    static func shapeName(_ i: Int) -> String {
+        switch i {
+        case 0: return tr("Wide 16:9")
+        case 1: return tr("Standard 4:3")
+        default: return tr("Square")
         }
     }
 

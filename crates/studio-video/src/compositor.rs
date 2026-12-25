@@ -106,6 +106,22 @@ pub struct SceneFx {
 /// the rectangle. By default the picture covers the rectangle and the overflow is trimmed
 /// equally from both sides; with `whole` all of it is shown and the rectangle is not filled.
 pub fn fit(crop: [f32; 4], src: (u32, u32), dst: [f32; 2], whole: bool) -> ([f32; 4], [f32; 2]) {
+    fit_anchored(crop, src, dst, whole, FACE_ANCHOR_Y)
+}
+
+/// Where a cover crop that has to trim the top and bottom (a portrait camera in a landscape
+/// box) takes its trim: 0.5 splits it evenly, smaller trims more from the bottom. Faces sit in
+/// the upper part of a picture, so the default keeps the headroom and loses the torso.
+pub const FACE_ANCHOR_Y: f32 = 0.25;
+
+/// [`fit`] with the share of a vertical trim taken from the top given (0 to 1).
+pub fn fit_anchored(
+    crop: [f32; 4],
+    src: (u32, u32),
+    dst: [f32; 2],
+    whole: bool,
+    anchor_y: f32,
+) -> ([f32; 4], [f32; 2]) {
     let [l, t, r, b] = crop;
     let (w, h) = (1.0 - l - r, 1.0 - t - b);
     let (pw, ph) = (w * src.0 as f32, h * src.1 as f32);
@@ -124,8 +140,9 @@ pub fn fit(crop: [f32; 4], src: (u32, u32), dst: [f32; 2], whole: bool) -> ([f32
         let cut = w * (1.0 - 1.0 / wider) / 2.0;
         ([l + cut, t, r + cut, b], dst)
     } else {
-        let cut = h * (1.0 - wider) / 2.0;
-        ([l, t + cut, r, b + cut], dst)
+        let total = h * (1.0 - wider);
+        let a = anchor_y.clamp(0.0, 1.0);
+        ([l, t + total * a, r, b + total * (1.0 - a)], dst)
     }
 }
 

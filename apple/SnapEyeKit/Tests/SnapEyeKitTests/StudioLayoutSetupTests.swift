@@ -57,14 +57,41 @@ final class StudioLayoutSetupTests: XCTestCase {
 
     // MARK: picture in picture
     func testPipRectIsTheEnginesCornerMapping() {
-        // Rect::pip(corner, 0.25, 16/9, 0.02): the engine's own preset for the bottom right is x 0.73, y 0.859375.
-        let br = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: 0.25)
-        XCTAssertEqual(br.x, 0.73, accuracy: 1e-9); XCTAssertEqual(br.w, 0.25, accuracy: 1e-9)
-        XCTAssertEqual(br.h, 0.140625, accuracy: 1e-9); XCTAssertEqual(br.y, 1 - 0.02 - 0.140625, accuracy: 1e-9)
+        // Rect::pip(corner, 0.3, 16/9, 0.02) on the 16:9 canvas: 30% wide and 30% high is 16:9 on screen, x 0.68, y 0.68.
+        let br = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: 0.3)
+        XCTAssertEqual(br.x, 0.68, accuracy: 1e-9); XCTAssertEqual(br.w, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(br.h, 0.3, accuracy: 1e-9); XCTAssertEqual(br.y, 0.68, accuracy: 1e-9)
         let tl = StudioLayoutMaths.pipRect(corner: .topLeft, fraction: 0.25)
         XCTAssertEqual(tl.x, 0.02, accuracy: 1e-9); XCTAssertEqual(tl.y, 0.02, accuracy: 1e-9)
         let tr = StudioLayoutMaths.pipRect(corner: .topRight, fraction: 0.4)
         XCTAssertEqual(tr.x, 1 - 0.02 - 0.4, accuracy: 1e-9); XCTAssertEqual(tr.y, 0.02, accuracy: 1e-9)
+    }
+    /// The owner's report: 285x90 in a 1141x643 picture. Whatever the size and shape, the picture looks the shape it says.
+    func testPipLooksTheShapeItIsAskedForOnTheCanvasItIsOn() {
+        for canvas in [16.0 / 9.0, 9.0 / 16.0, 1.0, 4.0 / 3.0] {
+            for shape in StudioLayoutMaths.pipShapes {
+                for f in [0.15, 0.3, 0.5] {
+                    let r = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: f, aspect: shape, canvasAspect: canvas)
+                    if r.h < 1 { XCTAssertEqual(r.w * canvas / r.h, shape, accuracy: 1e-9, "canvas \(canvas) shape \(shape) fraction \(f)") }
+                }
+            }
+        }
+        let r = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: StudioLayoutMaths.pipDefaultFraction)
+        let (w, h) = (r.w * 1141, r.h * 643)
+        XCTAssertEqual(w / h, 16.0 / 9.0, accuracy: 0.02); XCTAssertGreaterThan(h, 150)
+        XCTAssertEqual(StudioLayoutMaths.pipShape(of: StudioLayoutTile(slot: "cam1", x: 0.68, y: 0.68, w: 0.3, h: 0.3)), 16.0 / 9.0)
+    }
+    /// The square and 4:3 shapes are read back, and the old strip is recognised exactly (and nothing near it).
+    func testPipShapeIsReadBackAndTheOldStripIsRecognisedExactly() {
+        var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles
+        for a in StudioLayoutMaths.pipShapes {
+            tiles = StudioLayoutMaths.pip(tiles, corner: .topLeft, fraction: 0.3, aspect: a)
+            XCTAssertEqual(StudioLayoutMaths.pipShape(of: tiles.first { $0.slot == "cam1" }!), a)
+        }
+        var strip = tiles.first { $0.slot == "cam1" }!
+        strip.w = 0.25; strip.h = 0.140625
+        XCTAssertTrue(StudioLayoutMaths.isOldStripShape(strip))
+        strip.h = 0.15; XCTAssertFalse(StudioLayoutMaths.isOldStripShape(strip))
     }
     func testPipSizeIsClampedAndTheCornerIsReadBack() {
         var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles

@@ -14,7 +14,7 @@ use studio_core::layout::TileLayer;
 use studio_core::project::Project;
 use studio_core::time::Micros;
 
-use crate::compositor::{fit, merge_crop};
+use crate::compositor::{fit_anchored, merge_crop, FACE_ANCHOR_Y};
 use crate::frame::Frame;
 use crate::program::shown_whole;
 
@@ -176,7 +176,7 @@ impl Thumbnails {
                     (_, Some(t)) => {
                         let mut tile = tile.clone();
                         tile.layer.transform.crop = Default::default();
-                        place(&mut px, (tw, th), t, &tile, whole);
+                        place(&mut px, (tw, th), t, &tile, whole, 0.5);
                     }
                     (Some(o), None) => {
                         let mut tile = tile.clone();
@@ -189,9 +189,9 @@ impl Thumbnails {
                             bottom: m[3],
                         };
                         tile.layer.transform.mirror ^= o.mirror;
-                        place(&mut px, (tw, th), src, &tile, whole);
+                        place(&mut px, (tw, th), src, &tile, whole, FACE_ANCHOR_Y);
                     }
-                    (None, None) => place(&mut px, (tw, th), src, tile, whole),
+                    (None, None) => place(&mut px, (tw, th), src, tile, whole, FACE_ANCHOR_Y),
                 }
             }
             self.newest
@@ -246,13 +246,27 @@ pub fn source_key(id: &str) -> String {
 
 /// Draw one tile into the scene thumbnail: its rectangle, its fit, crop and mirror, its opacity
 /// and its border.
-fn place(px: &mut [u8], size: (u32, u32), src: &Frame, tile: &TileLayer, whole: bool) {
+/// A turned source is centred (as the compositor turns it); others keep the upper part (`anchor_y`).
+fn place(
+    px: &mut [u8],
+    size: (u32, u32),
+    src: &Frame,
+    tile: &TileLayer,
+    whole: bool,
+    anchor_y: f32,
+) {
     let (tw, th) = (size.0 as f32, size.1 as f32);
     let l = &tile.layer;
     let r = l.transform.rect;
     let c = l.transform.crop;
     let crop = [c.left, c.top, c.right, c.bottom].map(|v| v.clamp(0.0, 0.95));
-    let (crop, draw) = fit(crop, (src.width, src.height), [r.w * tw, r.h * th], whole);
+    let (crop, draw) = fit_anchored(
+        crop,
+        (src.width, src.height),
+        [r.w * tw, r.h * th],
+        whole,
+        anchor_y,
+    );
     let x0 = (r.x * tw + (r.w * tw - draw[0]) / 2.0).round() as i32;
     let y0 = (r.y * th + (r.h * th - draw[1]) / 2.0).round() as i32;
     let (w, h) = (
