@@ -263,6 +263,9 @@ pub struct Compositor {
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     white: GpuImage,
+    /// The buffer the program is read back into, kept between pictures: making a 33 MB buffer at 4K for every picture (and the
+    /// system faulting its pages in) cost more than the copy it was for. Held for the length of a read.
+    readback: std::sync::Mutex<Option<(u64, wgpu::Buffer)>>,
 }
 
 fn dir_code(d: Direction) -> f32 {
@@ -381,6 +384,7 @@ impl Compositor {
             layout,
             sampler,
             white,
+            readback: std::sync::Mutex::new(None),
         }
     }
 
@@ -468,12 +472,20 @@ impl Compositor {
     pub fn read(&self, img: &GpuImage, pts: u64) -> Frame {
         let (w, h) = (img.width, img.height);
         let row = (w * 4).div_ceil(256) * 256;
-        let buf = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row) * u64::from(h),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let size = u64::from(row) * u64::from(h);
+        let mut kept = self.readback.lock().unwrap_or_else(|e| e.into_inner());
+        if kept.as_ref().is_none_or(|(s, _)| *s != size) {
+            *kept = Some((
+                size,
+                self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("studio-readback"),
+                    size,
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                }),
+            ));
+        }
+        let buf = &kept.as_ref().expect("just made").1;
         let mut enc = self
             .gpu
             .device
@@ -486,7 +498,7 @@ impl Compositor {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
-                buffer: &buf,
+                buffer: buf,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(row),

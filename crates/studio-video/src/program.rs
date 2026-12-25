@@ -528,7 +528,9 @@ impl Program {
 }
 
 /// The sources whose picture is never trimmed to fill a rectangle: screens, windows, text,
-/// slides' own layer and the cards the engine draws. Cameras, phones, clips and images cover.
+/// slides' own layer, the cards the engine draws and video files (a portrait or square clip is
+/// shown whole, centred, in a landscape program, as the Effects picture shows it). Cameras,
+/// phones and images cover.
 pub fn shown_whole(project: &Project) -> impl Iterator<Item = String> + '_ {
     use studio_core::scene::SourceKind as K;
     project
@@ -538,6 +540,7 @@ pub fn shown_whole(project: &Project) -> impl Iterator<Item = String> + '_ {
             matches!(
                 s.kind,
                 K::Screen { .. }
+                    | K::Media { .. }
                     | K::Window { .. }
                     | K::Text { .. }
                     | K::Generated { .. }

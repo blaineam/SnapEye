@@ -56,6 +56,30 @@ final class StudioRecordingsTests: XCTestCase {
         XCTAssertTrue(e.reason?.contains("20:") == false)
     }
 
+    /// The two recordings of 2026-12-25 12:06 and 12:11 (4K at 30): the card says the rate in words and how many were skipped.
+    func testTheSavedCardSaysThePictureRateInWordsFromTheManifestAndFromTheEnginesOldSentence() throws {
+        // A recording with the counts in its manifest.
+        let dir = root.appendingPathComponent("SnapEye Studio 1798186264", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 2_000).write(to: dir.appendingPathComponent("program.mp4"))
+        let json: [String: Any] = ["version": 1, "length_us": 105_125_519, "program": "program.mp4", "program_pictures": 421, "program_expected": 3154,
+                                   "problems": ["program: 2733 pictures were skipped to keep up (the program drew 421 of the 3154 its rate allows)"]]
+        try JSONSerialization.data(withJSONObject: json).write(to: dir.appendingPathComponent("iso.json"))
+        var e = try XCTUnwrap(StudioRecordings.entry(folder: dir))
+        XCTAssertEqual(e.rateText, "4.0 pictures a second, 2733 skipped")
+        // One from before the manifest carried the counts: the numbers come from the engine's sentence.
+        let old = try folder(1_798_185_992, length: 111.273646, problems: ["program: 2397 pictures were skipped to keep up (the program drew 941 of the 3338 its rate allows)"])
+        e = try XCTUnwrap(StudioRecordings.entry(folder: old))
+        XCTAssertEqual(e.rateText, "8.5 pictures a second, 2397 skipped")
+        // A recording that kept its rate says the rate only; one that does not say, says nothing.
+        let ok = root.appendingPathComponent("SnapEye Studio 1798190000", isDirectory: true)
+        try FileManager.default.createDirectory(at: ok, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 2_000).write(to: ok.appendingPathComponent("program.mp4"))
+        try JSONSerialization.data(withJSONObject: ["version": 1, "length_us": 60_000_000, "program": "program.mp4", "program_pictures": 1797, "program_expected": 1800, "problems": []] as [String: Any]).write(to: ok.appendingPathComponent("iso.json"))
+        XCTAssertEqual(try XCTUnwrap(StudioRecordings.entry(folder: ok)).rateText, "30.0 pictures a second")
+        XCTAssertNil(try XCTUnwrap(StudioRecordings.entry(folder: try folder(1_798_190_100, length: 20))).rateText)
+    }
+
     func testProblemsWithoutAStopAreSavedWithProblems() throws {
         let dir = try folder(1_798_146_790, length: 10, problems: ["cam: its own file stopped at 4.0 s (the app could not write a picture (-1): The video file is not keeping up.); the program recording carried on"])
         let e = try XCTUnwrap(StudioRecordings.entry(folder: dir))

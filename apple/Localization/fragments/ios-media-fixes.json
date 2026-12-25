@@ -1,0 +1,42 @@
+{
+ "Video": {
+  "de": "Video",
+  "es": "Vídeo",
+  "fr": "Vidéo",
+  "it": "Video",
+  "ja": "ビデオ",
+  "ko": "비디오",
+  "pt-BR": "Vídeo",
+  "zh-Hans": "视频"
+ },
+ "Video %@": {
+  "de": "Video %@",
+  "es": "Vídeo %@",
+  "fr": "Vidéo %@",
+  "it": "Video %@",
+  "ja": "ビデオ %@",
+  "ko": "비디오 %@",
+  "pt-BR": "Vídeo %@",
+  "zh-Hans": "视频 %@"
+ },
+ "%@ pictures a second": {
+  "de": "%@ Bilder pro Sekunde",
+  "es": "%@ imágenes por segundo",
+  "fr": "%@ images par seconde",
+  "it": "%@ immagini al secondo",
+  "ja": "毎秒 %@ コマ",
+  "ko": "초당 %@장",
+  "pt-BR": "%@ imagens por segundo",
+  "zh-Hans": "每秒 %@ 帧"
+ },
+ "%@ pictures a second, %@ skipped": {
+  "de": "%@ Bilder pro Sekunde, %@ ausgelassen",
+  "es": "%@ imágenes por segundo, %@ omitidas",
+  "fr": "%@ images par seconde, %@ ignorées",
+  "it": "%@ immagini al secondo, %@ saltate",
+  "ja": "毎秒 %@ コマ、%@ コマをスキップ",
+  "ko": "초당 %@장, %@장 건너뜀",
+  "pt-BR": "%@ imagens por segundo, %@ ignoradas",
+  "zh-Hans": "每秒 %@ 帧，跳过 %@ 帧"
+ }
+}

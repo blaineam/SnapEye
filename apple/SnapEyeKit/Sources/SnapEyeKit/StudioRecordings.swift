@@ -18,6 +18,10 @@ public struct StudioRecordingEntry: Identifiable, Equatable, Sendable {
     /// Why the recording ended early, when it did ("recording stopped: …").
     public var stoppedReason: String?
     public var finished: Bool
+    /// What the program drew, and what its rate allowed for the recording's length (from the manifest; older recordings: from the
+    /// engine's own "drew N of M" sentence). Nil when the recording does not say.
+    public var programPictures: Int?
+    public var programExpected: Int?
 
     public var id: String { folder.lastPathComponent }
 
@@ -53,6 +57,26 @@ public struct StudioRecordingEntry: Identifiable, Equatable, Sendable {
     public var technicalDetails: String? {
         let lines = (stoppedReason.map { ["recording stopped: " + $0] } ?? []) + problems
         return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
+    }
+    /// The rate the program really kept, in plain words: "29.8 pictures a second", and ", 2733 skipped" when the phone left some out
+    /// to keep up. Nil when the recording does not say (a recording from before the engine counted them, with nothing skipped).
+    public var rateText: String? {
+        guard let drawn = programPictures, let expected = programExpected, let seconds = lengthSeconds, seconds > 1 else { return nil }
+        let rate = Self.rateWords(Double(drawn) / seconds)
+        let skipped = max(0, expected - drawn)
+        // A handful of pictures lost at the start or end is not "skipped to keep up".
+        return skipped * 100 > expected * 2 ? trf("%@ pictures a second, %@ skipped", rate, String(skipped)) : trf("%@ pictures a second", rate)
+    }
+    static func rateWords(_ perSecond: Double) -> String { perSecond.formatted(.number.precision(.fractionLength(1))) }
+    /// The numbers the engine's own sentence holds ("program: 2397 pictures were skipped to keep up (the program drew 941 of the 3338 its rate allows)").
+    static func counts(in problems: [String]) -> (drawn: Int, expected: Int)? {
+        for p in problems {
+            if let m = p.range(of: #"the program drew ([0-9]+) of the ([0-9]+)"#, options: .regularExpression) {
+                let n = p[m].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+                if n.count == 2 { return (n[0], n[1]) }
+            }
+        }
+        return nil
     }
     public static func clock(_ seconds: Double?) -> String {
         guard let seconds else { return "0:00" }
@@ -100,10 +124,12 @@ public enum StudioRecordings {
             programURL: program, sizeBytes: size,
             sourceFiles: files.filter { $0.lastPathComponent.hasPrefix("iso-") && $0.pathExtension == "mp4" }.count,
             // The "stopped" line is the reason; the rest are what else went wrong.
-            problems: problems.filter { !$0.hasPrefix("recording stopped: ") }, stoppedReason: stopped, finished: manifest != nil)
+            problems: problems.filter { !$0.hasPrefix("recording stopped: ") }, stoppedReason: stopped, finished: manifest != nil,
+            programPictures: manifest?.program_pictures.map(Int.init) ?? StudioRecordingEntry.counts(in: problems)?.drawn,
+            programExpected: manifest?.program_expected.map(Int.init) ?? StudioRecordingEntry.counts(in: problems)?.expected)
     }
 
-    private struct Manifest: Decodable { var program: String?; var length_us: Int64; var problems: [String]? }
+    private struct Manifest: Decodable { var program: String?; var length_us: Int64; var problems: [String]?; var program_pictures: UInt64?; var program_expected: UInt64? }
 
     /// "SnapEye Studio 1798146664" is the unix time it started; any other name falls back to the folder's own date.
     static func date(of folder: URL) -> Date {
@@ -166,6 +192,7 @@ struct StudioRecordingSavedCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(bad ? entry.statusText : tr("Recording saved")).font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-saved-title")
                     Text(entry.detail).studioHelper()
+                    if let rate = entry.rateText { Text(rate).studioHelper().accessibilityIdentifier("studio-saved-rate") }
                 }
                 Spacer(minLength: 0)
                 Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)) }
@@ -229,6 +256,7 @@ public struct StudioRecordingsSheet: View {
                 Text(e.statusText).font(StudioTheme.helper).foregroundStyle(e.status == .complete ? StudioTheme.muted : StudioTheme.liveText)
             }
             Text(e.detail).studioHelper()
+            if let rate = e.rateText { Text(rate).studioHelper().accessibilityIdentifier("studio-recording-rate") }
             if let reason = e.reason { Text(reason).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).lineLimit(8) }
             if let d = e.technicalDetails { StudioProblemDetails(text: d, idPrefix: "studio-recording-" + e.id) }
             HStack(spacing: StudioTheme.s1) {

@@ -81,6 +81,13 @@ public struct StudioItem: Equatable, Sendable, Decodable, Identifiable {
         itemID = v["id"]?.string ?? v["channel"]?.string ?? v["kind"]?.string ?? ""
         name = v["name"]?.string ?? itemID
     }
+    /// The same entry with a made-up name (a clip from an older build is called `picked-<UUID>`) shown as "Video" and its date.
+    func displayed(dates: [String: Date]) -> StudioItem {
+        guard name.hasPrefix("picked-"), ClipNames.isMachineName(name) else { return self }
+        var i = self
+        i.name = ClipNames.videoName(date: dates[itemID] ?? dates[name])
+        return i
+    }
     public var program: Bool { raw["program"]?.bool ?? false }
     public var preview: Bool { raw["preview"]?.bool ?? false }
     public var mute: Bool { raw["mute"]?.bool ?? false }
@@ -100,6 +107,18 @@ public struct StudioState: Equatable, Sendable, Decodable {
     public static let empty = StudioState(title: "", status: "", live: false, controls: [], options: [], items: [], preview: .null)
     public init(title: String, status: String, live: Bool, controls: [StudioControl], options: [StudioOption], items: [StudioItem], preview: JSONValue) {
         self.title = title; self.status = status; self.live = live; self.controls = controls; self.options = options; self.items = items; self.preview = preview
+    }
+
+    /// Clips an older build named `picked-<UUID>` are shown as "Video" and the day they were brought in (display only: ids stay).
+    func readableNames() -> StudioState {
+        guard items.contains(where: { $0.name.hasPrefix("picked-") }) else { return self }
+        var dates: [String: Date] = [:]
+        for i in items where i.kind == "clip" || i.kind == "media_item" {
+            if let path = i.raw["path"]?.string, let d = ClipNames.fileDate(path) { dates[i.itemID] = d }
+        }
+        var s = self
+        s.items = items.map { $0.displayed(dates: dates) }
+        return s
     }
 
     public func control(_ id: String) -> StudioControl? { controls.first { $0.id == id } }
@@ -230,7 +249,7 @@ public struct StudioClient: Sendable {
                 code = (try? c.decodeIfPresent(String.self, forKey: .code)) ?? nil
                 feature = (try? c.decodeIfPresent(String.self, forKey: .feature)) ?? nil
                 plan = (try? c.decodeIfPresent(String.self, forKey: .plan)) ?? nil
-                state = try c.decodeIfPresent(StudioState.self, forKey: .state)
+                state = try c.decodeIfPresent(StudioState.self, forKey: .state)?.readableNames()
             }
         }
         let r: Reply

@@ -1,0 +1,166 @@
+//! A clip's sound as the audio thread pulls it: a short block at a time, on the engine's clock, while
+//! the decoder fills the window on its own thread. A block that comes back short is a hole of silence in
+//! the program (heard as static or crackle); this proves none does, whatever the decoder's speed, the
+//! chunk size or the layout of the file's own sound.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use studio_core::audio_track::ClipAudioSource;
+use studio_video::clip::{AudioDecoder, ClipAudio};
+
+/// The tests of this file share the processor (one of them keeps every core busy on purpose), so they run one at a time:
+/// a test that starved another's decoder would be measuring the test machine, not the clip.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A steady tone as the decoders deliver it (48 kHz stereo interleaved), in `chunk`-frame pieces, each
+/// taking `cost` to "decode".
+struct ToneDecoder {
+    at: u64,
+    total: u64,
+    chunk: u64,
+    cost: Duration,
+    freq: f64,
+    mono_source: bool,
+}
+
+impl ToneDecoder {
+    fn value(&self, frame: u64) -> f32 {
+        (0.5 * (2.0 * std::f64::consts::PI * self.freq * frame as f64 / 48_000.0).sin()) as f32
+    }
+}
+
+impl AudioDecoder for ToneDecoder {
+    fn seek(&mut self, frame: u64) {
+        self.at = frame;
+    }
+    fn next(&mut self) -> Option<Vec<f32>> {
+        if self.at >= self.total {
+            return None;
+        }
+        std::thread::sleep(self.cost);
+        let n = self.chunk.min(self.total - self.at);
+        let mut v = Vec::with_capacity(n as usize * 2);
+        for i in 0..n {
+            let s = self.value(self.at + i);
+            v.push(s);
+            // A mono file reaches the engine as the same sound on both sides.
+            v.push(if self.mono_source { s } else { -s });
+        }
+        self.at += n;
+        Some(v)
+    }
+}
+
+/// Pull the sound the way the clip player does (64 frames at the playhead, the playhead moves on
+/// whatever came back) for `secs` of clip, one block of 1600 frames every `block_gap`, with `noise`
+/// threads taking the processor meanwhile. Returns (short reads, the samples read).
+fn pull(dec: ToneDecoder, secs: u64, block_gap: Duration, noise: usize) -> (usize, Vec<f32>) {
+    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let frames = secs * 48_000;
+    let mut clip = ClipAudio::new(Box::new(dec), frames);
+    let stop = Arc::new(AtomicBool::new(false));
+    let burners: Vec<_> = (0..noise)
+        .map(|_| {
+            let s = stop.clone();
+            std::thread::spawn(move || {
+                let mut x = 1u64;
+                while !s.load(Ordering::Relaxed) {
+                    x = x.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    std::hint::black_box(x);
+                }
+            })
+        })
+        .collect();
+    // The engine does not start the sound before the decoder has something ready.
+    assert!(
+        clip.wait_ready(48_000, 5_000),
+        "the decoder never got ahead"
+    );
+    let mut out = Vec::with_capacity(frames as usize * 2);
+    let mut short = 0;
+    let mut pos = 0u64;
+    let mut buf = [0f32; 128];
+    while pos < frames {
+        let block_end = (pos + 1600).min(frames);
+        let started = Instant::now();
+        while pos < block_end {
+            let n = 64.min((block_end - pos) as usize);
+            let got = clip.read(pos, &mut buf[..n * 2]);
+            if got < n {
+                short += 1;
+                buf[got * 2..n * 2].fill(0.0);
+            }
+            out.extend_from_slice(&buf[..n * 2]);
+            pos += n as u64;
+        }
+        let spent = started.elapsed();
+        if spent < block_gap {
+            std::thread::sleep(block_gap - spent);
+        }
+    }
+    stop.store(true, Ordering::Relaxed);
+    for b in burners {
+        let _ = b.join();
+    }
+    (short, out)
+}
+
+fn assert_clean_tone(out: &[f32], freq: f64, what: &str) {
+    let frames = out.len() / 2;
+    let mut zero_run = 0usize;
+    let mut worst_run = 0usize;
+    let mut worst_err = 0f64;
+    for f in 0..frames {
+        let want = 0.5 * (2.0 * std::f64::consts::PI * freq * f as f64 / 48_000.0).sin();
+        let l = f64::from(out[f * 2]);
+        worst_err = worst_err.max((l - want).abs());
+        if out[f * 2] == 0.0 {
+            zero_run += 1;
+            worst_run = worst_run.max(zero_run);
+        } else {
+            zero_run = 0;
+        }
+    }
+    // A sine passes through zero, never staying there more than a sample or two.
+    assert!(worst_run <= 3, "{what}: a run of {worst_run} silent frames");
+    assert!(worst_err < 1e-4, "{what}: the tone is wrong by {worst_err}");
+}
+
+fn tone(chunk: u64, cost_ms: u64, mono: bool) -> ToneDecoder {
+    ToneDecoder {
+        at: 0,
+        total: 12 * 48_000,
+        chunk,
+        cost: Duration::from_millis(cost_ms),
+        freq: 440.0,
+        mono_source: mono,
+    }
+}
+
+#[test]
+fn a_clip_read_in_short_blocks_has_no_holes_with_a_decoder_a_little_slower_than_the_chunk() {
+    // 50 ms chunks that take 5 ms to make: ten times faster than playing, as a phone decodes AAC.
+    let (short, out) = pull(tone(2_400, 5, false), 6, Duration::from_millis(5), 0);
+    assert_eq!(short, 0, "{short} blocks came back short");
+    assert_clean_tone(&out, 440.0, "slow decoder");
+}
+
+#[test]
+fn a_clip_read_in_short_blocks_has_no_holes_while_other_threads_take_the_processor() {
+    // Fewer cores than busy threads: the decoder is descheduled while it holds the window.
+    let busy = std::thread::available_parallelism().map_or(4, |n| n.get()) * 2;
+    let (short, out) = pull(tone(2_400, 2, true), 6, Duration::from_millis(5), busy);
+    assert_eq!(short, 0, "{short} blocks came back short under load");
+    assert_clean_tone(&out, 440.0, "under load");
+}
+
+#[test]
+fn small_decoder_chunks_of_any_size_play_clean() {
+    for chunk in [480u64, 1_024, 1_152, 2_400, 4_096] {
+        let (short, out) = pull(tone(chunk, 1, false), 4, Duration::from_millis(3), 0);
+        assert_eq!(short, 0, "chunk {chunk}: {short} short blocks");
+        assert_clean_tone(&out, 440.0, &format!("chunk {chunk}"));
+    }
+}

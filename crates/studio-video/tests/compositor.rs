@@ -574,3 +574,102 @@ fn a_tile_of_another_shape_is_cover_cropped_not_stretched() {
     expect_px(&out, 2, 45, RED, 2);
     expect_px(&out, 40, 5, [0, 0, 0, 255], 2);
 }
+
+/// A clip of any shape is shown whole and centred in a landscape program: never cut off, never stretched, never
+/// off to one side (the owner's portrait video came out cut to a square at the top edge).
+#[test]
+fn a_clip_of_any_shape_is_shown_whole_and_centred() {
+    let Some(mut r) = rig() else { return };
+    // (width, height): portrait phone video, 3:4, square, 4:3, 16:9, a very tall one, a very wide one.
+    for (cw, ch) in [
+        (90u32, 160u32),
+        (120, 160),
+        (100, 100),
+        (160, 120),
+        (160, 90),
+        (40, 160),
+        (160, 40),
+    ] {
+        // Red left half, blue right half, so a swap or a shift is seen as well as a crop.
+        let mut f = Frame::solid(cw, ch, BLUE, 0);
+        for y in 0..ch as usize {
+            for x in 0..cw as usize / 2 {
+                f.rgba[(y * cw as usize + x) * 4..][..4].copy_from_slice(&RED);
+            }
+        }
+        r.add("clip", &f);
+        let s = scene(vec![Layer::full("clip")]);
+        let mut fx = SceneFx::default();
+        fx.whole.insert("clip".into());
+        let out = r.scene(&s, &fx);
+        // Where the picture is (not black) along the middle row and the middle column.
+        let row = |y: u32| -> Vec<u32> {
+            (0..W)
+                .filter(|x| out.pixel(*x, y)[..3] != [0, 0, 0])
+                .collect()
+        };
+        let col = |x: u32| -> Vec<u32> {
+            (0..H)
+                .filter(|y| out.pixel(x, *y)[..3] != [0, 0, 0])
+                .collect()
+        };
+        let scale = (W as f32 / cw as f32).min(H as f32 / ch as f32);
+        let (dw, dh) = (cw as f32 * scale, ch as f32 * scale);
+        let xs = row(H / 2);
+        let ys = col(W / 2);
+        let (x0, x1) = (*xs.first().unwrap(), *xs.last().unwrap() + 1);
+        let (y0, y1) = (*ys.first().unwrap(), *ys.last().unwrap() + 1);
+        let tol = 2.0;
+        assert!(
+            ((x1 - x0) as f32 - dw).abs() <= tol,
+            "{cw}x{ch}: width {} not {dw}",
+            x1 - x0
+        );
+        assert!(
+            ((y1 - y0) as f32 - dh).abs() <= tol,
+            "{cw}x{ch}: height {} not {dh}",
+            y1 - y0
+        );
+        assert!(
+            (x0 as f32 - (W - x1) as f32).abs() <= tol,
+            "{cw}x{ch}: off to one side ({x0} / {})",
+            W - x1
+        );
+        assert!(
+            (y0 as f32 - (H - y1) as f32).abs() <= tol,
+            "{cw}x{ch}: not centred up and down ({y0} / {})",
+            H - y1
+        );
+        // Red on the left half of what is drawn, blue on the right: upright and not mirrored.
+        expect_px(&out, x0 + 1, H / 2, RED, 3);
+        expect_px(&out, x1 - 2, H / 2, BLUE, 3);
+    }
+}
+
+/// A video file is one of the sources shown whole by default (the program's, the thumbnails' and the Effects picture's rule).
+#[test]
+fn a_video_file_source_is_shown_whole_by_default() {
+    use studio_core::scene::{Source, SourceKind};
+    let mut p = studio_core::project::Project::new("t");
+    p.sources.push(Source {
+        id: "picked-1".into(),
+        name: "Video".into(),
+        kind: SourceKind::Media {
+            path: "/x.mp4".into(),
+            looped: false,
+            start_at_us: 0,
+            end_at_us: None,
+            volume: 1.0,
+            audio: true,
+            on_end: Default::default(),
+            play_on_take: true,
+        },
+    });
+    p.sources.push(Source {
+        id: "cam".into(),
+        name: "Cam".into(),
+        kind: SourceKind::Camera { device: "x".into() },
+    });
+    let whole: Vec<String> = studio_video::program::shown_whole(&p).collect();
+    assert_eq!(whole, vec!["picked-1".to_string()]);
+}

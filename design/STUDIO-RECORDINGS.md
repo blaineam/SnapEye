@@ -69,3 +69,49 @@ starts at about M s". Program pictures the engine did not draw are counted (`pro
 up" when more than 5 % are missing. Phone experiments still open (no phone builds were made): run a 1080p 30 recording with three cameras
 and the picked video playing with parts on and read `iso.json`; try the same with the picked video paused; try one camera file at a time
 to see whether the count of encoders or the picked video's decoder is what ends the files.
+
+## A picked video: sound, turn, name, memory, and the rate the card reports (build .309.7, owner report 2026-12-25)
+
+**Static sound while a video plays.** Evidence (recordings `SnapEye Studio 1798185992` 12:06 and `1798186264` 12:11, kept in
+`_phone-recordings-backup-1225`): both program files are 48 kHz stereo AAC and regular, so the file format is not the cause. The
+sound in the clip's window is the clip: the second recording is silent until the mic at 16.6 s, and in the 24.8 s the clip played
+(51.5 to 76.3 s) it has about 27 discontinuities a second against 1.5 a second in the mic's stretch, at no fixed block length
+(not a repeating block edge), and the first recording has dropouts of 0.19, 1.06, 0.73 and 0.26 s of exact digital silence inside
+the clip's window. **Proved (test):** `ClipAudio::read` (studio-video) took the window's lock with `try_lock` and returned a short
+read when the decoder thread had it for an instant; the clip player asks for 64 frames at a time and moves on whatever came back,
+so every refused lock was a 64-frame hole of silence, and every read woke the decoder (`notify_all` per 64 frames) so that it went
+for the same lock. `tests/clip_audio_continuity.rs` pulls a tone the way the player does: the old code returned 22 to 26 short
+blocks in six seconds, with and without other threads busy; the new code none. A read now waits up to 2 ms for the lock, and the
+decoder is woken once a chunk of room exists. **Ruled out (test):** sample rate and channel layout: `ClipAudioFormatTests` reads 48 k
+stereo, 48 k mono, 44.1 k stereo, 44.1 k mono and 32 k mono AAC files in the engine's 50 ms steps and each is one clean 440 Hz tone
+(residual under 2 % of full scale, no run of silence). **Not proved:** the 0.2 to 1 s silences of the first recording are a decoder
+that was not ready (a phone at 8 and then 4 pictures a second), which the lock does not fix; the cause of that is the load below.
+
+**Rotated and portrait video.** `MP4Reader` reported the upright size (a phone's portrait clip: 1080x1920) but
+`AVAssetReaderTrackOutput` hands out the pictures as stored, sideways (1920x1080), and the copy loop cut a 1080x1080 piece of
+the sideways picture into the top of the 1080x1920 buffer (rows 1080 and below stayed empty). That is the owner's picture to the
+pixel: a square of 56 % (1080/1920) of the frame's height, on its side, touching the top, the rest black. The Effects crop view
+reads the same engine picture, so it showed the same. `PictureOrientation` (SnapEyeKit) now turns and un-mirrors the stored picture
+by the track's `preferredTransform` (all eight cases, whole pixels); `ClipInfo.rotation` stays informational. A video file is also
+shown whole (`shown_whole`: letterbox or pillarbox, centred), as a screen is, in the program, the thumbnails and the Effects
+picture, which already fit it whole.
+
+**Name.** A picked file keeps the name the picker gives it. A name nobody chose (`picked-<UUID>`, a bare UUID, empty) is shown as
+"Video" and the day and time (`ClipNames`); clips an older build named `picked-<UUID>` read the same, from the file's date, in the
+scene strip and everywhere else a name shows (display only: ids stay).
+
+**Cameras black while a video plays.** The code never touches a capture session or the audio session when a clip starts (the clip's
+sound is mixed in the engine and sent out through the monitor player), and the camera director only stops cameras for the
+reasons in `CameraHold`. One of them fits the report: the memory warning at a heavy quality (`.memory`) stops every camera, shows
+"Stopped. The device ran low on memory...", and leaves the microphone on. A 4K picked video held 12 + 8 decoded pictures of
+33 MB each (660 MB). The count now follows the picture's size (200 MB window, 100 MB head; 12 and 8 up to 1080p, at least 4 and 3).
+**Not proved:** that this is what happened at 12:17; there is no log of it.
+
+**The rate.** `ffprobe` of the two recordings: 942 pictures in 111.3 s (8.5 a second; 11.6 in the first ten seconds, 4.6 in the
+tenth) and 422 in 105.3 s (4.0 a second; 5.6 falling to 2.2), 3840x2160, longest gap 0.48 s, 30 asked. The rate falls steadily as
+the recording goes on: a phone getting hot. The second recording also ran under Instruments' Time Profiler (a trace begun 12:05:47
+for 600 s, from a profiling run of the heat work), which costs more per picture. **Proved by measurement (Mac):** the compositor
+made a 33 MB buffer to read the program back for every picture (7.8 ms for a 4K read; 1.5 ms with the buffer kept).
+**Not proved:** what the rest of the 100 to 250 ms a picture is on the phone. The Saved card and the list now say the rate in words
+("29.8 pictures a second, 2733 skipped"; `iso.json` has `program_pictures` and `program_expected`; an older recording is read from
+the engine's sentence). Nothing is capped: the size and rate stay the person's choice.
