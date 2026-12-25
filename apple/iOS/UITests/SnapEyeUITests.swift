@@ -697,7 +697,9 @@ final class SnapEyeUITests: XCTestCase {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
         let chip = app.buttons["studio-quality-chip"]
         XCTAssertTrue(chip.waitForExistence(timeout: 30), "the chip is beside Record and Go Live")
-        XCTAssertTrue(chip.label.contains("1080p"), "it says the size and rate: \(chip.label)")
+        // The program's size and rate are what the engine reports (a runner without cameras is told 360p 15), so the test reads the shape
+        // "<lines>p <rate>", never one fixed value.
+        XCTAssertNotNil(chip.label.range(of: #"Output \d{3,4}p \d{2}"#, options: .regularExpression), "it says the size and rate: \(chip.label)")
         chip.tap()
         XCTAssertTrue(app.staticTexts["studio-quality-summary"].waitForExistence(timeout: 10), "the sheet states what is recorded now")
         XCTAssertTrue(app.buttons["studio-quality-size-auto"].waitForExistence(timeout: 10), "capture size is there")
@@ -766,7 +768,7 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("settings")
         let name = app.textFields["studio-project-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 30), "the projects card is in the Settings panel")
-        name.tap(); name.typeText("Friday show")
+        XCTAssertTrue(enterText("Friday show", in: name))
         app.buttons["studio-project-save"].tap()
         let row = app.buttons["studio-project-open-friday-show"]
         XCTAssertTrue(row.waitForExistence(timeout: 15), "the saved project is listed")
@@ -774,7 +776,7 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["studio-project-rename-friday-show"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText(" two")
+        XCTAssertTrue(enterText(" two", in: field))
         app.alerts.buttons["Rename"].tap()
         XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 10), "the new name shows")
         row.tap()

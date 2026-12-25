@@ -39,8 +39,11 @@ final class StudioQualityUITests: XCTestCase {
     func reach(_ id: String) -> XCUIElement {
         let e = element(id)
         XCTAssertTrue(e.waitForExistence(timeout: 30), "\(id) exists")
-        let list = app.scrollViews.element(boundBy: 0)
-        for _ in 0..<25 where !(e.isHittable && PanelReach.isInside(e, list)) { PanelReach.scroll(list, by: 160, dx: 0.5) }
+        // The innermost scroll view that holds the control (the panel's list). `scrollViews.element(boundBy: 0)` is the scene strip
+        // now that it is first in the tree: 25 drags on it per control moved nothing and one test ran past its 10 minutes.
+        // Drags start in the panel's side margin so none begins on a switch.
+        PanelReach.reach(app, e, dx: 0.02)
+        XCTAssertTrue(e.isHittable, "\(id) can be reached by scrolling the panel")
         return e
     }
 
@@ -146,7 +149,11 @@ final class StudioQualityUITests: XCTestCase {
             chip.tap()
             let t = element("studio-record-each-source")
             XCTAssertTrue(t.waitForExistence(timeout: 10), "the Output sheet")
-            XCTAssertTrue(t.isHittable, "visible without scrolling")
+            // The sheet slides up: wait until the switch has stopped moving and is on screen, then judge it where it rests.
+            let resting = NSPredicate(format: "isHittable == true")
+            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: resting, object: t)], timeout: 15), .completed, "visible without scrolling")
+            let sheetTop = app.buttons["studio-quality-done"].frame.minY
+            XCTAssertLessThan(t.frame.maxY, sheetTop, "above Done, with no scrolling: \(t.frame) vs Done at \(sheetTop)")
         }
     }
 }

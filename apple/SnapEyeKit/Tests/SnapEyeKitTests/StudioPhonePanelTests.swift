@@ -147,6 +147,23 @@ final class StudioPhonePanelTests: XCTestCase {
         }
     }
 
+    /// The Output chip says the size and rate whole, so a bar too narrow for Record's symbol, Go Live and the chip (with Cut and Take
+    /// while Preview first is on) puts the chip on a second row rather than cutting it to "Ou…" or running past the bar's edge.
+    func testTheOutputChipIsNeverCutOrPushedPastTheBar() {
+        for (name, content) in Self.landscapeContents {
+            for open in [false, true] {
+                for preview in [false, true] {
+                    let rows = StudioStage.landscapeControlsRows(content: content, panelOpen: open, previewMode: preview, chip: true)
+                    let width = StudioStage.landscape(content: content, panelOpen: open, controlsRows: 1).controls.width
+                    let need = preview ? StudioStage.landscapeOneRowWidthWithChipAndTake : StudioStage.landscapeOneRowWidthWithChip
+                    XCTAssertEqual(rows, width < need ? 2 : 1, "\(name) panel \(open) preview \(preview): bar \(width)")
+                    if name == "667x375" && open { XCTAssertEqual(rows, 2, "the smallest phone with a panel needs the chip's own row") }
+                    if !open { XCTAssertEqual(rows, 1, "\(name): with no panel one row holds Record, Go Live, the chip, Cut and Take") }
+                }
+            }
+        }
+    }
+
     func testLandscapeNextPictureIsBesideTheProgramAtMostHalfItsWidth() {
         for (name, content) in Self.landscapeContents {
             let f = StudioStage.landscape(content: content, panelOpen: false, controlsRows: 1)

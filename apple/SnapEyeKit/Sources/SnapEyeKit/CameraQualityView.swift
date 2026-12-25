@@ -183,7 +183,7 @@ public struct StudioQualityStatusNotes: View {
 
 public struct CameraQualityCard: View {
     @ObservedObject var model: CameraQualityModel
-    /// Settings shows the recording-files switch first; the Output sheet shows it itself, right under the summary, and passes false.
+    /// Settings shows the recording-files switch first; the Output sheet shows it itself, first, and passes false.
     let includeRecordingFiles: Bool
     /// The sheet shows the status notes itself, under its summary; Settings shows them here.
     let showsStatus: Bool
@@ -236,12 +236,14 @@ public struct StudioQualitySheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: StudioTheme.s2) {
+                    // The separate-files switch is the first thing in the sheet, always on screen: the summary's notes (a fall-back, a
+                    // choice waiting for the recording to end) can run to several lines and must never push it below the fold.
+                    StudioRecordingFilesCard(model: model)
                     StudioCard(tr("Recording and streaming now")) {
                         Text(model.outputSummary).font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-quality-summary")
                         StudioQualityStatusNotes(model: model)
                         Text(tr("Capture size and frame rate are for the cameras. The recording and streaming size is set below.")).studioHelper()
                     }
-                    StudioRecordingFilesCard(model: model)
                     CameraQualityCard(model: model, includeRecordingFiles: false, showsStatus: false)
                 }
                 .padding(StudioTheme.s3)
@@ -260,10 +262,13 @@ public struct StudioQualitySheet: View {
 /// The chip beside Record and Go Live: the size and rate the program is recorded and streamed at, opening the quality sheet.
 struct StudioQualityChip: View {
     @ObservedObject var model: CameraQualityModel
+    /// The narrow form drops the word "Output" and keeps the size and rate ("360p 15"); it is never cut to "Ou…".
+    var compact = false
     let open: () -> Void
     var body: some View {
         Button(action: open) {
-            Label(trf("Output %@", model.outputSummary), systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+            Label(compact ? model.outputSummary : trf("Output %@", model.outputSummary), systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(StudioButtonStyle(.quiet, height: 32))
         .accessibilityLabel(trf("Output %@. Capture size, frame rate and output size.", model.outputSummary))

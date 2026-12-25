@@ -391,9 +391,14 @@ final class StudioPhonePanelTests: XCTestCase {
             let custom = app.buttons["studio-preset-rtmp"]
             XCTAssertTrue(custom.waitForExistence(timeout: 10)); custom.tap()
             for (id, text) in [("studio-dest-name", "Test ingest"), ("studio-dest-url", ingest)] {
-                let f = app.textFields[id]; XCTAssertTrue(f.waitForExistence(timeout: 10)); f.tap(); f.typeText(text)
+                let f = app.textFields[id]; XCTAssertTrue(f.waitForExistence(timeout: 10))
+                // The panel moves up when the keyboard comes: bring the field into reach, then wait for real keyboard focus before typing.
+                PanelReach.reach(app, f)
+                XCTAssertTrue(enterText(text, in: f), "typed into \(id)")
             }
-            let key = app.secureTextFields["studio-dest-key"]; key.tap(); key.typeText("k")
+            let key = app.secureTextFields["studio-dest-key"]; XCTAssertTrue(key.waitForExistence(timeout: 10))
+            PanelReach.reach(app, key)
+            XCTAssertTrue(enterText("k", in: key), "typed into the key")
             app.buttons["studio-dest-add"].tap()
             XCTAssertTrue(element("studio-dest-test-ingest").waitForExistence(timeout: 10) || app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-dest-state-'")).firstMatch.waitForExistence(timeout: 10), "the destination is saved")
             closeOpenPanel()

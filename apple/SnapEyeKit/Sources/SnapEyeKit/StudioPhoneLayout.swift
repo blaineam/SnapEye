@@ -131,6 +131,10 @@ extension StudioStage {
     public static let landscapeGoLiveMinWidth: CGFloat = 136
     /// Narrower bars than this put Cut and Take on a second row (Preview first on): Record's symbol, Go Live, Cut and Take.
     public static let landscapeOneRowWidth: CGFloat = 340
+    /// With the Output chip (148 wide, whole: it says the size and rate): Record's symbol (48.5), Go Live (136) and the chip with
+    /// 8 between them, and with Preview first on Cut (52) and Take (62) too. Narrower bars take two rows, the chip on the second.
+    public static let landscapeOneRowWidthWithChip: CGFloat = 352
+    public static let landscapeOneRowWidthWithChipAndTake: CGFloat = 484
 
     /// The rail's rows: the Studio menu and Help, then the panels two by two.
     public static func landscapeRailRows(panels: Int) -> Int { 1 + (panels + 1) / 2 }
@@ -171,11 +175,13 @@ extension StudioStage {
     }
 
     /// One row, or two where the bars are too narrow for Record's symbol, Go Live, Cut and Take side by side (Preview first on).
+    /// `chip`: the Output chip is in the row (a host with a quality setting), so the row also has to hold it whole.
     public static func landscapeControlsRows(content: CGSize, panelOpen: Bool, previewMode: Bool, panels: Int = StudioPanel.allCases.count,
-                                             panelMinWidth: CGFloat = 0) -> Int {
-        guard previewMode else { return 1 }
+                                             panelMinWidth: CGFloat = 0, chip: Bool = false) -> Int {
+        guard previewMode || chip else { return 1 }
         let one = landscape(content: content, panelOpen: panelOpen, controlsRows: 1, panels: panels, panelMinWidth: panelMinWidth)
-        return one.controls.width < landscapeOneRowWidth ? 2 : 1
+        let need = chip ? (previewMode ? landscapeOneRowWidthWithChipAndTake : landscapeOneRowWidthWithChip) : landscapeOneRowWidth
+        return one.controls.width < need ? 2 : 1
     }
 }
 
@@ -246,7 +252,7 @@ extension StudioView {
         let content = CGSize(width: max(0, size.width - 2 * g), height: max(0, size.height - 2 * g))
         let panels = visiblePanels.count
         let least = panel == nil ? 0 : phonePanelMinWidth
-        let rows = StudioStage.landscapeControlsRows(content: content, panelOpen: panel != nil, previewMode: previewMode, panels: panels, panelMinWidth: least)
+        let rows = StudioStage.landscapeControlsRows(content: content, panelOpen: panel != nil, previewMode: previewMode, panels: panels, panelMinWidth: least, chip: qualityModel != nil)
         let f = StudioStage.landscape(content: content, panelOpen: panel != nil, controlsRows: rows, panels: panels, panelMinWidth: least)
         // A short panel (Slides) is its content's height from the top; with the keyboard up it ends 8 above the keyboard.
         let visible = phoneVisibleHeight > 0 ? phoneVisibleHeight - 2 * g : content.height
@@ -304,17 +310,22 @@ extension StudioView {
     @ViewBuilder func landscapeControls(rows: Int) -> some View {
         let goLive = goLive(wide: false, minWidth: StudioStage.landscapeGoLiveMinWidth)
         if rows > 1 {
+            // Two rows: Record and Go Live on the first; the Output chip (whole, with its size and rate) on the second with Cut and Take.
             VStack(spacing: StudioTheme.s1) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; qualityChip; Spacer(minLength: 0) }
-                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip; Spacer(minLength: 0) }
+                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; Spacer(minLength: 0) }
+                    HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; Spacer(minLength: 0) }
                 }
-                HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: StudioTheme.s1) { qualityChip(compact: false); Spacer(minLength: 0); takeCut }
+                    HStack(spacing: StudioTheme.s1) { qualityChip(compact: true); Spacer(minLength: 0); takeCut }
+                }
             }
         } else {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; qualityChip; Spacer(minLength: 0); takeCut }
-                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip; Spacer(minLength: 0); takeCut }
+                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: false); goLive; qualityChip(compact: false); Spacer(minLength: 0); takeCut }
+                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip(compact: false); Spacer(minLength: 0); takeCut }
+                HStack(spacing: StudioTheme.s1) { recordButton(iconOnly: true); goLive; qualityChip(compact: true); Spacer(minLength: 0); takeCut }
             }
         }
     }

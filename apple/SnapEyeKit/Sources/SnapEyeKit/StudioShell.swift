@@ -695,8 +695,9 @@ extension StudioView {
 
     /// "Output 1080p 30": the size and rate of what is recorded and streamed, and the way to the quality choices, beside Record and
     /// Go Live where the owner looks first. Nothing where a host has no quality setting (the Mac).
-    @ViewBuilder var qualityChip: some View {
-        if let m = qualityModel { StudioQualityChip(model: m) { showQuality = true } }
+    @ViewBuilder var qualityChip: some View { qualityChip(compact: false) }
+    @ViewBuilder func qualityChip(compact: Bool) -> some View {
+        if let m = qualityModel { StudioQualityChip(model: m, compact: compact) { showQuality = true } }
     }
 
     var recordButton: some View { recordButton(iconOnly: false) }
