@@ -51,6 +51,9 @@ pub struct Engine {
     masking: Option<Masking>,
     taps: Vec<Tap>,
     audio_clock: Box<dyn Fn() -> std::time::Instant + Send>,
+    /// Set for the length of one `process_follow` call.
+    follow: bool,
+    follow_behind_us: u64,
     clips: BTreeMap<Id, ClipEntry>,
     clip_duck: Option<ClipDuck>,
     sink: Option<Box<dyn ProgramSink>>,
@@ -176,6 +179,8 @@ impl Engine {
             sink: None,
             audio: None,
             audio_clock: Box::new(std::time::Instant::now),
+            follow: false,
+            follow_behind_us: 0,
             clips: BTreeMap::new(),
             clip_duck: None,
             clock_frames: 0,
@@ -714,6 +719,32 @@ impl Engine {
         self.process_inner(None, inputs, frames)
     }
 
+    /// As [`process`](Self::process), for a host that runs the mixer on its own show clock and catches up when a turn is late.
+    /// Once the recording has begun, a block is placed straight after the one before it, whatever the wall clock says: a late
+    /// turn's backlog of blocks is all recorded, in order, and none is taken for stale audio or answered with a silent gap. The
+    /// host owns the timeline (its blocks are counted off the show clock, the same clock the pictures use); where it gives
+    /// blocks up on purpose it says so with [`skip_audio_frames`](Self::skip_audio_frames).
+    ///
+    /// `behind_frames` is how far the show clock is ahead of this block's first sample (the backlog still owed, this block
+    /// included, in sample frames): the very first block of a recording is placed that far before the wall clock, so the sound
+    /// starts where it belongs on the recording clock, not a late turn later.
+    pub fn process_follow(&mut self, inputs: &[(&str, &[f32])], frames: usize, behind_frames: u64) -> Output {
+        self.follow = true;
+        self.follow_behind_us = behind_frames * 1_000_000 / self.rate.max(1) as u64;
+        let out = self.process_inner(None, inputs, frames);
+        self.follow = false;
+        out
+    }
+
+    /// The host gave up `frames` sample frames of the show clock (it was too far behind to mix them): the recording's files
+    /// skip the same span, as an honest, counted gap rather than a drift between sound and picture.
+    pub fn skip_audio_frames(&mut self, frames: u64) {
+        let rate = self.rate.max(1) as u64;
+        if let Some(a) = self.audio.as_mut().filter(|a| a.started) {
+            a.base_us += frames * 1_000_000 / rate;
+        }
+    }
+
     /// As [`process`](Self::process), with the time of this block's first sample on the recording
     /// clock (microseconds since audio recording started). A device that stalled leaves a gap the
     /// recorded files fill with silence; a block that arrives late is trimmed. Without it the
@@ -752,8 +783,14 @@ impl Engine {
                     }
                 } else if !a.started {
                     a.started = true;
-                    a.base_us = wall;
+                    a.base_us = if self.follow {
+                        wall.saturating_sub(self.follow_behind_us)
+                    } else {
+                        wall
+                    };
                     a.frames = 0;
+                } else if self.follow {
+                    // the host's own clock places the blocks: straight after the last one
                 } else {
                     let by_samples = a.base_us + a.frames * 1_000_000 / rate;
                     if wall > by_samples + STALL_TOLERANCE_US {

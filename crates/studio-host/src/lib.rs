@@ -820,6 +820,27 @@ pub fn next_tick(due: Instant, now: Instant, period: Duration) -> Instant {
     }
 }
 
+/// What the mixer does on one engine turn: how many 1600-frame blocks to mix and how many frames of the show clock to give up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPlan {
+    pub run: u64,
+    pub skip: u64,
+}
+
+/// The mixer is counted off the show clock, one block per 1600 frames, and a late turn owes the blocks it missed. While a
+/// recording is running every owed block is mixed (up to two seconds' worth) and recorded in order: the sound is never answered
+/// with silence because the picture was slow. Otherwise (no recording) at most three blocks are mixed per turn and the rest are
+/// given up, as before, so live outputs never get a burst.
+pub fn audio_catch_up(done: u64, target: u64, recording: bool) -> AudioPlan {
+    let due = target.saturating_sub(done) / 1600;
+    let cap = if recording { 60 } else { 3 };
+    let run = due.min(cap);
+    AudioPlan {
+        run,
+        skip: (due - run) * 1600,
+    }
+}
+
 /// The chosen output size, if any.
 pub fn canvas_override() -> Option<(u32, u32)> {
     match CANVAS_CHOICE.load(Ordering::Relaxed) {
@@ -2803,8 +2824,10 @@ fn start(
                     // would be taken for real time. (Without microphones the blocks are silence, which keeps
                     // the meters and ramps moving.)
                     let target = now * 48 / 1000;
+                    let recording_audio = a.audio_recording();
+                    let plan = audio_catch_up(audio_done, target, recording_audio);
                     let mut ran = 0;
-                    while audio_done + 1600 <= target && ran < 3 {
+                    while ran < plan.run {
                         // Sound from paired phones and fed inputs: a block for each with a mixer input.
                         let mut blocks: Vec<(String, Vec<f32>)> = vec![];
                         if let Ok(mut q) = phone_audio_tick.lock() {
@@ -2831,7 +2854,11 @@ fn start(
                             .iter()
                             .map(|(i, b)| (i.as_str(), b.as_slice()))
                             .collect();
-                        let out = a.process(&inputs, 1600);
+                        let out = if recording_audio {
+                            a.process_follow(&inputs, 1600, target.saturating_sub(audio_done))
+                        } else {
+                            a.process(&inputs, 1600)
+                        };
                         if let Ok(mut b) = broadcast_audio.try_lock() {
                             b.push_audio(&out.program.l, &out.program.r);
                         }
@@ -2869,8 +2896,11 @@ fn start(
                         audio_done += 1600;
                         ran += 1;
                     }
-                    if ran == 3 {
-                        audio_done = target - target % 1600; // far behind: skip ahead, no burst
+                    if plan.skip > 0 {
+                        // Far behind: skip ahead, no burst. A recording is told, so its files carry the gap as a counted
+                        // span of the show clock and sound and picture stay together.
+                        audio_done += plan.skip;
+                        a.skip_audio_frames(plan.skip);
                     }
                     levels = ["mic1", "mic2"]
                         .iter()
