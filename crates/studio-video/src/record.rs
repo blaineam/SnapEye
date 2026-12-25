@@ -224,6 +224,12 @@ pub struct Manifest {
     /// the canvas the show was drawn at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program_format: Option<crate::format::OutputFormat>,
+    /// How many pictures the program drew, and how many its rate allows for the recording's length: the rate it really kept is
+    /// the first over the length, and the difference is what was skipped to keep up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_pictures: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_expected: Option<u64>,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
@@ -1075,6 +1081,15 @@ impl IsoRecorder {
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
         let mut problems = std::mem::take(&mut self.stalls);
+        let program_counts = self.program.is_some().then(|| {
+            let from = self.first_program_rel.unwrap_or(0);
+            (
+                self.program_pictures,
+                self.fps
+                    .frame_at(length_us)
+                    .saturating_sub(self.fps.frame_at(from)),
+            )
+        });
         // An engine that could not keep its rate made fewer pictures than the rate allows. The file's times are true (each picture
         // carries the clock it was made at, and the last one is held), so nothing runs slow; but the person is told how many were left out.
         if self.program.is_some() && problems.is_empty() {
@@ -1240,6 +1255,8 @@ impl IsoRecorder {
             problems,
             notes: self.factory.note().into_iter().collect(),
             program_format: self.program_format.clone(),
+            program_pictures: program_counts.map(|c| c.0),
+            program_expected: program_counts.map(|c| c.1),
         };
         let w = |name: &str, text: String| {
             std::fs::write(self.dir.join(name), text)

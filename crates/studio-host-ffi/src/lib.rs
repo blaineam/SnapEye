@@ -991,6 +991,9 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// The output size, the program's rate and the view size are process-wide: a test that sets them and one that reads the
+    /// default size ran at the same time and failed one run in a few (a 640x360 expectation met a 1920x1080 picture).
+    static SIZE_GLOBALS: std::sync::Mutex<()> = std::sync::Mutex::new(());
     /// The app's "Record each source separately" switch reaches the engine's recording flag through this call (on = 0, off = 1).
     #[test]
     fn the_separate_files_switch_reaches_the_recorder() {
@@ -1128,23 +1131,26 @@ mod tests {
     /// buffer a host starts with: the copy is refused (0), the size says why, and a buffer of that size gets the picture.
     #[test]
     fn a_picture_above_1080p_is_told_by_its_size_and_fits_a_buffer_made_for_it() {
-        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let _alone = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let probe = |h: *mut StudioHost| {
             let (mut w, mut hh) = (0u32, 0u32);
             // SAFETY: h is live; w and hh are writable.
             let r = unsafe { snapeye_studio_frame_size(h, 0, &mut w, &mut hh) };
             (r, w, hh)
         };
-        let mut seen = false;
         for (cw, ch, fps) in [
             (3840, 2160, 30),
             (3840, 2160, 60),
             (2560, 1440, 30),
             (2560, 1440, 60),
         ] {
+            // The size is chosen before the host is made, and each case has a host of its own: the "output changed" flag is
+            // process-wide and any other host alive in this test run (the other tests' hosts) may take it before this one does,
+            // which left this host at 1080p for good in one run in four.
             studio_host::set_canvas_override(cw, ch);
             studio_host::set_program_fps(if fps == 60 { 60 } else { 0 });
             snapeye_studio_set_view_size(cw, ch);
+            let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
             let mut got = (0, 0, 0);
             for _ in 0..200 {
                 got = probe(h);
@@ -1155,10 +1161,10 @@ mod tests {
             }
             if got.0 != 1 {
                 eprintln!("skipped: no graphics adapter on this machine");
+                unsafe { snapeye_studio_free(h) };
                 break;
             }
             assert_eq!((got.1, got.2), (cw, ch), "{cw}x{ch} at {fps}");
-            seen = true;
             let (mut w, mut hh) = (0u32, 0u32);
             let mut small = vec![0u8; 1920 * 1080 * 4];
             // SAFETY: h is live; the buffers and sizes are valid.
@@ -1171,17 +1177,17 @@ mod tests {
             let ok =
                 unsafe { snapeye_studio_frame(h, 0, &mut w, &mut hh, big.as_mut_ptr(), big.len()) };
             assert_eq!((ok, w, hh), (1, cw, ch), "{cw}x{ch} at {fps}");
+            // SAFETY: h is live and freed once.
+            unsafe { snapeye_studio_free(h) };
         }
         studio_host::set_canvas_override(0, 0);
         studio_host::set_program_fps(0);
         snapeye_studio_set_view_size(0, 0);
-        let _ = seen;
-        // SAFETY: h is live and freed once.
-        unsafe { snapeye_studio_free(h) };
     }
 
     #[test]
     fn virtual_camera_ring_receives_the_program_picture_as_bgra() {
+        let _alone = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("snapeye-vcam-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("ring");

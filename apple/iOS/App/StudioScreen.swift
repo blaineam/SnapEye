@@ -64,7 +64,12 @@ struct PickedVideo: Transferable {
     let url: URL
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { v in SentTransferredFile(v.url) } importing: { received in
-            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString)." + (received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension))
+            // The file keeps the name the picker gave it (the original's, when Photos knows it): it becomes the clip's name. A name no
+            // person chose (a bare UUID) is replaced by "Video" and the date when the clip is probed (`ClipNames`).
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let name = received.file.lastPathComponent.isEmpty ? "video" : received.file.lastPathComponent
+            let copy = folder.appendingPathComponent(received.file.pathExtension.isEmpty ? name + ".mov" : name)
             try FileManager.default.copyItem(at: received.file, to: copy)
             return PickedVideo(url: copy)
         }

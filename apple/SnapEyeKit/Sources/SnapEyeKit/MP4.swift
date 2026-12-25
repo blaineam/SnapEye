@@ -34,7 +34,9 @@ public final class MP4Writer: @unchecked Sendable {
 
     /// `width` and `height` are rounded down to even numbers, which H.264 needs.
     /// With `audio`, the file also gets an AAC track (48 kHz stereo) fed by `appendAudio`.
-    public init(url: URL, width: Int, height: Int, fps: Double, audio: Bool = false, tolerant: Bool = false) throws {
+    /// `displayTransform` marks the file's pictures as turned or mirrored for display (the track's `preferredTransform`, as a phone's
+    /// camera marks a portrait video); the pictures are stored as given. For tests and imports.
+    public init(url: URL, width: Int, height: Int, fps: Double, audio: Bool = false, tolerant: Bool = false, displayTransform: CGAffineTransform = .identity) throws {
         self.width = max(2, width & ~1); self.height = max(2, height & ~1)
         self.tolerant = tolerant
         skipLimit = max(30, Int((fps * 5).rounded()))     // five seconds of pictures
@@ -57,6 +59,7 @@ public final class MP4Writer: @unchecked Sendable {
             AVVideoCompressionPropertiesKey: compression,
         ])
         input.expectsMediaDataInRealTime = true
+        if displayTransform != .identity { input.transform = displayTransform }
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: self.width, kCVPixelBufferHeightKey as String: self.height,
@@ -212,7 +215,11 @@ public final class MP4Reader: @unchecked Sendable {
     public let queue = DispatchQueue(label: "snapeye.file-reader", qos: .userInteractive)
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
+    /// The upright picture size `next` delivers (the stored size with the file's turn applied).
     public let width: Int, height: Int
+    /// The file's own turn and mirroring (its track's `preferredTransform`), which `next` undoes: the reader hands out
+    /// the pictures as stored, and a phone's portrait video is stored sideways.
+    public let orientation: PictureOrientation
     /// Why reading stopped when it was not the end of the file (the AVAssetReader failed). The engine hook turns it into an
     /// error return instead of an "end", so a clip does not quietly freeze or restart.
     public private(set) var failure: String?
@@ -229,9 +236,11 @@ public final class MP4Reader: @unchecked Sendable {
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracksSync(.video).first else { throw MP4Error(message: "There is no video in that file.") }
         track.loadSync(["naturalSize", "preferredTransform"])
-        let size = track.naturalSize.applying(track.preferredTransform)
+        let orientation = PictureOrientation(track.preferredTransform)
+        let upright = orientation.uprightSize(width: Int(abs(track.naturalSize.width).rounded()), height: Int(abs(track.naturalSize.height).rounded()))
         self.asset = asset; self.videoTrack = track
-        width = Int(abs(size.width)); height = Int(abs(size.height))
+        self.orientation = orientation
+        width = upright.width; height = upright.height
         (reader, output) = try Self.makeReader(asset: asset, track: track)
         ClipTrace.log(id, "open", t0, "\(width)x\(height)")
     }
@@ -277,11 +286,8 @@ public final class MP4Reader: @unchecked Sendable {
         CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
         guard let src = CVPixelBufferGetBaseAddress(pb)?.assumingMemoryBound(to: UInt8.self) else { return nil }
         let stride = CVPixelBufferGetBytesPerRow(pb)
-        let w = min(width, CVPixelBufferGetWidth(pb)), h = min(height, CVPixelBufferGetHeight(pb))
-        for y in 0..<h {
-            let s = src + y * stride, d = rgba + y * width * 4
-            for x in 0..<w { d[x * 4] = s[x * 4 + 2]; d[x * 4 + 1] = s[x * 4 + 1]; d[x * 4 + 2] = s[x * 4]; d[x * 4 + 3] = s[x * 4 + 3] }
-        }
+        orientation.copyUpright(src: src, srcStride: stride, srcWidth: CVPixelBufferGetWidth(pb), srcHeight: CVPixelBufferGetHeight(pb),
+                                into: rgba, dstWidth: width, dstHeight: height)
         let t = CMSampleBufferGetPresentationTimeStamp(sample)
         return Int64((t.seconds * 1_000_000).rounded())
     }
