@@ -457,6 +457,29 @@ impl Studio {
         };
         if a.get("scene").and_then(Value::as_bool).unwrap_or(true) {
             let sn = a.get("scene_name").and_then(Value::as_str).unwrap_or(&name);
+            // A source that is here with no scene showing it (its scene is gone, the source stayed) is switched on again: it gets
+            // its scene back, so a camera that is on is never one with nothing to put on air.
+            let shown = |p: &Project, id: &str| {
+                p.scenes
+                    .iter()
+                    .any(|sc| sc.layers.iter().any(|l| l.source == id))
+            };
+            if self.project.sources.iter().any(|s| s.id == source.id)
+                && !shown(&self.project, &source.id)
+            {
+                let mut id = source.id.clone();
+                let mut n = 2;
+                while self.project.scenes.iter().any(|s| s.id == id) {
+                    id = format!("{}-{n}", source.id);
+                    n += 1;
+                }
+                self.project.scenes.push(Scene {
+                    id,
+                    name: sn.into(),
+                    layers: vec![Layer::full(&source.id)],
+                });
+                return Ok(());
+            }
             self.add_source_scene(source, sn)
                 .map(|_| ())
                 .map_err(|e| e.to_string())

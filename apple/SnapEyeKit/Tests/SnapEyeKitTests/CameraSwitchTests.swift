@@ -23,6 +23,12 @@ final class CameraSwitchTests: XCTestCase {
         XCTAssertTrue(CameraSwitch.needsSource("cam-3", in: s))
     }
 
+    /// A source with no scene showing it (the phone's saved session had three) is asked for again, so the engine gives it its scene.
+    func testASourceWithoutItsSceneIsAskedForAgain() throws {
+        let s = try parsed(#"{"ok":true,"state":{"title":"","status":"","live":false,"controls":[],"options":[],"items":[{"id":"cam-back","kind":"source_orient","name":"Back"},{"id":"pause-card","kind":"scene","name":"Paused","hidden":true}],"preview":null}}"#)
+        XCTAssertTrue(CameraSwitch.needsSource("cam-back", in: s))
+    }
+
     func testWhatHoldsASourceIsSaidTruthfully() throws {
         XCTAssertEqual(CameraSwitch.reason(for: "cam", in: try parsed(state(sources: ["cam"], program: "cam"))), .onAir)
         XCTAssertEqual(CameraSwitch.reason(for: "cam", in: try parsed(state(sources: ["cam", "b"], program: "b", preview: "cam"))), .preview)

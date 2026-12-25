@@ -22,7 +22,11 @@ public enum CameraSwitch {
 
     /// Switching a camera on needs a new source only when the engine has none by that id (one that stayed when the camera was
     /// switched off is used again; adding it again would be refused as a duplicate).
-    public static func needsSource(_ id: String, in state: StudioState) -> Bool { !sourceIDs(in: state).contains(id) }
+    /// A source that stayed with no scene of its own (the scene is gone) is asked for again too: the engine gives it its scene
+    /// back, so a camera that is on always has something to put on air. A scene of a camera is named for it (`id`, `id-2`).
+    public static func needsSource(_ id: String, in state: StudioState) -> Bool {
+        !sourceIDs(in: state).contains(id) || !state.scenes.contains { $0.itemID == id || $0.itemID.hasPrefix(id + "-") }
+    }
 
     /// What holds a source that the engine did not let go: its scene on air or in preview; anything else the engine refuses for
     /// (a layout or another scene showing it, a transition or standby return in progress) is told in general words, never guessed.
