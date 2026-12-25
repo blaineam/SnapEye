@@ -51,7 +51,8 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
             let wanted = CameraUpright.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))
             let applied = CameraUpright.quarterTurns(Double(connection.videoRotationAngle))
             deliver(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
-                                 rotation: CameraUpright.remainingTurn(wanted: wanted, applied: applied)))
+                                 rotation: CameraUpright.remainingTurn(wanted: wanted, applied: applied),
+                                 capturedAt: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds))
         }
 
         /// The picture goes to the engine upright and NOT mirrored, the front camera included (the person's own preview mirrors a

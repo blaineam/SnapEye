@@ -37,7 +37,7 @@ impl<R: IsoReader + Send> MotionSource for VideoMotion<R> {
         let f = Arc::new(Frame {
             width: vf.width,
             height: vf.height,
-            rgba: vf.rgba,
+            rgba: vf.rgba.into(),
         });
         *self.last.lock().ok()? = Some((t, f.clone()));
         Some(f)

@@ -59,6 +59,10 @@ int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, un
 // The same for a picture that arrives on its side: `rotation` is the degrees (0, 90, 180, 270) to turn it clockwise
 // to stand it upright (WebRTC's RTCVideoFrame.rotation, a camera's reported orientation). The engine turns it.
 int snapeye_studio_source_frame_bgra_rotated(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque, unsigned rotation);
+// As the rotated function, saying how long before this call the picture was captured (`age_us` microseconds: the camera
+// API's capture time against now). The engine places it in time by when it was captured and shows it when the sound of the
+// same moment is mixed, so a picture and the sound made with it stay together in the program and the recording.
+int snapeye_studio_source_frame_bgra_rotated_at(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque, unsigned rotation, unsigned long long age_us);
 // Register the app's own MP4 writer/reader (AVAssetWriter / AVAssetReader): recordings and ISO re-renders then go
 // through it ahead of GStreamer. Pass NULL for any function to clear. Contracts: see crates/studio-video/src/callbacks.rs.
 // writer: create -> handle (NULL fails); write: top-down BGRA + stride + time in microseconds, 0 ok; finish -> picture count.
@@ -135,6 +139,10 @@ void snapeye_studio_set_clip_reader_callbacks(void *user,
     int (*info)(void *user, void *handle, SnapEyeClipInfo *out));
 // Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
 int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
+// As snapeye_studio_feed_audio, saying how long before this call the first of the samples was captured (`age_us`
+// microseconds: the hardware time of the buffer against now, plus the input's own latency). The host then keeps when the
+// waiting sound was captured and makes the program's pictures wait as long as the sound takes to be mixed.
+int snapeye_studio_feed_audio_at(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count, unsigned long long age_us);
 // The newest thumbnail (RGBA, top row first) of a source or scene asked for with thumbnails_watch; 1 = pixels written,
 // 0 = none yet, -1 = bad arguments or the buffer is too small. The state item "thumbnails" says which versions changed.
 int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);

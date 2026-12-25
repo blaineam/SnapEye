@@ -164,3 +164,44 @@ fn small_decoder_chunks_of_any_size_play_clean() {
         assert_clean_tone(&out, 440.0, &format!("chunk {chunk}"));
     }
 }
+
+#[test]
+fn the_render_tick_goes_to_the_decoders_lock_about_once_a_block_not_once_a_piece() {
+    // The player reads 64 frames at a time, 25 times in a block of 1600. Each read used to take the
+    // window's lock and wait up to 2 ms for it, on the engine's render tick (worst 50 ms a block).
+    // Now the sound is taken a block or two at a time into a private copy and the pieces are read
+    // from that, so the tick goes to the lock about once per block. Counted, not timed: the decoder
+    // has finished (the whole clip is in the window) so nothing here depends on its speed.
+    let frames = 57_600u64; // 1.2 s: 36 blocks
+    let mut clip = ClipAudio::new(
+        Box::new(ToneDecoder {
+            at: 0,
+            total: frames,
+            chunk: 2_400,
+            cost: Duration::ZERO,
+            freq: 440.0,
+            mono_source: false,
+        }),
+        frames,
+    );
+    assert!(clip.wait_ready(frames as usize, 10_000), "decoding ended");
+    let (before, _) = clip.lock_stats();
+    let mut out = Vec::new();
+    let mut buf = [0f32; 128];
+    let mut pos = 0u64;
+    while pos < frames {
+        let n = 64.min((frames - pos) as usize);
+        let got = clip.read(pos, &mut buf[..n * 2]);
+        assert_eq!(got, n, "a short read at {pos}");
+        out.extend_from_slice(&buf[..n * 2]);
+        pos += n as u64;
+    }
+    let (after, _) = clip.lock_stats();
+    let blocks = frames / 1600;
+    assert!(
+        after - before <= blocks + 4,
+        "{} trips to the decoder's lock for {blocks} blocks (25 a block before)",
+        after - before
+    );
+    assert_clean_tone(&out, 440.0, "private copy");
+}

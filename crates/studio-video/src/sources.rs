@@ -343,7 +343,18 @@ struct PushSlot {
     last_pts: Option<Micros>,
     /// Counts pictures set, so a picture is delivered once.
     seq: u64,
+    /// Pictures that came with the time they were captured at, waiting to be shown (only while a
+    /// hold is set, see [`PushHandle::set_hold`]): the picture, and its capture time.
+    held: std::collections::VecDeque<(Frame, Micros)>,
+    /// A picture with a capture time has been set at some point (a source whose pictures are not
+    /// timed is never held).
+    timed: bool,
+    hold_us: Micros,
+    tolerance_us: Micros,
 }
+
+/// Pictures kept waiting for their time at most (a hold is never more than a few pictures).
+const HOLD_MAX_PICTURES: usize = 12;
 
 /// A source fed from outside (a phone's camera, a capture API the engine does not own): the
 /// owner keeps a [`PushHandle`] and sets pictures from any thread; the engine polls the newest.
@@ -365,6 +376,10 @@ impl PushSource {
             frame: None,
             last_pts: None,
             seq: 0,
+            held: Default::default(),
+            timed: false,
+            hold_us: 0,
+            tolerance_us: 0,
         }));
         (
             PushSource {
@@ -382,10 +397,53 @@ impl PushHandle {
     /// the show clock; recordings stamp the file with it.
     pub fn set_frame(&self, f: Frame) {
         if let Ok(mut s) = self.slot.lock() {
-            s.last_pts = Some(f.pts);
-            s.frame = Some(f);
-            s.seq += 1;
+            let at = f.pts;
+            Self::put(&mut s, f, at);
         }
+    }
+
+    /// As [`set_frame`](Self::set_frame) for a picture that was captured at `captured` (show
+    /// clock) and reached the engine at `f.pts`, later. While a hold is set (see
+    /// [`set_hold`](Self::set_hold)) such a picture is shown when it is `hold` old, not on arrival.
+    pub fn set_frame_captured(&self, f: Frame, captured: Micros) {
+        if let Ok(mut s) = self.slot.lock() {
+            s.timed = true;
+            let at = captured.min(f.pts);
+            Self::put(&mut s, f, at);
+        }
+    }
+
+    fn put(s: &mut PushSlot, f: Frame, captured: Micros) {
+        s.last_pts = Some(f.pts);
+        s.seq += 1;
+        if s.hold_us > 0 && s.timed {
+            s.held.push_back((f.clone(), captured));
+            while s.held.len() > HOLD_MAX_PICTURES {
+                s.held.pop_front();
+            }
+        }
+        s.frame = Some(f);
+    }
+
+    /// Show timed pictures `hold_us` after they were captured (never before they arrive), within
+    /// `tolerance_us` either way: the picture whose time is nearest the tick's is the one shown.
+    /// This is what lines the picture up with sound that reaches the engine later than the
+    /// picture does (a microphone's buffer against a camera's frame): the picture waits the
+    /// difference. 0 shows every picture as soon as it arrives. Pictures that were not given a
+    /// capture time are never held.
+    pub fn set_hold(&self, hold_us: Micros, tolerance_us: Micros) {
+        if let Ok(mut s) = self.slot.lock() {
+            if hold_us == 0 {
+                s.held.clear();
+            }
+            s.hold_us = hold_us;
+            s.tolerance_us = tolerance_us;
+        }
+    }
+
+    /// The hold in force (see [`set_hold`](Self::set_hold)).
+    pub fn hold_us(&self) -> Micros {
+        self.slot.lock().map_or(0, |s| s.hold_us)
     }
 
     /// How long ago (on the show clock) the newest picture was stamped: `None` before any. A
@@ -406,8 +464,23 @@ impl PushHandle {
 }
 
 impl VideoSource for PushSource {
-    fn poll(&mut self, _now: Micros) -> Option<Frame> {
-        let s = self.slot.lock().ok()?;
+    fn poll(&mut self, now: Micros) -> Option<Frame> {
+        let mut s = self.slot.lock().ok()?;
+        if s.hold_us > 0 && s.timed {
+            // The newest picture whose time has come: captured `hold` ago (less the tolerance),
+            // and not before it arrived. Older ones are dropped with it.
+            self.seen = s.seq;
+            let (hold, tol) = (s.hold_us, s.tolerance_us);
+            let due = |f: &Frame, cap: Micros| f.pts.max(cap + hold).saturating_sub(tol) <= now;
+            let n = s.held.iter().take_while(|(f, cap)| due(f, *cap)).count();
+            if n == 0 {
+                return None;
+            }
+            let (mut f, cap) = s.held.drain(..n).next_back()?;
+            // Stamped with the time its content belongs at on the show clock.
+            f.pts = f.pts.max(cap + hold);
+            return Some(f);
+        }
         if s.seq == self.seen {
             return None;
         }

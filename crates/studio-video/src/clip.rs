@@ -651,6 +651,28 @@ impl ClipVideo {
         !st.frames.is_empty()
     }
 
+    /// Blocks until the decoder has pictures up to clip position `pos_us` (or the clip's end), or
+    /// `ms` pass: waits on the decoder's own signal, so a test that steps a virtual clock one
+    /// picture at a time sees every picture whatever the machine's speed.
+    pub fn wait_decoded_to(&self, pos_us: Micros, ms: u64) -> bool {
+        let (lock, cv) = &*self.shared;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if st.eof || st.frames.back().is_some_and(|f| f.pts >= pos_us) {
+                return true;
+            }
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            st = cv
+                .wait_timeout(st, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+    }
+
     /// Pictures decoded and waiting.
     pub fn buffered(&self) -> usize {
         self.shared
@@ -693,6 +715,7 @@ pub fn fit_into(f: &Frame, w: u32, h: u32) -> Frame {
     );
     let scaled = f.scaled(sw.min(w), sh.min(h));
     let mut out = vec![0u8; w as usize * h as usize * 4];
+    crate::frame::work::copied(out.len());
     let (ox, oy) = ((w - scaled.width) / 2, (h - scaled.height) / 2);
     for y in 0..scaled.height as usize {
         let src = y * scaled.width as usize * 4;
@@ -837,6 +860,20 @@ pub struct ClipAudio {
     thread: Option<std::thread::JoinHandle<()>>,
     head_thread: Option<std::thread::JoinHandle<()>>,
     duration_frames: u64,
+    /// A private copy of the sound just ahead of the playhead (stereo, from sample frame
+    /// `near_base`), taken from the decoder's window a block at a time: the audio thread reads
+    /// the 64-frame pieces it plays from this without any lock, and goes to the decoder's window
+    /// (and its lock) about once per block, and then without waiting while there is still sound
+    /// in hand. Reading the window piece by piece waited up to 2 ms for the lock 25 times in a
+    /// block of 1600 frames, on the engine's render tick.
+    near: Vec<f32>,
+    near_base: u64,
+    /// Where the last two reads that were not the playhead's ended, and which slot is next.
+    streams: [u64; 2],
+    streams_next: usize,
+    /// How many times a read went to the window's lock, and how long it waited there in all.
+    takes: u64,
+    waited: std::time::Duration,
 }
 
 impl ClipAudio {
@@ -917,7 +954,20 @@ impl ClipAudio {
             thread: Some(thread),
             head_thread,
             duration_frames,
+            near: Vec::new(),
+            near_base: 0,
+            streams: [u64::MAX; 2],
+            streams_next: 0,
+            takes: 0,
+            waited: std::time::Duration::ZERO,
         }
+    }
+
+    /// How many times the audio thread went to the decoder's window (its lock) and how long it
+    /// waited there in all: for tests, and for a diary that says whether the render tick waited
+    /// on a clip's sound.
+    pub fn lock_stats(&self) -> (u64, std::time::Duration) {
+        (self.takes, self.waited)
     }
 
     /// Where the decoding stands, in words, for a test that failed to find out why.
@@ -1008,14 +1058,32 @@ impl ClipAudio {
     }
 }
 
-impl ClipAudioSource for ClipAudio {
-    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize {
+/// Sound taken into the private copy at a time (two blocks of 1600 frames).
+const NEAR_TAKE: usize = 3_200;
+/// A top-up is attempted while less than this is in hand beyond what is being read (one block).
+const NEAR_LOW: usize = 1_600;
+
+impl ClipAudio {
+    /// Read from the decoder's window (taking its lock). With `wait` the lock is waited for a
+    /// moment (a hole of silence is far worse than 2 ms); without it a busy lock is a refusal
+    /// (0), which the caller can bear when it still has sound in hand.
+    fn read_window(&mut self, start_frame: u64, out: &mut [f32], wait: bool) -> usize {
         let want = out.len() / 2;
-        let (lock, cv) = &*self.shared;
-        // The decoder holds the lock for an instant (to add a chunk). A read that gave up at the first
-        // refusal left a hole of silence in the program (64 frames at a time, heard as crackle: this
-        // was the static under a playing video); waiting a moment for it is far cheaper than a hole.
-        let Some(mut st) = lock_briefly(lock) else {
+        let shared = self.shared.clone();
+        let (lock, cv) = &*shared;
+        self.takes += 1;
+        let t0 = std::time::Instant::now();
+        let taken = if wait {
+            lock_briefly(lock)
+        } else {
+            match lock.try_lock() {
+                Ok(g) => Some(g),
+                Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) => None,
+            }
+        };
+        self.waited += t0.elapsed();
+        let Some(mut st) = taken else {
             return 0;
         };
         if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && st.idle[1 - st.main] {
@@ -1105,7 +1173,58 @@ impl ClipAudioSource for ClipAudio {
         }
         n
     }
+}
 
+impl ClipAudioSource for ClipAudio {
+    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize {
+        let want = out.len() / 2;
+        if want == 0 {
+            return 0;
+        }
+        let near_end = self.near_base + (self.near.len() / 2) as u64;
+        let inside = start_frame >= self.near_base && start_frame <= near_end;
+        if !inside {
+            // Not where the playhead has been reading: a jump, or the tail of a crossfade, or the
+            // other end of a loop's blend. The window answers it directly, as it always did. A
+            // read that carries on from where one of the last two such reads ended is a stream
+            // that has settled (the playhead after a jump): the private copy moves there.
+            let continuing = self.streams.contains(&start_frame);
+            let n = self.read_window(start_frame, out, true);
+            let end = start_frame + n as u64;
+            match self.streams.iter().position(|e| *e == start_frame) {
+                Some(i) => self.streams[i] = end,
+                None => {
+                    self.streams[self.streams_next] = end;
+                    self.streams_next = 1 - self.streams_next;
+                }
+            }
+            if continuing && n > 0 {
+                self.near.clear();
+                self.near_base = start_frame;
+                self.near.extend_from_slice(&out[..n * 2]);
+            }
+            return n;
+        }
+        let mut have = (near_end - start_frame) as usize;
+        if have < want + NEAR_LOW && near_end < self.duration_frames {
+            // Top up with the sound after what is in hand: waiting for the lock only if what is in
+            // hand cannot fill this read.
+            let mut tmp = vec![0.0f32; NEAR_TAKE * 2];
+            let n = self.read_window(near_end, &mut tmp, have < want);
+            self.near.extend_from_slice(&tmp[..n * 2]);
+            have += n;
+        }
+        let n = have.min(want);
+        let from = ((start_frame - self.near_base) * 2) as usize;
+        out[..n * 2].copy_from_slice(&self.near[from..from + n * 2]);
+        // Let go of what is well behind the playhead.
+        let behind = (start_frame - self.near_base) as usize;
+        if behind > NEAR_TAKE * 2 {
+            self.near.drain(..(behind - NEAR_TAKE) * 2);
+            self.near_base += (behind - NEAR_TAKE) as u64;
+        }
+        n
+    }
     fn duration_frames(&self) -> u64 {
         self.duration_frames
     }

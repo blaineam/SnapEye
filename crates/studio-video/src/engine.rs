@@ -407,6 +407,40 @@ impl Engine {
         }
     }
 
+    /// As [`Engine::set_source_frame`], for a picture captured at `captured` (show clock), earlier
+    /// than it arrived (`f.pts`): see [`Engine::set_picture_latency`].
+    pub fn set_source_frame_captured(&mut self, id: &str, f: Frame, captured: Micros) -> bool {
+        match self.pushers.get(id) {
+            Some(h) => {
+                h.set_frame_captured(f, captured);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Show every pushed picture that has a capture time `us` after it was captured instead of on
+    /// arrival (pictures arrive sooner than the sound that went with them; the program picture
+    /// waits for it). Within half a picture period either way, so a picture is shown at the tick
+    /// nearest its time. 0 (the default) shows each picture on arrival.
+    pub fn set_picture_latency(&mut self, us: Micros) {
+        let half = 500_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
+        for h in self.pushers.values() {
+            if h.hold_us() != us {
+                h.set_hold(us, half);
+            }
+        }
+    }
+
+    /// The picture latency in force (see [`Engine::set_picture_latency`]).
+    pub fn picture_latency(&self) -> Micros {
+        self.pushers
+            .values()
+            .map(|h| h.hold_us())
+            .max()
+            .unwrap_or(0)
+    }
+
     pub fn remove_source(&mut self, id: &str) {
         self.pushers.remove(id);
         self.sources.remove(id);
@@ -894,10 +928,21 @@ impl Engine {
         iso.begin(origin);
         // Every file starts with the picture its source is showing at this moment.
         for (id, f) in &self.last {
-            iso.source_frame(id, f)?;
+            iso.source_frame_fit(id, f, self.iso_fit(id))?;
         }
         self.iso = Some(iso);
         Ok(())
+    }
+
+    /// The size a source's own recording must fit inside: the canvas for a video file played in a
+    /// scene (its picture may be of any size, and is fitted on the recorder's own thread), none
+    /// for a camera or any other source (those are recorded as they are).
+    fn iso_fit(&self, id: &str) -> Option<(u32, u32)> {
+        let p = self.studio.project();
+        p.sources
+            .iter()
+            .any(|s| s.id == id && matches!(s.kind, studio_core::scene::SourceKind::Media { .. }))
+            .then_some((p.canvas.width, p.canvas.height))
     }
 
     /// The show-clock time the recording in progress started at.
@@ -997,6 +1042,14 @@ impl Engine {
             .collect();
         let mut uploads = Vec::new();
         let mut write_failed: Option<RecordError> = None;
+        let iso_fits: BTreeMap<String, (u32, u32)> = if self.iso.is_some() {
+            self.sources
+                .keys()
+                .filter_map(|id| self.iso_fit(id).map(|c| (id.clone(), c)))
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
         for (id, src) in self.sources.iter_mut() {
             if let Some(mut f) = src.poll(now) {
                 if external_sources.contains(id) {
@@ -1008,10 +1061,11 @@ impl Engine {
                     }
                 }
                 if let Some(iso) = &mut self.iso {
-                    if let Err(e) = iso.source_frame(id, &f) {
+                    if let Err(e) = iso.source_frame_fit(id, &f, iso_fits.get(id).copied()) {
                         write_failed = Some(e);
                     }
                 }
+                // (the pictures are shared, not copied: three holders of one picture)
                 uploads.push((id.clone(), f.clone()));
                 self.last.insert(id.clone(), f);
             }

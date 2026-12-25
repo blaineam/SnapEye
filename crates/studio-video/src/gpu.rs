@@ -197,6 +197,24 @@ pub fn try_adapter(index: usize) -> Result<String, String> {
     Ok(a.get_info().name)
 }
 
+/// For a test whose whole point needs the graphics device: the device, or a loud failure. Unlike
+/// [`gpu_for_tests`] a machine with no adapter does not make the test pass by returning early;
+/// it fails, unless `STUDIO_ALLOW_NO_GPU=1` says so on purpose (and then `None` comes back, and
+/// the test's own output says it did not run).
+pub fn gpu_required_for_tests() -> Option<Arc<Gpu>> {
+    match Gpu::shared(Prefer::Software) {
+        Ok(g) => Some(g),
+        Err(e) => {
+            if std::env::var("STUDIO_ALLOW_NO_GPU").is_ok_and(|v| v == "1") {
+                eprintln!("NOT RUN (STUDIO_ALLOW_NO_GPU=1): no graphics adapter: {e}");
+                None
+            } else {
+                panic!("this test needs a graphics adapter and found none ({e}); set STUDIO_ALLOW_NO_GPU=1 to accept that knowingly");
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{device_limits, policy, Prefer};

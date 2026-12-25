@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 pub mod capture;
 mod chat;
-mod clips;
+pub mod clips;
 mod cues;
 pub mod demo;
 pub mod entitlement;
@@ -27,6 +27,7 @@ mod phone;
 pub mod present;
 mod projects;
 pub mod stream;
+pub mod sync;
 
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
@@ -2042,9 +2043,15 @@ impl Surface for RigSurface {
     }
 }
 
+type InputClocks = Arc<Mutex<std::collections::HashMap<String, sync::InputClock>>>;
+
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
     input_audio: phone::PhoneAudio,
+    /// The capture time of the sound waiting in each fed input's queue (see [`sync`]).
+    input_clocks: InputClocks,
+    /// How old the cameras' pictures are on arrival (smoothed microseconds; 0 until one came with a capture time).
+    picture_age: Arc<std::sync::atomic::AtomicU64>,
     rig: Arc<Mutex<Rig>>,
     outputs: Arc<Outputs>,
     follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
@@ -2209,7 +2216,7 @@ impl StudioState {
         o.thumbs.get(id).map(|f| Frame {
             width: f.width,
             height: f.height,
-            rgba: f.rgba,
+            rgba: f.rgba.into(),
         })
     }
 
@@ -2234,6 +2241,14 @@ impl StudioState {
     /// As `set_source_frame`, taking the picture itself: no copy of it is made (a 720p picture is 3.7 MB, three cameras
     /// thirty times a second).
     pub fn set_source_frame_owned(&self, id: &str, f: Frame) -> Option<bool> {
+        self.set_source_frame_aged(id, f, None)
+    }
+
+    /// As `set_source_frame_owned`, for a picture the shell captured `age_us` microseconds before
+    /// handing it over (the capture time AVFoundation gives it, against now). With the age the
+    /// picture is placed in time by when it was captured, and shown when the sound of the same
+    /// moment is mixed (see [`sync`]); without, it is stamped on arrival and shown at once.
+    pub fn set_source_frame_aged(&self, id: &str, f: Frame, age_us: Option<u64>) -> Option<bool> {
         let g = self.running.lock().unwrap();
         let r = g.as_ref()?;
         let now = r.start.elapsed().as_micros() as u64;
@@ -2242,21 +2257,44 @@ impl StudioState {
         }
         let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba, now);
         let rig = r.rig.clone();
+        if let Some(age) = age_us {
+            let a = &r.picture_age;
+            let old = a.load(Ordering::Relaxed);
+            a.store(sync::smooth_picture_age(Some(old), age), Ordering::Relaxed);
+        }
         drop(g);
         let mut rig = rig.lock().ok()?;
-        Some(rig.video.as_mut()?.set_source_frame(id, frame))
+        let v = rig.video.as_mut()?;
+        Some(match age_us {
+            Some(age) => v.set_source_frame_captured(id, frame, now.saturating_sub(age)),
+            None => v.set_source_frame(id, frame),
+        })
     }
 
     /// Sound for a mixer input (mono, 48 kHz), such as a microphone the host captured. It reaches
     /// the mixer on the engine's next ticks, and the recording when one is running. Returns false
     /// when the engine isn't running.
     pub fn feed_audio(&self, input: &str, mono: &[f32]) -> bool {
+        self.feed_audio_aged(input, mono, None)
+    }
+
+    /// As `feed_audio`, for sound whose first sample the shell captured `age_us` microseconds
+    /// before handing it over (the hardware time of the buffer against now, and the input's own
+    /// latency). The host keeps when the sound waiting in the input was captured, measures how
+    /// old it is when the mixer takes it, and makes the picture wait as long (see [`sync`]).
+    pub fn feed_audio_aged(&self, input: &str, mono: &[f32], age_us: Option<u64>) -> bool {
         let g = self.running.lock().unwrap();
         let Some(r) = g.as_ref() else { return false };
+        let now = r.start.elapsed().as_micros() as i64;
         if let Ok(mut a) = r.input_audio.lock() {
             let q = a.entry(input.to_string()).or_default();
-            q.extend(mono.iter().copied());
-            trim_input_backlog(q);
+            if let Ok(mut clocks) = r.input_clocks.lock() {
+                let c = clocks.entry(input.to_string()).or_default();
+                match age_us {
+                    Some(age) => c.feed(q, mono, now, age as i64),
+                    None => c.feed_untimed(q, mono),
+                }
+            }
         }
         true
     }
@@ -2578,6 +2616,14 @@ fn start(
     let rig_keep = rig.clone();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
+    let input_clocks: InputClocks = Arc::default();
+    let input_clocks_tick = input_clocks.clone();
+    let picture_age: Arc<std::sync::atomic::AtomicU64> = Arc::default();
+    let picture_age_tick = picture_age.clone();
+    // How long the program's pictures wait for the sound of their moment (see `sync`): worked
+    // out where the sound is mixed, applied where the pictures are polled.
+    let picture_latency = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let picture_latency_tick = picture_latency.clone();
     let captured: Arc<std::sync::atomic::AtomicU64> = Arc::default();
     let counted = captured.clone();
     let capture_thread = config
@@ -2737,6 +2783,7 @@ fn start(
                         // Clips: open and close their decoders, make the picture and sound follow the show.
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
+                            v.set_picture_latency(picture_latency_tick.load(Ordering::Relaxed));
                             ch.sync(v, &audio, now, &*tick_log);
                             pres_tick.sync_sources(v);
                         }
@@ -2909,14 +2956,14 @@ fn start(
                                         now,
                                     );
                                     let vf = dressed.as_ref().unwrap_or(&out.live);
-                                    vcam_px = Some((vf.width, vf.height, vf.rgba.clone()));
+                                    vcam_px = Some((vf.width, vf.height, vf.rgba.to_vec()));
                                 }
                                 let (vw, vh) = view_size(shown_size.0, shown_size.1);
                                 let f = match marked {
                                     Some(m) => fit_view(m, vw, vh),
                                     None => fit_view(std::mem::replace(&mut out.live, studio_video::Frame::new(0, 0, Vec::new(), 0)), vw, vh),
                                 };
-                                live = Some((f.width, f.height, f.rgba));
+                                live = Some((f.width, f.height, f.rgba.into()));
                                 let aux = match &want {
                                     Some(CamWant::Preview) => out.preview.clone(),
                                     Some(CamWant::Scene(k)) => out.scene_frames.get(k.as_str()).cloned(),
@@ -2925,7 +2972,7 @@ fn start(
                                 preview = aux.map(|f| {
                                     let (vw, vh) = view_size(f.width, f.height);
                                     let f = fit_view(f, vw, vh);
-                                    (f.width, f.height, f.rgba)
+                                    (f.width, f.height, f.rgba.into())
                                 });
                             }
                             Err(e) => tick_log(&format!("studio tick: {e}")),
@@ -3021,14 +3068,32 @@ fn start(
                         // Sound from paired phones and fed inputs: a block for each with a mixer input.
                         let mut blocks: Vec<(String, Vec<f32>)> = vec![];
                         if let Ok(mut q) = phone_audio_tick.lock() {
+                            let mut clocks = input_clocks_tick.lock();
+                            let block_us = (audio_done * 1000 / 48) as i64;
+                            let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                            let pic_age = match picture_age_tick.load(Ordering::Relaxed) {
+                                0 => 0,
+                                a => a + sync::TICK_WAIT_US,
+                            };
                             for (id, buf) in q.iter_mut() {
                                 if a.mixer_ref().channel_levels(id).is_none() {
                                     buf.clear(); // no mixer input for it (yet): don't let it pile up
                                     continue;
                                 }
-                                let n = buf.len().min(1600);
-                                let mut b: Vec<f32> = buf.drain(..n).collect();
-                                b.resize(1600, 0.0);
+                                let b = match clocks.as_mut().ok().and_then(|c| c.get_mut(id)) {
+                                    // a fed input: its age at the mix is noted
+                                    Some(c) => {
+                                        // a camera slower than this input: the sound waits for its picture
+                                        c.delay_to(buf, pic_age.saturating_sub(mixer_us));
+                                        c.take_block(buf, 1600, block_us)
+                                    }
+                                    None => {
+                                        let n = buf.len().min(1600);
+                                        let mut b: Vec<f32> = buf.drain(..n).collect();
+                                        b.resize(1600, 0.0);
+                                        b
+                                    }
+                                };
                                 blocks.push((id.clone(), b));
                             }
                         }
@@ -3091,6 +3156,12 @@ fn start(
                         // span of the show clock and sound and picture stay together.
                         audio_done += plan.skip;
                         a.skip_audio_frames(plan.skip);
+                    }
+                    // The pictures wait as long as the sound's age at the mix, and the mixer's own delay.
+                    if let Ok(c) = input_clocks_tick.lock() {
+                        let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                        picture_latency_tick
+                            .store(sync::picture_latency_us(c.values(), mixer_us), Ordering::Relaxed);
                     }
                     levels = ["mic1", "mic2"]
                         .iter()
@@ -3220,6 +3291,8 @@ fn start(
         .ok();
     Running {
         input_audio: phone_audio.clone(),
+        input_clocks,
+        picture_age: picture_age.clone(),
         rig: rig_keep,
         outputs,
         follow: follow_keep,
@@ -3519,7 +3592,7 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
             let png = studio_video::sources::encode_png(&studio_video::frame::Frame {
                 width: f.width,
                 height: f.height,
-                rgba: f.rgba,
+                rgba: f.rgba.into(),
                 pts: 0,
             });
             format!("data:image/png;base64,{}", media::base64(&png))
@@ -6989,38 +7062,6 @@ mod lite_preview_tests {
         assert!(FULL_PREVIEW.load(Ordering::Relaxed));
         set_full_preview(false);
         assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
-    }
-}
-
-/// The most sound a fed input may hold waiting for the mixer, in frames at 48 kHz (200 ms: two
-/// of the usual 100 ms microphone buffers). The mixer takes it a block at a time in step with the
-/// show clock, so whatever waits longer than this would play that much late against the picture;
-/// it used to be a whole second.
-pub const INPUT_BACKLOG_FRAMES: usize = 9_600;
-
-/// Drop the oldest sound beyond [`INPUT_BACKLOG_FRAMES`].
-pub fn trim_input_backlog(q: &mut std::collections::VecDeque<f32>) {
-    let extra = q.len().saturating_sub(INPUT_BACKLOG_FRAMES);
-    q.drain(..extra);
-}
-
-#[cfg(test)]
-mod input_backlog_tests {
-    use super::*;
-
-    #[test]
-    fn a_fed_input_never_holds_more_than_200_ms_and_keeps_the_newest_sound() {
-        let mut q: std::collections::VecDeque<f32> = (0..48_000).map(|i| i as f32).collect();
-        trim_input_backlog(&mut q);
-        assert_eq!(q.len(), INPUT_BACKLOG_FRAMES);
-        assert_eq!(q.back().copied(), Some(47_999.0));
-        assert_eq!(
-            q.front().copied(),
-            Some((48_000 - INPUT_BACKLOG_FRAMES) as f32)
-        );
-        let mut small: std::collections::VecDeque<f32> = (0..4_800).map(|i| i as f32).collect();
-        trim_input_backlog(&mut small);
-        assert_eq!(small.len(), 4_800, "a normal 100 ms buffer is left alone");
     }
 }
 

@@ -130,7 +130,9 @@ final class StudioController: ObservableObject {
         }) { _ in }
     }
     lazy var audioInputs: IOSAudioInputs = {
-        let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
+        let inputs = IOSAudioInputs { [host] id, samples, age in
+            if let age { _ = host.feedAudio(input: id, mono48k: samples, ageMicros: age) } else { _ = host.feedAudio(input: id, mono48k: samples) }
+        }
         inputs.reportDevices = { [host] list in
             _ = host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
         }

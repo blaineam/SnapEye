@@ -134,7 +134,7 @@ fn text_picture(t: &TextLayer, words: &str, w: u32, h: u32, box_h: f32) -> Optio
     let img = |f: &crate::frame::Frame| Img {
         w: f.width,
         h: f.height,
-        rgba: f.rgba.clone(),
+        rgba: f.rgba.to_vec(),
     };
     if let Some(o) = &t.outline {
         let ow = (o.width * px).max(1.0);
@@ -211,7 +211,7 @@ fn shape_picture(s: &ShapeLayer, w: u32, h: u32) -> Option<Img> {
         &Img {
             w: r.frame.width,
             h: r.frame.height,
-            rgba: r.frame.rgba,
+            rgba: r.frame.rgba.into(),
         },
         (r.rect.x * w as f32).round() as i32,
         (r.rect.y * h as f32).round() as i32,
@@ -276,7 +276,7 @@ fn image_picture(path: &str, fit: ImageFit, radius: f32, w: u32, h: u32) -> Opti
         &Img {
             w: rendered.frame.width,
             h: rendered.frame.height,
-            rgba: rendered.frame.rgba,
+            rgba: rendered.frame.rgba.into(),
         },
         (rendered.rect.x * w as f32).round() as i32,
         (rendered.rect.y * h as f32).round() as i32,

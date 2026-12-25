@@ -49,7 +49,7 @@ pub mod visualizer;
 
 pub use compositor::{pick_key_color, ChromaKey, Compositor, GpuImage, SceneFx};
 pub use frame::Frame;
-pub use gpu::{gpu_for_tests, Gpu, GpuError, Prefer};
+pub use gpu::{gpu_for_tests, gpu_required_for_tests, Gpu, GpuError, Prefer};
 
 #[cfg(windows)]
 pub mod win;

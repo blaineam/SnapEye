@@ -1,18 +1,141 @@
 //! A picture on the CPU, and the show clock it is stamped with.
 
+use std::sync::Arc;
+
 use studio_core::time::Micros;
+
+/// What the render tick has made or copied of picture size on this thread, in bytes: the
+/// resize outputs (`scaled`, `fit_into`), pictures made from nothing (`solid`, `from_bgra`,
+/// `to_bgra`) and the copies a shared picture needed before it could be written to. A test
+/// drives the tick on its own thread and reads this to say what a scene costs the tick in
+/// copying, which does not depend on how fast the machine is. Per thread, so a decoder's own
+/// work on its own thread is not counted against the tick.
+pub mod work {
+    use std::cell::Cell;
+
+    /// Bytes of pictures made on this thread since the last [`take`].
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Work {
+        /// Pixels written by a resize or a canvas fit.
+        pub resampled: u64,
+        /// Pixels copied or allocated without a resize.
+        pub copied: u64,
+    }
+
+    thread_local! {
+        static WORK: Cell<Work> = const { Cell::new(Work { resampled: 0, copied: 0 }) };
+    }
+
+    pub(crate) fn resampled(bytes: usize) {
+        WORK.with(|w| {
+            let mut v = w.get();
+            v.resampled += bytes as u64;
+            w.set(v);
+        });
+    }
+
+    pub(crate) fn copied(bytes: usize) {
+        WORK.with(|w| {
+            let mut v = w.get();
+            v.copied += bytes as u64;
+            w.set(v);
+        });
+    }
+
+    /// What this thread has made since the last call, reset to nothing.
+    pub fn take() -> Work {
+        WORK.with(|w| w.replace(Work::default()))
+    }
+}
+
+/// The bytes of a picture, shared: cloning a [`Frame`] hands out another view of the same
+/// pixels and copies nothing (a 4K picture is 33 MB, and one picture used to be copied for each
+/// of the recording, the compositor's upload and the engine's last-picture slot, every tick).
+/// Reading is as a `Vec<u8>`; writing makes a private copy first if the pixels are shared.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Pixels(Arc<Vec<u8>>);
+
+impl Pixels {
+    /// Whether `other` is a view of the very same bytes.
+    pub fn same_as(&self, other: &Pixels) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for Pixels {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Vec<u8> {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Pixels {
+    fn deref_mut(&mut self) -> &mut Vec<u8> {
+        if Arc::strong_count(&self.0) > 1 || Arc::weak_count(&self.0) > 0 {
+            work::copied(self.0.len());
+        }
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl<'a> IntoIterator for &'a Pixels {
+    type Item = &'a u8;
+    type IntoIter = std::slice::Iter<'a, u8>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+impl PartialEq<Vec<u8>> for Pixels {
+    fn eq(&self, other: &Vec<u8>) -> bool {
+        *self.0 == *other
+    }
+}
+
+impl PartialEq<Pixels> for Vec<u8> {
+    fn eq(&self, other: &Pixels) -> bool {
+        *self == *other.0
+    }
+}
+
+impl From<Vec<u8>> for Pixels {
+    fn from(v: Vec<u8>) -> Pixels {
+        Pixels(Arc::new(v))
+    }
+}
+
+impl From<Pixels> for Vec<u8> {
+    /// The bytes themselves: free when nothing else holds them, a copy otherwise.
+    fn from(p: Pixels) -> Vec<u8> {
+        Arc::try_unwrap(p.0).unwrap_or_else(|a| {
+            work::copied(a.len());
+            (*a).clone()
+        })
+    }
+}
+
+impl std::fmt::Debug for Pixels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Pixels({} bytes)", self.0.len())
+    }
+}
 
 /// Top-down, tightly packed, straight-alpha RGBA8, stamped with the shared show clock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub width: u32,
     pub height: u32,
-    pub rgba: Vec<u8>,
+    pub rgba: Pixels,
     pub pts: Micros,
 }
 
 impl Frame {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>, pts: Micros) -> Self {
+        Self::from_pixels(width, height, rgba.into(), pts)
+    }
+
+    /// As [`Frame::new`], for pixels that are already shared.
+    pub fn from_pixels(width: u32, height: u32, rgba: Pixels, pts: Micros) -> Self {
         assert_eq!(
             rgba.len(),
             width as usize * height as usize * 4,
@@ -32,7 +155,8 @@ impl Frame {
             .copied()
             .cycle()
             .take(width as usize * height as usize * 4)
-            .collect();
+            .collect::<Vec<u8>>();
+        work::copied(rgba.len());
         Frame::new(width, height, rgba, pts)
     }
 
@@ -98,6 +222,7 @@ impl Frame {
                 }
             }
         }
+        work::resampled(out.len());
         Frame::new(w, h, out, self.pts)
     }
 
@@ -122,12 +247,14 @@ impl Frame {
                 rgba.extend_from_slice(&[p[2], p[1], p[0], if opaque { 255 } else { p[3] }]);
             }
         }
+        work::copied(rgba.len());
         Some(Frame::new(width, height, rgba, pts))
     }
 
     /// The same picture as BGRA (what Media Foundation and Direct3D want).
     pub fn to_bgra(&self) -> Vec<u8> {
-        let mut v = self.rgba.clone();
+        let mut v: Vec<u8> = self.rgba.to_vec();
+        work::copied(v.len());
         for p in v.as_chunks_mut::<4>().0 {
             p.swap(0, 2);
         }
@@ -232,7 +359,7 @@ mod scaled_tests {
                 .collect();
             let f = Frame::new(fw, fh, px, 0);
             assert_eq!(
-                f.scaled(w, h).rgba,
+                f.scaled(w, h).rgba.to_vec(),
                 reference(&f, w, h),
                 "{fw}x{fh} -> {w}x{h}"
             );

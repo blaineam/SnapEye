@@ -30,11 +30,19 @@ enum ReaderTrace {
     static let diag = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DIAG")
     /// `-SNAPEYE_DIAG` only: the same lines in `Documents/snapeye-diag.log` of the app's container, so a run started without a console
     /// (Instruments `--launch`) can still be read afterwards (`devicectl device copy from`). Off, and never created, without the flag.
+    /// Where that file is, for the engine's own diary (`SNAPEYE_DIAG_FILE`, read when the engine starts): nil without the flag.
+    static var diagPath: String? {
+        guard diag, let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        return dir.appendingPathComponent("snapeye-diag.log").path
+    }
     private static let diagFile: FileHandle? = {
         guard diag, let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
         let url = dir.appendingPathComponent("snapeye-diag.log")
-        FileManager.default.createFile(atPath: url.path, contents: nil)
-        return try? FileHandle(forWritingTo: url)
+        // Not created again when the engine (which appends its own lines to it) made it first.
+        if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+        let h = try? FileHandle(forWritingTo: url)
+        _ = try? h?.seekToEnd()
+        return h
     }()
     private static func mirror(_ line: String) {
         if let h = mirrorHandle, let d = (line + "\n").data(using: .utf8) { h.write(d) }

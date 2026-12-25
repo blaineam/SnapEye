@@ -395,7 +395,7 @@ fn a_recording_of_a_known_caption_track_shows_the_right_text_at_the_right_frames
             !((t >= cues[0].start && t < cues[0].end) || (t >= cues[1].start && t < cues[1].end));
         if steady {
             assert_ne!(f.rgba, bare.rgba, "no caption at {t}");
-            sigs.push(Some(f.rgba.clone()));
+            sigs.push(Some(f.rgba.to_vec()));
         }
         if none {
             assert_eq!(f.rgba, bare.rgba, "stray caption at {t}");

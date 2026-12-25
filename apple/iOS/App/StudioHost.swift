@@ -1,4 +1,5 @@
 import Foundation
+import CoreMedia
 import StudioHostC
 import SnapEyeKit
 
@@ -20,6 +21,8 @@ final class StudioHost: @unchecked Sendable {
     init(recordingsDirectory: URL?, keysFile: URL?, monitor: MonitorPlayer? = nil) {
         VideoFileBridge.register()
         self.monitor = monitor
+        // `-SNAPEYE_DIAG`: the engine's own diary (slow ticks with each phase) joins the app's in the diary file.
+        if let path = ReaderTrace.diagPath { setenv("SNAPEYE_DIAG_FILE", path, 1) }
         if let monitor {
             handle = snapeye_studio_new_monitored(recordingsDirectory?.path, keysFile?.path, { user, left, right, frames in
                 guard let user, let left, let right else { return }
@@ -135,10 +138,16 @@ final class StudioHost: @unchecked Sendable {
     func pushFrame(source: String, frame: PictureFrame) -> Int {
         FFIFlight.begin("pushFrame"); defer { FFIFlight.end() }
         guard frame.bgra.count >= frame.bytesPerRow * frame.height else { return -1 }
+        let turn = UInt32(((frame.rotation % 360) + 360) % 360)
+        // How long ago the camera captured it, read now: the engine places the picture by its capture time and shows it when the
+        // sound of the same moment is mixed. A picture with no believable stamp is placed on arrival, as before.
+        let age = CaptureAge.micros(capturedSeconds: frame.capturedAt, nowSeconds: CMClockGetTime(CMClockGetHostTimeClock()).seconds)
         return frame.bgra.withUnsafeBytes { raw -> Int in
             guard let p = raw.bindMemory(to: UInt8.self).baseAddress else { return -1 }
-            return Int(snapeye_studio_source_frame_bgra_rotated(handle, source, UInt32(frame.width), UInt32(frame.height), UInt(frame.bytesPerRow), p, 1,
-                                                                UInt32(((frame.rotation % 360) + 360) % 360)))
+            if let age {
+                return Int(snapeye_studio_source_frame_bgra_rotated_at(handle, source, UInt32(frame.width), UInt32(frame.height), UInt(frame.bytesPerRow), p, 1, turn, age))
+            }
+            return Int(snapeye_studio_source_frame_bgra_rotated(handle, source, UInt32(frame.width), UInt32(frame.height), UInt(frame.bytesPerRow), p, 1, turn))
         }
     }
 
@@ -147,5 +156,14 @@ final class StudioHost: @unchecked Sendable {
     func feedAudio(input: String, mono48k: [Float]) -> Int {
         FFIFlight.begin("feedAudio"); defer { FFIFlight.end() }
         return mono48k.withUnsafeBufferPointer { Int(snapeye_studio_feed_audio(handle, input, $0.baseAddress, UInt($0.count))) }
+    }
+
+    /// As `feedAudio`, for sound whose first sample was captured `ageMicros` before now (the hardware time of the buffer, and the
+    /// input's own latency). The engine then knows when the sound waiting in the input was captured and makes the pictures wait as
+    /// long as the sound takes to be mixed, so a picture and the sound made with it stay together in the recording.
+    @discardableResult
+    func feedAudio(input: String, mono48k: [Float], ageMicros: UInt64) -> Int {
+        FFIFlight.begin("feedAudio"); defer { FFIFlight.end() }
+        return mono48k.withUnsafeBufferPointer { Int(snapeye_studio_feed_audio_at(handle, input, $0.baseAddress, UInt($0.count), ageMicros)) }
     }
 }

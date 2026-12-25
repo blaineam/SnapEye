@@ -100,6 +100,27 @@ fn start_host(
         on_monitor,
         ..studio_host::HostConfig::default()
     };
+    // The engine's diary (the slow-tick lines with each phase's time, fallbacks, failures) goes to the console as
+    // before; with `SNAPEYE_DIAG_FILE` set (the app's `-SNAPEYE_DIAG` run sets it to `Documents/snapeye-diag.log`) the
+    // same lines are also appended to that file, so a run started without a console can be read afterwards.
+    if let Some(path) = std::env::var_os("SNAPEYE_DIAG_FILE").filter(|p| !p.is_empty()) {
+        let file = std::sync::Mutex::new(
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .ok(),
+        );
+        config.log = Arc::new(move |m| {
+            eprintln!("{m}");
+            if let Ok(mut f) = file.lock() {
+                if let Some(f) = f.as_mut() {
+                    use std::io::Write;
+                    let _ = writeln!(f, "APPDIAG {m}");
+                }
+            }
+        });
+    }
     if let Some(root) = opt_path(recordings_dir) {
         config.recordings = Arc::new(move || {
             let secs = std::time::SystemTime::now()
@@ -655,6 +676,65 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
     opaque: i32,
     rotation: u32,
 ) -> i32 {
+    // SAFETY: caller contract above.
+    unsafe {
+        source_frame_bgra_at(
+            h, source_id, width, height, stride, bgra, opaque, rotation, None,
+        )
+    }
+}
+
+/// As `snapeye_studio_source_frame_bgra_rotated`, saying how long before this call the picture was
+/// captured: `age_us` microseconds (the capture time the camera API stamps the picture with, against now).
+/// With it the engine places the picture in time by when it was captured and shows it when the sound of the
+/// same moment is mixed, so picture and sound made together stay together in the program and the recording
+/// whatever each took to arrive. 0 is a picture captured just now; use the function without `_at` when the
+/// capture time is not known.
+///
+/// # Safety
+/// `h` is a live host; `source_id` is NUL-terminated; `bgra` has `stride * height` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated_at(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+    rotation: u32,
+    age_us: u64,
+) -> i32 {
+    // SAFETY: caller contract above.
+    unsafe {
+        source_frame_bgra_at(
+            h,
+            source_id,
+            width,
+            height,
+            stride,
+            bgra,
+            opaque,
+            rotation,
+            Some(age_us),
+        )
+    }
+}
+
+/// # Safety
+/// As the two functions that call it.
+#[allow(clippy::too_many_arguments)]
+unsafe fn source_frame_bgra_at(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+    rotation: u32,
+    age_us: Option<u64>,
+) -> i32 {
     let (w, hh) = (width as usize, height as usize);
     if h.is_null() || source_id.is_null() || bgra.is_null() || w == 0 || hh == 0 || stride < w * 4 {
         return -1;
@@ -679,7 +759,7 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
         height: nh as u32,
         rgba,
     };
-    i32::from(host.0.set_source_frame_owned(id, frame) == Some(true))
+    i32::from(host.0.set_source_frame_aged(id, frame, age_us) == Some(true))
 }
 
 type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
@@ -891,6 +971,38 @@ pub unsafe extern "C" fn snapeye_studio_feed_audio(
     };
     let Ok(name) = name.to_str() else { return -1 };
     i32::from(host.0.feed_audio(name, samples))
+}
+
+/// As `snapeye_studio_feed_audio`, saying how long before this call the first of the `count` samples was
+/// captured: `age_us` microseconds (the hardware time of the buffer against now, plus the input's own
+/// latency where the system gives it). With it the host knows when the sound waiting in the input was
+/// captured and makes the program's pictures wait as long as the sound takes to be mixed, so a picture and
+/// the sound made with it stay together in the program and the recording. Use the function without `_at`
+/// when the capture time is not known.
+///
+/// # Safety
+/// `h` is a live host; `input` is NUL-terminated; `mono48k` has `count` readable floats.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_feed_audio_at(
+    h: *mut StudioHost,
+    input: *const c_char,
+    mono48k: *const f32,
+    count: usize,
+    age_us: u64,
+) -> i32 {
+    if h.is_null() || input.is_null() || mono48k.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, name, samples) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(input),
+            std::slice::from_raw_parts(mono48k, count),
+        )
+    };
+    let Ok(name) = name.to_str() else { return -1 };
+    i32::from(host.0.feed_audio_aged(name, samples, Some(age_us)))
 }
 
 /// The newest thumbnail (RGBA, top row first) of a source or scene the shells asked for with `thumbnails_watch`

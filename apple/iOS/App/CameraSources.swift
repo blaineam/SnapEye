@@ -9,6 +9,9 @@ struct PictureFrame: Sendable {
     var width: Int, height: Int, bytesPerRow: Int
     var bgra: Data
     var rotation: Int = 0
+    /// When the picture was captured, on the host clock (`CMClockGetHostTimeClock`), in seconds: the presentation time the capture
+    /// session stamps it with. `nil` for a generated picture. The engine places the picture in time by it (`CaptureAge`).
+    var capturedAt: Double? = nil
 }
 
 /// A picture source that pushes frames to a handler: a generated picture in tests and in the simulator, which has no camera.

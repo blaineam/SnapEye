@@ -546,6 +546,140 @@ impl AudioLane {
     }
 }
 
+/// The size a source's own file is made at when it must fit inside `canvas`: the picture's own
+/// size where that fits, otherwise the largest size with its proportions that does (even sides,
+/// as the encoders need).
+pub fn fit_size(picture: (u32, u32), canvas: (u32, u32)) -> (u32, u32) {
+    let (pw, ph) = (picture.0.max(2), picture.1.max(2));
+    let (cw, ch) = (canvas.0.max(2), canvas.1.max(2));
+    if pw <= cw && ph <= ch {
+        return (pw & !1, ph & !1);
+    }
+    let k = (cw as f64 / pw as f64).min(ch as f64 / ph as f64);
+    let w = ((pw as f64 * k).floor() as u32).max(2) & !1;
+    let h = ((ph as f64 * k).floor() as u32).max(2) & !1;
+    (w.min(cw & !1).max(2), h.min(ch & !1).max(2))
+}
+
+/// A file's sink that fits every picture to the file's size on a thread of its own, so the
+/// resize (and a slow encoder) never costs the render tick: `write` only hands the picture over
+/// (the pixels are shared, not copied). When the thread is behind, pictures are left out and
+/// counted (said in the file's note); a writer that failed fails the next `write`.
+struct FitSink {
+    tx: Option<std::sync::mpsc::SyncSender<Frame>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+    shared: Arc<Mutex<FitShared>>,
+}
+
+struct FitShared {
+    inner: Option<Box<dyn FrameSink>>,
+    error: Option<RecordError>,
+    left_out: u64,
+}
+
+/// Pictures waiting for the fitting thread before further ones are left out.
+const FIT_QUEUE: usize = 4;
+
+impl FitSink {
+    fn new(inner: Box<dyn FrameSink>, size: (u32, u32)) -> FitSink {
+        let shared = Arc::new(Mutex::new(FitShared {
+            inner: Some(inner),
+            error: None,
+            left_out: 0,
+        }));
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Frame>(FIT_QUEUE);
+        let s2 = shared.clone();
+        let worker = std::thread::Builder::new()
+            .name("studio-iso-fit".into())
+            .spawn(move || {
+                for f in rx {
+                    let g = if (f.width, f.height) == size {
+                        f
+                    } else {
+                        crate::clip::fit_into(&f, size.0, size.1)
+                    };
+                    let mut st = s2.lock().unwrap_or_else(|e| e.into_inner());
+                    if st.error.is_some() {
+                        continue;
+                    }
+                    if let Some(inner) = st.inner.as_mut() {
+                        if let Err(e) = inner.write(&g) {
+                            st.error = Some(e);
+                        }
+                    }
+                }
+            })
+            .ok();
+        FitSink {
+            tx: Some(tx),
+            worker,
+            shared,
+        }
+    }
+}
+
+impl FrameSink for FitSink {
+    fn write(&mut self, frame: &Frame) -> Result<(), RecordError> {
+        {
+            let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(e) = st.error.take() {
+                return Err(e);
+            }
+        }
+        match self.tx.as_ref().map(|t| t.try_send(frame.clone())) {
+            Some(Err(std::sync::mpsc::TrySendError::Full(_))) => {
+                self.shared
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .left_out += 1;
+                Ok(())
+            }
+            Some(Err(std::sync::mpsc::TrySendError::Disconnected(_))) => Err(RecordError::Sink(
+                "the thread fitting this file's pictures has ended".into(),
+            )),
+            _ => Ok(()),
+        }
+    }
+    fn write_audio(&mut self, block: &AudioBlock) -> Result<(), RecordError> {
+        let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        match st.inner.as_mut() {
+            Some(i) => i.write_audio(block),
+            None => Ok(()),
+        }
+    }
+    fn carries_audio(&self) -> bool {
+        self.shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .inner
+            .as_ref()
+            .is_some_and(|i| i.carries_audio())
+    }
+    fn note(&self) -> Option<String> {
+        let st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = st.inner.as_ref().and_then(|i| i.note());
+        match (inner, st.left_out) {
+            (n, 0) => n,
+            (None, k) => Some(format!("{k} pictures were left out to keep up")),
+            (Some(n), k) => Some(format!("{n}; {k} pictures were left out to keep up")),
+        }
+    }
+    fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
+        self.tx = None; // the thread writes what is waiting and ends
+        if let Some(w) = self.worker.take() {
+            let _ = w.join();
+        }
+        let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(e) = st.error.take() {
+            return Err(e);
+        }
+        match st.inner.take() {
+            Some(i) => i.finish(),
+            None => Ok(0),
+        }
+    }
+}
+
 /// A source's file gets a picture at least this often, even when nothing changed.
 const UNCHANGED_KEEPALIVE_US: Micros = 1_000_000;
 
@@ -939,6 +1073,19 @@ impl IsoRecorder {
     /// A new picture from a source. The file for a source is created at its first picture, at
     /// that picture's own size (never rescaled: the ISO is the original).
     pub fn source_frame(&mut self, source: &str, f: &Frame) -> Result<(), RecordError> {
+        self.source_frame_fit(source, f, None)
+    }
+
+    /// As [`IsoRecorder::source_frame`], for a source whose own file must not be larger than
+    /// `fit` (a video file played in a scene: its file is made at the picture's size where that
+    /// fits the canvas, otherwise at the size that does, and every picture is fitted to it on a
+    /// thread of its own, never on the render tick). `None`: the file is as large as the source.
+    pub fn source_frame_fit(
+        &mut self,
+        source: &str,
+        f: &Frame,
+        fit: Option<(u32, u32)>,
+    ) -> Result<(), RecordError> {
         if self.light || self.is_abandoned(source) {
             return Ok(());
         }
@@ -956,20 +1103,30 @@ impl IsoRecorder {
             Some(i) => i,
             None => {
                 let file = part_file_name(source, part, self.factory.extension());
+                let (tw, th) = match fit {
+                    Some(canvas) => fit_size((f.width, f.height), canvas),
+                    None => (f.width, f.height),
+                };
                 match self.factory.create_av(
                     &self.dir.join(&file),
-                    f.width,
-                    f.height,
+                    tw,
+                    th,
                     self.fps,
                     self.audio_format,
                 ) {
                     Ok(sink) => {
+                        // A picture that is not the file's size is fitted by a thread of its own.
+                        let sink: Box<dyn FrameSink> = if fit.is_some() {
+                            Box::new(FitSink::new(sink, (tw, th)))
+                        } else {
+                            sink
+                        };
                         self.parts.insert(source.into(), part);
                         self.tracks.push(Track {
                             source: source.into(),
                             file,
-                            width: f.width,
-                            height: f.height,
+                            width: tw,
+                            height: th,
                             sink,
                             last: None,
                             part,

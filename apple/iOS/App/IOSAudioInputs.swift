@@ -16,7 +16,9 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     /// Tells the engine which inputs exist (its `input_devices` press) whenever the list changes.
     var reportDevices: (([AudioInputDevice]) -> Void)?
 
-    private let feed: (String, [Float]) -> Void
+    /// The mixer channel, its sound (mono, 48 kHz), and how many microseconds before now the first sample was captured (`nil` when
+    /// the system gave no usable time: the engine then stamps it on arrival).
+    private let feed: (String, [Float], UInt64?) -> Void
     private let defaults: UserDefaults
     private let engine = AVAudioEngine()
     private var capturing = false
@@ -24,7 +26,7 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     private var observers: [NSObjectProtocol] = []
     private static let key = "studio.audioInput.device"
 
-    init(defaults: UserDefaults = .standard, feed: @escaping (String, [Float]) -> Void) {
+    init(defaults: UserDefaults = .standard, feed: @escaping (String, [Float], UInt64?) -> Void) {
         self.defaults = defaults; self.feed = feed
         super.init()
         selectedDeviceID = defaults.string(forKey: Self.key)
@@ -131,16 +133,21 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         }
         capturing = true; capturedID = id
         let token = captureToken, box = EngineBox(engine)
-        let tap: (AVAudioPCMBuffer, Double, Int) -> Void = { [weak self] buffer, rate, channels in
+        let latency = InputLatency()
+        let tap: (AVAudioPCMBuffer, AVAudioTime, Double, Int) -> Void = { [weak self] buffer, when, rate, channels in
             guard let self, let data = buffer.floatChannelData else { return }
+            // When the buffer's first sample was captured (the hardware time of the buffer), and how long the input takes to deliver
+            // what it hears: the sound is that much older than the buffer says. Read once per buffer, cheaply, on this thread.
+            let captured = when.isHostTimeValid ? AVAudioTime.seconds(forHostTime: when.hostTime) : nil
+            let age = CaptureAge.micros(capturedSeconds: captured, nowSeconds: AVAudioTime.seconds(forHostTime: mach_absolute_time()), extraSeconds: latency.seconds)
             let frames = Int(buffer.frameLength)
             var inter = [Float](repeating: 0, count: frames * channels)
             for c in 0..<channels { let p = data[c]; for f in 0..<frames { inter[f * channels + c] = p[f] } }
             let mixed = AudioChannelMapper.mix(interleaved: inter, channels: channels, bindings: self.routing)
-            for (id, mono) in mixed { self.feed(id, AudioChannelMapper.resampleTo48k(mono, from: rate)) }
+            for (id, mono) in mixed { self.feed(id, AudioChannelMapper.resampleTo48k(mono, from: rate), age) }
         }
         Self.captureQueue.async { [weak self] in
-            let outcome = StartStep.run("audio capture start") { Self.startEngine(box.engine, id: id, token: token, tap: tap) }
+            let outcome = StartStep.run("audio capture start") { Self.startEngine(box.engine, id: id, token: token, latency: latency, tap: tap) }
             Task { @MainActor in
                 guard let self, !token.cancelled else { return }
                 switch outcome {
@@ -154,6 +161,12 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     }
 
     private enum StartOutcome { case running, missing, cancelled }
+    /// The input's own latency in seconds (`AVAudioSession.inputLatency`), read once the session is active and kept for the tap.
+    private final class InputLatency: @unchecked Sendable {
+        private let lock = NSLock(); private var value = 0.0
+        var seconds: Double { lock.lock(); defer { lock.unlock() }; return value }
+        func set(_ v: Double) { lock.lock(); value = v.isFinite ? max(0, min(v, 0.5)) : 0; lock.unlock() }
+    }
     private final class EngineBox: @unchecked Sendable { let engine: AVAudioEngine; init(_ e: AVAudioEngine) { engine = e } }
     /// Ends the work a start has queued (the capture was stopped or restarted for another device before it began).
     private final class CaptureToken: @unchecked Sendable {
@@ -166,8 +179,8 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     private static let captureQueue = DispatchQueue(label: "snapeye.audio-capture", qos: .userInitiated)
 
     /// Runs on `captureQueue`, never on the main thread.
-    nonisolated private static func startEngine(_ engine: AVAudioEngine, id: String, token: CaptureToken,
-                                                tap: @escaping (AVAudioPCMBuffer, Double, Int) -> Void) -> StartOutcome {
+    nonisolated private static func startEngine(_ engine: AVAudioEngine, id: String, token: CaptureToken, latency: InputLatency,
+                                                tap: @escaping (AVAudioPCMBuffer, AVAudioTime, Double, Int) -> Void) -> StartOutcome {
         if token.cancelled { return .cancelled }
         let session = AVAudioSession.sharedInstance()
         guard let port = session.availableInputs?.first(where: { $0.uid == id }) else { return .missing }
@@ -182,8 +195,9 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { return .missing }
         let rate = format.sampleRate, channels = Int(format.channelCount)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in tap(buffer, rate, channels) }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, when in tap(buffer, when, rate, channels) }
         do { try engine.start() } catch { input.removeTap(onBus: 0); return .missing }
+        latency.set(session.inputLatency)
         return .running
     }
 

@@ -182,6 +182,6 @@ fn every_animation_draws_its_own_picture_part_way_in_and_out() {
         if let Some((other, _)) = seen.iter().find(|(_, p)| p == &part_in.rgba) {
             panic!("{name} looks like {other} part way in");
         }
-        seen.push((name.to_string(), part_in.rgba));
+        seen.push((name.to_string(), part_in.rgba.to_vec()));
     }
 }

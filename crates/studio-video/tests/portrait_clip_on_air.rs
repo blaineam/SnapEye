@@ -4,8 +4,6 @@
 //! Nothing here times anything: the checks are on sizes, counts and picture times, on a virtual
 //! clock, so they hold on any machine.
 
-use std::time::{Duration, Instant};
-
 use studio_core::edit::Origin;
 use studio_core::project::Project;
 use studio_core::scene::{Layer, Scene, Source, SourceKind};
@@ -13,7 +11,7 @@ use studio_core::studio::Studio;
 use studio_core::time::Fps;
 use studio_video::clip::{ClipInfo, ClipSource, ClipVideo, VideoDecoder};
 use studio_video::engine::Engine;
-use studio_video::gpu_for_tests;
+use studio_video::gpu_required_for_tests;
 use studio_video::program::Program;
 use studio_video::record::{MemoryFactory, MemoryStore};
 use studio_video::sources::VideoSource;
@@ -59,13 +57,12 @@ fn clip() -> (ClipSource, std::sync::Arc<studio_video::clip::ClipPosition>) {
         rotation: 0,
     };
     let v = ClipVideo::new(Box::new(Portrait { at: 0 }), info, None);
-    // Wait for the decoder (a condition, not a speed: the checks below do not depend on how long
-    // this takes).
-    let until = Instant::now() + Duration::from_secs(60);
-    while v.buffered() < 5 && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(v.buffered() >= 5, "the decoder made no pictures");
+    // Wait for the decoder by its own signal (a condition, not a speed or a sleep: the checks
+    // below do not depend on how long this takes).
+    assert!(
+        v.wait_decoded_to(5 * 33_333, 60_000) && v.buffered() >= 5,
+        "the decoder made no pictures"
+    );
     ClipSource::new(v, "clip")
 }
 
@@ -86,7 +83,9 @@ fn a_portrait_clip_reaches_the_compositor_at_its_own_size() {
 
 #[test]
 fn a_portrait_clip_on_air_is_shown_whole_and_every_tick_makes_a_picture() {
-    let Some(gpu) = gpu_for_tests() else { return };
+    let Some(gpu) = gpu_required_for_tests() else {
+        return;
+    };
     let mut p = Project::new("t");
     p.canvas.width = 320;
     p.canvas.height = 180;
