@@ -10,7 +10,7 @@ LOCALES = ["en-US", "zh-Hans", "ja", "de-DE", "fr-FR", "es-ES", "ko", "pt-BR", "
 FORBIDDEN = [w.strip().lower() for w in (ROOT / "design/forbidden-words.txt").read_text().splitlines() if w.strip() and not w.startswith("#")]
 # the same ideas in the other languages (the English list does not catch them)
 FORBIDDEN += ["gottesdienst", "kirche", "église", "eglise", "iglesia", "教会", "교회", "礼拝", "예배", "igreja", "chiesa", "culto", "教堂", "礼拜", "佈道", "prédication", "predigt"]
-COLOURS = ["yellow", "gold", "amber", "黄色", "金色", "琥珀", "gelb", "jaune", "amarillo", "dorado", "amarelo", "dourado", "giallo", "oro ", "황금", "노란"]
+COLOURS = ["yellow", "gold", "amber", "黄色", "金色", "琥珀", "gelb", "jaune", "amarillo", "dorado", "amarelo", "dourado", "giallo", "황금", "노란"]
 PLAY = {"title.txt": 30, "short.txt": 80, "full.txt": 4000, "whats-new.txt": 500}
 MS = {"description.txt": 10000, "short.txt": 100, "release-notes.txt": 1500}
 OTHER_PLATFORMS = ["windows", "android", "linux", "steam", "microsoft", "google", "flatpak", "ubuntu"]
@@ -57,6 +57,8 @@ class I18n(unittest.TestCase):
             t = f.read_text(encoding="utf-8").lower()
             for w in FORBIDDEN + COLOURS:
                 self.assertNotIn(w, t, f"{f.relative_to(NOTES)} contains {w!r}")
+            # Italian/Spanish "oro" as a whole word only: "lavoro " is not a colour
+            self.assertNotRegex(t, r"\boro\b", f"{f.relative_to(NOTES)} contains 'oro'")
 
     def test_play_copy_says_the_android_app_sells_nothing(self):
         # Play copy may name the computer and Apple platforms (the plan is bought there), but the Android app has no

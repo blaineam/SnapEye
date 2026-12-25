@@ -212,48 +212,6 @@ impl Silence {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn silence_runs_out_on_time_when_the_machine_keeps_up() {
-        let mut s = Silence::new(Duration::from_millis(500));
-        let mut slices = 0;
-        while !s.expired() {
-            s.add(SLICE, SLICE);
-            slices += 1;
-        }
-        assert_eq!(slices, 50);
-    }
-
-    #[test]
-    fn a_stall_is_not_held_against_the_plugin() {
-        let mut s = Silence::new(Duration::from_millis(500));
-        // the machine froze for two seconds in the middle of one 10 ms wait
-        s.add(SLICE, Duration::from_secs(2));
-        assert!(!s.expired(), "{s:?}");
-        assert!(s.left() > Duration::from_millis(480), "{s:?}");
-        // but silence that goes on after the stall still counts
-        for _ in 0..60 {
-            s.add(SLICE, SLICE);
-        }
-        assert!(s.expired());
-    }
-
-    #[test]
-    fn small_lateness_still_counts_so_a_hang_is_found_in_bounded_time() {
-        let mut s = Silence::new(Duration::from_millis(500));
-        for _ in 0..200 {
-            if s.expired() {
-                break;
-            }
-            s.add(SLICE, SLICE + Duration::from_millis(4));
-        }
-        assert!(s.expired());
-    }
-}
-
 /// What a worker's own editor window looks like.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WindowInfo {
@@ -532,5 +490,47 @@ impl RemoteHost {
     /// Tell the host where a plugin lives without scanning (a project file remembers paths).
     pub fn register(&mut self, class_id: &str, binary: PathBuf) {
         self.index.insert(class_id.into(), binary);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn silence_runs_out_on_time_when_the_machine_keeps_up() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        let mut slices = 0;
+        while !s.expired() {
+            s.add(SLICE, SLICE);
+            slices += 1;
+        }
+        assert_eq!(slices, 50);
+    }
+
+    #[test]
+    fn a_stall_is_not_held_against_the_plugin() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        // the machine froze for two seconds in the middle of one 10 ms wait
+        s.add(SLICE, Duration::from_secs(2));
+        assert!(!s.expired(), "{s:?}");
+        assert!(s.left() > Duration::from_millis(480), "{s:?}");
+        // but silence that goes on after the stall still counts
+        for _ in 0..60 {
+            s.add(SLICE, SLICE);
+        }
+        assert!(s.expired());
+    }
+
+    #[test]
+    fn small_lateness_still_counts_so_a_hang_is_found_in_bounded_time() {
+        let mut s = Silence::new(Duration::from_millis(500));
+        for _ in 0..200 {
+            if s.expired() {
+                break;
+            }
+            s.add(SLICE, SLICE + Duration::from_millis(4));
+        }
+        assert!(s.expired());
     }
 }
