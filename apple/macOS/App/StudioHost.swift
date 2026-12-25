@@ -66,11 +66,11 @@ final class StudioHost: @unchecked Sendable {
     /// produced once it has been asked for, so the first call for it returns nil.
     func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
         lock.lock(); defer { lock.unlock() }
-        var w: UInt32 = 0, h: UInt32 = 0
         var buf = [UInt8](repeating: 0, count: 1920 * 1080 * 4)
-        let r = buf.withUnsafeMutableBufferPointer { snapeye_studio_frame(handle, preview ? 1 : 0, &w, &h, $0.baseAddress, UInt($0.count)) }
-        guard r == 1 else { return nil }
-        return (Int(w), Int(h), Data(buf.prefix(Int(w) * Int(h) * 4)))
+        let handle = handle
+        return StudioFrameReader().read(into: &buf,
+            copy: { snapeye_studio_frame(handle, preview ? 1 : 0, &$2, &$3, $0, UInt($1)) },
+            size: { snapeye_studio_frame_size(handle, preview ? 1 : 0, &$0, &$1) })
     }
 
     /// Whether the autopilot is armed and wants the microphone.

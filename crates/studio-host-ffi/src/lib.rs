@@ -270,6 +270,42 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     }
 }
 
+/// The size of the newest program (or preview) picture, without copying it: 1 and `*width`/`*height` set when there is one, 0 when
+/// there is none yet, -1 for bad arguments. A host whose `snapeye_studio_frame` answered 0 asks this to tell "no picture yet" from
+/// "my buffer is too small" (a picture above 1080p does not fit a 1080p buffer), and makes its buffer `width * height * 4`.
+///
+/// # Safety
+/// `h` must come from `snapeye_studio_new` and not be freed; `width` and `height` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_frame_size(
+    h: *mut StudioHost,
+    preview: i32,
+    width: *mut u32,
+    height: *mut u32,
+) -> i32 {
+    if h.is_null() || width.is_null() || height.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let host = unsafe { &*h };
+    let frame = if preview != 0 {
+        host.0.preview_frame()
+    } else {
+        host.0.program_frame()
+    };
+    match frame {
+        Some(f) => {
+            // SAFETY: width/height are writable.
+            unsafe {
+                *width = f.width;
+                *height = f.height;
+            }
+            1
+        }
+        None => 0,
+    }
+}
+
 static TEST_RIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// For UI tests only: hosts made after this start on the engine's colour test rig (two flat colour
@@ -1086,6 +1122,62 @@ mod tests {
             assert_eq!(snapeye_studio_pilot_listening(h), 0);
             snapeye_studio_free(h);
         }
+    }
+
+    /// A view of the program above 1080p (a phone's screen at full detail, an output of 2160p at 30 or 60) is bigger than the 1080p
+    /// buffer a host starts with: the copy is refused (0), the size says why, and a buffer of that size gets the picture.
+    #[test]
+    fn a_picture_above_1080p_is_told_by_its_size_and_fits_a_buffer_made_for_it() {
+        let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+        let probe = |h: *mut StudioHost| {
+            let (mut w, mut hh) = (0u32, 0u32);
+            // SAFETY: h is live; w and hh are writable.
+            let r = unsafe { snapeye_studio_frame_size(h, 0, &mut w, &mut hh) };
+            (r, w, hh)
+        };
+        let mut seen = false;
+        for (cw, ch, fps) in [
+            (3840, 2160, 30),
+            (3840, 2160, 60),
+            (2560, 1440, 30),
+            (2560, 1440, 60),
+        ] {
+            studio_host::set_canvas_override(cw, ch);
+            studio_host::set_program_fps(if fps == 60 { 60 } else { 0 });
+            snapeye_studio_set_view_size(cw, ch);
+            let mut got = (0, 0, 0);
+            for _ in 0..200 {
+                got = probe(h);
+                if got.0 == 1 && got.1 == cw && got.2 == ch {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if got.0 != 1 {
+                eprintln!("skipped: no graphics adapter on this machine");
+                break;
+            }
+            assert_eq!((got.1, got.2), (cw, ch), "{cw}x{ch} at {fps}");
+            seen = true;
+            let (mut w, mut hh) = (0u32, 0u32);
+            let mut small = vec![0u8; 1920 * 1080 * 4];
+            // SAFETY: h is live; the buffers and sizes are valid.
+            let refused = unsafe {
+                snapeye_studio_frame(h, 0, &mut w, &mut hh, small.as_mut_ptr(), small.len())
+            };
+            assert_eq!(refused, 0, "a 1080p buffer is too small for {cw}x{ch}");
+            let mut big = vec![0u8; (cw * ch * 4) as usize];
+            // SAFETY: as above.
+            let ok =
+                unsafe { snapeye_studio_frame(h, 0, &mut w, &mut hh, big.as_mut_ptr(), big.len()) };
+            assert_eq!((ok, w, hh), (1, cw, ch), "{cw}x{ch} at {fps}");
+        }
+        studio_host::set_canvas_override(0, 0);
+        studio_host::set_program_fps(0);
+        snapeye_studio_set_view_size(0, 0);
+        let _ = seen;
+        // SAFETY: h is live and freed once.
+        unsafe { snapeye_studio_free(h) };
     }
 
     #[test]

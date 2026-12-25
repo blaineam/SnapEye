@@ -32,6 +32,10 @@ void snapeye_studio_string_free(char *s);
 // 0 when there is none yet or out_len is too small, -1 for bad arguments. preview != 0 asks for the preview picture
 // instead (produced only once asked for, so the first call returns 0).
 int snapeye_studio_frame(SnapEyeStudio *h, int preview, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
+// The size of the newest program (preview != 0: preview) picture without copying it: 1 and *width/*height set, 0 when there is none yet,
+// -1 for bad arguments. A host whose snapeye_studio_frame answered 0 asks this to tell "no picture yet" from "my buffer is too small"
+// (a picture above 1080p does not fit a 1080p buffer), then makes its buffer width * height * 4.
+int snapeye_studio_frame_size(SnapEyeStudio *h, int preview, unsigned *width, unsigned *height);
 // 1 while the autopilot is armed and wants the microphone.
 int snapeye_studio_pilot_listening(SnapEyeStudio *h);
 // Mono float samples for the autopilot at `rate` Hz.

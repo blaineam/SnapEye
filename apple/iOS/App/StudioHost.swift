@@ -103,12 +103,13 @@ final class StudioHost: @unchecked Sendable {
     func frame(preview: Bool = false) -> (width: Int, height: Int, rgba: Data)? {
         FFIFlight.begin("frame"); defer { FFIFlight.end() }
         readLock.lock(); defer { readLock.unlock() }
-        var w: UInt32 = 0, h: UInt32 = 0
         // One buffer for every read, under the lock: the program and the preview were each allocated and zeroed at 8 MB, ten
         // times a second, to hold a picture of under 1 MB (design/STUDIO-HEAT.md).
-        let r = readBuffer.withUnsafeMutableBufferPointer { snapeye_studio_frame(handle, preview ? 1 : 0, &w, &h, $0.baseAddress, UInt($0.count)) }
-        guard r == 1 else { return nil }
-        return (Int(w), Int(h), Data(readBuffer.prefix(Int(w) * Int(h) * 4)))
+        // Pictures above 1080p (an output of 2160p, the screen at full detail) need more than the 1080p buffer the host starts with: it grows to fit.
+        let handle = handle
+        return StudioFrameReader().read(into: &readBuffer,
+            copy: { snapeye_studio_frame(handle, preview ? 1 : 0, &$2, &$3, $0, UInt($1)) },
+            size: { snapeye_studio_frame_size(handle, preview ? 1 : 0, &$0, &$1) })
     }
 
     /// Whether the autopilot is armed and wants the microphone.
