@@ -538,6 +538,9 @@ pub mod presets {
         }
     }
 
+    /// The default corner picture's width: a whole face with headroom (30% of a 16:9 canvas's width and height).
+    pub const PIP_FRACTION: f32 = 0.3;
+
     /// Content filling the screen with one camera in a corner.
     pub fn pip(corner: Corner, fraction: f32) -> Layout {
         let r = Rect::pip(corner, fraction, 16.0 / 9.0, 0.02);
@@ -684,10 +687,10 @@ pub mod presets {
             fullscreen("content"),
             fullscreen("cam1"),
             side_by_side(),
-            pip(Corner::BottomRight, 0.25),
-            pip(Corner::BottomLeft, 0.25),
-            pip(Corner::TopRight, 0.25),
-            pip(Corner::TopLeft, 0.25),
+            pip(Corner::BottomRight, PIP_FRACTION),
+            pip(Corner::BottomLeft, PIP_FRACTION),
+            pip(Corner::TopRight, PIP_FRACTION),
+            pip(Corner::TopLeft, PIP_FRACTION),
         ];
         v.extend([2, 3, 4].map(speaker_strip));
         v.extend([2, 3, 4, 6, 9, 16].map(gallery_grid));
@@ -870,6 +873,19 @@ mod tests {
         assert_eq!(presets::grid_dims(4), (2, 2));
         assert_eq!(presets::grid_dims(2), (2, 1), "side by side beats stacked");
         assert_eq!(presets::grid_dims(9), (3, 3));
+    }
+
+    /// The owner's 1141x643 picture: the corner picture was 285x90, 3.2:1. Every built-in one is 16:9.
+    #[test]
+    fn built_in_corner_pictures_are_16_9_and_big_enough_for_a_face() {
+        for l in presets::all().iter().filter(|l| l.id.starts_with("pip-")) {
+            let r = l.tiles[1].rect;
+            let (w, h) = (r.w * 1141.0, r.h * 643.0);
+            assert!((w / h - 16.0 / 9.0).abs() < 0.02, "{}: {w}x{h}", l.id);
+            assert!((0.28..=0.32).contains(&r.w), "{}", l.id);
+            assert!(h > 150.0, "{}: {h}", l.id);
+            assert!(l.problems().is_empty(), "{:?}", l.problems());
+        }
     }
 
     #[test]

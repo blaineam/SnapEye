@@ -188,5 +188,45 @@
   "ko": "이 화면 초기화",
   "pt-BR": "Redefinir esta imagem",
   "zh-Hans": "重置此画面"
+ },
+ "Shape": {
+  "de": "Form",
+  "es": "Forma",
+  "fr": "Forme",
+  "it": "Forma",
+  "ja": "形",
+  "ko": "모양",
+  "pt-BR": "Formato",
+  "zh-Hans": "形状"
+ },
+ "Wide 16:9": {
+  "de": "Breit 16:9",
+  "es": "Ancho 16:9",
+  "fr": "Large 16:9",
+  "it": "Largo 16:9",
+  "ja": "ワイド 16:9",
+  "ko": "와이드 16:9",
+  "pt-BR": "Largo 16:9",
+  "zh-Hans": "宽屏 16:9"
+ },
+ "Standard 4:3": {
+  "de": "Standard 4:3",
+  "es": "Estándar 4:3",
+  "fr": "Standard 4:3",
+  "it": "Standard 4:3",
+  "ja": "標準 4:3",
+  "ko": "표준 4:3",
+  "pt-BR": "Padrão 4:3",
+  "zh-Hans": "标准 4:3"
+ },
+ "Square": {
+  "de": "Quadrat",
+  "es": "Cuadrado",
+  "fr": "Carré",
+  "it": "Quadrato",
+  "ja": "正方形",
+  "ko": "정사각형",
+  "pt-BR": "Quadrado",
+  "zh-Hans": "正方形"
  }
 }

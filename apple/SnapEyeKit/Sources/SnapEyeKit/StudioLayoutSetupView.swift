@@ -56,6 +56,9 @@ struct StudioLayoutSetupCard: View {
     @ObservedObject var model: StudioModel
     /// Which pane the crop and position controls are for (a slot).
     @State private var framing = ""
+    /// The small picture while a finger is on it: shown at once, saved when the finger lifts.
+    @State private var pipLive: StudioLayoutTile?
+    @State private var pipBase: StudioLayoutTile?
 
     var body: some View {
         if let setup = StudioLayoutSetup(model.state) {
@@ -134,14 +137,16 @@ struct StudioLayoutSetupCard: View {
 
     // MARK: picture in picture
     func pip(_ setup: StudioLayoutSetup) -> some View {
-        let small = setup.tile("cam1")
+        let small = pipLive ?? setup.tile("cam1")
         let corner = small.map(StudioLayoutMaths.pipCorner) ?? .bottomRight
-        let size = small.map(StudioLayoutMaths.pipFraction) ?? 0.25
+        let shape = small.map(StudioLayoutMaths.pipShape) ?? StudioLayoutMaths.pipAspect
+        let size = small.map(StudioLayoutMaths.pipFraction) ?? StudioLayoutMaths.pipDefaultFraction
         return VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            pipPreview(setup, tile: small)
             Text("Corner").studioHelper()
             LazyVGrid(columns: [GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1)], spacing: StudioTheme.s1) {
                 ForEach([StudioPipCorner.topLeft, .topRight, .bottomLeft, .bottomRight], id: \.code) { c in
-                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: c, fraction: size) } } } label: {
+                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: c, fraction: size, aspect: shape) } } } label: {
                         StudioChoiceChip(title: Self.cornerName(c), selected: c == corner)
                     }.buttonStyle(.plain).accessibilityLabel(Self.cornerName(c)).accessibilityAddTraits(c == corner ? .isSelected : [])
                         .accessibilityIdentifier("studio-pip-corner-" + c.code)
@@ -149,8 +154,80 @@ struct StudioLayoutSetupCard: View {
             }
             StudioLayoutSlider(title: tr("Small picture size"), value: size, range: StudioLayoutMaths.pipSizeRange,
                                format: { "\(Int(($0 * 100).rounded())) %" }, id: "studio-pip-size") { v in
-                Task { await model.editLayoutTiles { StudioLayoutMaths.pip($0, corner: corner, fraction: v) } }
+                Task { await model.editLayoutTiles { StudioLayoutMaths.pipResized($0, fraction: v, aspect: shape) } }
             }
+            Text("Shape").studioHelper()
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1), GridItem(.flexible(), spacing: StudioTheme.s1)], spacing: StudioTheme.s1) {
+                ForEach(Array(StudioLayoutMaths.pipShapes.enumerated()), id: \.offset) { i, a in
+                    Button { Task { await model.editLayoutTiles { StudioLayoutMaths.pipResized($0, fraction: size, aspect: a) } } } label: {
+                        StudioChoiceChip(title: Self.shapeName(i), selected: a == shape)
+                    }.buttonStyle(.plain).accessibilityLabel(Self.shapeName(i)).accessibilityAddTraits(a == shape ? .isSelected : [])
+                        .accessibilityIdentifier("studio-pip-shape-\(i)")
+                }
+            }
+        }
+    }
+
+    /// The corner picture on a small canvas: drag it anywhere (it snaps to the corners, edges and centre), pinch to resize (the Shape is kept).
+    /// It shows the picture's live place and saves once, when the fingers lift; the chips and slider read the same tile.
+    func pipPreview(_ setup: StudioLayoutSetup, tile: StudioLayoutTile?) -> some View {
+        let ratio = StudioLayoutMaths.studioCanvasAspect
+        return GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: StudioTheme.rSm, style: .continuous).fill(StudioTheme.surface2)
+                if let t = tile {
+                    let guides = StudioLayoutMaths.pipGuides(of: t)
+                    if guides.x { Rectangle().fill(StudioTheme.accent.opacity(0.5)).frame(width: 1, height: h).offset(x: (t.x + t.w / 2) * w) }
+                    if guides.y { Rectangle().fill(StudioTheme.accent.opacity(0.5)).frame(width: w, height: 1).offset(y: (t.y + t.h / 2) * h) }
+                    let box = CGSize(width: t.w * w, height: t.h * h)
+                    ZStack {
+                        Color.clear
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(StudioTheme.accent).frame(width: box.width, height: box.height)
+                    }
+                    .frame(width: max(44, box.width), height: max(44, box.height))
+                    .contentShape(Rectangle())
+                    .offset(x: t.x * w - (max(44, box.width) - box.width) / 2, y: t.y * h - (max(44, box.height) - box.height) / 2)
+                    .gesture(
+                        DragGesture(minimumDistance: 2)
+                            .onChanged { v in
+                                let base = pipBase ?? t
+                                pipBase = base
+                                pipLive = StudioLayoutMaths.pipMoved([base], dx: Double(v.translation.width / w), dy: Double(v.translation.height / h)).first
+                            }
+                            .onEnded { _ in pipCommit() }
+                    )
+                    .simultaneousGesture(
+                        MagnificationGesture()
+                            .onChanged { m in
+                                let base = pipBase ?? t
+                                pipBase = base
+                                pipLive = StudioLayoutMaths.pipPinched([base], scale: Double(m), aspect: StudioLayoutMaths.pipShape(of: base)).first
+                            }
+                            .onEnded { _ in pipCommit() }
+                    )
+                    .accessibilityLabel(tr("Small picture")).accessibilityIdentifier("studio-pip-preview")
+                }
+            }
+        }
+        .aspectRatio(ratio, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+    }
+
+    func pipCommit() {
+        guard let live = pipLive else { pipBase = nil; return }
+        pipBase = nil
+        Task {
+            await model.editLayoutTiles { tiles in tiles.map { $0.slot == "cam1" ? live : $0 } }
+            pipLive = nil
+        }
+    }
+
+    static func shapeName(_ i: Int) -> String {
+        switch i {
+        case 0: return tr("Wide 16:9")
+        case 1: return tr("Standard 4:3")
+        default: return tr("Square")
         }
     }
 

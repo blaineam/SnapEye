@@ -361,7 +361,36 @@ fn fit_trims_to_cover_and_shrinks_to_show_whole() {
     assert_eq!((crop, size), ([0.25, 0.0, 0.25, 0.0], [960.0, 1080.0]));
     // A tall phone picture into a wide frame: top and bottom go.
     let (crop, _) = fit([0.0; 4], (1080, 1920), [1920.0, 1080.0], false);
-    assert!(crop[0] == 0.0 && (crop[1] - 0.3418).abs() < 0.001 && crop[1] == crop[3]);
+    // The trim keeps the upper part, where faces are: a quarter of it from the top, the rest below.
+    assert!(crop[0] == 0.0 && crop[2] == 0.0);
+    assert!(
+        (crop[1] - 0.1709).abs() < 0.001 && (crop[3] - 0.5127).abs() < 0.001,
+        "{crop:?}"
+    );
+    // Evenly, when asked.
+    let (even, _) = studio_video::compositor::fit_anchored(
+        [0.0; 4],
+        (1080, 1920),
+        [1920.0, 1080.0],
+        false,
+        0.5,
+    );
+    assert!((even[1] - 0.3418).abs() < 0.001 && even[1] == even[3]);
+    // A portrait phone camera in the default corner picture (30% x 30% of a 16:9 canvas is 16:9):
+    // the whole width, headroom kept, never a strip.
+    let r = studio_core::scene::Rect::pip(
+        studio_core::scene::Corner::BottomRight,
+        0.3,
+        16.0 / 9.0,
+        0.02,
+    );
+    let dst = [r.w * 1920.0, r.h * 1080.0];
+    assert!((dst[0] / dst[1] - 16.0 / 9.0).abs() < 0.01, "{dst:?}");
+    let (crop, _) = fit([0.0; 4], (1080, 1920), dst, false);
+    assert!(
+        crop[1] < crop[3] && (1.0 - crop[1] - crop[3]) > 0.3,
+        "{crop:?}"
+    );
     // The same shape is left exactly alone.
     assert_eq!(
         fit([0.0; 4], (640, 360), [1920.0, 1080.0], false).0,

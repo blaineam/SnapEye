@@ -542,7 +542,14 @@ final class StudioPhonePanelTests: XCTestCase {
         }
         let size = reachInScenes("studio-pip-size")
         size.adjust(toNormalizedSliderPosition: 1); settle()
-        XCTAssertTrue((40...50).contains(Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0), "the size follows the slider and stops at 50 (\(size.value ?? ""))")
+        XCTAssertTrue((50...60).contains(Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0), "the size follows the slider and stops at 60 (\(size.value ?? ""))")
+        // Drag the small picture across its preview to the top left: the Top left chip follows, and a pinch resizes it with the shape kept.
+        let preview = reachInScenes("studio-pip-preview")
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: preview.coordinate(withNormalizedOffset: CGVector(dx: -4, dy: -4))); settle()
+        XCTAssertTrue(reachInScenes("studio-pip-corner-tl").isSelected, "dragging to the top left selects the Top left chip")
+        hittable(reachInScenes("studio-pip-preview"), "the preview is still there after a drag (at least 44 pt)")
+        reachInScenes("studio-pip-preview").pinch(withScale: 0.6, velocity: -1); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "a drag and a pinch are saved without a refusal")
         XCTAssertFalse(app.staticTexts["studio-message"].exists, "the size is saved without a refusal")
         XCTAssertTrue(reachInScenes("studio-layout-swap").exists, "the two pictures can be swapped")
         shot("layout-pip")
