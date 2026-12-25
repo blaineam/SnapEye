@@ -26,6 +26,21 @@ final class StudioPerf {
 
     func turn(read: Double, mainWork: Double) { turns += 1; readMax = max(readMax, read); drawMax = max(drawMax, mainWork) }
 
+    /// The process's CPU time so far (user + system, every thread), for CPU % between two lines (`-SNAPEYE_DIAG` reading only).
+    static func cpuSeconds() -> Double {
+        var info = task_thread_times_info()
+        var n = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &n) } }
+        guard kr == KERN_SUCCESS else { return -1 }
+        var basic = mach_task_basic_info()
+        var m = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let kb = withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(m)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &m) } }
+        let live = Double(info.user_time.seconds) + Double(info.user_time.microseconds) / 1e6 + Double(info.system_time.seconds) + Double(info.system_time.microseconds) / 1e6
+        guard kb == KERN_SUCCESS else { return live }
+        let done = Double(basic.user_time.seconds) + Double(basic.user_time.microseconds) / 1e6 + Double(basic.system_time.seconds) + Double(basic.system_time.microseconds) / 1e6
+        return live + done
+    }
+
     private func beat() {
         let now = Date()
         let late = max(0, now.timeIntervalSince(last) * 1000 - 50)
@@ -33,8 +48,8 @@ final class StudioPerf {
         stallMax = max(stallMax, late)
         if late > 100 { stalls100 += 1 }
         guard now.timeIntervalSince(windowStart) >= 5 else { return }
-        let line = String(format: "studio perf 5s: main stall max %.0f ms (%d over 100 ms), pump %d turns, read max %.0f ms, main draw max %.1f ms, thermal %d",
-                          stallMax, stalls100, turns, readMax, drawMax, ProcessInfo.processInfo.thermalState.rawValue)
+        let line = String(format: "studio perf 5s: main stall max %.0f ms (%d over 100 ms), pump %d turns, read max %.0f ms, main draw max %.1f ms, thermal %d, cpu %.1f s",
+                          stallMax, stalls100, turns, readMax, drawMax, ProcessInfo.processInfo.thermalState.rawValue, Self.cpuSeconds())
         ReaderTrace.note(line); log.notice("\(line, privacy: .public)")
         windowStart = now; stallMax = 0; stalls100 = 0; turns = 0; readMax = 0; drawMax = 0
     }

@@ -351,7 +351,7 @@
       "Ouvrez le panneau [[Settings]] et trouvez [[Camera quality]].",
       "Sous [[Picture size]], laissez [[Automatic]] activé ou choisissez une taille. Sous [[Frame rate]], faites de même. Une taille ou une cadence choisie n'est jamais abaissée quand l'appareil chauffe.",
       "Une taille que les caméras ne savent pas faire est grisée avec la raison. Une taille indiquée comme fonctionnant avec une caméra à la fois prend la main sur les caméras tant qu'elle est active.",
-      "Sous [[Picture on screen]], choisissez la netteté du programme et de la prévisualisation sur cet écran. Sous [[Recording and streaming size]], choisissez la taille de ce qui est enregistré et diffusé ; elle s'applique tout de suite ou, si un enregistrement est en cours, à sa fin.",
+      "Sous [[Picture on screen]], choisissez la netteté du programme et de la prévisualisation sur cet écran. Sous [[Recording and streaming size]], choisissez la taille de ce qui est enregistré et diffusé ; elle s'applique tout de suite ou, si un enregistrement est en cours, à sa fin. Activez [[Preview at full quality]] seulement si vous voulez que la prévisualisation soit dessinée à la taille d'enregistrement complète même quand rien n'est enregistré ; l'appareil chauffe davantage. Ce qui est enregistré et diffusé n'en dépend jamais.",
       "Choisissez de nouveau [[Automatic]] pour que les caméras soient abaissées quand l'appareil chauffe."
      ]
     },

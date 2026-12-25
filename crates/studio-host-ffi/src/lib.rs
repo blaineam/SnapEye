@@ -316,6 +316,13 @@ pub extern "C" fn snapeye_studio_set_test_rig(on: i32) {
     TEST_RIG.store(on != 0, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// "Preview at full quality": non-zero always draws the program at the canvas size, as before the light preview. Zero (the default)
+/// draws it at the size the screen shows while nothing is recorded, streamed or sent. Never changes what is recorded or sent.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_full_preview(on: i32) {
+    studio_host::set_full_preview(on != 0);
+}
+
 /// Ask for program and preview pictures up to this size (a native view on a Retina display needs the canvas's own pixels;
 /// the default is a small copy). Zero restores the default.
 #[no_mangle]
@@ -991,9 +998,14 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// The canvas, the view size and the rate are process-wide settings: the tests that set them or read a picture's size hold this, so
+    /// one test's 4K canvas is never another test's expected 640 by 360, and the engines' shared "output changed" flag is never taken by another test's engine.
+    static SIZE_GLOBALS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     /// The app's "Record each source separately" switch reaches the engine's recording flag through this call (on = 0, off = 1).
     #[test]
     fn the_separate_files_switch_reaches_the_recorder() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         assert!(
             !studio_video::record::light_recording(),
             "each source is recorded unless turned off"
@@ -1011,6 +1023,7 @@ mod tests {
     /// with row padding, opaque or with the picture's own alpha.
     #[test]
     fn one_pass_conversion_matches_swap_then_rotate() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let (w, h, stride) = (7usize, 5usize, 7 * 4 + 12);
         let src: Vec<u8> = (0..stride * h).map(|i| (i * 13 % 251) as u8).collect();
         for opaque in [true, false] {
@@ -1045,6 +1058,7 @@ mod tests {
 
     #[test]
     fn a_picture_that_arrives_on_its_side_is_stood_up() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use super::rotate_clockwise as turn;
         let up = upright();
         // The sensor's picture is the upright one turned counter-clockwise (270 clockwise)...
@@ -1084,6 +1098,7 @@ mod tests {
 
     #[test]
     fn program_frames_arrive_and_wrong_sizes_are_refused() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let (mut w, mut hh) = (0u32, 0u32);
         let mut buf = vec![0u8; 1920 * 1080 * 4];
@@ -1128,6 +1143,7 @@ mod tests {
     /// buffer a host starts with: the copy is refused (0), the size says why, and a buffer of that size gets the picture.
     #[test]
     fn a_picture_above_1080p_is_told_by_its_size_and_fits_a_buffer_made_for_it() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let probe = |h: *mut StudioHost| {
             let (mut w, mut hh) = (0u32, 0u32);
@@ -1182,6 +1198,7 @@ mod tests {
 
     #[test]
     fn virtual_camera_ring_receives_the_program_picture_as_bgra() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("snapeye-vcam-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("ring");
@@ -1236,6 +1253,7 @@ mod tests {
 
     #[test]
     fn the_macs_own_outputs_are_refused_without_the_plan_and_start_with_it() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("snapeye-vcam-gate-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ring = CString::new(dir.join("ring").to_str().unwrap()).unwrap();
@@ -1297,6 +1315,7 @@ mod tests {
 
     #[test]
     fn virtual_microphone_lists_devices_and_refuses_a_missing_one() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let p = snapeye_studio_mic_devices();
         assert!(!p.is_null());
         // SAFETY: p came from mic_devices.
@@ -1317,6 +1336,7 @@ mod tests {
 
     #[test]
     fn a_pushed_camera_frame_is_accepted_only_for_a_registered_source() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         if call(h, r#"{"op":"state"}"#)["state"]["preview"]["video"].is_null() {
             eprintln!(
@@ -1404,6 +1424,7 @@ mod tests {
     /// and trims it, and the program picture that results.
     #[test]
     fn source_orient_turns_and_crops_the_program_picture_through_the_host() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let added = call(
             h,
@@ -1566,6 +1587,7 @@ mod tests {
 
     #[test]
     fn writer_and_reader_callbacks_register_and_clear() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use studio_video::callbacks::{reader_callbacks, sink_callbacks};
         snapeye_studio_set_sink_callbacks(
             std::ptr::null_mut(),
@@ -1599,6 +1621,7 @@ mod tests {
 
     #[test]
     fn the_apps_monitor_output_gets_the_monitored_channels_and_only_then_is_there_a_switch() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use std::sync::atomic::{AtomicUsize, Ordering};
         static LOUD: AtomicUsize = AtomicUsize::new(0);
         unsafe extern "C" fn hear(user: *mut c_void, l: *const f32, r: *const f32, frames: usize) {
@@ -1672,6 +1695,7 @@ mod tests {
 
     #[test]
     fn audio_for_a_mixer_input_is_accepted() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let name = CString::new("mic1").unwrap();
         let tone: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.058).sin() * 0.5).collect();
@@ -1698,6 +1722,7 @@ mod tests {
     /// checked against what the engine really sends, not a hand-written guess. `UPDATE_GOLDEN=1` rewrites it.
     #[test]
     fn the_media_state_fixture_is_what_the_engine_sends() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use studio_core::studio::Studio;
         use studio_core::ui::Surface;
         let mut s = Studio::new(studio_host::starter_project());
@@ -1757,6 +1782,7 @@ mod tests {
 
     #[test]
     fn state_press_and_errors_over_the_c_interface() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let s = call(h, r#"{"op":"state"}"#);
         assert_eq!(s["ok"], true);

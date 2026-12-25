@@ -28,9 +28,20 @@ enum ReaderTrace {
     }()
     /// `-SNAPEYE_DIAG` (a build run from Xcode or devicectl on a real device): the diary goes to the console as `APPDIAG` lines.
     static let diag = ProcessInfo.processInfo.arguments.contains("-SNAPEYE_DIAG")
+    /// `-SNAPEYE_DIAG` only: the same lines in `Documents/snapeye-diag.log` of the app's container, so a run started without a console
+    /// (Instruments `--launch`) can still be read afterwards (`devicectl device copy from`). Off, and never created, without the flag.
+    private static let diagFile: FileHandle? = {
+        guard diag, let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        let url = dir.appendingPathComponent("snapeye-diag.log")
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        return try? FileHandle(forWritingTo: url)
+    }()
     private static func mirror(_ line: String) {
         if let h = mirrorHandle, let d = (line + "\n").data(using: .utf8) { h.write(d) }
-        if diag, let d = ("APPDIAG " + line + "\n").data(using: .utf8) { FileHandle.standardError.write(d) }
+        if diag, let d = ("APPDIAG " + line + "\n").data(using: .utf8) {
+            FileHandle.standardError.write(d)
+            diagFile?.write(d)
+        }
     }
     private static var nextCalls = 0, windowStart = Date(), windowCount = 0, windowMax = 0.0
     /// A `next` call: logged for the first few, when slow or at the end, and as one summary line per second.

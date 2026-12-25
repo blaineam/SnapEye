@@ -48,3 +48,68 @@ What was established, and how:
 - **Not found (could not be shown here).** Capture's open: `CaptureModel.refresh()` (file listing, inbox sweep, a file move per finished recording) runs on the main thread and is unchanged since .303; nothing in .303 to .304 touches the Capture tab. The lens menu's `WebRTCCameraLink.lenses()` (a `DiscoverySession` on the main thread, once, lazily) is new in .304 and could wait on a session that is committing, on the Camera tab. App Store Connect has no hang, launch or crash diagnostics for the app (the performance metrics return no data; no beta crash or screenshot feedback).
 
 Reading it on a phone: `StudioPerf` writes `studio perf 5s: main stall max N ms (K over 100 ms), pump T turns, read max, main draw max, thermal S` every five seconds while the Studio is open (diary, and `log stream --predicate 'category == "studio-perf"'`). A main stall of hundreds of ms with the cameras on and none with them off says the stall is the cameras' configuration; one that follows the "read max" says the engine.
+
+## The preview on a phone at 4K output (build 1000099.309.6 measured; the fix is in the build after it)
+
+Owner report: "SnapEye makes my iPhone get super hot just running the preview, not even recording at 4K." What the phone had saved:
+camera quality 1080p 30, output size 2160p (the "4K" is the Output chip, a 3840 by 2160 canvas), picture on screen "full" (a 2868-wide
+program and preview picture). Read from the phone's own preferences (`studio.cameraQuality`, `studio.outputSize`, `studio.pictureDetail`).
+
+### Measured on the phone (iPhone 18 Pro Max, iOS 27.3.1, release build .309.6 = rc311c plus a diagnostic log)
+
+Set-up: `-SNAPEYE_DIAG -SNAPEYE_DIAG_CAMS 3` (Front, Back and Ultra Wide switched on three seconds apart, nothing recorded, nothing on
+air), the saved choices above, Instruments Time Profiler over USB for the 600 s recording (`xctrace record --launch`). The phone was
+not touched. The app's own five-second line (now also in `Documents/snapeye-diag.log` with `-SNAPEYE_DIAG`) gave the CPU time.
+
+| | |
+|---|---|
+| app CPU, mean over 600 s | 147 % of one core (summing every thread; the profiler adds a little); 101 to 187 % per minute |
+| thermal state (Instruments' Thermal State track and the app's line agree) | nominal 0 to 62 s, **fair 62 to 112 s, serious from 112 s to the end of the run (8 more minutes)** |
+| picture pump (turns in 5 s, 50 at full pace) | 39 to 41 at first, **25 to 29 once serious** (the phone slows the app down) |
+| `studio-tick` threads, share of all app samples | 44.8 % + 19.1 % = 63.9 % |
+| `studio_video::frame::Frame::scaled` (the CPU scaling of the program and the preview down to the screen's size, every tick) | **29.1 % of all samples**, the largest single function |
+| `_platform_memmove` (read-back and picture copies) | 10.9 % |
+| `thumb_of` | 1.6 % |
+| main thread | 8.7 % |
+
+What costs it: with the output at 3840 by 2160 the engine draws a 33 MB program on the GPU 30 times a second, reads all of it back
+to the CPU (a new 33 MB buffer and a second 33 MB copy each time), then scales it on the CPU to the 2868-wide picture the screen is
+handed, and does the same for the preview scene; the app then reads and copies those two 18 MB pictures ten times a second.
+Nothing of that is recorded or sent; the person only looks at it. The same engine at 1080p output does a quarter of it, which is why
+it is the Output chip at 2160p, not the cameras (1080p 30) that makes a phone left on the Studio hot.
+
+### What changed
+
+- `Engine::set_lite_view` / `Program::set_lite` (studio-video): the program is drawn, and read back, at the size the screen is handed
+  (the host's `view_size`, the same size it scaled to before) instead of the canvas, while nothing needs the canvas-sized picture.
+  The canvas-sized targets are kept and swapped, not made again. The scenes are drawn at their own size, so the picture is the same
+  one a CPU scale gave, drawn natively. The CPU scale of an already right-sized picture is gone (`fit_view`: no copy).
+- Never light while: a recording is starting or running (`pending`, `iso`), the stream delay is on, a destination is streaming, a
+  virtual camera or NDI sends the program, or a scene watcher asks for scene pictures. The engine checks the first three itself
+  (`Engine::lite_now`), the host the rest, every tick, so Record or Go Live make the very next picture at the canvas. The recording
+  setup runs on its own thread while the show goes on, so there are always full-size pictures before the first recorded one.
+  If a stream started during a picture that was drawn light, that one picture is not pushed (the next is at the canvas); a recording
+  cannot start in that window (it is committed after the picture is finished, in `poll_recording`), and a guard scales a stray one up.
+- The override: **Preview at full quality** (Output sheet and Settings, under Picture on screen; `studio.previewFullQuality`,
+  `snapeye_studio_set_full_preview`). Off by default; on draws the program at the canvas every tick, as before. It never changes
+  what is recorded or streamed.
+- `-SNAPEYE_DIAG` also writes the app's diary to `Documents/snapeye-diag.log` and the five-second line carries the CPU time. Both are
+  off without the flag.
+
+### Measured after
+
+On the Mac only (a harness: three 720p cameras, 3840 by 2160 output, a 2868-wide screen picture, 20 s; the Mac was at load 68, so read the direction, not the digits).
+`heat_budget` with `HEAT_OUT=2160 HEAT_VIEW=2868`: a camera picture into the engine took a mean of 15.1, 15.5 and 14.6 ms (worst about 100 ms)
+with `HEAT_FULLPREV=1` (the old behaviour, the engine's tick holding its lock while it scaled) and 1.5, 1.3 and 1.4 ms (worst about 18 ms) light.
+**The phone has not been measured after the change**: the owner reported the phone boiling during the before run and further runs on it were stopped.
+Whether the phone now stays out of "serious" is not known; the CPU the profile shows is gone from the CPU, not yet shown to be gone from the heat.
+
+### What is not changed
+
+- The cameras (1080p 30 here) and the 4K canvas itself are the person's choices and are not touched. The idea of running the cameras
+  smaller until Record is not done: it needs a camera reconfiguration at the start, which stops the pictures for a moment.
+- Still on the list: the Swift copy of every camera picture (`Data(bytes:)`), the engine's own clones of each source picture, the
+  Swift pump's two full copies a read, the main thread's drawing of the 2868-wide pictures, the idle engine tick rate, the capture
+  rate by use (the `device` branch's `CameraPlan.Use` and half-rate tick were looked at and not taken in: the half-rate tick changes
+  the program's pace in a way a stream start would have to undo, and capped cameras conflict with a fixed camera quality).
+

@@ -227,7 +227,7 @@
       "Abre el panel [[Ajustes]] y busca [[Calidad de la cámara]].",
       "En [[Tamaño de imagen]], deja [[Automático]] activado o elige un tamaño. En [[Frecuencia de imagen]], haz lo mismo. Un tamaño o una frecuencia que elijas nunca se baja cuando el dispositivo se calienta.",
       "Un tamaño que las cámaras no pueden hacer aparece desactivado con el motivo. Un tamaño marcado como válido con una cámara a la vez toma las cámaras mientras está activo.",
-      "En [[Imagen en pantalla]], elige qué tan nítidos se ven el programa y la previsualización en esta pantalla. En [[Tamaño de grabación y transmisión]], elige el tamaño de lo que se graba y se transmite; se aplica al instante o, si hay una grabación en curso, cuando termina.",
+      "En [[Imagen en pantalla]], elige qué tan nítidos se ven el programa y la previsualización en esta pantalla. En [[Tamaño de grabación y transmisión]], elige el tamaño de lo que se graba y se transmite; se aplica al instante o, si hay una grabación en curso, cuando termina. Activa [[Previsualización en calidad completa]] solo si quieres que la previsualización se dibuje al tamaño completo de grabación aunque no se grabe nada; el dispositivo se calienta más. Lo que se graba y se transmite nunca depende de ello.",
       "Elige [[Automático]] otra vez para volver a bajar las cámaras cuando el dispositivo se caliente."
      ]
     },

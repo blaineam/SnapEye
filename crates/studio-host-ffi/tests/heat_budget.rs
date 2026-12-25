@@ -34,6 +34,21 @@ fn camera_and_mic_ingest_cost_at_the_capture_size() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(90);
     let read_pictures = std::env::var("HEAT_READ").map(|v| v != "0").unwrap_or(true);
+    // `HEAT_OUT=2160` makes the program at 3840 by 2160, `HEAT_VIEW=2868` hands the screen a 2868-wide picture (the phone at full
+    // detail), `HEAT_FULLPREV=1` is "Preview at full quality" (the program always drawn at the canvas, as before the light preview).
+    if let Some(n) = std::env::var("HEAT_OUT")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+    {
+        snapeye_studio_set_output_size(n * 16 / 9, n);
+    }
+    if let Some(n) = std::env::var("HEAT_VIEW")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+    {
+        snapeye_studio_set_view_size(n, n * 9 / 16);
+    }
+    snapeye_studio_set_full_preview(i32::from(std::env::var("HEAT_FULLPREV").is_ok()));
     let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
     let ids = ["hx1", "hx2", "hx3"];
     for id in ids {

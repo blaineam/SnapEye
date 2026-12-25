@@ -116,6 +116,17 @@ pub struct Program {
     layout_keys: HashMap<String, crate::compositor::ChromaKey>,
     label_cache: HashMap<(String, u32), Frame>,
     scene_tiles: HashMap<String, Vec<studio_core::layout::TileLayer>>,
+    /// While the program is drawn small for a preview nobody records or sends (see [`Program::set_lite`]): the canvas-sized
+    /// targets and the canvas size, kept to swap back to without making them again.
+    full: Option<Full>,
+}
+
+/// The canvas-sized targets and size set aside while the program is drawn at a lighter size.
+struct Full {
+    a: GpuImage,
+    b: GpuImage,
+    out: GpuImage,
+    size: (u32, u32),
 }
 
 impl Program {
@@ -128,6 +139,7 @@ impl Program {
     /// loaded. Pictures already rendered are untouched. (Targets the size of the canvas are rebuilt; cached title and label pictures
     /// were drawn for the old size and are dropped to be drawn again.)
     pub fn resize(&mut self, width: u32, height: u32) {
+        self.set_lite(None);
         if (width, height) == self.size() {
             return;
         }
@@ -158,7 +170,48 @@ impl Program {
             layout_keys: HashMap::new(),
             label_cache: HashMap::new(),
             scene_tiles: HashMap::new(),
+            full: None,
         }
+    }
+
+    /// The size the program is made at when it is not drawn lighter: the canvas.
+    pub fn canvas_size(&self) -> (u32, u32) {
+        self.full.as_ref().map_or_else(|| self.size(), |f| f.size)
+    }
+
+    /// Draw the program (and its read-back) at `size` instead of the canvas from the next picture on, or back at the canvas with
+    /// `None`. Nothing is lost that a person looking at the picture could see: it is for a preview that only needs the pixels the
+    /// screen shows, while nothing is recorded or sent (the caller decides; a recording or a stream is always made at the canvas).
+    /// The canvas-sized targets are kept, so going back is a swap, not a new allocation. A size at or above the canvas is the canvas.
+    pub fn set_lite(&mut self, size: Option<(u32, u32)>) {
+        let canvas = self.canvas_size();
+        let size = size
+            .map(|(w, h)| (w.clamp(2, canvas.0), h.clamp(2, canvas.1)))
+            .filter(|s| *s != canvas);
+        if size == self.full.is_some().then(|| self.size()) {
+            return;
+        }
+        if let Some(f) = self.full.take() {
+            self.comp.width = f.size.0;
+            self.comp.height = f.size.1;
+            self.a = f.a;
+            self.b = f.b;
+            self.out = f.out;
+        }
+        if let Some((w, h)) = size {
+            let full = Full {
+                a: std::mem::replace(&mut self.a, self.comp.new_image(w, h)),
+                b: std::mem::replace(&mut self.b, self.comp.new_image(w, h)),
+                out: std::mem::replace(&mut self.out, self.comp.new_image(w, h)),
+                size: canvas,
+            };
+            self.comp.width = w;
+            self.comp.height = h;
+            self.full = Some(full);
+        }
+        // Titles and name plates were drawn for the other size.
+        self.title_cache.clear();
+        self.label_cache.clear();
     }
 
     /// Burn captions into every frame rendered from now on. The cues must be on the same clock as

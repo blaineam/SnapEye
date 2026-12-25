@@ -171,7 +171,7 @@ final class StudioController: ObservableObject {
     init() {
         // A UI test starts from Automatic (what an earlier test chose is not kept), unless it relaunches to see the choice kept.
         if Self.uiTest, !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_KEEP_QUALITY") {
-            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key, CameraQualityModel.eachSourceKey] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key, CameraQualityModel.eachSourceKey, CameraQualityModel.previewFullKey] { UserDefaults.standard.removeObject(forKey: key) }
         }
         qualityModel = CameraQualityModel(quality: CameraQuality.load(), detail: PictureDetail.load(), output: OutputSize.load())
         if !Self.uiTest || ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP") {   // UI tests keep the small copy; store captures do not
@@ -197,6 +197,8 @@ final class StudioController: ObservableObject {
         // Each source's own file beside the program: on unless the person turned it off (a lighter recording, one encoder).
         snapeye_studio_set_light_recording(qualityModel.recordEachSource ? 0 : 1)
         qualityModel.onRecordEachSource = { on in snapeye_studio_set_light_recording(on ? 0 : 1) }
+        snapeye_studio_set_full_preview(qualityModel.previewFull ? 1 : 0)
+        qualityModel.onPreviewFull = { on in snapeye_studio_set_full_preview(on ? 1 : 0) }
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
