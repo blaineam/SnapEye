@@ -353,8 +353,16 @@ struct PushSlot {
     tolerance_us: Micros,
 }
 
-/// Pictures kept waiting for their time at most (a hold is never more than a few pictures).
-const HOLD_MAX_PICTURES: usize = 12;
+/// Pictures kept waiting for their time: at least this many (400 ms at 30 a second)...
+const HOLD_MIN_PICTURES: usize = 12;
+/// ...and more while they fit in this much memory (the person's "Mic delay" below zero holds the
+/// pictures up to 300 ms longer than the sound needs), at most [`HOLD_MAX_PICTURES`].
+const HOLD_BUDGET_BYTES: usize = 200 << 20;
+const HOLD_MAX_PICTURES: usize = 60;
+
+fn hold_limit(f: &Frame) -> usize {
+    (HOLD_BUDGET_BYTES / f.rgba.len().max(1)).clamp(HOLD_MIN_PICTURES, HOLD_MAX_PICTURES)
+}
 
 /// A source fed from outside (a phone's camera, a capture API the engine does not own): the
 /// owner keeps a [`PushHandle`] and sets pictures from any thread; the engine polls the newest.
@@ -418,7 +426,8 @@ impl PushHandle {
         s.seq += 1;
         if s.hold_us > 0 && s.timed {
             s.held.push_back((f.clone(), captured));
-            while s.held.len() > HOLD_MAX_PICTURES {
+            let limit = hold_limit(&f);
+            while s.held.len() > limit {
                 s.held.pop_front();
             }
         }
@@ -439,6 +448,17 @@ impl PushHandle {
             s.hold_us = hold_us;
             s.tolerance_us = tolerance_us;
         }
+    }
+
+    /// How old each picture waiting for its time is at `now` (since it was captured), oldest first
+    /// (for the diary).
+    pub fn held_ages_us(&self, now: Micros) -> Vec<Micros> {
+        self.slot.lock().map_or(vec![], |s| {
+            s.held
+                .iter()
+                .map(|(_, cap)| now.saturating_sub(*cap))
+                .collect()
+        })
     }
 
     /// The hold in force (see [`set_hold`](Self::set_hold)).

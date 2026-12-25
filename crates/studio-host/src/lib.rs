@@ -7,7 +7,7 @@
 //! it. This crate has no window toolkit and no settings folder of its own; the host app passes in
 //! a [`HostConfig`] (where the key map is kept, where recordings go, where messages are logged).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -2290,6 +2290,7 @@ impl StudioState {
             let q = a.entry(input.to_string()).or_default();
             if let Ok(mut clocks) = r.input_clocks.lock() {
                 let c = clocks.entry(input.to_string()).or_default();
+                c.set_trim_ms(MIC_DELAY_MS.load(Ordering::Relaxed));
                 match age_us {
                     Some(age) => c.feed(q, mono, now, age as i64),
                     None => c.feed_untimed(q, mono),
@@ -2368,6 +2369,18 @@ static FULL_PREVIEW: AtomicBool = AtomicBool::new(false);
 /// Turn "Preview at full quality" on or off (see `FULL_PREVIEW`). It never changes what is recorded or sent.
 pub fn set_full_preview(on: bool) {
     FULL_PREVIEW.store(on, Ordering::Relaxed);
+}
+
+static MIC_DELAY_MS: AtomicI32 = AtomicI32::new(0);
+
+/// The person's "Mic delay" in milliseconds, -300 to 500 (0, the default, is the computed alignment of
+/// sound and picture; see [`sync`]): positive puts the microphones later in the recording against the
+/// pictures, negative earlier. Applies to every fed microphone from its next buffer.
+pub fn set_mic_delay_ms(ms: i32) {
+    MIC_DELAY_MS.store(
+        ms.clamp(sync::TRIM_MIN_MS, sync::TRIM_MAX_MS),
+        Ordering::Relaxed,
+    );
 }
 
 static VIEW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -2729,6 +2742,9 @@ fn start(
             let mut last_picture = Instant::now();
             let mut watch_from = Instant::now();
             let mut audio_done: u64 = 0;
+            // `-SNAPEYE_DIAG`: every 5 s the diary says what the sound/picture alignment is made of.
+            let diag_on = std::env::var_os("SNAPEYE_DIAG_FILE").is_some();
+            let mut diary_at = Instant::now();
             // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
             let mut tick_no: u64 = 0;
             let mut chat_seq: u64 = 0;
@@ -2775,6 +2791,8 @@ fn start(
                 // The show is live while any destination is on the air (marks that wait for it).
                 let streaming_live = broadcast_tick.try_lock().ok().map(|mut b| b.any_live());
                 let phase1 = Instant::now();
+                let diary_due = diag_on && diary_at.elapsed() >= Duration::from_secs(5);
+                let mut held_line = String::new();
                 // Phase 1, under the lock: the show's clock, the clips and the plan for this picture.
                 // The engine hands out the slow part (drawing and reading the picture back) as a job.
                 let job = match rig.lock() {
@@ -2784,6 +2802,17 @@ fn start(
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
                             v.set_picture_latency(picture_latency_tick.load(Ordering::Relaxed));
+                            if diary_due {
+                                held_line = v
+                                    .held_picture_ages_us(now)
+                                    .iter()
+                                    .map(|(id, ages)| {
+                                        let ms: Vec<String> = ages.iter().map(|a| (a / 1000).to_string()).collect();
+                                        format!("{id}[{}]", ms.join(","))
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join(" ");
+                            }
                             ch.sync(v, &audio, now, &*tick_log);
                             pres_tick.sync_sources(v);
                         }
@@ -3158,10 +3187,47 @@ fn start(
                         a.skip_audio_frames(plan.skip);
                     }
                     // The pictures wait as long as the sound's age at the mix, and the mixer's own delay.
+                    // (the input queues are locked before the clocks, as everywhere else)
+                    let queue_lens: std::collections::HashMap<String, usize> = if diary_due {
+                        phone_audio_tick
+                            .lock()
+                            .map(|q| q.iter().map(|(k, v)| (k.clone(), v.len())).collect())
+                            .unwrap_or_default()
+                    } else {
+                        Default::default()
+                    };
                     if let Ok(c) = input_clocks_tick.lock() {
                         let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
-                        picture_latency_tick
-                            .store(sync::picture_latency_us(c.values(), mixer_us), Ordering::Relaxed);
+                        let latency = sync::picture_latency_us(c.values(), mixer_us);
+                        picture_latency_tick.store(latency, Ordering::Relaxed);
+                        if diary_due {
+                            diary_at = Instant::now();
+                            let pic = picture_age_tick.load(Ordering::Relaxed);
+                            for (id, clock) in c.iter() {
+                                let Some(d) = clock.diag(queue_lens.get(id).copied().unwrap_or(0)) else { continue };
+                                // What the model puts between this mic and the pictures: the sound is mixed
+                                // `age at mix + mixer` after it was captured, a picture shown `latency`
+                                // after; the difference is the trim (and, with no trim, rounding).
+                                let sound_us = d.age_at_mix_us.unwrap_or(0) + mixer_us;
+                                let offset_ms = (sound_us as i64 - latency as i64) / 1000;
+                                tick_log(&format!(
+                                    "sync {id}: shell age {} ms (used {}, buffer {}), age at mix {} ms, queue {} ms, mixer {} ms, picture age on arrival {} ms, pictures held {} ms [{}], trim {} ms (stamp +{} ms, line {} ms), effective offset sound-picture {} ms",
+                                    d.said_age_us / 1000,
+                                    d.used_age_us / 1000,
+                                    d.buffer_ms,
+                                    d.age_at_mix_us.map_or(-1, |a| (a / 1000) as i64),
+                                    d.queue_ms,
+                                    mixer_us / 1000,
+                                    pic / 1000,
+                                    latency / 1000,
+                                    held_line,
+                                    clock.trim_ms(),
+                                    d.advance_ms,
+                                    d.delay_ms,
+                                    offset_ms + clock.trim_ms().max(0) as i64,
+                                ));
+                            }
+                        }
                     }
                     levels = ["mic1", "mic2"]
                         .iter()

@@ -51,6 +51,12 @@ pub const TICK_WAIT_US: u64 = 16_667;
 /// The longest latency the picture is made to wait: a microphone's whole buffer and a block.
 pub const LATENCY_MAX_US: u64 = 400_000;
 
+/// The owner's "Mic delay" trim, in milliseconds: how much later (positive) or earlier (negative)
+/// the microphone is in the recording than the computed alignment puts it. 0 is the computed
+/// alignment. The real phone's offset has never been measured, so the person can always move it.
+pub const TRIM_MIN_MS: i32 = -300;
+pub const TRIM_MAX_MS: i32 = 500;
+
 /// What the host knows of the capture time of the sound waiting in one input's queue.
 #[derive(Debug, Clone, Default)]
 pub struct InputClock {
@@ -59,6 +65,32 @@ pub struct InputClock {
     head_us: Option<i64>,
     /// How old the sound was when the mixer took it, smoothed.
     age_us: Option<f64>,
+    /// "Mic delay" below zero: the sound is stamped this much older than it was said to be, so
+    /// the pictures wait this much longer and the sound is earlier against them.
+    advance_us: i64,
+    /// "Mic delay" above zero: the sound waits in this line before it joins the input's queue
+    /// (its length is the delay), and the pictures do not wait for it.
+    line: VecDeque<f32>,
+    /// The stamps of what is queued must be made again (the advance changed).
+    rebase: bool,
+    /// The last buffer's age as said by the shell and as used, and its length (for the diary).
+    last: Option<(i64, i64, usize)>,
+}
+
+/// What the diary says of one input (every few seconds, with `-SNAPEYE_DIAG`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InputDiag {
+    /// The newest buffer's age as the shell said it (µs), as used (after the buffer-length floor), and its length in ms.
+    pub said_age_us: i64,
+    pub used_age_us: i64,
+    pub buffer_ms: i64,
+    /// How old the sound is when mixed (smoothed), µs.
+    pub age_at_mix_us: Option<u64>,
+    /// The sound waiting in the queue, ms.
+    pub queue_ms: i64,
+    /// The trim in force: the stamp advance and the delay line, ms.
+    pub advance_ms: i64,
+    pub delay_ms: i64,
 }
 
 fn frames_us(frames: usize) -> i64 {
@@ -70,9 +102,28 @@ impl InputClock {
     /// (the show clock at this call). Puts it behind what is queued in `q`, keeps at most
     /// [`QUEUE_MAX_FRAMES`] (the oldest go), and keeps the capture time of the queue's head.
     pub fn feed(&mut self, q: &mut VecDeque<f32>, mono: &[f32], now_us: i64, age_us: i64) {
+        // The whole buffer is here, so its last sample was captured before now: its first sample is
+        // at least the buffer's length old, whatever the shell's time for it says (a time that is
+        // the delivery time of the buffer, not its first sample's, would have put it 100 ms too young
+        // and the sound 100 ms late against the pictures).
+        let said = age_us;
+        let used = age_us.max(0).max(frames_us(mono.len()));
+        self.last = Some((said, used, mono.len()));
+        let delayed;
+        let mono = if self.line.is_empty() {
+            mono
+        } else {
+            self.line.extend(mono.iter().copied());
+            delayed = self.line.drain(..mono.len()).collect::<Vec<f32>>();
+            &delayed[..]
+        };
         let before = q.len();
-        let first = now_us - age_us.max(0);
+        let first = now_us - used - self.advance_us;
         match self.head_us {
+            Some(_) if self.rebase => {
+                self.rebase = false;
+                self.head_us = Some(first - frames_us(before));
+            }
             Some(head) if before > 0 => {
                 // Where the first of the new sound belongs if the sound is unbroken.
                 let expected = head + frames_us(before);
@@ -99,6 +150,7 @@ impl InputClock {
     pub fn feed_untimed(&mut self, q: &mut VecDeque<f32>, mono: &[f32]) {
         self.head_us = None;
         self.age_us = None;
+        self.last = None;
         q.extend(mono.iter().copied());
         let extra = q.len().saturating_sub(QUEUE_MAX_FRAMES);
         if extra > 0 {
@@ -161,6 +213,60 @@ impl InputClock {
     pub fn age_us(&self) -> Option<u64> {
         self.age_us.map(|a| a.round().max(0.0) as u64)
     }
+
+    /// The person's "Mic delay" in milliseconds (clamped to [`TRIM_MIN_MS`], [`TRIM_MAX_MS`]):
+    /// positive puts the sound later in the recording against the pictures (it waits in a line
+    /// before the queue, and the pictures do not wait for it), negative earlier (the sound is
+    /// stamped older, so the pictures wait longer). 0 is the computed alignment.
+    pub fn set_trim_ms(&mut self, ms: i32) {
+        let ms = ms.clamp(TRIM_MIN_MS, TRIM_MAX_MS);
+        let advance = i64::from((-ms).max(0)) * 1000;
+        if advance != self.advance_us {
+            self.advance_us = advance;
+            self.rebase = true;
+        }
+        let want = ms.max(0) as usize * (RATE as usize / 1000);
+        match want.cmp(&self.line.len()) {
+            std::cmp::Ordering::Greater => {
+                for _ in 0..want - self.line.len() {
+                    self.line.push_front(0.0);
+                }
+            }
+            std::cmp::Ordering::Less => {
+                let drop = self.line.len() - want;
+                self.line.drain(..drop);
+            }
+            std::cmp::Ordering::Equal => {}
+        }
+    }
+
+    /// The trim in force, in milliseconds (0 when none).
+    pub fn trim_ms(&self) -> i32 {
+        if self.advance_us > 0 {
+            -((self.advance_us / 1000) as i32)
+        } else {
+            (frames_us(self.line.len()) / 1000) as i32
+        }
+    }
+
+    /// How much older than said the sound is stamped, µs (the pictures may wait that long more).
+    pub fn advance_us(&self) -> u64 {
+        self.advance_us.max(0) as u64
+    }
+
+    /// What the diary says of this input, given how many frames wait in its queue.
+    pub fn diag(&self, queued_frames: usize) -> Option<InputDiag> {
+        let (said, used, len) = self.last?;
+        Some(InputDiag {
+            said_age_us: said,
+            used_age_us: used,
+            buffer_ms: frames_us(len) / 1000,
+            age_at_mix_us: self.age_us(),
+            queue_ms: frames_us(queued_frames) / 1000,
+            advance_ms: self.advance_us / 1000,
+            delay_ms: frames_us(self.line.len()) / 1000,
+        })
+    }
 }
 
 /// The latency the pictures are made to wait: how old the oldest timed input's sound is when it
@@ -171,11 +277,14 @@ pub fn picture_latency_us<'a>(
     clocks: impl IntoIterator<Item = &'a InputClock>,
     mixer_latency_us: u64,
 ) -> u64 {
+    let clocks: Vec<&InputClock> = clocks.into_iter().collect();
+    // The person's advance ("Mic delay" below zero) is on top of the bound.
+    let extra = clocks.iter().map(|c| c.advance_us()).max().unwrap_or(0);
     clocks
-        .into_iter()
-        .filter_map(InputClock::age_us)
+        .iter()
+        .filter_map(|c| c.age_us())
         .max()
-        .map_or(0, |a| (a + mixer_latency_us).min(LATENCY_MAX_US))
+        .map_or(0, |a| (a + mixer_latency_us).min(LATENCY_MAX_US + extra))
 }
 
 /// How old a picture is when it reaches the host (smoothed), for [`picture_latency_us`] callers
@@ -256,6 +365,56 @@ mod tests {
         // a route change: the next sound was captured 500 ms later than it should have been
         c.feed(&mut q, &[0.0; 4800], 900_000, 100_000);
         assert_eq!(c.head_us, Some(800_000 - frames_us(9_600)));
+    }
+
+    #[test]
+    fn a_buffer_is_never_younger_than_its_own_length() {
+        let mut q = VecDeque::new();
+        let mut c = InputClock::default();
+        // said to be 5 ms old, but 4800 frames (100 ms) of it are here: the first was captured 100 ms ago
+        c.feed(&mut q, &[0.0; 4800], 1_000_000, 5_000);
+        assert_eq!(c.head_us, Some(900_000));
+        let d = c.diag(q.len()).unwrap();
+        assert_eq!(
+            (d.said_age_us, d.used_age_us, d.buffer_ms, d.queue_ms),
+            (5_000, 100_000, 100, 100)
+        );
+        // older than its length is kept as said
+        let mut c = InputClock::default();
+        c.feed(&mut VecDeque::new(), &[0.0; 4800], 1_000_000, 130_000);
+        assert_eq!(c.head_us, Some(870_000));
+    }
+
+    #[test]
+    fn the_mic_delay_is_a_line_before_the_queue_or_an_older_stamp() {
+        let mut q = VecDeque::new();
+        let mut c = InputClock::default();
+        c.set_trim_ms(100);
+        assert_eq!(c.trim_ms(), 100);
+        // 100 ms of silence first, the sound after it; the queue is no longer, the stamps unchanged
+        c.feed(&mut q, &[1.0; 4800], 1_000_000, 100_000);
+        assert_eq!(q.len(), 4800);
+        assert!(q.iter().take(4800).all(|v| *v == 0.0));
+        assert_eq!(c.head_us, Some(900_000));
+        c.feed(&mut q, &[1.0; 4800], 1_100_000, 100_000);
+        assert_eq!(q.iter().filter(|v| **v == 1.0).count(), 4800);
+        c.set_trim_ms(0);
+        assert_eq!(c.trim_ms(), 0);
+        // below zero: stamped older, the pictures may wait that much longer
+        c.set_trim_ms(-250);
+        assert_eq!(c.trim_ms(), -250);
+        assert_eq!(c.advance_us(), 250_000);
+        let mut q = VecDeque::new();
+        c.feed(&mut q, &[0.0; 4800], 2_000_000, 100_000);
+        assert_eq!(c.head_us, Some(1_650_000));
+        let _ = c.take_block(&mut q, 1600, 2_000_000);
+        assert!(c.age_us().unwrap() >= 350_000);
+        assert_eq!(picture_latency_us([&c], 0), c.age_us().unwrap());
+        // out of range is clamped
+        c.set_trim_ms(10_000);
+        assert_eq!(c.trim_ms(), TRIM_MAX_MS);
+        c.set_trim_ms(-10_000);
+        assert_eq!(c.trim_ms(), TRIM_MIN_MS);
     }
 
     #[test]

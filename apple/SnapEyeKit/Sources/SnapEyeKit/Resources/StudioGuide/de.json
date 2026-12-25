@@ -754,6 +754,13 @@
      ]
     },
     "Das Mithören im Kopfhörer liegt den Bruchteil einer Sekunde zurück. Zum Prüfen von Pegeln und zum Verfolgen eines Gastes passt das, nicht aber für jemanden, der beim Singen die eigene Stimme hören will.",
+    {
+     "text": "Wenn die Stimme in einer Aufnahme etwas vor oder nach den Lippenbewegungen zu hören ist, verschiebe [[Mikrofon-Verzögerung]] unter der Eingangsauswahl: Plus legt das Mikrofon gegenüber dem Bild später, Minus früher. 0 ist die automatische Abstimmung, und deine Wahl bleibt erhalten.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "Die Bereinigung ist für gleichmäßige Störgeräusche gebaut, etwa Rauschen, Lüfter und Brummen. Gegen Leute, die in der Nähe reden, Klicks oder Musik im Hintergrund richtet sie wenig aus.",
     "Ein Kanal, dessen Gerät abgezogen wurde, zeigt das an und übernimmt das Gerät wieder, wenn es zurückkommt.",
     "Ein gekoppeltes Telefon und ein Clip mit Ton bekommen automatisch eigene Kanäle. Sie haben Pegel, Stummschaltung, Panorama und Solo, aber keine Bereinigung, und sie verschwinden, wenn ihre Quelle verschwindet.",

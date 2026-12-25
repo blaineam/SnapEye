@@ -754,6 +754,13 @@
      ]
     },
     "Headphone listening is a fraction of a second behind. It is right for checking levels and following a guest, not for a singer hearing their own voice.",
+    {
+     "text": "If the voice is heard a little before or after the lips move in a recording, move [[Mic delay]] under the input picker: plus puts the microphone later against the picture, minus earlier. 0 is the automatic alignment, and your choice is kept.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "The clean-up is built for steady noise such as hiss, fans and hum. It does little about people talking nearby, clicks, or music in the background.",
     "A channel whose device has been unplugged says so, and picks the device up again when it comes back.",
     "A paired phone and a clip with sound get channels of their own automatically. They have a level, mute, pan and solo, but no clean-up, and they leave when their source leaves.",

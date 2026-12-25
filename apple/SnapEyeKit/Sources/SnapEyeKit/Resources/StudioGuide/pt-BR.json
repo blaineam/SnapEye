@@ -754,6 +754,13 @@
      ]
     },
     "A escuta pelo fone fica uma fração de segundo atrasada. Serve para conferir níveis e acompanhar um convidado, não para quem canta e quer ouvir a própria voz.",
+    {
+     "text": "Se em uma gravação a voz for ouvida um pouco antes ou depois de os lábios se moverem, mova [[Atraso do microfone]] abaixo do seletor de entrada: mais coloca o microfone depois da imagem, menos antes. 0 é o alinhamento automático, e a sua escolha é guardada.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "A limpeza foi feita para ruído constante, como chiado, ventiladores e zumbido. Ela faz pouco contra pessoas falando por perto, estalos ou música de fundo.",
     "Um canal cujo dispositivo foi desconectado informa isso, e retoma o dispositivo quando ele volta.",
     "Um telefone pareado e um clipe com som ganham canais próprios automaticamente. Eles têm nível, silenciamento, pan e solo, mas não têm limpeza, e saem quando a fonte deles sai.",

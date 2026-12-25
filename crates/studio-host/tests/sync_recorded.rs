@@ -76,10 +76,72 @@ enum Event {
     Tick,
 }
 
+/// How the shell's time for a microphone buffer is to be read.
+#[derive(Clone, Copy, PartialEq)]
+enum Said {
+    /// The time of the buffer's first sample (what the system documents).
+    FirstSample,
+    /// The time the buffer was delivered (the age the shell says is only the input's latency).
+    Delivery,
+}
+
+/// A world with the awkward things a phone has: the microphone's hardware latency, buffers of
+/// 4800 frames, a camera whose pictures take 60 to 120 ms and vary, ticks that are not on time,
+/// and a stretch where the mixer's turns do not come at all (its queue then holds more, and it
+/// catches up).
+#[derive(Clone)]
+struct World {
+    cam_us: u64,
+    cam_jitter_us: u64,
+    mic_us: u64,
+    /// `AVAudioSession.inputLatency`: the sound was in the air this long before the buffer's stamp.
+    input_latency_us: u64,
+    said: Said,
+    tick_jitter_us: u64,
+    /// The mixer's turns between these show-clock times (µs) do not come.
+    stall: Option<(u64, u64)>,
+    /// The person's "Mic delay" in ms.
+    trim_ms: i32,
+    compensate: bool,
+}
+
+impl World {
+    fn plain(cam_us: u64, mic_us: u64, compensate: bool) -> World {
+        World {
+            cam_us,
+            cam_jitter_us: 0,
+            mic_us,
+            input_latency_us: 0,
+            said: Said::FirstSample,
+            tick_jitter_us: 0,
+            stall: None,
+            trim_ms: 0,
+            compensate,
+        }
+    }
+}
+
+/// A fixed pseudo-random sequence (a test must not depend on luck).
+fn jitter(seed: &mut u64, max: u64) -> i64 {
+    if max == 0 {
+        return 0;
+    }
+    *seed ^= *seed << 13;
+    *seed ^= *seed >> 7;
+    *seed ^= *seed << 17;
+    (*seed % (2 * max + 1)) as i64 - max as i64
+}
+
+fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
+    record_world(&World::plain(cam_us, mic_us, compensate))
+}
+
 /// Record the world described above for 6 s. Returns where the recording puts the flash (the
 /// time of the first bright picture) and the beep (the position of its first sample), in ms.
 /// `compensate` false is the old behaviour: nothing held.
-fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
+fn record_world(w: &World) -> (f64, f64) {
+    let (cam_us, mic_us, compensate) = (w.cam_us, w.mic_us, w.compensate);
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
     let cap = Arc::new(Mutex::new(Capture::default()));
     let dir = tempfile::tempdir().unwrap();
     let mut iso = IsoRecorder::start(
@@ -113,6 +175,7 @@ fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
     let (mut cam, handle) = PushSource::new("cam");
     let mut q: VecDeque<f32> = VecDeque::new();
     let mut clock = InputClock::default();
+    clock.set_trim_ms(w.trim_ms);
     let mut audio_done = 0u64;
     let mut shown_bright = false;
     let mut pic_age: Option<u64> = None;
@@ -121,7 +184,12 @@ fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
     let mut events: Vec<(u64, u8, Event)> = Vec::new();
     for j in 0..200u64 {
         let captured = j * PERIOD;
-        events.push((captured + cam_us, 0, Event::Camera(captured)));
+        let arrive = (captured + cam_us) as i64 + jitter(&mut seed, w.cam_jitter_us);
+        events.push((
+            arrive.max(captured as i64) as u64,
+            0,
+            Event::Camera(captured),
+        ));
     }
     for b in 0..60u64 {
         // buffer b: world [100 ms * b, 100 ms * (b + 1)), complete at its end, and handed over
@@ -129,7 +197,12 @@ fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
         events.push(((b + 1) * 100_000 + mic_us, 0, Event::Mic(b)));
     }
     for k in 1..=180u64 {
-        events.push((k * PERIOD, 1, Event::Tick));
+        let at = (k * PERIOD) as i64 + jitter(&mut seed, w.tick_jitter_us);
+        let at = at.max(0) as u64;
+        if w.stall.is_some_and(|(a, b)| at >= a && at < b) {
+            continue;
+        }
+        events.push((at, 1, Event::Tick));
     }
     events.sort_by_key(|e| (e.0, e.1));
 
@@ -151,7 +224,8 @@ fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
                         let n = first + i;
                         let mut v = 0.05
                             * (n as f32 * 2.0 * std::f32::consts::PI * 300.0 / RATE as f32).sin();
-                        let onset = WORLD * RATE / 1_000_000;
+                        // the sound of the world's moment is digitised the input's latency later
+                        let onset = (WORLD + w.input_latency_us) * RATE / 1_000_000;
                         if n >= onset && n < onset + 2400 {
                             v += 0.8
                                 * ((n - onset) as f32 * 2.0 * std::f32::consts::PI * 1000.0
@@ -161,8 +235,13 @@ fn record(cam_us: u64, mic_us: u64, compensate: bool) -> (f64, f64) {
                         v
                     })
                     .collect();
-                // the buffer's first sample was captured 100 ms + mic_us before it was handed over
-                clock.feed(&mut q, &samples, t as i64, 100_000 + mic_us as i64);
+                // the buffer's first sample is stamped 100 ms + mic_us before it was handed over, and the shell
+                // adds the input's latency (the sound was in the air that long before the stamp)
+                let said = match w.said {
+                    Said::FirstSample => 100_000 + mic_us + w.input_latency_us,
+                    Said::Delivery => w.input_latency_us,
+                };
+                clock.feed(&mut q, &samples, t as i64, said as i64);
             }
             Event::Tick => {
                 // The picture: the engine polls the source for this tick.
@@ -260,6 +339,84 @@ fn without_the_capture_times_the_offset_is_the_difference_of_the_two_paths() {
         assert!(
             (offset - expect).abs() < 40.0 && offset.abs() > 25.0,
             "expected an offset near {expect} ms without capture times, got {offset:.1}"
+        );
+    }
+}
+
+/// A phone: 4800-frame buffers, an input latency of 20 ms, a camera of 60 to 120 ms that varies by
+/// 8 ms, ticks off by up to 6 ms, and the mixer's turns missing for 200 ms at 1.2 s (the input's
+/// queue is then 200 ms deeper for a while, and the model has to follow it).
+fn phone(cam_us: u64, mic_us: u64) -> World {
+    World {
+        cam_us,
+        cam_jitter_us: 8_000,
+        mic_us,
+        input_latency_us: 20_000,
+        said: Said::FirstSample,
+        tick_jitter_us: 6_000,
+        stall: Some((1_200_000, 1_400_000)),
+        trim_ms: 0,
+        compensate: true,
+    }
+}
+
+#[test]
+fn a_phone_with_tap_bursts_input_latency_jitter_and_a_stalled_mixer_keeps_flash_and_beep_together()
+{
+    for (cam, mic) in [
+        (60_000, 10_000),
+        (120_000, 10_000),
+        (90_000, 40_000),
+        (60_000, 0),
+    ] {
+        let (flash, beep) = record_world(&phone(cam, mic));
+        let offset = beep - flash;
+        eprintln!("phone: camera {cam} us, microphone {mic} us: offset {offset:.1} ms");
+        assert!(
+            offset.abs() < 20.0,
+            "camera {cam} us, microphone {mic} us: the beep is {offset:.1} ms from the flash"
+        );
+    }
+}
+
+#[test]
+fn a_buffer_time_that_is_its_delivery_time_does_not_leave_the_sound_a_whole_buffer_late() {
+    // The shell's stamp for a buffer is taken as the time of its first sample. If it were the time the
+    // buffer was handed over, the sound would be said to be only the input's latency old when it is
+    // 100 ms (the buffer) and more old: the pictures would wait 100 ms too little and the sound would
+    // be heard 100 ms after the picture. The whole buffer is here, so its first sample is at least its
+    // length old; the host knows that whatever the shell says.
+    for cam in [60_000u64, 120_000] {
+        let mut w = phone(cam, 10_000);
+        w.said = Said::Delivery;
+        // (the shell's own latency is added on its side, after its floor: see `CaptureAge`; here the
+        // host's floor alone is tested, with a microphone whose latency is nil)
+        w.input_latency_us = 0;
+        let (flash, beep) = record_world(&w);
+        let offset = beep - flash;
+        eprintln!("delivery-time stamp: camera {cam} us: offset {offset:.1} ms");
+        assert!(
+            offset.abs() < 20.0,
+            "camera {cam} us: with a delivery-time stamp the beep is {offset:.1} ms from the flash"
+        );
+    }
+}
+
+#[test]
+fn the_mic_delay_trim_moves_the_sound_against_the_picture_by_what_the_person_asks() {
+    let base = {
+        let (f, b) = record_world(&phone(90_000, 25_000));
+        b - f
+    };
+    for trim in [-300, -120, 80, 250, 500] {
+        let mut w = phone(90_000, 25_000);
+        w.trim_ms = trim;
+        let (flash, beep) = record_world(&w);
+        let moved = (beep - flash) - base;
+        eprintln!("trim {trim} ms: moved {moved:.1} ms (base {base:.1})");
+        assert!(
+            (moved - f64::from(trim)).abs() < 36.0,
+            "a trim of {trim} ms moved the sound {moved:.1} ms against the picture"
         );
     }
 }

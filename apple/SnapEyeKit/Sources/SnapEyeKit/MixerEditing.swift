@@ -288,6 +288,36 @@ struct MixerEmptyCard: View {
 }
 
 /// The input-device status line under the mixer, and the Add channel button.
+/// "Mic delay": one row under the input picker. A slider in steps of 10 ms from -300 to +500 and the way back to the automatic
+/// alignment; the value is kept across launches and sent to the engine by the host.
+struct MicDelayRow: View {
+    var host: any StudioAudioInputHost
+    @State private var ms = 0
+    @State private var loaded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StudioTheme.s1) {
+            HStack(spacing: StudioTheme.s1) {
+                Text("Mic delay").font(StudioTheme.helper.weight(.semibold))
+                Spacer(minLength: 0)
+                Text(trf("%@ ms", MicDelay.signed(ms))).font(StudioTheme.helper.monospacedDigit()).accessibilityIdentifier("studio-mic-delay-value")
+                if ms != 0 { Button("Automatic") { set(0) }.buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-mic-delay-reset") }
+            }
+            Slider(value: Binding(get: { Double(ms) }, set: { set(MicDelay.snapped($0)) }),
+                   in: Double(MicDelay.range.lowerBound)...Double(MicDelay.range.upperBound), step: Double(MicDelay.step))
+                .accessibilityLabel("Mic delay").accessibilityValue(trf("%@ ms", MicDelay.signed(ms))).accessibilityIdentifier("studio-mic-delay")
+            Text("Moves the microphone later (plus) or earlier (minus) against the picture in what is recorded and streamed. 0 is the automatic alignment. Raise it if the voice is heard before the lips move, lower it if after.").studioHelper()
+        }
+        .onAppear { if !loaded { loaded = true; ms = host.micDelayMs } }
+    }
+
+    private func set(_ v: Int) {
+        let v = MicDelay.clamp(v)
+        guard v != ms else { return }
+        ms = v; host.setMicDelay(ms: v)
+    }
+}
+
 struct AudioInputsCard: View {
     @ObservedObject var model: StudioModel
     var host: any StudioAudioInputHost
@@ -307,6 +337,7 @@ struct AudioInputsCard: View {
                 Spacer(minLength: 0)
                 if offersAdd { Button("Add channel") { adding = true }.buttonStyle(StudioButtonStyle(.secondary)).fixedSize().accessibilityIdentifier("studio-add-channel") }
             }
+            if host.offersMicDelay { MicDelayRow(host: host) }
             switch host.state {
             case .ok: EmptyView()
             case .missing: Label("The chosen input device is not connected. Sound resumes when it is back.", systemImage: "exclamationmark.triangle.fill")

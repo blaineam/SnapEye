@@ -155,6 +155,10 @@ void snapeye_studio_set_view_size(unsigned width, unsigned height);
 // Non-zero: always draw the program at the canvas size ("Preview at full quality"). Zero (default): draw it at the screen's size
 // while nothing is recorded, streamed or sent. Never changes what is recorded or sent.
 void snapeye_studio_set_full_preview(int on);
+// "Mic delay" in milliseconds, -300 to 500 (clamped): the person's trim of where the microphones fall in the recording against the
+// camera pictures. 0 (default) is the computed alignment; positive puts the sound later, negative earlier. Applies from the next
+// buffer of sound.
+void snapeye_studio_set_mic_delay_ms(int ms);
 // The size the program is made at, and so what is recorded and streamed (3840 by 2160 is 4K); zero restores the project's
 // own canvas. Takes effect when the engine next starts.
 void snapeye_studio_set_output_size(unsigned width, unsigned height);

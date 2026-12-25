@@ -1352,6 +1352,12 @@
      ]
     },
     "L’ascolto in cuffia è in ritardo di una frazione di secondo. Va bene per controllare i livelli e seguire un ospite, non per chi canta e vuole sentire la propria voce.",
+    {
+     "text": "Se in una registrazione la voce si sente un po' prima o dopo il movimento delle labbra, sposta [[Mic delay]] sotto il selettore d'ingresso: più mette il microfono più tardi rispetto all'immagine, meno più presto. 0 è l'allineamento automatico e la tua scelta viene conservata.",
+     "only": [
+      "touch"
+     ]
+    },
     "La pulizia è fatta per i rumori costanti come fruscio, ventole e ronzio. Fa poco contro persone che parlano vicino, clic o musica di sottofondo.",
     "Un canale il cui dispositivo è stato scollegato lo segnala, e riprende il dispositivo quando torna.",
     "Un telefono abbinato e una clip con audio ricevono automaticamente canali propri. Hanno livello, muto, pan e solo, ma non la pulizia, e spariscono quando sparisce la loro sorgente.",

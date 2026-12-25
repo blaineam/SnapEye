@@ -432,6 +432,17 @@ impl Engine {
         }
     }
 
+    /// How old each picture waiting for its time is at `now`, per pushed source (for the diary).
+    pub fn held_picture_ages_us(&self, now: Micros) -> Vec<(String, Vec<Micros>)> {
+        let mut v: Vec<(String, Vec<Micros>)> = self
+            .pushers
+            .iter()
+            .map(|(id, h)| (id.clone(), h.held_ages_us(now)))
+            .collect();
+        v.sort();
+        v
+    }
+
     /// The picture latency in force (see [`Engine::set_picture_latency`]).
     pub fn picture_latency(&self) -> Micros {
         self.pushers

@@ -344,6 +344,14 @@ pub extern "C" fn snapeye_studio_set_full_preview(on: i32) {
     studio_host::set_full_preview(on != 0);
 }
 
+/// "Mic delay" in milliseconds, -300 to 500 (clamped): the person's trim of where the microphones fall in the recording against
+/// the camera pictures. 0, the default, is the computed alignment; positive puts the sound later, negative earlier. Applies from the
+/// next buffer of sound.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_mic_delay_ms(ms: i32) {
+    studio_host::set_mic_delay_ms(ms);
+}
+
 /// Ask for program and preview pictures up to this size (a native view on a Retina display needs the canvas's own pixels;
 /// the default is a small copy). Zero restores the default.
 #[no_mangle]
@@ -721,6 +729,12 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated_at(
     }
 }
 
+/// The age of a picture the shell read before the engine made it upright (`converted` ago): the picture
+/// was captured that much longer ago than the shell's age says.
+fn age_after_conversion(age_us: Option<u64>, converted: std::time::Duration) -> Option<u64> {
+    age_us.map(|a| a.saturating_add(converted.as_micros() as u64))
+}
+
 /// # Safety
 /// As the two functions that call it.
 #[allow(clippy::too_many_arguments)]
@@ -753,12 +767,17 @@ unsafe fn source_frame_bgra_at(
     } else {
         0
     };
+    // The age the shell read is of this moment; making the upright picture takes time (a 1080p or
+    // portrait picture some milliseconds, 4K more), and the picture was captured that much earlier
+    // than it is handed to the engine.
+    let entered = std::time::Instant::now();
     let (nw, nh, rgba) = bgra_to_upright_rgba(src, stride, w, hh, opaque != 0, deg);
     let frame = studio_host::Frame {
         width: nw as u32,
         height: nh as u32,
         rgba,
     };
+    let age_us = age_after_conversion(age_us, entered.elapsed());
     i32::from(host.0.set_source_frame_aged(id, frame, age_us) == Some(true))
 }
 
@@ -1110,6 +1129,21 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// The age the shell reads is from before the picture was made upright: the time that took is part of how long ago it was
+    /// captured (it was 5 to 30 ms the picture appeared too young, and so late against the sound).
+    #[test]
+    fn a_picture_is_as_old_as_the_shell_said_plus_the_time_to_make_it_upright() {
+        use std::time::Duration;
+        assert_eq!(
+            super::age_after_conversion(Some(60_000), Duration::from_millis(12)),
+            Some(72_000)
+        );
+        assert_eq!(
+            super::age_after_conversion(None, Duration::from_millis(12)),
+            None
+        );
+    }
+
     /// The output size, the program's rate and the view size are process-wide: a test that sets them and one that reads the
     /// default size ran at the same time and failed one run in a few (a 640x360 expectation met a 1920x1080 picture).
     static SIZE_GLOBALS: std::sync::Mutex<()> = std::sync::Mutex::new(());

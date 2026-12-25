@@ -14,11 +14,15 @@ public enum CaptureAge {
     /// The age in microseconds of something stamped `capturedSeconds` when the clock reads `nowSeconds`, plus `extraSeconds` the
     /// stamp does not include (a microphone's input latency: the sound reached the microphone that much before the buffer's own
     /// time). `nil` when there is no stamp or it is not credible.
-    public static func micros(capturedSeconds: Double?, nowSeconds: Double, extraSeconds: Double = 0) -> UInt64? {
+    ///
+    /// `atLeastSeconds` is the length of a buffer of sound handed over whole: its last sample was captured before now, so its first is
+    /// at least that old whatever the stamp says (a stamp that turned out to be the buffer's delivery time, not its first sample's,
+    /// would otherwise make 100 ms of sound look new and put it 100 ms behind the pictures).
+    public static func micros(capturedSeconds: Double?, nowSeconds: Double, extraSeconds: Double = 0, atLeastSeconds: Double = 0) -> UInt64? {
         guard let captured = capturedSeconds, captured.isFinite, nowSeconds.isFinite else { return nil }
         let raw = nowSeconds - captured
         if raw < -futureSlackSeconds { return nil }
-        let age = max(0, raw) + max(0, extraSeconds)
+        let age = max(max(0, raw), atLeastSeconds.isFinite ? max(0, atLeastSeconds) : 0) + max(0, extraSeconds)
         guard age <= limitSeconds else { return nil }
         return UInt64((age * 1_000_000).rounded())
     }

@@ -1,0 +1,32 @@
+{
+  "Mic delay": {
+    "de": "Mikrofon-Verzögerung",
+    "es": "Retardo del micrófono",
+    "fr": "Décalage du micro",
+    "it": "Ritardo del microfono",
+    "ja": "マイクの遅延",
+    "ko": "마이크 지연",
+    "pt-BR": "Atraso do microfone",
+    "zh-Hans": "麦克风延迟"
+  },
+  "%@ ms": {
+    "de": "%@ ms",
+    "es": "%@ ms",
+    "fr": "%@ ms",
+    "it": "%@ ms",
+    "ja": "%@ ミリ秒",
+    "ko": "%@ ms",
+    "pt-BR": "%@ ms",
+    "zh-Hans": "%@ 毫秒"
+  },
+  "Moves the microphone later (plus) or earlier (minus) against the picture in what is recorded and streamed. 0 is the automatic alignment. Raise it if the voice is heard before the lips move, lower it if after.": {
+    "de": "Verschiebt das Mikrofon in Aufnahme und Stream gegenüber dem Bild nach später (plus) oder früher (minus). 0 ist die automatische Abstimmung. Erhöhe den Wert, wenn die Stimme vor den Lippenbewegungen zu hören ist, senke ihn, wenn sie danach kommt.",
+    "es": "Mueve el micrófono más tarde (más) o más pronto (menos) respecto a la imagen en lo que se graba y transmite. 0 es la alineación automática. Súbelo si la voz se oye antes de que se muevan los labios; bájalo si se oye después.",
+    "fr": "Décale le micro plus tard (plus) ou plus tôt (moins) par rapport à l'image dans ce qui est enregistré et diffusé. 0 est l'alignement automatique. Augmentez-le si la voix s'entend avant le mouvement des lèvres, diminuez-le si elle s'entend après.",
+    "it": "Sposta il microfono più tardi (più) o più presto (meno) rispetto all'immagine in ciò che viene registrato e trasmesso. 0 è l'allineamento automatico. Aumentalo se la voce si sente prima del movimento delle labbra, diminuiscilo se dopo.",
+    "ja": "録画と配信で、マイクの音を映像に対して遅く(プラス)または早く(マイナス)します。0は自動調整です。唇が動く前に声が聞こえるなら値を上げ、後に聞こえるなら下げてください。",
+    "ko": "녹화와 스트리밍에서 마이크 소리를 화면보다 늦게(플러스) 또는 빠르게(마이너스) 옮깁니다. 0은 자동 맞춤입니다. 입술이 움직이기 전에 목소리가 들리면 값을 올리고, 움직인 뒤에 들리면 내리세요.",
+    "pt-BR": "Move o microfone para depois (mais) ou para antes (menos) em relação à imagem no que é gravado e transmitido. 0 é o alinhamento automático. Aumente se a voz for ouvida antes de os lábios se moverem; diminua se for ouvida depois.",
+    "zh-Hans": "在录制和推流中,让麦克风声音相对画面更晚(加)或更早(减)。0 为自动对齐。如果在嘴唇动之前就听到声音,请调大;如果在之后才听到,请调小。"
+  }
+}

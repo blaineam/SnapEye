@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import StudioHostC
 import SnapEyeKit
 
 /// The phone's sound inputs for the mixer: lists what AVAudioSession offers (built-in microphone, a wired or USB interface,
@@ -30,14 +31,26 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         self.defaults = defaults; self.feed = feed
         super.init()
         selectedDeviceID = defaults.string(forKey: Self.key)
+        snapeye_studio_set_mic_delay_ms(Int32(MicDelay.load(defaults)))
         refreshDevices()
         observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue
             ReaderTrace.note("audio route change, reason \(reason.map(String.init) ?? "none")")
+            // The input's latency depends on the route (a Bluetooth microphone is hundreds of milliseconds): read it again for
+            // every change, on the capture queue (the session answers over XPC), whether or not the capture restarts.
+            Task { @MainActor in self?.refreshLatency() }
             Task { @MainActor in self?.refreshDevices(); if AudioRouteChange.needsRestart(reasonRaw: reason) { self?.restartIfWanted() } }
         })
     }
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    /// "Mic delay" (`MicDelay`): kept in this app's defaults and given to the engine, which applies it to every microphone.
+    var offersMicDelay: Bool { true }
+    var micDelayMs: Int { MicDelay.load(defaults) }
+    func setMicDelay(ms: Int) {
+        MicDelay.save(ms, defaults)
+        snapeye_studio_set_mic_delay_ms(Int32(MicDelay.clamp(ms)))
+    }
 
     func select(deviceID: String?) {
         selectedDeviceID = deviceID; defaults.set(deviceID, forKey: Self.key)
@@ -134,13 +147,17 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         capturing = true; capturedID = id
         let token = captureToken, box = EngineBox(engine)
         let latency = InputLatency()
+        self.latency = latency
         let tap: (AVAudioPCMBuffer, AVAudioTime, Double, Int) -> Void = { [weak self] buffer, when, rate, channels in
             guard let self, let data = buffer.floatChannelData else { return }
             // When the buffer's first sample was captured (the hardware time of the buffer), and how long the input takes to deliver
             // what it hears: the sound is that much older than the buffer says. Read once per buffer, cheaply, on this thread.
             let captured = when.isHostTimeValid ? AVAudioTime.seconds(forHostTime: when.hostTime) : nil
-            let age = CaptureAge.micros(capturedSeconds: captured, nowSeconds: AVAudioTime.seconds(forHostTime: mach_absolute_time()), extraSeconds: latency.seconds)
             let frames = Int(buffer.frameLength)
+            // The buffer is here whole, so its first sample is at least its own length old (a 4800-frame buffer is 100 ms), whatever
+            // the stamp says; the engine applies the same floor.
+            let age = CaptureAge.micros(capturedSeconds: captured, nowSeconds: AVAudioTime.seconds(forHostTime: mach_absolute_time()), extraSeconds: latency.seconds,
+                                        atLeastSeconds: rate > 0 ? Double(frames) / rate : 0)
             var inter = [Float](repeating: 0, count: frames * channels)
             for c in 0..<channels { let p = data[c]; for f in 0..<frames { inter[f * channels + c] = p[f] } }
             let mixed = AudioChannelMapper.mix(interleaved: inter, channels: channels, bindings: self.routing)
@@ -176,7 +193,7 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
     }
     private var captureToken = CaptureToken()
     private var capturedID: String?
-    private static let captureQueue = DispatchQueue(label: "snapeye.audio-capture", qos: .userInitiated)
+    nonisolated private static let captureQueue = DispatchQueue(label: "snapeye.audio-capture", qos: .userInitiated)
 
     /// Runs on `captureQueue`, never on the main thread.
     nonisolated private static func startEngine(_ engine: AVAudioEngine, id: String, token: CaptureToken, latency: InputLatency,
@@ -198,8 +215,27 @@ final class IOSAudioInputs: NSObject, StudioAudioInputHost {
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, when in tap(buffer, when, rate, channels) }
         do { try engine.start() } catch { input.removeTap(onBus: 0); return .missing }
         latency.set(session.inputLatency)
+        ReaderTrace.note("audio input latency \(Int(session.inputLatency * 1000)) ms, io buffer \(Int(session.ioBufferDuration * 1000)) ms, rate \(Int(rate)) Hz, route \(session.currentRoute.inputs.first?.portType.rawValue ?? "none")")
+        // A Bluetooth route often reports its latency only once sound flows: read it again a moment later.
+        for after in [1.0, 4.0] {
+            captureQueue.asyncAfter(deadline: .now() + after) { [weak latency] in
+                guard !token.cancelled, let latency else { return }
+                latency.set(AVAudioSession.sharedInstance().inputLatency)
+            }
+        }
         return .running
     }
+
+    /// The latency of the route now: on every route change (a device that came or went, a category or configuration change).
+    private func refreshLatency() {
+        guard let latency, capturing else { return }
+        Self.captureQueue.async {
+            let v = AVAudioSession.sharedInstance().inputLatency
+            latency.set(v)
+            ReaderTrace.note("audio input latency now \(Int(v * 1000)) ms")
+        }
+    }
+    private var latency: InputLatency?
 
     private func stopCapture() {
         guard capturing else { return }

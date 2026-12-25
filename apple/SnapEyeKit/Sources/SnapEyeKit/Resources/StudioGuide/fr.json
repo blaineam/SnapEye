@@ -754,6 +754,13 @@
      ]
     },
     "L’écoute au casque a une fraction de seconde de retard. Elle convient pour vérifier des niveaux et suivre un invité, pas pour une personne qui chante et veut entendre sa propre voix.",
+    {
+     "text": "Si, dans un enregistrement, la voix s'entend un peu avant ou après le mouvement des lèvres, déplacez [[Décalage du micro]] sous le sélecteur d'entrée : plus place le micro plus tard par rapport à l'image, moins plus tôt. 0 est l'alignement automatique, et votre choix est conservé.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "Le nettoyage est conçu pour les bruits constants comme le souffle, les ventilateurs et le ronflement. Il agit peu sur des gens qui parlent à proximité, des clics ou une musique de fond.",
     "Une voie dont le périphérique a été débranché le signale, et reprend le périphérique quand il revient.",
     "Un téléphone associé et un clip avec du son reçoivent automatiquement leurs propres voies. Elles ont un niveau, une coupure, un panoramique et un solo, mais pas de nettoyage, et elles disparaissent avec leur source.",

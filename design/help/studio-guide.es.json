@@ -1352,6 +1352,12 @@
      ]
     },
     "La escucha por auriculares va una fracción de segundo por detrás. Sirve para comprobar niveles y seguir a un invitado, no para que alguien que canta oiga su propia voz.",
+    {
+     "text": "Si en una grabación la voz se oye un poco antes o después de que se muevan los labios, mueve [[Mic delay]] bajo el selector de entrada: más pone el micrófono más tarde respecto a la imagen, menos más pronto. 0 es la alineación automática y tu elección se conserva.",
+     "only": [
+      "touch"
+     ]
+    },
     "La limpieza está hecha para ruido constante, como siseo, ventiladores y zumbido. Hace poco con gente hablando cerca, chasquidos o música de fondo.",
     "Un canal cuyo dispositivo se ha desconectado lo indica, y vuelve a usar el dispositivo cuando regresa.",
     "Un teléfono vinculado y un clip con sonido reciben canales propios automáticamente. Tienen nivel, silencio, panorama y solo, pero no limpieza, y desaparecen cuando desaparece su fuente.",
