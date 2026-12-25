@@ -255,7 +255,7 @@
     <string name="paywall_reason">录制和直播需要 SnapEye Studio。其余功能都可以试用。</string>
     <string name="paywall_keep">继续试用其余功能</string>
     <string name="lock_needs">需要 SnapEye Studio</string>
-    <string name="paywall_optional">付费功能完全是可选的。你的支持将用于开发新功能，以及每一款新设备或系统更新所需的修复。SnapEye 由一个人在业余时间开发和维护，同时还维护着另外二十四个以上的应用，收入不足以维持生计。如果你觉得它有用，感谢你的支持。 免费应用无论如何都保持免费。</string>
+    <string name="paywall_optional">付费功能完全是可选的。你的支持将用于开发新功能，以及每一款新设备或系统更新所需的修复。SnapEye 由一个人作为业余爱好（而非全职工作）开发和维护，同时还维护着另外二十四个以上的应用。如果你觉得它有用，感谢你的支持。 免费应用无论如何都保持免费。</string>
     <string name="camera_flip">切换</string>
     <string name="camera_fit">完整</string>
     <string name="camera_fit_desc">显示完整画面</string>

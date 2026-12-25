@@ -8,6 +8,6 @@ Free on your computer: screenshots, screen recording with sound, the camera over
 
 Optional SnapEye Studio plan: in Studio on your computer, recording the program and going live (streaming, NDI, the virtual camera and microphone, and sending slides to another screen) need a SnapEye Studio plan. You buy it on the computer (Windows, Linux or Mac) or in the SnapEye apps for iPhone and iPad. This Android app does not sell anything; its Remote only shows the plan of the computer you paired with.
 
-Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way.
+Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated. The free app stays free either way.
 
 Your camera, microphone and screen are used only when you start them. Nothing goes to us: picture and sound go only to a computer you pair. And the code is public so you can check.

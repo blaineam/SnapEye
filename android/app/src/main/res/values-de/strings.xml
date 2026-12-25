@@ -256,7 +256,7 @@
     <string name="paywall_reason">Aufnehmen und Livegehen brauchen SnapEye Studio. Alles andere kannst du ausprobieren.</string>
     <string name="paywall_keep">Weiter alles andere ausprobieren</string>
     <string name="lock_needs">Braucht SnapEye Studio</string>
-    <string name="paywall_optional">Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person in der Freizeit entwickelt und gepflegt, neben mehr als vierundzwanzig weiteren Apps, und trägt sich nicht von selbst. Wenn du es nützlich findest, freue ich mich über deine Unterstützung. Die kostenlose App bleibt in jedem Fall kostenlos.</string>
+    <string name="paywall_optional">Bezahlfunktionen sind völlig optional. Deine Unterstützung finanziert neue Funktionen und die Korrekturen, die jedes neue Gerät und jedes Betriebssystem-Update erfordert. SnapEye wird von einer einzelnen Person als Hobbyprojekt entwickelt und gepflegt, nicht als Vollzeitjob, neben mehr als vierundzwanzig weiteren Apps. Wenn du es nützlich findest, freue ich mich über deine Unterstützung. Die kostenlose App bleibt in jedem Fall kostenlos.</string>
     <string name="camera_flip">Wechseln</string>
     <string name="camera_fit">Einpassen</string>
     <string name="camera_fit_desc">Das ganze Bild zeigen</string>
