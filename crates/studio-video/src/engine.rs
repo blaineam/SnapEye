@@ -199,8 +199,21 @@ impl TickJob {
     }
 }
 
+/// What [`Engine::set_output`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutputChange {
+    /// The program is made at the new size and rate from the next picture.
+    Applied,
+    /// It cannot change now; the words say why ("a recording is running"). Ask again when that ends.
+    Busy(&'static str),
+}
+
 pub struct Engine {
     pub studio: Studio,
+    /// The canvas and rate the engine started with: what "Automatic" means for the output.
+    base_output: ((u32, u32), Fps),
+    /// The graphics device the program was made on, so a program lost to a failed draw can be made again.
+    gpu: Option<std::sync::Arc<crate::gpu::Gpu>>,
     /// The compositor. `None` while a [`TickJob`] has it out for rendering (see
     /// [`Engine::begin_tick`]); use [`Engine::program_mut`].
     program: Option<Program>,
@@ -247,6 +260,11 @@ impl Engine {
     pub fn new(studio: Studio, program: Program) -> Engine {
         let fps = studio.project().fps;
         Engine {
+            base_output: (
+                (studio.project().canvas.width, studio.project().canvas.height),
+                fps,
+            ),
+            gpu: None,
             studio,
             program_size: program.size(),
             program: Some(program),
@@ -314,7 +332,29 @@ impl Engine {
             let c = &studio.project().canvas;
             (c.width, c.height)
         };
-        Engine::new(studio, Program::new(gpu, w, h))
+        let mut e = Engine::new(studio, Program::new(gpu.clone(), w, h));
+        e.gpu = Some(gpu);
+        e
+    }
+
+    /// What "Automatic" means for the output (the size and rate the person's project has, not a chosen override).
+    pub fn set_base_output(&mut self, size: (u32, u32), fps: Fps) {
+        self.base_output = (size, fps);
+    }
+
+    /// A draw that failed (a panic in the graphics code) takes the program with it and every turn after says "still rendering".
+    /// Make the program again at the current size, from the same device. Pictures of the sources come back with their next frame.
+    /// False when it was not lost, or there is no device to make it from.
+    pub fn recover_program(&mut self) -> bool {
+        if self.program.is_some() {
+            return false;
+        }
+        let Some(gpu) = self.gpu.clone() else {
+            return false;
+        };
+        self.program = Some(Program::new(gpu, self.program_size.0, self.program_size.1));
+        self.queued.clear();
+        true
     }
 
     pub fn add_source(&mut self, id: &str, source: Box<dyn VideoSource>) {
@@ -602,6 +642,33 @@ impl Engine {
 
     pub fn set_fx(&mut self, fx: SceneFx) {
         self.fx = fx;
+    }
+
+    /// Change the size and rate of the program while the show runs (`None` for either goes back to what the engine started with).
+    /// Scenes, sources, cues, grades and sound are untouched. Files already open (a recording, a prepared recording) and a stream
+    /// delay hold pictures of the old size, so the change waits for them: [`OutputChange::Busy`].
+    pub fn set_output(&mut self, size: Option<(u32, u32)>, fps: Option<Fps>) -> OutputChange {
+        if self.iso.is_some() || self.pending.is_some() {
+            return OutputChange::Busy("a recording is running");
+        }
+        if self.delay.is_some() {
+            return OutputChange::Busy("the stream delay is on");
+        }
+        let size = size.unwrap_or(self.base_output.0);
+        let fps = fps.unwrap_or(self.base_output.1);
+        let Some(p) = self.program.as_mut() else {
+            return OutputChange::Busy("a picture is being drawn");
+        };
+        p.resize(size.0, size.1);
+        self.program_size = size;
+        self.fps = fps;
+        self.studio.set_output(size, fps);
+        OutputChange::Applied
+    }
+
+    /// The size and rate the program is made at now.
+    pub fn output(&self) -> ((u32, u32), Fps) {
+        (self.program_size, self.fps)
     }
 
     pub fn set_delay(&mut self, delay: Option<DelayBuffer>) {

@@ -767,7 +767,7 @@ pub fn apply_env_overrides(p: &mut Project) {
 static CANVAS_CHOICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Choose the size the Studio's program is made at, and so what is recorded and streamed (zero for either goes back to the
-/// project's own canvas). It takes effect when the engine next starts (the next launch, or a project opened). Destinations
+/// project's own canvas). It takes effect on the next engine turn, or when a running recording ends. Destinations
 /// that are streaming are sent at this size too, from the next time each starts. Sides are made even and kept within 7680 by
 /// 4320.
 pub fn set_canvas_override(width: u32, height: u32) {
@@ -779,6 +779,7 @@ pub fn set_canvas_override(width: u32, height: u32) {
     };
     CANVAS_CHOICE.store(v, Ordering::Relaxed);
     studio_io::broadcast::set_size_override((v >> 32) as u32, v as u32);
+    OUTPUT_DIRTY.store(true, Ordering::Relaxed);
 }
 
 /// The person's chosen program rate (Studio settings, camera quality 60 pictures a second): 60 or 0 for "as before". Only 60 changes
@@ -790,6 +791,7 @@ static PROGRAM_FPS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 pub fn set_program_fps(fps: u32) {
     PROGRAM_FPS.store(if fps == 60 { 60 } else { 0 }, Ordering::Relaxed);
     studio_io::broadcast::set_fps_override(if fps == 60 { 60 } else { 0 });
+    OUTPUT_DIRTY.store(true, Ordering::Relaxed);
 }
 
 /// The chosen program rate, if any.
@@ -818,6 +820,73 @@ pub fn next_tick(due: Instant, now: Instant, period: Duration) -> Instant {
     } else {
         next
     }
+}
+
+// ---- the program's size and rate, live -------------------------------------------------------------------------------------
+
+/// A size or rate was chosen and the engine has not taken it yet (it waits for a recording to end, or for the next turn).
+static OUTPUT_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The engine is making the program at 60 now (what the turn length follows; the choice may be waiting).
+static ACTIVE_60: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Why a chosen size or rate is waiting, in words ("a recording is running").
+static OUTPUT_WAIT: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
+static FALLBACK: std::sync::Mutex<Option<OutputFallback>> = std::sync::Mutex::new(None);
+
+/// What the watchdog did when the chosen size and rate gave no picture: the choice is kept (the app stores it), the engine runs at
+/// `to` and says why, and the person can try the choice again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputFallback {
+    pub from: ((u32, u32), u32),
+    pub to: ((u32, u32), u32),
+    pub reason: String,
+}
+
+/// For tests: act as if the program made no picture (the watchdog's input), without stopping the engine.
+static WITHHOLD_PICTURES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[doc(hidden)]
+pub fn test_withhold_pictures(on: bool) {
+    WITHHOLD_PICTURES.store(on, Ordering::Relaxed);
+}
+
+/// Why a chosen size or rate has not been applied yet, if it has not (shown as "Applies when this recording ends").
+pub fn output_waiting() -> Option<&'static str> {
+    OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()).filter(|_| OUTPUT_DIRTY.load(Ordering::Relaxed))
+}
+
+/// The fall-back the watchdog made, until it is cleared.
+pub fn output_fallback() -> Option<OutputFallback> {
+    FALLBACK.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The app has shown the fall-back (or the person chose again): forget it.
+pub fn clear_output_fallback() {
+    *FALLBACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// How long the program may go without a first picture, after the engine starts or the size or rate changes, before the watchdog
+/// falls back.
+pub const FIRST_PICTURE_WITHIN: Duration = Duration::from_secs(3);
+
+/// Whether the program has been without a picture for too long. `since` is the later of the last picture and the last start or change.
+pub fn first_picture_overdue(since: Duration) -> bool {
+    since > FIRST_PICTURE_WITHIN
+}
+
+/// The next lighter combination below `(size, fps)`, or `None` at the lightest. Weight is pixels times rate. Steps go
+/// 2160p 60, 2160p 30, 1080p 60, 1080p 30, 720p 30, 540p 30: the rate is lowered before the size, because the picture the
+/// person sees at their chosen size matters more than the rate.
+pub fn next_lower_output(size: (u32, u32), fps: u32) -> Option<((u32, u32), u32)> {
+    const STEPS: [((u32, u32), u32); 6] = [
+        ((3840, 2160), 60),
+        ((3840, 2160), 30),
+        ((1920, 1080), 60),
+        ((1920, 1080), 30),
+        ((1280, 720), 30),
+        ((960, 540), 30),
+    ];
+    let weight = |(w, h): (u32, u32), f: u32| u64::from(w) * u64::from(h) * u64::from(f);
+    let here = weight(size, fps);
+    STEPS.iter().copied().find(|(s, f)| weight(*s, *f) < here)
 }
 
 /// What the mixer does on one engine turn: how many 1600-frame blocks to mix and how many frames of the show clock to give up.
@@ -1845,6 +1914,22 @@ impl Surface for RigSurface {
             recording["last"] = last.clone();
         }
         s.items.push(recording);
+        // The size and rate the program is made at now, a choice still waiting (and why), and a fall-back the watchdog made.
+        if let Some(v) = g.video.as_ref() {
+            let ((w, h), fps) = v.output();
+            let mut o = serde_json::json!({"kind": "output", "id": "output", "width": w, "height": h, "fps": fps.num / fps.den.max(1)});
+            if let Some(why) = output_waiting() {
+                o["waiting"] = why.into();
+            }
+            if let Some(f) = output_fallback() {
+                o["fallback"] = serde_json::json!({
+                    "from": {"width": f.from.0 .0, "height": f.from.0 .1, "fps": f.from.1},
+                    "to": {"width": f.to.0 .0, "height": f.to.0 .1, "fps": f.to.1},
+                    "reason": f.reason,
+                });
+            }
+            s.items.push(o);
+        }
         let editing = g
             .editor
             .lock()
@@ -2363,6 +2448,12 @@ fn start(
                 // The program renders at the project's canvas size (what the recording is made
                 // at); the page and the previews get a smaller copy, see SIZE.
                 let mut engine = VideoEngine::at_canvas_size(studio, gpu);
+                // "Automatic" is the project's own size and rate, not the choice that was already applied at start.
+                if canvas_override().is_some() || program_fps().is_some() {
+                    engine.set_base_output((1920, 1080), studio_core::time::Fps::F30);
+                }
+                ACTIVE_60.store(program_fps() == Some(60), Ordering::Relaxed);
+                OUTPUT_DIRTY.store(false, Ordering::Relaxed);
                 let (cw, ch) = {
                     let c = &engine.studio.project().canvas;
                     (c.width, c.height)
@@ -2567,8 +2658,10 @@ fn start(
     let thread = std::thread::Builder::new()
         .name("studio-tick".into())
         .spawn(move || {
-            let period = tick_period_for(program_fps());
             let mut next = Instant::now();
+            // The program's first picture is waited for: from the engine's start, and again at every change of size or rate.
+            let mut last_picture = Instant::now();
+            let mut watch_from = Instant::now();
             let mut audio_done: u64 = 0;
             // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
             let mut tick_no: u64 = 0;
@@ -2630,6 +2723,47 @@ fn start(
                         let mut ex = std::mem::take(&mut g.extras);
                         let job = match &mut g.video {
                             Some(v) => {
+                                // A size or rate the person chose (or the watchdog fell back to) is taken on this turn, if the
+                                // engine can: the scenes, sources and sound stay. A recording running makes it wait.
+                                let mut changed = false;
+                                if first_picture_overdue(last_picture.max(watch_from).elapsed()) {
+                                    let from = (v.output().0, if ACTIVE_60.load(Ordering::Relaxed) { 60 } else { 30 });
+                                    let lost = v.recover_program();
+                                    if let Some((size, fps)) = next_lower_output(from.0, from.1) {
+                                        tick_log(&format!("studio: no picture for {:?}; falling back from {:?} to {:?}{}", FIRST_PICTURE_WITHIN, from, (size, fps), if lost { " (the drawing was lost and is made again)" } else { "" }));
+                                        let fps_v = if fps == 60 { studio_core::time::Fps::F60 } else { studio_core::time::Fps::F30 };
+                                        if let studio_video::engine::OutputChange::Applied = v.set_output(Some(size), Some(fps_v)) {
+                                            ACTIVE_60.store(fps == 60, Ordering::Relaxed);
+                                            *FALLBACK.lock().unwrap_or_else(|e| e.into_inner()) = Some(OutputFallback {
+                                                from,
+                                                to: (size, fps),
+                                                reason: "No picture came from the chosen size and rate, so Studio went down to the next lighter one.".into(),
+                                            });
+                                            changed = true;
+                                        }
+                                    } else if lost {
+                                        changed = true;
+                                    }
+                                    watch_from = Instant::now();
+                                } else if OUTPUT_DIRTY.load(Ordering::Relaxed) {
+                                    let size = canvas_override();
+                                    let fps = program_fps().map(|_| studio_core::time::Fps::F60);
+                                    match v.set_output(size, fps) {
+                                        studio_video::engine::OutputChange::Applied => {
+                                            OUTPUT_DIRTY.store(false, Ordering::Relaxed);
+                                            *OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                                            ACTIVE_60.store(v.output().1 == studio_core::time::Fps::F60, Ordering::Relaxed);
+                                            clear_output_fallback();
+                                            changed = true;
+                                        }
+                                        studio_video::engine::OutputChange::Busy(why) => {
+                                            *OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()) = Some(why);
+                                        }
+                                    }
+                                }
+                                if changed {
+                                    watch_from = Instant::now();
+                                }
                                 extras::before_tick(v, &mut ex, &outputs_tick.thumbs, now);
                                 // The pictures the outputs need besides the program are drawn in
                                 // the same render phase, with no lock held.
@@ -2663,7 +2797,22 @@ fn start(
                 // is answered at once and shows in the next picture.
                 outputs_tick.phase_us[0].store(phase1.elapsed().as_micros() as u64, Ordering::Relaxed);
                 let phase2 = Instant::now();
-                let rendered = job.map(|j| j.render());
+                // A draw that panics (graphics memory, a driver) must not end the turns for good: the picture is skipped, the program is
+                // made again by the watchdog if it stays lost, and the log says what happened.
+                let rendered = job.and_then(|j| {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || j.render())) {
+                        Ok(r) => Some(r),
+                        Err(p) => {
+                            let why = p
+                                .downcast_ref::<&str>()
+                                .map(|s| (*s).to_string())
+                                .or_else(|| p.downcast_ref::<String>().cloned())
+                                .unwrap_or_else(|| "an unknown error".into());
+                            tick_log(&format!("studio: drawing the picture failed: {why}"));
+                            None
+                        }
+                    }
+                });
                 outputs_tick.phase_us[1].store(phase2.elapsed().as_micros() as u64, Ordering::Relaxed);
                 let phase3 = Instant::now();
                 // Phase 3, under the lock again: take the picture, send it where it goes, and let
@@ -2680,6 +2829,9 @@ fn start(
                         );
                         match finished {
                             Ok(out) => {
+                                if !WITHHOLD_PICTURES.load(Ordering::Relaxed) {
+                                    last_picture = Instant::now();
+                                }
                                 extras::after_tick(v, &out, &outputs_tick.thumbs);
                                 // What the operator sees has the brand marks that are on for the
                                 // preview drawn in.
@@ -3021,6 +3173,7 @@ fn start(
                     }
                 }
                 tick_no = tick_no.wrapping_add(1);
+                let period = tick_period_for(ACTIVE_60.load(Ordering::Relaxed).then_some(60));
                 next = next_tick(next, Instant::now(), period);
                 let wait = next.saturating_duration_since(Instant::now());
                 std::thread::sleep(wait);
@@ -6739,5 +6892,28 @@ mod tests {
                 assert!(s.refuse_start(id, arg).is_none(), "{id} {trial} {end:?}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    #[test]
+    fn the_watchdog_steps_down_one_combination_at_a_time_and_stops_at_the_lightest() {
+        assert_eq!(next_lower_output((3840, 2160), 60), Some(((3840, 2160), 30)));
+        assert_eq!(next_lower_output((3840, 2160), 30), Some(((1920, 1080), 60)));
+        assert_eq!(next_lower_output((1920, 1080), 60), Some(((1920, 1080), 30)));
+        assert_eq!(next_lower_output((1920, 1080), 30), Some(((1280, 720), 30)));
+        assert_eq!(next_lower_output((1280, 720), 30), Some(((960, 540), 30)));
+        assert_eq!(next_lower_output((960, 540), 30), None);
+        // a size that is not on the list still goes to something lighter
+        assert_eq!(next_lower_output((2560, 1440), 30), Some(((1920, 1080), 30)));
+    }
+
+    #[test]
+    fn the_first_picture_is_overdue_after_three_seconds() {
+        assert!(!first_picture_overdue(Duration::from_millis(2900)));
+        assert!(first_picture_overdue(Duration::from_millis(3100)));
     }
 }

@@ -124,6 +124,22 @@ impl Program {
         (self.comp.width, self.comp.height)
     }
 
+    /// Make the program at a new size from the next picture on, keeping every source picture, grade, title and the rest of what is
+    /// loaded. Pictures already rendered are untouched. (Targets the size of the canvas are rebuilt; cached title and label pictures
+    /// were drawn for the old size and are dropped to be drawn again.)
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if (width, height) == self.size() {
+            return;
+        }
+        self.comp.width = width;
+        self.comp.height = height;
+        self.a = self.comp.target();
+        self.b = self.comp.target();
+        self.out = self.comp.target();
+        self.title_cache.clear();
+        self.label_cache.clear();
+    }
+
     pub fn new(gpu: Arc<Gpu>, width: u32, height: u32) -> Program {
         let stage = ColorStage::new(gpu.clone());
         let comp = Compositor::new(gpu, width, height);

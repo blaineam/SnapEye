@@ -296,6 +296,14 @@ impl Studio {
     pub fn preview(&self) -> Option<&Id> {
         self.preview.as_ref()
     }
+    /// Change the size and rate the program is made at, while the show runs. Layers and layouts are placed in fractions of the
+    /// canvas, so every scene keeps its arrangement at the new size; nothing else in the project changes.
+    pub fn set_output(&mut self, canvas: (u32, u32), fps: crate::time::Fps) {
+        self.project.canvas.width = canvas.0;
+        self.project.canvas.height = canvas.1;
+        self.project.fps = fps;
+    }
+
     fn check_new_source(&self, source: &Source) -> Result<(), StudioError> {
         if self.project.sources.iter().any(|s| s.id == source.id) {
             return Err(StudioError::DuplicateSource(source.id.clone()));
