@@ -96,7 +96,7 @@ fn a_reader_that_never_answers_fails_the_clip_clearly_and_the_show_keeps_ticking
         seek: c_seek,
         info: c_info,
     }));
-    let clip = Clip::open(std::path::Path::new("/x.mov"), None).unwrap();
+    let clip = Clip::open(std::path::Path::new("/x.mov")).unwrap();
     clip.set_prep_timeout(Duration::from_millis(400));
     assert_eq!(clip.health(), ClipHealth::Preparing, "just opened");
     let (src, pos) = ClipSource::new(clip.video.unwrap(), "clip");

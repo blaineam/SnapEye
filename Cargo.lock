@@ -6241,6 +6241,7 @@ dependencies = [
  "studio-core",
  "studio-io",
  "studio-video",
+ "tempfile",
 ]
 
 [[package]]

@@ -144,7 +144,7 @@ fn a_clip_plays_through_the_apps_reader_with_seek_and_sound() {
     assert_eq!(t.width, 8);
     assert_eq!(t.rgba[0], 25, "the thumbnail is the picture at 1 s");
 
-    let clip = Clip::open(path, None).unwrap();
+    let clip = Clip::open(path).unwrap();
     let mut audio = clip.audio.expect("sound");
     let (mut src, pos) = ClipSource::new(clip.video.expect("pictures"), "c");
     let began = Instant::now();

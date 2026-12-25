@@ -2256,9 +2256,7 @@ impl StudioState {
         if let Ok(mut a) = r.input_audio.lock() {
             let q = a.entry(input.to_string()).or_default();
             q.extend(mono.iter().copied());
-            while q.len() > 48_000 {
-                q.pop_front();
-            }
+            trim_input_backlog(q);
         }
         true
     }
@@ -3114,7 +3112,7 @@ fn start(
                     static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
                     let ms = phase1.elapsed().as_millis() as u64;
                     let at = T0.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1;
-                    if ms > 250 && at.saturating_sub(LAST_SLOW.load(Ordering::Relaxed)) > 1000 {
+                    if ms > SLOW_TICK_LOG_MS && at.saturating_sub(LAST_SLOW.load(Ordering::Relaxed)) > 1000 {
                         LAST_SLOW.store(at, Ordering::Relaxed);
                         let ph: [u64; 4] = std::array::from_fn(|i| {
                             outputs_tick.phase_us[i].load(Ordering::Relaxed) / 1000
@@ -6993,3 +6991,39 @@ mod lite_preview_tests {
         assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
     }
 }
+
+/// The most sound a fed input may hold waiting for the mixer, in frames at 48 kHz (200 ms: two
+/// of the usual 100 ms microphone buffers). The mixer takes it a block at a time in step with the
+/// show clock, so whatever waits longer than this would play that much late against the picture;
+/// it used to be a whole second.
+pub const INPUT_BACKLOG_FRAMES: usize = 9_600;
+
+/// Drop the oldest sound beyond [`INPUT_BACKLOG_FRAMES`].
+pub fn trim_input_backlog(q: &mut std::collections::VecDeque<f32>) {
+    let extra = q.len().saturating_sub(INPUT_BACKLOG_FRAMES);
+    q.drain(..extra);
+}
+
+#[cfg(test)]
+mod input_backlog_tests {
+    use super::*;
+
+    #[test]
+    fn a_fed_input_never_holds_more_than_200_ms_and_keeps_the_newest_sound() {
+        let mut q: std::collections::VecDeque<f32> = (0..48_000).map(|i| i as f32).collect();
+        trim_input_backlog(&mut q);
+        assert_eq!(q.len(), INPUT_BACKLOG_FRAMES);
+        assert_eq!(q.back().copied(), Some(47_999.0));
+        assert_eq!(
+            q.front().copied(),
+            Some((48_000 - INPUT_BACKLOG_FRAMES) as f32)
+        );
+        let mut small: std::collections::VecDeque<f32> = (0..4_800).map(|i| i as f32).collect();
+        trim_input_backlog(&mut small);
+        assert_eq!(small.len(), 4_800, "a normal 100 ms buffer is left alone");
+    }
+}
+
+/// A tick slower than this (two picture periods at 30 fps) is logged, at most once a second,
+/// with where its time went. It was 250 ms, which hid every tick that merely halved the rate.
+const SLOW_TICK_LOG_MS: u64 = 60;

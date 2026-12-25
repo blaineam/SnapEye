@@ -113,3 +113,7 @@ Whether the phone now stays out of "serious" is not known; the CPU the profile s
   rate by use (the `device` branch's `CameraPlan.Use` and half-rate tick were looked at and not taken in: the half-rate tick changes
   the program's pace in a way a stream start would have to undo, and capped cameras conflict with a fixed camera quality).
 
+
+## A picked video costs the render tick nothing on the CPU (2026-12-25)
+
+Clip pictures are no longer resized or copied to a canvas size in the tick: the GPU shows a video file whole and centred. Costs that were on the tick before, measured on an idle Mac (a phone is slower): resize to the canvas 5.1 ms (1080x1920 portrait) and 11.9 ms (2160x3840); picture clone 0.2 and 1.5 ms. See STUDIO-RECORDINGS.md.

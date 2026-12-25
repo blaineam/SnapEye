@@ -1373,7 +1373,12 @@ impl Clip {
 
     /// Open a file with the platform's decoder. A second set of decoders (for a seamless loop
     /// wrap) is opened later, once the first is producing, and shares nothing with it.
-    pub fn open(path: &Path, fit: Option<(u32, u32)>) -> Result<Clip, SourceError> {
+    ///
+    /// The pictures come at the file's own (upright) size. They are never resized on the CPU: the
+    /// compositor shows a video file whole and centred on the GPU (see `program::shown_whole`), so
+    /// a CPU fit to the canvas only cost the render tick (a scalar resize, an 8 MB canvas and two
+    /// copies per picture) for a picture the GPU draws the same way.
+    pub fn open(path: &Path) -> Result<Clip, SourceError> {
         let parts = open_parts(path)?;
         let lazy = Arc::new(LazySpare {
             path: path.to_path_buf(),
@@ -1387,7 +1392,7 @@ impl Clip {
                     d,
                     Some(Box::new(move || lv.video())),
                     parts.info.clone(),
-                    fit,
+                    None,
                 )
             }),
             audio: parts.audio.map(|d| {

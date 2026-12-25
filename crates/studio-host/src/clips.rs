@@ -163,7 +163,7 @@ impl ClipHost {
             if self.open.contains_key(id) || self.failed.contains_key(id) {
                 continue;
             }
-            match Clip::open(Path::new(path), Some(canvas)) {
+            match Clip::open(Path::new(path)) {
                 Ok(clip) => {
                     let mut open = Open {
                         video: None,

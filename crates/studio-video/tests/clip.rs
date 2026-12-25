@@ -140,7 +140,7 @@ fn the_picture_follows_the_position_it_is_given_through_play_seek_loop_pause_and
     let Some(p) = need_clip(dir.path(), "b.mp4", 160, 90, 2) else {
         return;
     };
-    let clip = Clip::open(&p, None).unwrap();
+    let clip = Clip::open(&p).unwrap();
     let video = clip.video.unwrap();
     assert!(
         video.wait_ready(60_000),
@@ -205,7 +205,7 @@ fn the_sound_is_served_by_position_with_the_beep_where_the_picture_counts_one_se
     let Some(p) = need_clip(dir.path(), "c.mp4", 160, 90, 2) else {
         return;
     };
-    let clip = Clip::open(&p, None).unwrap();
+    let clip = Clip::open(&p).unwrap();
     let mut audio = clip.audio.expect("the clip has sound");
     assert!((audio.duration_frames() as f64 / 48_000.0 - 2.0).abs() < 0.2);
     assert!(audio.wait_ready(24_000, 60_000));
@@ -345,7 +345,7 @@ fn clip_video_and_audio_stop_cleanly_when_dropped_mid_decode() {
     };
     let began = Instant::now();
     {
-        let c = Clip::open(&p, None).unwrap();
+        let c = Clip::open(&p).unwrap();
         let _: (Option<ClipVideo>, Option<ClipAudio>) = (c.video, c.audio);
     }
     assert!(
@@ -363,7 +363,7 @@ fn a_looped_clip_wraps_without_a_gap_in_picture_or_sound() {
     let Some(p) = need_clip(dir.path(), "loop.mp4", 160, 90, 2) else {
         return;
     };
-    let clip = Clip::open(&p, None).unwrap();
+    let clip = Clip::open(&p).unwrap();
     let mut audio = clip.audio.expect("sound");
     let video = clip.video.expect("pictures");
     let (mut src, pos) = ClipSource::new(video, "loop");
