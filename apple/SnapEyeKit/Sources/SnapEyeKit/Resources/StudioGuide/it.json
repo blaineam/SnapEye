@@ -227,7 +227,7 @@
       "Apri il pannello [[Impostazioni]] e trova [[Qualità della fotocamera]].",
       "Sotto [[Dimensione dell'immagine]], lascia [[Automatica]] attivo o scegli una dimensione. Sotto [[Frequenza fotogrammi]], fai lo stesso. Una dimensione o una frequenza che scegli non viene mai abbassata quando il dispositivo si scalda.",
       "Una dimensione che le fotocamere non possono fare appare disattivata con il motivo. Una dimensione indicata come funzionante con una fotocamera alla volta prende il controllo delle fotocamere finché è attiva.",
-      "Sotto [[Immagine sullo schermo]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Dimensione di registrazione e streaming]], scegli la dimensione di ciò che viene registrato e trasmesso; vale dalla prossima apertura di SnapEye.",
+      "Sotto [[Immagine sullo schermo]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Dimensione di registrazione e streaming]], scegli la dimensione di ciò che viene registrato e trasmesso; vale subito o, se è in corso una registrazione, quando finisce.",
       "Scegli di nuovo [[Automatica]] per tornare ad abbassare le fotocamere quando il dispositivo si scalda."
      ]
     },

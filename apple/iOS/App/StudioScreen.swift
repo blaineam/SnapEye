@@ -214,7 +214,7 @@ final class StudioController: ObservableObject {
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
         qualityModel.onQuality = { [weak self] q in
-            q.save(); snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)      // the program follows at the next start
+            q.save(); snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)      // the program follows at once (after a running recording ends)
             self?.cameraDirector.setQuality(q)
         }
         // The system warns about memory. At a heavy choice (4K, 60 pictures a second, full screen detail) the cameras are stopped
@@ -228,7 +228,14 @@ final class StudioController: ObservableObject {
             }
         }
         qualityModel.onDetail = { [weak self] d in d.save(); self?.applyViewSize() }
-        qualityModel.onOutput = { o in o.save() }      // read when the engine next starts
+        // The output size and the program's rate apply while Studio runs: the engine takes them on its next turn, or when a running
+        // recording ends. A fall-back by the engine's first-picture watchdog keeps these choices; Try again sends them once more.
+        let sendOutput: (OutputSize, CameraQuality) -> Void = { o, q in
+            if let d = o.dimensions { snapeye_studio_set_output_size(UInt32(d.width), UInt32(d.height)) } else { snapeye_studio_set_output_size(0, 0) }
+            snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)
+        }
+        qualityModel.onOutput = { [weak self] o in o.save(); if let q = self?.qualityModel.quality { sendOutput(o, q) } }
+        qualityModel.onRetry = { [weak self] in if let m = self?.qualityModel { sendOutput(m.output, m.quality) } }
         if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") { qualityModel.cameraFormats = Self.testFormats; qualityModel.multiCamDevice = true }
         plan.start { [host] grant in host.setEntitlement(grant) }
         reportOutputs()

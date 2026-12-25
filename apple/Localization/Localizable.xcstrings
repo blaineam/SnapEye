@@ -2042,60 +2042,60 @@
         }
       }
     },
-    "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.": {
+    "60 pictures a second is a choice, never the default: it runs hot. The program follows at once.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "60 Bilder pro Sekunde sind eine Wahl, nie der Standard: es wird heiß, und das Programm des Studios folgt mit 60 beim nächsten Start von SnapEye."
+            "value": "60 Bilder pro Sekunde sind eine Wahl, nie die Voreinstellung: Das Gerät wird warm. Das Programm folgt sofort."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens."
+            "value": "60 pictures a second is a choice, never the default: it runs hot. The program follows at once."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las 60 imágenes por segundo son una opción, nunca la predeterminada: calienta, y el programa del Studio sigue a 60 la próxima vez que se abra SnapEye."
+            "value": "60 imágenes por segundo son una elección, nunca lo predeterminado: calienta el dispositivo. El programa lo sigue al instante."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "60 images par seconde est un choix, jamais celui par défaut : cela chauffe, et le programme du Studio suit à 60 au prochain démarrage de SnapEye."
+            "value": "60 images par seconde sont un choix, jamais le réglage par défaut : l'appareil chauffe. Le programme suit tout de suite."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le 60 immagini al secondo sono una scelta, mai quella predefinita: scaldano, e il programma dello Studio segue a 60 al prossimo avvio di SnapEye."
+            "value": "60 immagini al secondo sono una scelta, mai l'impostazione predefinita: il dispositivo si scalda. Il programma segue subito."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "毎秒60フレームは選択式で、既定にはなりません。発熱が大きく、スタジオのプログラムは次回SnapEyeを開いたときに60で動きます。"
+            "value": "毎秒60枚は選択であり、初期設定ではありません。本体が熱くなります。プログラムはすぐに追従します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "초당 60프레임은 선택 사항이며 기본값이 아닙니다. 발열이 크고, 스튜디오 프로그램은 다음에 SnapEye를 열 때 60으로 동작합니다."
+            "value": "초당 60장은 선택 사항이며 기본값이 아닙니다. 기기가 뜨거워집니다. 프로그램은 바로 따라갑니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "60 imagens por segundo são uma escolha, nunca o padrão: esquenta, e o programa do Studio passa a 60 na próxima vez que o SnapEye abrir."
+            "value": "60 imagens por segundo são uma escolha, nunca o padrão: o aparelho esquenta. O programa acompanha na hora."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每秒60帧是一个选项，绝不是默认值：它会发热，演播室节目将在下次打开 SnapEye 时以 60 运行。"
+            "value": "每秒60帧是一种选择，绝不是默认值：设备会发热。节目输出会立即跟随。"
           }
         }
       }
@@ -2502,64 +2502,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示在画面角落的标志或标签,支持背景透明的 PNG、SVG 或 WebP。"
-          }
-        }
-      }
-    },
-    "A new size starts the next time SnapEye opens.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine neue Größe gilt ab dem nächsten Öffnen von SnapEye."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new size starts the next time SnapEye opens."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un tamaño nuevo se aplica la próxima vez que se abra SnapEye."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une nouvelle taille s'applique à la prochaine ouverture de SnapEye."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una nuova dimensione si applica alla prossima apertura di SnapEye."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新しいサイズは、次にSnapEyeを開いたときから有効になります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 크기는 다음에 SnapEye를 열 때부터 적용됩니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um novo tamanho vale a partir da próxima vez que o SnapEye abrir."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新尺寸会在下次打开 SnapEye 时生效。"
           }
         }
       }
@@ -5583,6 +5525,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "应答代码"
+          }
+        }
+      }
+    },
+    "Applies when the stream delay is turned off.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt, sobald die Stream-Verzögerung ausgeschaltet ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies when the stream delay is turned off."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica cuando se desactive el retardo de la transmisión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S'applique quand le décalage de diffusion est désactivé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale quando il ritardo dello stream viene disattivato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配信の遅延をオフにしたときに有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트림 지연을 끄면 적용됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale quando o atraso da transmissão for desativado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭推流延迟后生效。"
+          }
+        }
+      }
+    },
+    "Applies when this recording ends.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt, sobald diese Aufnahme endet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies when this recording ends."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica cuando termine esta grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S'applique à la fin de cet enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale quando questa registrazione finisce."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この録画が終わったときに有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 녹화가 끝나면 적용됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale quando esta gravação terminar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次录制结束时生效。"
           }
         }
       }
@@ -29253,6 +29311,64 @@
         }
       }
     },
+    "No picture came from %@, so Studio is running at %@ for now. Your choice is kept: tap Try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %@ kam kein Bild, deshalb läuft Studio vorerst mit %@. Deine Wahl bleibt gespeichert: Tippe auf „Erneut versuchen“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No picture came from %@, so Studio is running at %@ for now. Your choice is kept: tap Try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No llegó ninguna imagen con %@, así que Studio funciona por ahora a %@. Tu elección se conserva: toca «Reintentar»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune image n'est arrivée avec %@ ; Studio tourne donc pour l'instant à %@. Votre choix est conservé : touchez « Réessayer »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con %@ non è arrivata alcuna immagine, quindi per ora Studio funziona a %@. La tua scelta resta salvata: tocca «Riprova»."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@では映像が届かなかったため、Studioは当面%@で動作しています。選択は保存されています。「もう一度試す」をタップしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에서는 화면이 오지 않아 Studio는 당분간 %@로 실행됩니다. 선택은 그대로 저장되어 있으며 ‘다시 시도’를 누르세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma imagem chegou com %@, então o Studio está rodando em %@ por enquanto. Sua escolha foi mantida: toque em “Tentar de novo”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@没有画面，所以 Studio 暂时以 %@ 运行。你的选择已保留：点按“重试”。"
+          }
+        }
+      }
+    },
     "No picture chosen": {
       "localizations": {
         "de": {
@@ -41022,64 +41138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制和推流尺寸"
-          }
-        }
-      }
-    },
-    "Recording and streaming still use %@. They change to %@ the next time SnapEye opens: close it from the app switcher and open it again.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufnahme und Streaming nutzen weiterhin %@. Beim nächsten Start von SnapEye wechseln sie zu %@: Schließe die App im App-Umschalter und öffne sie erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recording and streaming still use %@. They change to %@ the next time SnapEye opens: close it from the app switcher and open it again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La grabación y la transmisión siguen usando %@. Cambiarán a %@ la próxima vez que se abra SnapEye: ciérrala desde el selector de apps y vuelve a abrirla."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'enregistrement et la diffusion utilisent encore %@. Ils passeront à %@ à la prochaine ouverture de SnapEye : fermez l'app depuis le sélecteur d'apps puis rouvrez-la."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazione e streaming usano ancora %@. Passeranno a %@ alla prossima apertura di SnapEye: chiudi l'app dal selettore app e riaprila."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "録画と配信は引き続き %@ です。次にSnapEyeを開くときに %@ になります。アプリスイッチャーで終了してから開き直してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "녹화와 스트리밍은 계속 %@를 사용합니다. 다음에 SnapEye를 열 때 %@로 바뀝니다. 앱 전환기에서 앱을 닫고 다시 여세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A gravação e a transmissão ainda usam %@. Elas mudam para %@ na próxima vez que o SnapEye abrir: feche o app pelo seletor de apps e abra de novo."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录制和推流目前仍使用 %@。下次打开 SnapEye 时会改为 %@:请在应用切换器中关闭应用后重新打开。"
           }
         }
       }

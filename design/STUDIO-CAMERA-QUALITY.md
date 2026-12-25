@@ -14,8 +14,10 @@ cards were only in the Settings panel. Now an **Output chip** ("Output 1080p 30"
 upright phone, in the row in landscape, beside Record on the iPad) and opens `StudioQualitySheet`: what is recorded and streamed
 now, the same three cards, and Recording files (Record each source separately). The Outputs panel's Recording card carries the
 same entry and the size at a glance. The chip's text is `CameraQualityModel.outputSummary` (the size and rate the engine was
-started with, `markRunning`); a choice that differs shows "Recording and streaming still use X. They change to Y the next time
-SnapEye opens" under the output card (`nextLaunchSummary`). Settings keeps the cards.
+is making the program at, reported by the engine's `output` state item, `applyEngine`). A choice is applied at once; while a recording
+runs the sheet says "Applies when this recording ends." (`waitingNote`) and the engine applies it when it ends. If a size and rate give no
+picture within three seconds the engine's watchdog steps down by itself, the sheet says why and offers Try again, and the stored choice is
+kept (see "Live output" below). Settings keeps the cards.
 
 ## The setting (Studio, Settings panel, three cards)
 
@@ -24,7 +26,7 @@ SnapEye opens" under the output card (`nextLaunchSummary`). Settings keeps the c
 | Camera quality: picture size | Automatic, 540p, 720p, 1080p, 4K (2160p) | Automatic | at once (the cameras restart for a moment) |
 | Camera quality: frame rate | Automatic, 15, 24, 30 | Automatic | at once |
 | Picture on screen | Automatic (up to 1080p; 720p under 4 GB of memory), Full screen detail (the screen's own pixels, up to 3840 wide) | Automatic | at once |
-| Recording and streaming size | Automatic (1080p), 720p, 1080p, 4K (2160p) | Automatic | the next time SnapEye opens |
+| Recording and streaming size | Automatic (1080p), 720p, 1080p, 4K (2160p) | Automatic | at once (after a running recording ends) |
 
 * **Automatic is exactly what ran before** (`CameraPlan.steps`, `CameraPlan.startStep(cameras:)`, `CameraThermal`, the budget
   steps in `StudioCameraRig.fit`): 720p at 30, then 24, then 15, then 540p, one step down for three or more cameras, lower when
@@ -66,8 +68,7 @@ multi-camera format does); otherwise it is shown off with the reason.
   alone, as for any alone-only format). Asked of the system at run time; not tested on a device here.
 * **Engine:** the turn was 33 ms (`FRAME`), so the program topped out at 30. Now `studio_host::set_program_fps(60)` (FFI
   `snapeye_studio_set_program_fps`, called by the app only when the person chose 60) makes the turn 16.7 ms and the project 60.
-  Any other choice leaves 33 ms and 30 exactly as before (`tick_period_for`). It applies the next time SnapEye opens (the canvas
-  and project are fixed at engine start), and the card says so.
+  Any other choice leaves 33 ms and 30 exactly as before (`tick_period_for`). It applies at once (see "Live output").
 * **Recording and streaming:** the recording follows the project's rate; destinations are raised to 60 with 1.5x the bitrate
   (capped at `STREAM_KBPS_CAP`) by `with_size_override`. Whether a destination accepts 60 (most live services take it up to
   1080p; some cap at 30) and whether the hardware encoder takes 4K at 60 (H.264 level 5.2) is the service's and the chip's: the
@@ -141,8 +142,7 @@ ceiling for recording and 1080p (or 720p) for a stream.
 the project canvas every time the engine starts (including a saved project opened later: the canvas is part of the saved project, so
 the override is applied in `start`, the same place the test-machine overrides are), and `studio_io::broadcast::with_size_override`
 encodes every destination at that size with the bitrate raised in step with the picture area (never lowered, capped at 51 000 kbps).
-It is read at engine start, so a new size applies **the next time SnapEye opens**; the card says so. A live canvas change would mean
-restarting the engine under a running show and is not done.
+A new size applies **at once**, while Studio runs (see "Live output"); it used to wait for the next launch.
 
 *What 4K costs in the engine (measured on this Mac, not on a phone).* A 4K frame is 33.2 MB (RGBA). Per tick the engine renders on
 the GPU, reads the program back, then makes: the scaled view copy, the recording copy, the stream copy (`out.for_stream().clone()`),
@@ -211,3 +211,24 @@ not claim it: it covers the Studio's own cameras only, and the card does not men
 | Destination size and bitrate at a chosen output size | `tests/output_size.rs` | a service that takes 4K |
 | The setting screens | `apple/iOS/UITests/StudioQualityUITests.swift` (CI, simulator, made-up camera formats) | real formats |
 | Heat when 4K runs for a long time | nothing here | **the owner's phone** |
+
+## Live output (build .311b)
+
+`Engine::set_output(size, fps)` (studio-video) resizes the program's targets (`Program::resize`) and changes the project's canvas and rate
+(`Studio::set_output`); layers and layouts are fractions of the canvas, so scenes keep their arrangement; sources, grades, cues and the
+sound are not touched. The host takes a chosen size or rate (`set_canvas_override`, `set_program_fps`) on its next turn. While a
+recording is open, a recording is being prepared or a stream delay is on, the engine answers `Busy(why)`, the host keeps the choice and
+reports `waiting` in the `output` state item, and applies it on the first turn after that ends. Destinations take the size when each
+starts. The turn length follows the rate the engine really runs at.
+
+First-picture watchdog: if no program picture is finished within 3 s of the engine starting, or of a change of size or rate
+(`first_picture_overdue`), the host steps down one combination (`next_lower_output`: 2160p 60, 2160p 30, 1080p 60, 1080p 30, 720p 30, 540p 30),
+reports `fallback {from, to, reason}`, and the app says so in plain words with Try again. The stored choice is never changed by the fall-back;
+choosing again (or Try again) is a new attempt. A draw that panics no longer ends the turns: the picture is skipped, and the program is made
+again (`recover_program`) at the next watchdog step.
+
+Tests: `studio-video/tests/live_output.rs`, `studio-host/tests/live_output.rs` (real host: live change, a recording at the new size and rate,
+deferral and the automatic apply, the watchdog and the kept choice), `output_tests` in `studio-host/src/lib.rs`, `CameraQualityTests` (Swift).
+**Not proved:** why the owner's phone showed no program picture at 2160p 60 at 4:23 PM (no engine log was kept; the phone's only report is the
+CPU-limit report from the 4K 60 recording, which says 71 % CPU for 128 s). The most likely causes are a draw that panicked (the tick thread was
+not guarded, so every turn after said "still rendering") or graphics memory at 4K; both are now guarded and recoverable, neither is confirmed.

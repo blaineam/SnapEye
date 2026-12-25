@@ -227,7 +227,7 @@
       "Abra o painel [[Ajustes]] e encontre [[Qualidade da câmera]].",
       "Em [[Tamanho da imagem]], deixe [[Automático]] ligado ou escolha um tamanho. Em [[Taxa de quadros]], faça o mesmo. Um tamanho ou uma taxa escolhida nunca é reduzida quando o dispositivo esquenta.",
       "Um tamanho que as câmeras não conseguem fazer aparece desligado, com o motivo. Um tamanho marcado como funcionando com uma câmera por vez assume as câmeras enquanto estiver ativo.",
-      "Em [[Imagem na tela]], escolha a nitidez do programa e da prévia nesta tela. Em [[Tamanho de gravação e transmissão]], escolha o tamanho do que é gravado e transmitido; ele vale a partir da próxima vez que o SnapEye abrir.",
+      "Em [[Imagem na tela]], escolha a nitidez do programa e da prévia nesta tela. Em [[Tamanho de gravação e transmissão]], escolha o tamanho do que é gravado e transmitido; ele vale na hora ou, se houver uma gravação em andamento, quando ela terminar.",
       "Escolha [[Automático]] de novo para voltar a reduzir as câmeras quando o dispositivo esquentar."
      ]
     },

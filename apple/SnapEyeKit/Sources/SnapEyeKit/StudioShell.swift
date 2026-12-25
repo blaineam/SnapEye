@@ -159,6 +159,14 @@ extension StudioView {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .onChange(of: s.items("output").first?.raw) { _, o in
+            guard let o, let m = qualityModel, let h = o["height"]?.double, let f = o["fps"]?.double else { return }
+            let fb = o["fallback"].flatMap { f -> (chosen: String, running: String, reason: String)? in
+                guard let fh = f["from"]?["height"]?.double, let ff = f["from"]?["fps"]?.double, let th = f["to"]?["height"]?.double, let tf = f["to"]?["fps"]?.double else { return nil }
+                return ("\(Int(fh))p \(Int(ff))", "\(Int(th))p \(Int(tf))", f["reason"]?.string ?? "")
+            }
+            m.applyEngine(lines: Int(h), fps: Int(f), waiting: o["waiting"]?.string, fallback: fb)
+        }
         .onChange(of: s.items("recording").first?.raw["last"]?["seq"]?.double) { _, seq in
             guard let seq, Int(seq) != lastRecordingSeq, let last = s.items("recording").first?.raw["last"] else { return }
             lastRecordingSeq = Int(seq)

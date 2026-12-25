@@ -129,16 +129,6 @@
     "pt-BR": "O tamanho do programa que é gravado e transmitido. Um serviço de transmissão que não aceite o tamanho escolhido pode recusar a transmissão.",
     "zh-Hans": "录制和推流的节目输出尺寸。不支持你所选尺寸的直播服务可能会拒绝推流。"
   },
-  "A new size starts the next time SnapEye opens.": {
-    "de": "Eine neue Größe gilt ab dem nächsten Öffnen von SnapEye.",
-    "es": "Un tamaño nuevo se aplica la próxima vez que se abra SnapEye.",
-    "fr": "Une nouvelle taille s'applique à la prochaine ouverture de SnapEye.",
-    "it": "Una nuova dimensione si applica alla prossima apertura di SnapEye.",
-    "ja": "新しいサイズは、次にSnapEyeを開いたときから有効になります。",
-    "ko": "새 크기는 다음에 SnapEye를 열 때부터 적용됩니다.",
-    "pt-BR": "Um novo tamanho vale a partir da próxima vez que o SnapEye abrir.",
-    "zh-Hans": "新尺寸会在下次打开 SnapEye 时生效。"
-  },
   "Paused. At the camera quality you chose, only one camera can run at a time on this device. Switch the other camera off or choose a lower quality in Settings.": {
     "de": "Pausiert. Bei der gewählten Kameraqualität kann auf diesem Gerät nur eine Kamera gleichzeitig laufen. Schalte die andere Kamera aus oder wähle in den Einstellungen eine niedrigere Qualität.",
     "es": "En pausa. Con la calidad de cámara elegida, este dispositivo solo puede usar una cámara a la vez. Apaga la otra cámara o elige una calidad menor en Ajustes.",
@@ -308,16 +298,6 @@
     "ko": "기기가 따뜻해서 SnapEye가 카메라 화질 중 자동으로 둔 부분을 낮췄습니다.",
     "pt-BR": "O dispositivo está morno, então o SnapEye reduziu a parte da qualidade da câmera que você deixou em Automático.",
     "zh-Hans": "设备有些发热，因此 SnapEye 降低了摄像头画质中你保留为“自动”的部分。"
-  },
-  "60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.": {
-    "de": "60 Bilder pro Sekunde sind eine Wahl, nie der Standard: es wird heiß, und das Programm des Studios folgt mit 60 beim nächsten Start von SnapEye.",
-    "es": "Las 60 imágenes por segundo son una opción, nunca la predeterminada: calienta, y el programa del Studio sigue a 60 la próxima vez que se abra SnapEye.",
-    "fr": "60 images par seconde est un choix, jamais celui par défaut : cela chauffe, et le programme du Studio suit à 60 au prochain démarrage de SnapEye.",
-    "it": "Le 60 immagini al secondo sono una scelta, mai quella predefinita: scaldano, e il programma dello Studio segue a 60 al prossimo avvio di SnapEye.",
-    "ja": "毎秒60フレームは選択式で、既定にはなりません。発熱が大きく、スタジオのプログラムは次回SnapEyeを開いたときに60で動きます。",
-    "ko": "초당 60프레임은 선택 사항이며 기본값이 아닙니다. 발열이 크고, 스튜디오 프로그램은 다음에 SnapEye를 열 때 60으로 동작합니다.",
-    "pt-BR": "60 imagens por segundo são uma escolha, nunca o padrão: esquenta, e o programa do Studio passa a 60 na próxima vez que o SnapEye abrir.",
-    "zh-Hans": "每秒60帧是一个选项，绝不是默认值：它会发热，演播室节目将在下次打开 SnapEye 时以 60 运行。"
   },
   "4K at 60 pictures a second needs more memory than this device has.": {
     "de": "4K mit 60 Bildern pro Sekunde braucht mehr Speicher, als dieses Gerät hat.",

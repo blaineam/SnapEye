@@ -87,11 +87,12 @@ final class StudioQualityUITests: XCTestCase {
     }
 
     /// The recording and streaming size: 4K is a choice here where the device can make it, and where it cannot the row is switched off
-    /// with the reason. Either way the choice is not applied until the next start, and the setting says so.
-    func testTheOutputSizeSaysWhenItTakesEffectAndWhyItIsNotOffered() {
+    /// with the reason. A choice applies while Studio runs; nothing in the sheet tells the person to reopen the app.
+    func testTheOutputSizeAppliesLiveAndSaysWhyItIsNotOffered() {
         launch()
         XCTAssertTrue(reach("studio-quality-output-automatic").isSelected)
-        XCTAssertTrue(reach("studio-quality-output-later").exists, "a new size starts the next time SnapEye opens")
+        XCTAssertFalse(element("studio-quality-output-later").exists, "nothing says a new size waits for a relaunch")
+        XCTAssertFalse(element("studio-quality-output-pending").exists)
         let k4 = reach("studio-quality-output-p2160")
         if k4.isEnabled {
             k4.tap()

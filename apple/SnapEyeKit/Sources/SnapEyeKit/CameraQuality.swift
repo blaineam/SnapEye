@@ -27,7 +27,7 @@ public struct CameraQuality: Equatable, Sendable, Codable {
     /// The sizes offered, in lines. 2160 is full 4K (3840 by 2160).
     public static let heights = [540, 720, 1080, 2160]
     /// The rates offered. 60 is a choice for whoever wants it (hot and heavy): never the default, never chosen for the person, and
-    /// offered only where a camera's formats can do it. The Studio's program runs at 60 only when 60 is chosen (the next time
+    /// offered only where a camera's formats can do it. The Studio's program runs at 60 only when 60 is chosen (at once, or after a running recording ends;
     /// SnapEye opens); until then its turn is 33 ms, so a camera at 60 beside it is only extra work.
     public static let rates = [15, 24, 30, 60]
 

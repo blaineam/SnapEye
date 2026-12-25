@@ -19,12 +19,37 @@ import SwiftUI
     public var onDetail: (PictureDetail) -> Void = { _ in }
     public var onOutput: (OutputSize) -> Void = { _ in }
 
-    /// What the engine was started with: the recording and streaming size and the program's rate are fixed when SnapEye opens, so
-    /// a later choice only applies the next time (`outputPending`).
-    public private(set) var runningOutput: OutputSize
+    /// What the engine is making the program at right now (the size, as lines, and the rate). A choice applies while Studio runs:
+    /// the engine reports what it took (`applyEngine`), what is waiting for a recording to end, and a fall-back the watchdog made.
+    public private(set) var runningLines: Int
     public private(set) var runningFPS: Int
-    /// The app sets these once the engine's size and rate are known (a saved choice the device cannot carry was replaced).
-    public func markRunning(output: OutputSize, fps: Int) { runningOutput = output; runningFPS = fps }
+    /// The size as the setting names it (1080p unless the engine runs 4K).
+    public var runningOutput: OutputSize { runningLines >= 2160 ? .p2160 : .p1080 }
+    /// Why a chosen size or rate has not been taken yet, in the engine's words ("a recording is running").
+    @Published public private(set) var engineWaiting: String?
+    /// The watchdog's fall-back: what was chosen, what runs now, and why. The choice itself stays stored.
+    @Published public private(set) var fallback: QualityFallback?
+    public struct QualityFallback: Equatable, Sendable { public var chosen: String; public var running: String; public var reason: String }
+    /// The app sets this once the engine's size and rate are known (a saved choice the device cannot carry was replaced).
+    public func markRunning(output: OutputSize, fps: Int) { runningLines = output.dimensions?.height ?? 1080; runningFPS = fps }
+    /// What the engine says it is doing (its `output` state item). Called as the state arrives.
+    public func applyEngine(lines: Int, fps: Int, waiting: String?, fallback f: (chosen: String, running: String, reason: String)?) {
+        runningLines = lines; runningFPS = fps
+        if engineWaiting != waiting { engineWaiting = waiting }
+        let next = f.map { QualityFallback(chosen: $0.chosen, running: $0.running, reason: $0.reason) }
+        if fallback != next { fallback = next }
+    }
+    /// One line for the sheet when a choice is waiting for the recording to end.
+    public var waitingNote: String? {
+        guard let w = engineWaiting else { return nil }
+        return w.contains("recording") ? tr("Applies when this recording ends.") : tr("Applies when the stream delay is turned off.")
+    }
+    /// One line for the sheet when the watchdog fell back: plain words, and the choice is kept.
+    public var fallbackNote: String? {
+        fallback.map { trf("No picture came from %@, so Studio is running at %@ for now. Your choice is kept: tap Try again.", $0.chosen, $0.running) }
+    }
+    /// Try the kept choice again (after a fall-back).
+    public var onRetry: () -> Void = {}
 
     /// Whether a recording also keeps each camera and source as its own file beside the program (on by default, as designed).
     /// Off records the program file only: far fewer video encoders at once, which is lighter on a phone. Applies to the next recording.
@@ -40,21 +65,15 @@ import SwiftUI
 
     public init(quality: CameraQuality = .automatic, detail: PictureDetail = .automatic, output: OutputSize = .automatic) {
         self.quality = quality; self.detail = detail; self.output = output
-        runningOutput = output; runningFPS = quality.fps == 60 ? 60 : 30
+        runningLines = output.dimensions?.height ?? 1080; runningFPS = quality.fps == 60 ? 60 : 30
     }
 
     /// The size and rate the program is recorded and streamed at right now, as a few characters: "1080p 30".
-    public var outputSummary: String { Self.summary(output: runningOutput, fps: runningFPS) }
+    public var outputSummary: String { "\(runningLines)p \(runningFPS)" }
     public static func summary(output: OutputSize, fps: Int) -> String {
         let lines = output.dimensions?.height ?? 1080
         return "\(lines)p \(fps)"
     }
-    /// The size and rate that will apply the next time SnapEye opens, when they differ from the running ones.
-    public var nextLaunchSummary: String? {
-        let next = Self.summary(output: output, fps: quality.fps == 60 ? 60 : 30)
-        return next == outputSummary ? nil : next
-    }
-
     public var sizes: [CameraQualityOption] {
         CameraQualityMenu.limited(CameraQualityMenu.sizes(cameras: cameraFormats, rate: quality.fps, multiCamDevice: multiCamDevice), kind: .size, current: quality, output: output, memory: memory)
     }
@@ -133,15 +152,34 @@ public struct StudioRecordingFilesCard: View {
     }
 }
 
+/// What the engine is doing with the chosen size and rate: a choice waiting for the recording to end, or the watchdog's fall-back with
+/// a way to try again. Shown once per screen.
+public struct StudioQualityStatusNotes: View {
+    @ObservedObject var model: CameraQualityModel
+    public init(model: CameraQualityModel) { self.model = model }
+    public var body: some View {
+        if let w = model.waitingNote {
+            Text(w).font(StudioTheme.helper).foregroundStyle(StudioTheme.info).accessibilityIdentifier("studio-quality-output-waiting")
+        }
+        if let f = model.fallbackNote {
+            Text(f).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-quality-fallback")
+            Button(tr("Try again")) { model.onRetry() }.buttonStyle(StudioButtonStyle(.secondary, height: 32)).accessibilityIdentifier("studio-quality-retry")
+        }
+    }
+}
+
 public struct CameraQualityCard: View {
     @ObservedObject var model: CameraQualityModel
     /// Settings shows the recording-files switch first; the Output sheet shows it itself, right under the summary, and passes false.
     let includeRecordingFiles: Bool
-    public init(model: CameraQualityModel, includeRecordingFiles: Bool = true) { self.model = model; self.includeRecordingFiles = includeRecordingFiles }
+    /// The sheet shows the status notes itself, under its summary; Settings shows them here.
+    let showsStatus: Bool
+    public init(model: CameraQualityModel, includeRecordingFiles: Bool = true, showsStatus: Bool = true) { self.model = model; self.includeRecordingFiles = includeRecordingFiles; self.showsStatus = showsStatus }
 
     public var body: some View {
         if includeRecordingFiles { StudioRecordingFilesCard(model: model) }
         StudioCard(tr("Camera quality")) {
+            if showsStatus { StudioQualityStatusNotes(model: model) }
             Text("Automatic lowers the cameras when the device gets warm or the cameras cost too much. A size or rate you choose is never lowered by SnapEye.").studioHelper()
             if let heat = model.heatNote { Text(heat).studioHelper().accessibilityIdentifier("studio-quality-heat") }
             Text("Picture size").font(StudioTheme.helper.weight(.semibold))
@@ -154,7 +192,7 @@ public struct CameraQualityCard: View {
             ForEach(model.rates) { o in
                 QualityRow(title: o.title, selected: model.quality.fps == o.value, note: o.note, enabled: o.available, id: "studio-quality-rate-\(o.value)") { model.chooseRate(o.value) }
             }
-            Text("60 pictures a second is a choice, never the default: it runs hot, and the Studio's program follows at 60 the next time SnapEye opens.").studioHelper()
+            Text("60 pictures a second is a choice, never the default: it runs hot. The program follows at once.").studioHelper()
             Text("Changing the quality restarts the cameras for a moment.").studioHelper()
         }
         StudioCard(tr("Picture on screen")) {
@@ -166,11 +204,6 @@ public struct CameraQualityCard: View {
             Text("The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.").studioHelper()
             ForEach(OutputSize.allCases, id: \.self) { o in
                 QualityRow(title: o.title, selected: model.output == o, note: model.outputNote(o), enabled: model.outputNote(o) == nil, id: "studio-quality-output-\(o.rawValue)") { model.chooseOutput(o) }
-            }
-            Text("A new size starts the next time SnapEye opens.").studioHelper().accessibilityIdentifier("studio-quality-output-later")
-            if let next = model.nextLaunchSummary {
-                Text(trf("Recording and streaming still use %@. They change to %@ the next time SnapEye opens: close it from the app switcher and open it again.", model.outputSummary, next))
-                    .font(StudioTheme.helper).foregroundStyle(StudioTheme.info).accessibilityIdentifier("studio-quality-output-pending")
             }
         }
     }
@@ -189,10 +222,11 @@ public struct StudioQualitySheet: View {
                 VStack(alignment: .leading, spacing: StudioTheme.s2) {
                     StudioCard(tr("Recording and streaming now")) {
                         Text(model.outputSummary).font(StudioTheme.bodyStrong).accessibilityIdentifier("studio-quality-summary")
+                        StudioQualityStatusNotes(model: model)
                         Text(tr("Capture size and frame rate are for the cameras. The recording and streaming size is set below.")).studioHelper()
                     }
                     StudioRecordingFilesCard(model: model)
-                    CameraQualityCard(model: model, includeRecordingFiles: false)
+                    CameraQualityCard(model: model, includeRecordingFiles: false, showsStatus: false)
                 }
                 .padding(StudioTheme.s3)
             }

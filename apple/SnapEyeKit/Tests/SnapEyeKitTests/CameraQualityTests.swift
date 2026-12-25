@@ -354,22 +354,51 @@ final class OutputSummaryTests: XCTestCase {
         XCTAssertEqual(CameraQualityModel(output: .p2160).outputSummary, "2160p 30")
     }
 
-    func testAChoiceAfterLaunchIsSaidToApplyAtTheNextLaunch() {
+    /// Size and rate apply while Studio runs: the model tells the engine at once, and what the engine reports is what the sheet says.
+    func testAnOutputChoiceIsSentAtOnceAndTheEngineSaysWhatItDid() {
         let m = CameraQualityModel(output: .p1080)
-        XCTAssertNil(m.nextLaunchSummary, "nothing waits")
+        var sent: [OutputSize] = []
+        m.onOutput = { sent.append($0) }
         m.memory = 16_000_000_000; m.encoder4K = true
         m.chooseOutput(.p2160)
-        XCTAssertEqual(m.outputSummary, "1080p 30", "what runs now does not change")
-        XCTAssertEqual(m.nextLaunchSummary, "2160p 30")
+        XCTAssertEqual(sent, [.p2160], "the choice goes to the engine now, not at the next launch")
+        XCTAssertNil(m.waitingNote)
+        // the engine took it
+        m.applyEngine(lines: 2160, fps: 30, waiting: nil, fallback: nil)
+        XCTAssertEqual(m.outputSummary, "2160p 30")
+        XCTAssertEqual(m.runningOutput, .p2160)
+        // a recording is running: the engine keeps the old size and says why
         m.chooseOutput(.p1080)
-        XCTAssertNil(m.nextLaunchSummary, "back to what runs: nothing waits")
+        m.applyEngine(lines: 2160, fps: 30, waiting: "a recording is running", fallback: nil)
+        XCTAssertEqual(m.waitingNote, "Applies when this recording ends.")
+        XCTAssertEqual(m.outputSummary, "2160p 30")
+        m.applyEngine(lines: 1080, fps: 30, waiting: nil, fallback: nil)
+        XCTAssertNil(m.waitingNote, "applied when the recording ended")
+        XCTAssertEqual(m.outputSummary, "1080p 30")
     }
 
-    func testTheCameraRateChangeIsPendingToo() {
+    func testTheCameraRateIsSentAtOnceToo() {
         let m = CameraQualityModel()
         m.memory = 16_000_000_000
+        var told: [CameraQuality] = []
+        m.onQuality = { told.append($0) }
         m.chooseRate(60)
-        XCTAssertEqual(m.nextLaunchSummary, "1080p 60", "the program follows 60 only the next time SnapEye opens")
+        XCTAssertEqual(told.last?.fps, 60)
+    }
+
+    /// The watchdog's fall-back: plain words, the choice is kept (the model's output and quality are untouched), and Try again is offered.
+    func testAFallbackSaysWhyKeepsTheChoiceAndCanBeRetried() {
+        let m = CameraQualityModel(quality: CameraQuality(height: nil, fps: 60), output: .p2160)
+        var retried = 0
+        m.onRetry = { retried += 1 }
+        m.applyEngine(lines: 2160, fps: 30, waiting: nil, fallback: (chosen: "2160p 60", running: "2160p 30", reason: "x"))
+        XCTAssertEqual(m.fallbackNote, "No picture came from 2160p 60, so Studio is running at 2160p 30 for now. Your choice is kept: tap Try again.")
+        XCTAssertEqual(m.output, .p2160, "the stored choice is not changed")
+        XCTAssertEqual(m.quality.fps, 60)
+        m.onRetry()
+        XCTAssertEqual(retried, 1)
+        m.applyEngine(lines: 2160, fps: 60, waiting: nil, fallback: nil)
+        XCTAssertNil(m.fallbackNote)
     }
 
     func testRecordEachSourceDefaultsOnAndIsRemembered() {
