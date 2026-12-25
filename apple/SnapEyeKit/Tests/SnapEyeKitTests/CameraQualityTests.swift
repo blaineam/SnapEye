@@ -415,6 +415,28 @@ final class OutputSummaryTests: XCTestCase {
         XCTAssertFalse(CameraQualityModel.loadEachSource())
     }
 
+    /// Heat: the preview is drawn at the screen's size until the person asks for the full one; the switch is off by default, is
+    /// remembered, and tells the engine. It never touches the quality choices (what is recorded and streamed).
+    func testPreviewAtFullQualityIsOffByDefaultRememberedAndTold() {
+        let key = CameraQualityModel.previewFullKey
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { if let saved { UserDefaults.standard.set(saved, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        UserDefaults.standard.removeObject(forKey: key)
+        XCTAssertFalse(CameraQualityModel.loadPreviewFull(), "the lighter preview is the default")
+        let m = CameraQualityModel(quality: CameraQuality(height: 2160, fps: 60), detail: .full, output: .p2160)
+        XCTAssertFalse(m.previewFull)
+        var told: [Bool] = []
+        m.onPreviewFull = { told.append($0) }
+        m.choosePreviewFull(true)
+        XCTAssertTrue(CameraQualityModel.loadPreviewFull())
+        XCTAssertEqual(m.quality, CameraQuality(height: 2160, fps: 60), "the camera quality is untouched")
+        XCTAssertEqual(m.output, .p2160, "the output size is untouched")
+        XCTAssertEqual(m.detail, .full, "the picture on screen choice is untouched")
+        m.choosePreviewFull(false)
+        XCTAssertFalse(CameraQualityModel.loadPreviewFull())
+        XCTAssertEqual(told, [true, false])
+    }
+
     /// The heavy-recording notice (owner iPhone 2026-12-24): said before recording, never a refusal, only when every source is saved separately.
     func testTheHeavyRecordingNoticeNamesTheCombinationAndNeverRefuses() {
         XCTAssertNil(QualityGuard.recordingNotice(output: .p2160, fps: 60, separateFiles: false, cameras: 3), "switched off: nothing to warn about")

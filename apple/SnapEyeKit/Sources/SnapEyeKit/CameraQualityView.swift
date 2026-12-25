@@ -63,6 +63,19 @@ import SwiftUI
         onRecordEachSource(on)
     }
 
+    /// "Preview at full quality": off (the default) lets the engine draw the program at the size the screen shows while nothing is
+    /// recorded or streamed (much less work for the same picture); on always draws it at the full output size, as before. It never
+    /// changes what is recorded or streamed. Stored as `studio.previewFullQuality`.
+    public static let previewFullKey = "studio.previewFullQuality"
+    public static func loadPreviewFull(_ d: UserDefaults = .standard) -> Bool { d.bool(forKey: previewFullKey) }
+    @Published public var previewFull: Bool = CameraQualityModel.loadPreviewFull()
+    public var onPreviewFull: (Bool) -> Void = { _ in }
+    public func choosePreviewFull(_ on: Bool) {
+        previewFull = on
+        if on { UserDefaults.standard.set(true, forKey: Self.previewFullKey) } else { UserDefaults.standard.removeObject(forKey: Self.previewFullKey) }
+        onPreviewFull(on)
+    }
+
     public init(quality: CameraQuality = .automatic, detail: PictureDetail = .automatic, output: OutputSize = .automatic) {
         self.quality = quality; self.detail = detail; self.output = output
         runningLines = output.dimensions?.height ?? 1080; runningFPS = quality.fps == 60 ? 60 : 30
@@ -199,6 +212,9 @@ public struct CameraQualityCard: View {
             Text("How sharp the program and preview are on this screen. What is recorded and streamed does not depend on it.").studioHelper()
             QualityRow(title: tr("Automatic"), selected: model.detail == .automatic, note: tr("Up to 1080p, and 720p on a device with under 4 GB of memory."), enabled: true, id: "studio-quality-detail-auto") { model.chooseDetail(.automatic) }
             QualityRow(title: tr("Full screen detail"), selected: model.detail == .full, note: tr("The screen's own pixels, up to 4K. Uses more memory and battery."), enabled: true, id: "studio-quality-detail-full") { model.chooseDetail(.full) }
+            Toggle(tr("Preview at full quality"), isOn: Binding(get: { model.previewFull }, set: { model.choosePreviewFull($0) }))
+                .accessibilityIdentifier("studio-preview-full-quality")
+            Text(tr("Off: while nothing is recorded or streamed, Studio draws the program at the size this screen shows, which keeps the phone cooler. On: it always draws at the full recording size, as before. What is recorded and streamed is always at your chosen size and rate.")).studioHelper()
         }
         StudioCard(tr("Recording and streaming size")) {
             Text("The size of the program that is recorded and streamed. A streaming service that does not take the size you choose may refuse the stream.").studioHelper()

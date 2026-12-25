@@ -31230,6 +31230,64 @@
         }
       }
     },
+    "Off: while nothing is recorded or streamed, Studio draws the program at the size this screen shows, which keeps the phone cooler. On: it always draws at the full recording size, as before. What is recorded and streamed is always at your chosen size and rate.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: Solange nichts aufgenommen oder gestreamt wird, zeichnet Studio das Programm in der Größe, die dieser Bildschirm zeigt – das hält das Gerät kühler. An: Es zeichnet immer in der vollen Aufnahmegröße, wie bisher. Aufnahme und Stream haben immer die von dir gewählte Größe und Bildrate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: while nothing is recorded or streamed, Studio draws the program at the size this screen shows, which keeps the phone cooler. On: it always draws at the full recording size, as before. What is recorded and streamed is always at your chosen size and rate."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado: mientras no se graba ni se transmite nada, Studio dibuja el programa al tamaño que muestra esta pantalla, lo que mantiene el dispositivo más fresco. Activado: dibuja siempre al tamaño completo de grabación, como antes. Lo que se graba y se transmite siempre tiene el tamaño y la frecuencia que elegiste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé : tant que rien n'est enregistré ni diffusé, Studio dessine le programme à la taille que montre cet écran, ce qui garde l'appareil plus frais. Activé : il dessine toujours à la taille d'enregistrement complète, comme avant. Ce qui est enregistré et diffusé a toujours la taille et la cadence que vous avez choisies."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivato: finché non si registra né si trasmette nulla, Studio disegna il programma alla dimensione che mostra questo schermo, così il dispositivo resta più fresco. Attivato: disegna sempre alla dimensione piena di registrazione, come prima. Ciò che viene registrato e trasmesso ha sempre la dimensione e la frequenza che hai scelto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ:録画も配信もしていない間、Studioはこの画面が表示するサイズでプログラムを描画し、端末の発熱を抑えます。オン:従来どおり、常に録画のフルサイズで描画します。録画と配信は、常にあなたが選んだサイズとフレームレートで行われます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끔: 녹화나 스트리밍을 하지 않는 동안에는 Studio가 이 화면에 보이는 크기로 프로그램을 그려 기기를 덜 뜨겁게 합니다. 켬: 이전처럼 항상 전체 녹화 크기로 그립니다. 녹화와 스트리밍은 언제나 선택한 크기와 프레임 속도로 이루어집니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativado: enquanto nada é gravado ou transmitido, o Studio desenha o programa no tamanho que esta tela mostra, o que mantém o aparelho mais frio. Ativado: desenha sempre no tamanho total de gravação, como antes. O que é gravado e transmitido sempre tem o tamanho e a taxa que você escolheu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭:在没有录制或推流时,Studio 按此屏幕显示的尺寸绘制节目输出,让设备更凉爽。开启:像以前一样始终按完整的录制尺寸绘制。录制和推流始终使用你选择的尺寸和帧率。"
+          }
+        }
+      }
+    },
     "On %@": {
       "extractionState": "manual",
       "localizations": {
@@ -38048,6 +38106,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "预览"
+          }
+        }
+      }
+    },
+    "Preview at full quality": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschau in voller Qualität"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview at full quality"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previsualización en calidad completa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévisualisation en pleine qualité"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima a qualità piena"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビューをフル品質で表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프리뷰를 최고 품질로"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévia em qualidade total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以完整质量预览"
           }
         }
       }

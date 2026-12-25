@@ -351,7 +351,7 @@
       "Apri il pannello [[Settings]] e trova [[Camera quality]].",
       "Sotto [[Picture size]], lascia [[Automatic]] attivo o scegli una dimensione. Sotto [[Frame rate]], fai lo stesso. Una dimensione o una frequenza che scegli non viene mai abbassata quando il dispositivo si scalda.",
       "Una dimensione che le fotocamere non possono fare appare disattivata con il motivo. Una dimensione indicata come funzionante con una fotocamera alla volta prende il controllo delle fotocamere finché è attiva.",
-      "Sotto [[Picture on screen]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Recording and streaming size]], scegli la dimensione di ciò che viene registrato e trasmesso; vale subito o, se è in corso una registrazione, quando finisce.",
+      "Sotto [[Picture on screen]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Recording and streaming size]], scegli la dimensione di ciò che viene registrato e trasmesso; vale subito o, se è in corso una registrazione, quando finisce. Attiva [[Preview at full quality]] solo se vuoi che l'anteprima sia disegnata alla dimensione piena di registrazione anche quando non si registra nulla; il dispositivo si scalda di più. Ciò che viene registrato e trasmesso non ne dipende mai.",
       "Scegli di nuovo [[Automatic]] per tornare ad abbassare le fotocamere quando il dispositivo si scalda."
      ]
     },

@@ -86,6 +86,20 @@ final class StudioQualityUITests: XCTestCase {
         XCTAssertTrue(reach("studio-quality-size-auto").isSelected)
     }
 
+    /// Heat: "Preview at full quality" is a plain switch next to the picture detail, off by default, and kept across a relaunch.
+    func testPreviewAtFullQualityIsAnOffByDefaultSwitchThatIsKept() {
+        launch()
+        let sw = reach("studio-preview-full-quality")
+        XCTAssertEqual(sw.value as? String, "0", "off by default")
+        sw.tap()
+        XCTAssertEqual(reach("studio-preview-full-quality").value as? String, "1")
+        app.terminate()
+        launch(keep: true)
+        XCTAssertEqual(reach("studio-preview-full-quality").value as? String, "1", "kept")
+        reach("studio-preview-full-quality").tap()
+        XCTAssertEqual(reach("studio-preview-full-quality").value as? String, "0")
+    }
+
     /// The recording and streaming size: 4K is a choice here where the device can make it, and where it cannot the row is switched off
     /// with the reason. A choice applies while Studio runs; nothing in the sheet tells the person to reopen the app.
     func testTheOutputSizeAppliesLiveAndSaysWhyItIsNotOffered() {

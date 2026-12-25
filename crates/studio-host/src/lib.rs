@@ -2324,6 +2324,16 @@ const THUMB_EVERY: u64 = 6;
 const SIZE: (u32, u32) = (640, 360);
 
 /// The size a native shell wants the program and preview pictures handed to its views (0 = the page's `SIZE`).
+/// "Preview at full quality": when set the program is always drawn at the canvas size and scaled down for the screen, as before the
+/// light preview existed. Off (the default): while nothing is recorded, streamed or sent the program is drawn at the size the screen
+/// shows (the same size the shell is handed anyway), which is the same picture for much less work on a phone.
+static FULL_PREVIEW: AtomicBool = AtomicBool::new(false);
+
+/// Turn "Preview at full quality" on or off (see `FULL_PREVIEW`). It never changes what is recorded or sent.
+pub fn set_full_preview(on: bool) {
+    FULL_PREVIEW.store(on, Ordering::Relaxed);
+}
+
 static VIEW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Ask for program and preview pictures this wide and high at most (a Retina window needs the
@@ -2395,6 +2405,15 @@ fn view_size(w: u32, h: u32) -> (u32, u32) {
         .map(|(w, _)| w);
     let shell = VIEW.load(Ordering::Relaxed);
     scale_within(view_bounds(shell, asked), w, h)
+}
+
+/// `f` at exactly `w` by `h`: itself when it already is (no copy), else scaled.
+fn fit_view(f: studio_video::Frame, w: u32, h: u32) -> studio_video::Frame {
+    if (f.width, f.height) == (w, h) {
+        f
+    } else {
+        f.scaled(w, h)
+    }
 }
 
 fn scale_within((mw, mh): (u32, u32), w: u32, h: u32) -> (u32, u32) {
@@ -2716,6 +2735,7 @@ fn start(
                 // The engine hands out the slow part (drawing and reading the picture back) as a job.
                 let job = match rig.lock() {
                     Ok(mut g) => {
+                        let recording_busy = g.recording_started();
                         // Clips: open and close their decoders, make the picture and sound follow the show.
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
@@ -2770,6 +2790,18 @@ fn start(
                                 extras::before_tick(v, &mut ex, &outputs_tick.thumbs, now);
                                 // The pictures the outputs need besides the program are drawn in
                                 // the same render phase, with no lock held.
+                                // While nothing records, streams or sends the program, draw it at the size the shell is handed
+                                // anyway (the engine itself refuses while a recording is starting or running).
+                                let outside_needs_canvas = recording_busy
+                                    || streaming_live.unwrap_or(true)
+                                    || vcam_tick.try_lock().map_or(true, |h| h.sends_program())
+                                    || broadcast_tick.try_lock().map_or(true, |b| b.active())
+                                    || matches!(want, Some(CamWant::Scene(_)));
+                                let canvas = v.output().0;
+                                v.set_lite_view(
+                                    (!outside_needs_canvas && !FULL_PREVIEW.load(Ordering::Relaxed))
+                                        .then(|| view_size(canvas.0, canvas.1)),
+                                );
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
                                     preview: matches!(want, Some(CamWant::Preview)),
                                     monitor: false,
@@ -2831,7 +2863,7 @@ fn start(
                             Ordering::Relaxed,
                         );
                         match finished {
-                            Ok(out) => {
+                            Ok(mut out) => {
                                 if !WITHHOLD_PICTURES.load(Ordering::Relaxed) {
                                     last_picture = Instant::now();
                                 }
@@ -2844,12 +2876,12 @@ fn start(
                                     now,
                                 );
                                 let shown = marked.as_ref().unwrap_or(&out.live);
-                                let (vw, vh) = view_size(shown.width, shown.height);
-                                let f = shown.scaled(vw, vh);
+                                let shown_size = (shown.width, shown.height);
                                 // Destinations get the program at full size with the marks that are on
                                 // for the stream (each scales it to its own size); NDI its own.
                                 if let Ok(mut b) = broadcast_tick.try_lock() {
-                                    if b.active() {
+                                    // (A picture drawn light before this one's stream began is not sent: the next is at the canvas.)
+                                    if b.active() && !out.lite {
                                         // RTMP and WHIP get the stream's marks, SRT its own.
                                         let stream = Arc::new(out.for_stream().clone());
                                         let srt = v
@@ -2872,7 +2904,7 @@ fn start(
                                         }
                                     }
                                 }
-                                if vcam_tick.try_lock().is_ok_and(|h| h.sends_program()) {
+                                if !out.lite && vcam_tick.try_lock().is_ok_and(|h| h.sends_program()) {
                                     let dressed = v.frame_for(
                                         studio_core::bug::OutputKind::VirtualCamera,
                                         &out.live,
@@ -2881,6 +2913,11 @@ fn start(
                                     let vf = dressed.as_ref().unwrap_or(&out.live);
                                     vcam_px = Some((vf.width, vf.height, vf.rgba.clone()));
                                 }
+                                let (vw, vh) = view_size(shown_size.0, shown_size.1);
+                                let f = match marked {
+                                    Some(m) => fit_view(m, vw, vh),
+                                    None => fit_view(std::mem::replace(&mut out.live, studio_video::Frame::new(0, 0, Vec::new(), 0)), vw, vh),
+                                };
                                 live = Some((f.width, f.height, f.rgba));
                                 let aux = match &want {
                                     Some(CamWant::Preview) => out.preview.clone(),
@@ -2889,7 +2926,7 @@ fn start(
                                 };
                                 preview = aux.map(|f| {
                                     let (vw, vh) = view_size(f.width, f.height);
-                                    let f = f.scaled(vw, vh);
+                                    let f = fit_view(f, vw, vh);
                                     (f.width, f.height, f.rgba)
                                 });
                             }
@@ -6930,5 +6967,29 @@ mod output_tests {
     fn the_first_picture_is_overdue_after_three_seconds() {
         assert!(!first_picture_overdue(Duration::from_millis(2900)));
         assert!(first_picture_overdue(Duration::from_millis(3100)));
+    }
+}
+
+#[cfg(test)]
+mod lite_preview_tests {
+    use super::*;
+
+    #[test]
+    fn fit_view_hands_a_picture_of_the_right_size_back_without_a_copy() {
+        let f = studio_video::Frame::solid(8, 4, [1, 2, 3, 255], 7);
+        let p = f.rgba.as_ptr();
+        let same = fit_view(f, 8, 4);
+        assert_eq!(same.rgba.as_ptr(), p, "the same buffer, not a copy");
+        let smaller = fit_view(same, 4, 2);
+        assert_eq!((smaller.width, smaller.height), (4, 2));
+    }
+
+    #[test]
+    fn full_preview_is_off_by_default_and_a_plain_switch() {
+        assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
+        set_full_preview(true);
+        assert!(FULL_PREVIEW.load(Ordering::Relaxed));
+        set_full_preview(false);
+        assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
     }
 }

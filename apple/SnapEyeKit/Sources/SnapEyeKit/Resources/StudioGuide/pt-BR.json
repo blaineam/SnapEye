@@ -227,7 +227,7 @@
       "Abra o painel [[Ajustes]] e encontre [[Qualidade da câmera]].",
       "Em [[Tamanho da imagem]], deixe [[Automático]] ligado ou escolha um tamanho. Em [[Taxa de quadros]], faça o mesmo. Um tamanho ou uma taxa escolhida nunca é reduzida quando o dispositivo esquenta.",
       "Um tamanho que as câmeras não conseguem fazer aparece desligado, com o motivo. Um tamanho marcado como funcionando com uma câmera por vez assume as câmeras enquanto estiver ativo.",
-      "Em [[Imagem na tela]], escolha a nitidez do programa e da prévia nesta tela. Em [[Tamanho de gravação e transmissão]], escolha o tamanho do que é gravado e transmitido; ele vale na hora ou, se houver uma gravação em andamento, quando ela terminar.",
+      "Em [[Imagem na tela]], escolha a nitidez do programa e da prévia nesta tela. Em [[Tamanho de gravação e transmissão]], escolha o tamanho do que é gravado e transmitido; ele vale na hora ou, se houver uma gravação em andamento, quando ela terminar. Ative [[Prévia em qualidade total]] só se quiser a prévia desenhada no tamanho total de gravação mesmo sem gravar nada; o aparelho esquenta mais. O que é gravado e transmitido nunca depende disso.",
       "Escolha [[Automático]] de novo para voltar a reduzir as câmeras quando o dispositivo esquentar."
      ]
     },

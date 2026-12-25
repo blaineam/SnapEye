@@ -83,6 +83,9 @@ struct PendingPrep {
 }
 
 pub struct TickOutput {
+    /// `live` and the drawn scenes are at a lighter size than the canvas (see [`Engine::set_lite_view`]): nothing was recording
+    /// or sending the program when the picture began.
+    pub lite: bool,
     /// The program as it is right now (what the monitor screens and the local recording get).
     pub live: Frame,
     /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
@@ -144,6 +147,8 @@ pub struct TickJob {
     delay: Option<std::time::Duration>,
     made_thumbs: Vec<String>,
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
+    /// Draw (and read back) the program at this size instead of the canvas for this one picture (see [`Engine::set_lite_view`]).
+    lite: Option<(u32, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -161,6 +166,8 @@ pub struct RenderedTick {
     aux: Vec<(AuxKind, Frame)>,
     made_thumbs: Vec<String>,
     render_time: std::time::Duration,
+    /// `live` and the drawn scenes are at this lighter size, not the canvas's.
+    lite: Option<(u32, u32)>,
 }
 
 impl TickJob {
@@ -171,6 +178,7 @@ impl TickJob {
         if let Some(d) = self.delay {
             std::thread::sleep(d);
         }
+        self.program.set_lite(self.lite);
         for (id, f) in &self.uploads {
             self.program.set_source_frame(id, f);
         }
@@ -195,6 +203,7 @@ impl TickJob {
             aux,
             made_thumbs: std::mem::take(&mut self.made_thumbs),
             render_time: started.elapsed(),
+            lite: self.lite,
         }
     }
 }
@@ -250,6 +259,8 @@ pub struct Engine {
     formats: Vec<(studio_core::bug::OutputKind, crate::format::OutputFormat)>,
     follows: Vec<crate::format::Follow>,
     centers: Vec<(f32, f32)>,
+    /// A preview-only size the host allows (see [`Engine::set_lite_view`]).
+    lite_view: Option<(u32, u32)>,
     /// The last render took longer than the tick allows: skip optional work this time.
     behind: bool,
     /// The show time of the last tick begun.
@@ -292,6 +303,7 @@ impl Engine {
             formats: Vec::new(),
             follows: Vec::new(),
             centers: Vec::new(),
+            lite_view: None,
             behind: false,
             last_tick: 0,
             grades: BTreeMap::new(),
@@ -667,6 +679,25 @@ impl Engine {
         self.fps = fps;
         self.studio.set_output(size, fps);
         OutputChange::Applied
+    }
+
+    /// Let the program be drawn at `size` (the pixels the screen shows) instead of the canvas while nothing needs the canvas-sized
+    /// picture. `None` (the default) always draws at the canvas. The host says `None` whenever a stream, a virtual camera, NDI or a
+    /// scene watcher is on; the engine itself never draws light while a recording is running or starting, or a stream delay is on
+    /// ([`Engine::lite_now`]), so a recording, a stream and every output are always made at the chosen size and rate. Asked for
+    /// every tick; the canvas-sized targets are kept, so going back is a swap.
+    pub fn set_lite_view(&mut self, size: Option<(u32, u32)>) {
+        self.lite_view = size;
+    }
+
+    /// The size the next picture is drawn at when the host allows a lighter one, or `None` for the canvas.
+    pub fn lite_now(&self) -> Option<(u32, u32)> {
+        if self.iso.is_some() || self.pending.is_some() || self.delay.is_some() {
+            return None;
+        }
+        self.lite_view.filter(|(w, h)| {
+            (*w, *h) != self.program_size && *w <= self.program_size.0 && *h <= self.program_size.1
+        })
     }
 
     /// The size and rate the program is made at now.
@@ -1049,6 +1080,7 @@ impl Engine {
             stinger_frame,
             uploads,
             tiles,
+            lite: self.lite_now(),
         })
     }
 
@@ -1062,12 +1094,21 @@ impl Engine {
             aux,
             made_thumbs,
             render_time,
+            lite,
         } = rendered;
         // Behind when drawing the picture took more than a frame and a half: skip the optional work.
         let period = 1_000_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
         self.behind = render_time.as_micros() as u64 > period * 3 / 2;
         self.program = Some(program);
         self.apply_queued();
+        // A recording that began while this picture was drawn light (it cannot be: the host commits one between pictures) still gets a
+        // picture of the program's own size.
+        let live = match lite {
+            Some(_) if self.iso.is_some() || self.delay.is_some() => {
+                live.scaled(self.program_size.0, self.program_size.1)
+            }
+            _ => live,
+        };
         if self.iso.is_some() {
             // The recording carries the bug and the overlays only where their switches say so.
             let dressed = self.dress(&live, studio_core::bug::OutputKind::Recording, now);
@@ -1113,7 +1154,9 @@ impl Engine {
                 }
             }
         }
+        let lite = lite.is_some() && live.width != self.program_size.0;
         Ok(TickOutput {
+            lite,
             live,
             delayed,
             stream_bugged,

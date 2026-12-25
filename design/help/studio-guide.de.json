@@ -351,7 +351,7 @@
       "Öffne den Bereich [[Settings]] und suche [[Camera quality]].",
       "Lass unter [[Picture size]] [[Automatic]] eingeschaltet oder wähle eine Größe. Mache unter [[Frame rate]] dasselbe. Eine gewählte Größe oder Rate wird nie gesenkt, wenn das Gerät warm wird.",
       "Eine Größe, die die Kameras nicht können, ist ausgegraut und nennt den Grund. Eine Größe mit dem Hinweis, dass sie nur mit einer Kamera gleichzeitig läuft, übernimmt die Kameras, solange sie läuft.",
-      "Wähle unter [[Picture on screen]], wie scharf Programm und Vorschau auf diesem Bildschirm sind. Wähle unter [[Recording and streaming size]] die Größe von Aufnahme und Stream; sie gilt sofort oder, wenn gerade eine Aufnahme läuft, sobald diese endet.",
+      "Wähle unter [[Picture on screen]], wie scharf Programm und Vorschau auf diesem Bildschirm sind. Wähle unter [[Recording and streaming size]] die Größe von Aufnahme und Stream; sie gilt sofort oder, wenn gerade eine Aufnahme läuft, sobald diese endet. Schalte [[Preview at full quality]] nur ein, wenn die Vorschau auch ohne Aufnahme in voller Aufnahmegröße gezeichnet werden soll; das macht das Gerät wärmer. Aufnahme und Stream hängen nie davon ab.",
       "Wähle wieder [[Automatic]], damit die Kameras bei einem warmen Gerät wieder gesenkt werden."
      ]
     },
