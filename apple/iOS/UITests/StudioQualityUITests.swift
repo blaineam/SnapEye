@@ -8,7 +8,9 @@ import XCTest
 final class StudioQualityUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(keep: Bool = false) {
+    /// `openSettings` false leaves every panel closed: the Output sheet test needs that, because the Settings panel holds the same
+    /// switch (same identifier) and sits behind the sheet, covered, where `firstMatch` found it instead of the sheet's.
+    func launch(keep: Bool = false, openSettings: Bool = true) {
         app = XCUIApplication()
         app.launchEnvironment["SNAPEYE_STUDIO_CANVAS"] = "640x360"; app.launchEnvironment["SNAPEYE_STUDIO_FPS"] = "15"
         app.launchEnvironment["SNAPEYE_STUDIO_LIGHT"] = "1"
@@ -22,6 +24,7 @@ final class StudioQualityUITests: XCTestCase {
         }
         let rail = app.buttons["studio-rail-settings"]
         XCTAssertTrue(rail.waitForExistence(timeout: 20), "the Settings rail button")
+        guard openSettings else { return }
         rail.tap()
         PanelReach.expand(app)
     }
@@ -143,17 +146,22 @@ final class StudioQualityUITests: XCTestCase {
     }
 
     func testTheSeparateFilesSwitchIsFirstInTheOutputSheet() {
-        launch()
+        // No panel open: the Settings panel holds a switch with this same identifier, and behind a sheet it is covered (iPad) or off
+        // the sheet's screen area (iPhone), so a query by identifier would find that one, not the sheet's, and it is never hittable.
+        launch(openSettings: false)
         let chip = app.buttons["studio-quality-chip"]
-        if chip.waitForExistence(timeout: 10) {
-            chip.tap()
-            let t = element("studio-record-each-source")
-            XCTAssertTrue(t.waitForExistence(timeout: 10), "the Output sheet")
-            // The sheet slides up: wait until the switch has stopped moving and is on screen, then judge it where it rests.
-            let resting = NSPredicate(format: "isHittable == true")
-            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: resting, object: t)], timeout: 15), .completed, "visible without scrolling")
-            let sheetTop = app.buttons["studio-quality-done"].frame.minY
-            XCTAssertLessThan(t.frame.maxY, sheetTop, "above Done, with no scrolling: \(t.frame) vs Done at \(sheetTop)")
-        }
+        XCTAssertTrue(chip.waitForExistence(timeout: 20), "the Output chip")
+        chip.tap()
+        let done = app.buttons["studio-quality-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "the Output sheet")
+        let all = app.descendants(matching: .any).matching(identifier: "studio-record-each-source")
+        let t = all.firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 10), "the switch is in the Output sheet")
+        XCTAssertEqual(all.count, 1, "one such switch while the sheet is open: the sheet's")
+        // The sheet slides up: wait until the switch has stopped moving and is on screen, then judge it where it rests.
+        let resting = NSPredicate(format: "isHittable == true")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: resting, object: t)], timeout: 15), .completed, "visible without scrolling")
+        let sheetTop = done.frame.minY
+        XCTAssertLessThan(t.frame.maxY, sheetTop, "above Done, with no scrolling: \(t.frame) vs Done at \(sheetTop)")
     }
 }

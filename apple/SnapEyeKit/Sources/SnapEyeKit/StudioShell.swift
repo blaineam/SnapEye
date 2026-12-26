@@ -197,32 +197,41 @@ extension StudioView {
     /// The picture is the window. The top bar, the rail, the controls and the strip are the persistent bars around it; a panel
     /// floats over it.
     var wideShell: some View {
-        ZStack {
+        // The layers are overlays of an empty base that is exactly the window, not siblings in a ZStack. A ZStack is as big as its
+        // biggest child, so a bar that needed more than the room it was given (the controls beside an open panel on an iPad in
+        // portrait) made the whole stack wider than the window and re-centred every layer: the picture moved 52 pt to the left when
+        // a panel opened (CI, iPad). Now whatever a layer needs, no other layer can move.
+        Color.clear
             // The whole program between the persistent bars, and the same size whether a panel is open or not: a panel floats
             // over the picture's right side and takes no room from it. A strap or a logo at the picture's edge is never under a bar.
-            wideStage
-                .padding(.top, StudioStage.top).padding(.bottom, StudioStage.bottom).padding(.leading, StudioStage.leading)
-                .padding(.trailing, StudioStage.trailing)
-            VStack(spacing: StudioTheme.s1) {
-                topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
-                Spacer(minLength: 0)
-                // Record, Go Live, Take, Cut and the strip move beside an open panel: none of them is ever under it.
-                bottomArea.padding(.leading, StudioStage.leading).padding(.trailing, StudioStage.barsTrailing(panelOpen: panel != nil))
+            .overlay {
+                wideStage
+                    .padding(.top, StudioStage.top).padding(.bottom, StudioStage.bottom).padding(.leading, StudioStage.leading)
+                    .padding(.trailing, StudioStage.trailing)
+            }
+            .overlay {
+                VStack(spacing: StudioTheme.s1) {
+                    topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
+                    Spacer(minLength: 0)
+                    // Record, Go Live, Take, Cut and the strip move beside an open panel: none of them is ever under it.
+                    bottomArea.padding(.leading, StudioStage.leading).padding(.trailing, StudioStage.barsTrailing(panelOpen: panel != nil))
+                }
             }
             // Only the panel's and the rail's own frames take clicks here (a Spacer takes none): the picture beside the panel,
             // and the edit canvas on it, stay live.
-            HStack(alignment: .top, spacing: StudioTheme.s1) {
-                Spacer(minLength: 0)
-                if let p = panel {
-                    // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
-                    // centred and cut off at both ends.
-                    panelView(p).frame(width: panelWidth).frame(maxHeight: .infinity, alignment: .top)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+            .overlay {
+                HStack(alignment: .top, spacing: StudioTheme.s1) {
+                    Spacer(minLength: 0)
+                    if let p = panel {
+                        // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
+                        // centred and cut off at both ends.
+                        panelView(p).frame(width: panelWidth).frame(maxHeight: .infinity, alignment: .top)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                    rail
                 }
-                rail
+                .padding(.top, stageTop).padding(.bottom, StudioTheme.s1).padding(.trailing, StudioTheme.s1)
             }
-            .padding(.top, stageTop).padding(.bottom, StudioTheme.s1).padding(.trailing, StudioTheme.s1)
-        }
         .animation(.easeOut(duration: 0.2), value: panel)
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
@@ -753,8 +762,19 @@ extension StudioView {
     /// The two sides take equal shares of the room, so Go Live is in the middle whenever both fit; in a narrow bar (an iPad in
     /// portrait with a panel open) it sits between them instead of lying over Record.
     var wideControls: some View {
+        // The bar beside an open panel on an iPad in portrait is about 340 pt wide: Record, the Output chip with its word, Go Live
+        // and Cut and Take do not fit in a row there. Each form is tried in turn and the first that fits the room is used, so the
+        // bar is never wider than its room (it used to push the whole shell sideways).
+        ViewThatFits(in: .horizontal) {
+            wideControlsRow(compactChip: false)
+            wideControlsRow(compactChip: true)
+            compactControls
+        }
+    }
+
+    func wideControlsRow(compactChip: Bool) -> some View {
         HStack(spacing: StudioTheme.s1) {
-            HStack(spacing: StudioTheme.s1) { recordButton; qualityChip; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
+            HStack(spacing: StudioTheme.s1) { recordButton; qualityChip(compact: compactChip); Spacer(minLength: 0) }.frame(maxWidth: .infinity)
             goLive(wide: false).layoutPriority(1)
             HStack(spacing: 0) { Spacer(minLength: 0); takeCut }.frame(maxWidth: .infinity)
         }
