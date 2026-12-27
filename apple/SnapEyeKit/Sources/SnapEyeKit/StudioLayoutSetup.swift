@@ -36,9 +36,15 @@ public enum StudioLayoutKind: String, CaseIterable, Sendable {
         }
     }
 
-    /// Which of the three a layout is: a built-in by its id, the project's own copy by its name.
+    /// The copy that carries one scene's changes. Each scene has its own: a picture in picture moved on one scene never moves on
+    /// another (before, one copy per kind was shared by every scene that used it, so a change on one scene changed them all).
+    public func customName(scene: String) -> String { customName + Self.sceneMark + scene }
+    static let sceneMark = " \u{00B7} "
+
+    /// Which of the three a layout is: a built-in by its id, the project's own copy by its name (a scene's own copy or the older
+    /// one shared by every scene).
     public static func of(id: String?, name: String? = nil, custom: Bool = false) -> StudioLayoutKind? {
-        if custom { return allCases.first { $0.customName == name } }
+        if custom { return allCases.first { name == $0.customName || (name?.hasPrefix($0.customName + sceneMark) ?? false) } }
         guard let id else { return nil }
         if id == "side-by-side" { return .sideBySide }
         if id.hasPrefix("pip-") { return .pictureInPicture }
@@ -312,7 +318,7 @@ public struct StudioLayoutSetup: Equatable, Sendable {
         slots = (use?.raw["slots"]?.object ?? [:]).compactMapValues(\.string)
         let pictures = s.items("source_orient")
         sources = (pictures.isEmpty ? s.scenes : pictures).map { (id: $0.itemID, name: $0.name) }
-        customID = layouts.first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName }?.itemID
+        customID = layouts.first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName(scene: scene) }?.itemID
     }
 
     public func tile(_ slot: String) -> StudioLayoutTile? { tiles.first { $0.slot == slot } }
@@ -344,16 +350,17 @@ extension StudioModel {
     }
 
     /// Change the layout's tiles: the change is made on the tiles the layout has now and saved as the project's own copy for this
-    /// kind (one copy per kind, made the first time and updated after), which then goes on air. A refusal is shown as a message
+    /// kind and scene (one copy per kind on each scene, made the first time and updated after; another scene's is never touched), which then goes on air. A refusal is shown as a message
     /// and nothing else changes.
     public func editLayoutTiles(_ change: ([StudioLayoutTile]) -> [StudioLayoutTile]) async {
         guard let setup = StudioLayoutSetup(state) else { return }
         let tiles = StudioLayoutMaths.normalised(change(setup.tiles))
         guard tiles != setup.tiles else { return }
-        var arg: [String: Any] = ["name": setup.kind.customName, "tiles": tiles.map(\.wire)]
+        let name = setup.kind.customName(scene: setup.scene)
+        var arg: [String: Any] = ["name": name, "tiles": tiles.map(\.wire)]
         if let id = setup.customID { arg["id"] = id }
         await press("layout_save", arg: arg)
-        let copy = state.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == setup.kind.customName }
+        let copy = state.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == name }
         // A refused save leaves the copy as it was (or absent): then nothing goes on air.
         guard let copy, StudioLayoutSetup.tilesMatch(copy, tiles) else { return }
         let saved = copy.itemID

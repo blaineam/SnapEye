@@ -1460,6 +1460,64 @@
         }
       }
     },
+    "%lld on other stages. Each shows when its stage is on air.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in anderen Szenen. Jedes erscheint, wenn seine Szene auf Sendung ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld on other stages. Each shows when its stage is on air."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en otras escenas. Cada uno se muestra cuando su escena está en el aire."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dans d’autres scènes. Chacun s’affiche quand sa scène est à l’antenne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in altre scene. Ognuno appare quando la sua scena è in onda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他のシーンに%lld件。各項目は、そのシーンがオンエアのときに表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 장면에 %lld개. 각각 해당 장면이 온에어일 때 표시됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld em outras cenas. Cada um aparece quando sua cena está no ar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他场景中有 %lld 项。各项在其所属场景直播时显示。"
+          }
+        }
+      }
+    },
     "%lld pictures a second": {
       "localizations": {
         "de": {
@@ -17191,6 +17249,64 @@
         }
       }
     },
+    "Every stage": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Szene"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every stage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las escenas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les scènes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutte le scene"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのシーン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 장면"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as cenas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有场景"
+          }
+        }
+      }
+    },
     "Everything the team needs for the first week, in one place.": {
       "localizations": {
         "de": {
@@ -31928,6 +32044,64 @@
         }
       }
     },
+    "On every stage. Switch off to keep it with the stage on air only.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In jeder Szene. Schalte es aus, damit es nur bei der Szene bleibt, die auf Sendung ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On every stage. Switch off to keep it with the stage on air only."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En todas las escenas. Desactívalo para mantenerlo solo con la escena que está en el aire."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans toutes les scènes. Désactivez pour le garder uniquement avec la scène à l’antenne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In tutte le scene. Disattiva per tenerlo solo con la scena in onda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのシーンに表示されます。オフにすると、オンエア中のシーンだけに付きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 장면에 표시됩니다. 끄면 현재 온에어 중인 장면에만 남습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em todas as cenas. Desative para mantê-lo apenas com a cena no ar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示在所有场景中。关闭后,仅保留在当前直播的场景中。"
+          }
+        }
+      }
+    },
     "On screen": {
       "localizations": {
         "de": {
@@ -32509,6 +32683,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "单个通道,按单声道输出。"
+          }
+        }
+      }
+    },
+    "Only on %@. Switch on to show it on every stage.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in „%@“. Schalte ein, um es in jeder Szene anzuzeigen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only on %@. Switch on to show it on every stage."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en «%@». Actívalo para mostrarlo en todas las escenas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement dans « %@ ». Activez pour l’afficher dans toutes les scènes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo in «%@». Attiva per mostrarlo in tutte le scene."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」だけに表示されます。オンにするとすべてのシーンで表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”에만 표시됩니다. 켜면 모든 장면에 표시합니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somente em “%@”. Ative para mostrá-lo em todas as cenas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在“%@”中显示。开启后会在所有场景中显示。"
           }
         }
       }
@@ -49946,6 +50178,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示在"
+          }
+        }
+      }
+    },
+    "Show on every stage": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In jeder Szene anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show on every stage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar en todas las escenas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher dans toutes les scènes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra in tutte le scene"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのシーンで表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 장면에 표시"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar em todas as cenas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在所有场景中显示"
           }
         }
       }
@@ -70251,6 +70541,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "此文件夹"
+          }
+        }
+      }
+    },
+    "this stage": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dieser Szene"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this stage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "esta escena"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cette scène"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "questa scena"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このシーン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 장면"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "esta cena"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此场景"
           }
         }
       }

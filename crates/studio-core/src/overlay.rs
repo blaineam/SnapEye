@@ -275,9 +275,20 @@ pub struct Overlay {
     /// Text and box colour and text size, when the person changed them.
     #[serde(default, skip_serializing_if = "OverlayStyle::is_default")]
     pub style: OverlayStyle,
+    /// The stage (scene) this one belongs to: it is on the picture only while that stage is on
+    /// air. Unset it is on every stage ("Show on every stage"). Projects and edit lists from
+    /// before stages owned their titles have no such field, and read as unset: everything that
+    /// showed on every stage still does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<Id>,
 }
 
 impl Overlay {
+    /// Whether it shows on every stage (it belongs to none).
+    pub fn is_global(&self) -> bool {
+        self.scene.is_none()
+    }
+
     /// How long it takes to come on (a design's includes its stagger).
     pub fn in_us(&self) -> Micros {
         self.design.as_ref().map_or(self.anim_in.duration_us, |d| {
@@ -554,6 +565,7 @@ impl Overlay {
             }),
             design: None,
             style: Default::default(),
+            scene: None,
         })
     }
 }
@@ -589,6 +601,7 @@ impl Overlay {
             ticker: None,
             design: Some(design),
             style: Default::default(),
+            scene: None,
         };
         o.sync_anims();
         Some(o)
@@ -610,6 +623,50 @@ pub enum Phase {
     In,
     Hold,
     Out,
+}
+
+/// Which stages are on the picture at an instant, and how far a change between two of them has
+/// got. An overlay that belongs to a stage is drawn with that stage's share of the picture: whole
+/// while the stage is on air, fading in with a transition into it and out with a transition away
+/// from it (whatever the transition's own style; a cut is instant). One that belongs to no stage
+/// (shown on every stage) is always whole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StageView<'a> {
+    /// The stage going out, while a transition runs.
+    pub from: Option<&'a str>,
+    /// The stage on air (the one coming in during a transition).
+    pub to: Option<&'a str>,
+    /// How far the transition has got, 0 to 1 (1 when none runs).
+    pub progress: f32,
+}
+
+impl<'a> StageView<'a> {
+    /// `scene` on air, nothing moving.
+    pub fn settled(scene: Option<&'a str>) -> Self {
+        StageView {
+            from: None,
+            to: scene,
+            progress: 1.0,
+        }
+    }
+
+    /// The share, 0 to 1, of an overlay that belongs to `owner` (`None`: every stage).
+    pub fn weight(&self, owner: Option<&str>) -> f32 {
+        let Some(owner) = owner else { return 1.0 };
+        let p = self.progress.clamp(0.0, 1.0);
+        let moving = self.from.is_some() && self.from != self.to && p < 1.0;
+        if Some(owner) == self.to {
+            if moving {
+                p
+            } else {
+                1.0
+            }
+        } else if moving && Some(owner) == self.from {
+            1.0 - p
+        } else {
+            0.0
+        }
+    }
 }
 
 /// An overlay to draw on one output, now.

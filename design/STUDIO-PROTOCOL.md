@@ -380,6 +380,27 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   margin_pct, size_pct, opacity, anim_in, anim_out, hold_ms, outputs, countdown, ticker, on,
   alpha, lines}`. The edit list keeps `overlay_events` (set, show, hide, clear; ripple delete
   carries the state; `EditList::overlay_draws_at(t, safe_area)` gives a re-render the overlays on the recording output at program time `t`, in the animation phase they were in, bottom first), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
+- **Which stage a title or overlay belongs to.** Every overlay (and so every designed title) has an
+  optional `scene`: the scene (stage) it belongs to. It is drawn only while that scene is on air, on
+  every output (stream, recording, virtual camera, network, preview) and in a re-render from the edit
+  list; one with no `scene` is shown on every stage. `overlay_add` and `design_add` give a new one the
+  scene on air (none, hence every stage, when nothing is on air yet); `{"global": true}` makes it
+  every stage's, `{"scene": "<id>"}` names a stage, `{"scene": null}` or `{"global": true}` frees it,
+  and `{"global": false}` on one that has a stage keeps it, on one that has none gives it the scene on
+  air. The same keys are taken by `overlay_edit` and `design_edit`. State items gain `scene` (id or
+  null), `global` (bool) and `on_stage` (whether it is on the picture's stage now); an old engine sends
+  none of them and a client reads that as every stage. Files and edit lists written before this have
+  no `scene` and read as every stage, so nothing that showed before is gone. Being on air is the
+  overlay's own state and stays when its stage goes away: it is back, with its animation clock as it
+  stood, when the stage returns (a hold that ran out meanwhile has taken it down). A transition
+  between two stages fades an overlay that belongs to the outgoing one out and one that belongs to the
+  incoming one in over the transition's length (whatever its style; a cut is instant); an overlay on
+  every stage does not move. `scene_duplicate {id, name?}` copies a scene with its layers, layout and
+  its own overlays (copied under new ids; the ones on every stage are not copied); `scene_delete {id}`
+  removes a scene that is not on air, in preview, in transition or the standby return together with
+  its own overlays (and cue actions that named them); removing a source's scene does the same.
+  Both are the computer's own presses (a paired phone is refused). `StageView` (`studio-core/src/overlay.rs`)
+  holds the rule; `EditList::stage_at(t)` is the same view for a re-render.
 - **Designed titles.** One place to make a title: a stack of layers (text, shapes, pictures) in a
   box, with named fields a design reuses by typing new words, and an entrance and an exit animation.
   A designed title is an overlay of kind `design`: it is saved with the project, switched per output
