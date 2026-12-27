@@ -4661,6 +4661,22 @@ mod tests {
             .output()
             .unwrap();
         let text = String::from_utf8_lossy(&probe.stdout).to_string();
+        // Where each stream starts and how many packets it has, for a run that fails: a stream
+        // that is longer than the recording is either written long or starts early, and these say which.
+        let detail = std::process::Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,start_time,duration,nb_frames:format=start_time,duration",
+                "-of",
+                "compact",
+            ])
+            .arg(&program)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        eprintln!("ffprobe detail: {}", detail.replace('\n', " | "));
         let dur = |kind: &str| -> Option<f32> {
             text.lines()
                 .find(|l| l.starts_with(kind))

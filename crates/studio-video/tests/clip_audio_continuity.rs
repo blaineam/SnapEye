@@ -142,7 +142,9 @@ fn tone(chunk: u64, cost_ms: u64, mono: bool) -> ToneDecoder {
 #[test]
 fn a_clip_read_in_short_blocks_has_no_holes_with_a_decoder_a_little_slower_than_the_chunk() {
     // 50 ms chunks that take 5 ms to make: ten times faster than playing, as a phone decodes AAC.
-    let (short, out) = pull(tone(2_400, 5, false), 6, Duration::from_millis(5), 0);
+    // The reader takes a block of 1600 frames (33 ms of sound) every 10 ms, 3.3 times faster than
+    // playing, so the decoder (10x) stays ahead of it by 3x, however late a sleep wakes.
+    let (short, out) = pull(tone(2_400, 5, false), 6, Duration::from_millis(10), 0);
     assert_eq!(short, 0, "{short} blocks came back short");
     assert_clean_tone(&out, 440.0, "slow decoder");
 }
@@ -158,8 +160,12 @@ fn a_clip_read_in_short_blocks_has_no_holes_while_other_threads_take_the_process
 
 #[test]
 fn small_decoder_chunks_of_any_size_play_clean() {
+    // The decoder is not slowed by a sleep here: what is tested is the chunk size, and a sleep of
+    // 1 ms that a loaded runner stretches to several made a 480-frame chunk slower than the reader
+    // (which takes 1600 frames every 5 ms, 6.6 times faster than playing), a hole the clip cannot
+    // fill however it is built. The slow decoders are the other tests'.
     for chunk in [480u64, 1_024, 1_152, 2_400, 4_096] {
-        let (short, out) = pull(tone(chunk, 1, false), 4, Duration::from_millis(3), 0);
+        let (short, out) = pull(tone(chunk, 0, false), 4, Duration::from_millis(5), 0);
         assert_eq!(short, 0, "chunk {chunk}: {short} short blocks");
         assert_clean_tone(&out, 440.0, &format!("chunk {chunk}"));
     }
