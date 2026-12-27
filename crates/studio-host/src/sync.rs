@@ -287,6 +287,17 @@ pub fn picture_latency_us<'a>(
         .map_or(0, |a| (a + mixer_latency_us).min(LATENCY_MAX_US + extra))
 }
 
+/// The hold the program's pictures are given: the aligned latency while anything takes the
+/// program (a recording, a stream, the virtual camera, NDI), none otherwise. The operator's own
+/// view never uses it (the engine draws that from the newest pictures).
+pub fn program_hold_us(latency_us: u64, program_taken: bool) -> u64 {
+    if program_taken {
+        latency_us
+    } else {
+        0
+    }
+}
+
 /// How old a picture is when it reaches the host (smoothed), for [`picture_latency_us`] callers
 /// that follow the cameras: 5% of the way to each new age.
 pub fn smooth_picture_age(old_us: Option<u64>, new_us: u64) -> u64 {

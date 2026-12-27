@@ -95,6 +95,13 @@ pub struct TickOutput {
     /// or `live` when there is no delay) with the mark drawn in. `None` when no mark applies; the
     /// stream then gets `delayed` or `live` as they are (see [`TickOutput::for_stream`]).
     pub stream_bugged: Option<Frame>,
+    /// The program as the operator's own view should show it: made of the newest picture of each
+    /// camera, not of the pictures held to meet the sound ([`Engine::set_fresh_view`]). `None`
+    /// when nothing is held (then `live` already is the newest).
+    pub fresh: Option<Frame>,
+    /// How old, at the tick, the newest camera picture is since it arrived at the host (µs);
+    /// `None` with no camera pictures.
+    pub view_age_us: Option<Micros>,
     /// The operator's preview picture (the scene a take would put on air), drawn in the render
     /// phase when [`Engine::set_aux_renders`] asked for it.
     pub preview: Option<Frame>,
@@ -118,6 +125,12 @@ pub struct AuxRenders {
 }
 
 impl TickOutput {
+    /// The picture the operator's own view starts from: the program made of the newest camera
+    /// pictures when pictures are held for the recording, else the program itself.
+    pub fn operator_view(&self) -> &Frame {
+        self.fresh.as_ref().unwrap_or(&self.live)
+    }
+
     /// The picture to send to the stream.
     pub fn for_stream(&self) -> &Frame {
         self.stream_bugged
@@ -149,6 +162,17 @@ pub struct TickJob {
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
     /// Draw (and read back) the program at this size instead of the canvas for this one picture (see [`Engine::set_lite_view`]).
     lite: Option<(u32, u32)>,
+    /// A second draw of the program at the operator's view size from the newest pictures.
+    fresh: Option<FreshPass>,
+    view_age_us: Option<Micros>,
+}
+
+/// The operator's view when pictures are held for the recording: the newest pictures are put in,
+/// the program is drawn again (small), and the held pictures are put back.
+struct FreshPass {
+    size: (u32, u32),
+    newest: Vec<(String, Frame)>,
+    restore: Vec<(String, Frame)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,6 +192,8 @@ pub struct RenderedTick {
     render_time: std::time::Duration,
     /// `live` and the drawn scenes are at this lighter size, not the canvas's.
     lite: Option<(u32, u32)>,
+    fresh: Option<Frame>,
+    view_age_us: Option<Micros>,
 }
 
 impl TickJob {
@@ -196,7 +222,27 @@ impl TickJob {
             let f = self.program.render_scene(&self.project, scene, &self.fx).0;
             aux.push((kind.clone(), f));
         }
+        let mut fresh = None;
+        if let Some(p) = self.fresh.take() {
+            for (id, f) in &p.newest {
+                self.program.set_source_frame(id, f);
+            }
+            self.program.set_lite(Some(p.size));
+            fresh = Some(self.program.render(
+                &self.project,
+                &self.plan,
+                &self.fx,
+                self.stinger_frame.as_ref(),
+                self.now,
+            ));
+            self.program.set_lite(self.lite);
+            for (id, f) in &p.restore {
+                self.program.set_source_frame(id, f);
+            }
+        }
         RenderedTick {
+            fresh,
+            view_age_us: self.view_age_us,
             program: self.program,
             live,
             now: self.now,
@@ -265,6 +311,8 @@ pub struct Engine {
     behind: bool,
     /// The show time of the last tick begun.
     last_tick: Micros,
+    /// The size of the operator's own view, drawn from the newest pictures (see [`Engine::set_fresh_view`]).
+    fresh_view: Option<(u32, u32)>,
 }
 
 impl Engine {
@@ -306,6 +354,7 @@ impl Engine {
             lite_view: None,
             behind: false,
             last_tick: 0,
+            fresh_view: None,
             grades: BTreeMap::new(),
             stinger: None,
             monitor_scene: None,
@@ -430,6 +479,15 @@ impl Engine {
                 h.set_hold(us, half);
             }
         }
+    }
+
+    /// The operator's own view of the program. While pictures are held to meet the sound
+    /// ([`Engine::set_picture_latency`]), the recording and every output need the held pictures,
+    /// but a person watching themselves needs the newest: with a size here, each tick draws the
+    /// program a second time at that size from the newest picture of every camera
+    /// ([`TickOutput::fresh`]). `None` (the default) draws nothing extra.
+    pub fn set_fresh_view(&mut self, size: Option<(u32, u32)>) {
+        self.fresh_view = size;
     }
 
     /// How old each picture waiting for its time is at `now`, per pushed source (for the diary).
@@ -1126,6 +1184,36 @@ impl Engine {
                 aux.push((AuxKind::Scene(key.clone()), sc.id.clone()));
             }
         }
+        // The operator's view: the newest pictures, when the program's are held back.
+        let mut fresh = None;
+        let mut view_age_us: Option<Micros> = None;
+        {
+            let holding = self.pushers.values().any(|h| h.holding());
+            let mut newest = Vec::new();
+            for (id, h) in &self.pushers {
+                if let Some(age) = h.age_us(now) {
+                    view_age_us = Some(view_age_us.map_or(age, |a| a.min(age)));
+                }
+                if holding && h.holding() {
+                    if let Some(f) = h.newest() {
+                        newest.push((id.clone(), f));
+                    }
+                }
+            }
+            if let (true, Some(size)) = (holding, self.fresh_view) {
+                // Every tick: the program may have moved on, and the held pictures put back
+                // after are the ones the recording needs.
+                let restore = newest
+                    .iter()
+                    .filter_map(|(id, _)| self.last.get(id).map(|f| (id.clone(), f.clone())))
+                    .collect();
+                fresh = Some(FreshPass {
+                    size,
+                    newest,
+                    restore,
+                });
+            }
+        }
         let mut tiles = std::collections::HashMap::new();
         let drawn = plan.outgoing.iter().chain(plan.incoming.iter());
         for id in drawn.chain(aux.iter().map(|(_, id)| id)) {
@@ -1146,6 +1234,8 @@ impl Engine {
             uploads,
             tiles,
             lite: self.lite_now(),
+            fresh,
+            view_age_us,
         })
     }
 
@@ -1160,6 +1250,8 @@ impl Engine {
             made_thumbs,
             render_time,
             lite,
+            fresh,
+            view_age_us,
         } = rendered;
         // Behind when drawing the picture took more than a frame and a half: skip the optional work.
         let period = 1_000_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
@@ -1223,6 +1315,8 @@ impl Engine {
         Ok(TickOutput {
             lite,
             live,
+            fresh,
+            view_age_us,
             delayed,
             stream_bugged,
             preview,
