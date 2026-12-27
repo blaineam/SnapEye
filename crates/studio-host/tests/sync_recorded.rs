@@ -267,6 +267,11 @@ fn record_world(w: &World) -> (f64, f64) {
                     e.process_follow(&[("mic1", &b)], BLOCK, 0);
                     audio_done += BLOCK as u64;
                 }
+                if compensate {
+                    // as the host does after the mixer's turn: stale sound is let go
+                    let wanted = studio_host::sync::wanted_sound_age_us(pic_age.unwrap_or(0), 0);
+                    clock.heal(&mut q, (audio_done * 1000 / 48) as i64, wanted);
+                }
                 *now_us.lock().unwrap() = t;
                 iso.tick_audio(t).unwrap();
                 iso.program_frame(&Frame::solid(4, 4, [px, px, px, 255], t))

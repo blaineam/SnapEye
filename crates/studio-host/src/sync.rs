@@ -57,6 +57,20 @@ pub const LATENCY_MAX_US: u64 = 400_000;
 pub const TRIM_MIN_MS: i32 = -300;
 pub const TRIM_MAX_MS: i32 = 500;
 
+/// How far past the longest age the model can explain (see [`InputClock::heal`]) the sound waiting
+/// in an input may be before the surplus is let go.
+pub const HEAL_SLACK_US: i64 = 60_000;
+
+/// A mixer block, 1600 frames, in microseconds (the host's clock counts it floored).
+const BLOCK_US: i64 = 33_334;
+
+/// Sound fed without capture times waits at most this long (a quarter of a second, the same bound
+/// the desktop capture keeps), so a stalled mixer never leaves it a second behind for good.
+pub const UNTIMED_MAX_FRAMES: usize = 12_000;
+
+/// At the start of a recording, sound fed without capture times is cut to this much (100 ms).
+pub const UNTIMED_START_FRAMES: usize = 4_800;
+
 /// What the host knows of the capture time of the sound waiting in one input's queue.
 #[derive(Debug, Clone, Default)]
 pub struct InputClock {
@@ -75,6 +89,21 @@ pub struct InputClock {
     rebase: bool,
     /// The last buffer's age as said by the shell and as used, and its length (for the diary).
     last: Option<(i64, i64, usize)>,
+    /// All the stale sound let go so far, in frames (for the diary).
+    shed_total: usize,
+}
+
+/// What a fresh measurement at the start of a recording found (for the diary).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Remeasured {
+    /// How old the sound at the head of the queue was before, µs (`None`: nothing queued or untimed).
+    pub age_before_us: Option<u64>,
+    /// How old it is now, µs.
+    pub age_after_us: Option<u64>,
+    /// Stale sound let go, ms.
+    pub shed_ms: i64,
+    /// Sound waiting now, ms.
+    pub queue_ms: i64,
 }
 
 /// What the diary says of one input (every few seconds, with `-SNAPEYE_DIAG`).
@@ -91,6 +120,8 @@ pub struct InputDiag {
     /// The trim in force: the stamp advance and the delay line, ms.
     pub advance_ms: i64,
     pub delay_ms: i64,
+    /// All the stale sound let go since the input was first fed, ms.
+    pub shed_ms: i64,
 }
 
 fn frames_us(frames: usize) -> i64 {
@@ -152,9 +183,10 @@ impl InputClock {
         self.age_us = None;
         self.last = None;
         q.extend(mono.iter().copied());
-        let extra = q.len().saturating_sub(QUEUE_MAX_FRAMES);
+        let extra = q.len().saturating_sub(UNTIMED_MAX_FRAMES);
         if extra > 0 {
             q.drain(..extra);
+            self.shed_total += extra;
         }
     }
 
@@ -207,6 +239,93 @@ impl InputClock {
             *h -= frames_us(frames);
         }
         self.age_us = Some(age + frames_us(frames) as f64);
+    }
+
+    /// The longest age at the mix that the model explains for this input: the last buffer's own
+    /// age and length, a block or two of waiting, and the person's advance.
+    fn natural_age_us(&self) -> Option<i64> {
+        let (_, used, len) = self.last?;
+        Some(used + frames_us(len) + 2 * BLOCK_US + self.advance_us)
+    }
+
+    /// Let go of the sound that has been waiting longer than the model can explain. The mixer takes
+    /// sound as fast as it arrives, so a queue that is deep stays that deep for ever: after the
+    /// mixer's turns stopped for a while (opening a big video file takes the tick for seconds; a
+    /// slow tick mixes three blocks of the five it owes and gives the rest up) the queue holds up
+    /// to a second of sound that was captured long ago, and every later sound is mixed that much
+    /// late, in every recording, against pictures that wait at most [`LATENCY_MAX_US`]. The sound
+    /// that is older than the pictures are made to wait (`wanted_age_us`, from the cameras) or
+    /// than the queue's own buffers explain (plus [`HEAL_SLACK_US`]) is dropped from the front, the
+    /// age measured again from what is left, and the number of frames dropped is returned. Call it
+    /// after the mixer's turn, with `block_us` the show-clock time of the next block. Does nothing
+    /// for sound fed without capture times.
+    pub fn heal(&mut self, q: &mut VecDeque<f32>, block_us: i64, wanted_age_us: u64) -> usize {
+        self.shed(q, block_us, wanted_age_us, HEAL_SLACK_US)
+    }
+
+    fn shed(
+        &mut self,
+        q: &mut VecDeque<f32>,
+        block_us: i64,
+        wanted_age_us: u64,
+        slack_us: i64,
+    ) -> usize {
+        let (Some(head), Some(natural)) = (self.head_us, self.natural_age_us()) else {
+            return 0;
+        };
+        if q.is_empty() {
+            return 0;
+        }
+        let allowed = (wanted_age_us as i64).max(natural);
+        let age = block_us - head;
+        if age <= allowed + slack_us {
+            return 0;
+        }
+        let drop = (((age - allowed) * RATE / 1_000_000) as usize).min(q.len());
+        q.drain(..drop);
+        self.head_us = Some(head + frames_us(drop));
+        self.age_us = Some((block_us - head - frames_us(drop)).max(0) as f64);
+        self.shed_total += drop;
+        drop
+    }
+
+    /// How old the sound at the head of the queue would be at `block_us` (for the diary).
+    pub fn age_at(&self, q: &VecDeque<f32>, block_us: i64) -> Option<u64> {
+        self.head_us
+            .filter(|_| !q.is_empty())
+            .map(|h| (block_us - h).max(0) as u64)
+    }
+
+    /// A recording starts: the alignment is measured again from what is here now, never carried
+    /// over from before. Whatever sound is older than the model explains is let go (nothing is
+    /// recorded from before the start, so nothing is lost), the smoothed age is taken afresh from
+    /// the sound that is left, and sound fed without capture times is cut to
+    /// [`UNTIMED_START_FRAMES`]. `block_us` is the show-clock time of the first block of the
+    /// recording.
+    pub fn remeasure(
+        &mut self,
+        q: &mut VecDeque<f32>,
+        block_us: i64,
+        wanted_age_us: u64,
+    ) -> Remeasured {
+        let age_before_us = self.age_at(q, block_us);
+        let mut shed = self.shed(q, block_us, wanted_age_us, 0);
+        if self.head_us.is_none() {
+            let extra = q.len().saturating_sub(UNTIMED_START_FRAMES);
+            q.drain(..extra);
+            self.shed_total += extra;
+            shed += extra;
+        }
+        self.age_us = match (self.head_us, q.is_empty()) {
+            (Some(h), false) => Some((block_us - h).max(0) as f64),
+            _ => None,
+        };
+        Remeasured {
+            age_before_us,
+            age_after_us: self.age_us(),
+            shed_ms: frames_us(shed) / 1000,
+            queue_ms: frames_us(q.len()) / 1000,
+        }
     }
 
     /// How old this input's sound is when it is mixed (smoothed), once known.
@@ -265,6 +384,7 @@ impl InputClock {
             queue_ms: frames_us(queued_frames) / 1000,
             advance_ms: self.advance_us / 1000,
             delay_ms: frames_us(self.line.len()) / 1000,
+            shed_ms: frames_us(self.shed_total) / 1000,
         })
     }
 }
@@ -285,6 +405,16 @@ pub fn picture_latency_us<'a>(
         .filter_map(|c| c.age_us())
         .max()
         .map_or(0, |a| (a + mixer_latency_us).min(LATENCY_MAX_US + extra))
+}
+
+/// How old the sound of an input must be when it is mixed for the pictures' sake: the cameras'
+/// smoothed picture age (0: none known) and the wait for the next tick, less what the mixer itself
+/// adds.
+pub fn wanted_sound_age_us(smoothed_picture_age_us: u64, mixer_us: u64) -> u64 {
+    match smoothed_picture_age_us {
+        0 => 0,
+        a => (a + TICK_WAIT_US).saturating_sub(mixer_us),
+    }
 }
 
 /// How old a picture is when it reaches the host (smoothed), for [`picture_latency_us`] callers
@@ -426,5 +556,71 @@ mod tests {
         assert_eq!(q.len(), QUEUE_MAX_FRAMES);
         // the first second kept is the last: captured from 1.0 s
         assert_eq!(c.head_us, Some(1_000_000));
+    }
+
+    /// A second of sound waits in the queue after the mixer's turns stopped; the model explains
+    /// about 250 ms of it (a 100 ms buffer 120 ms old, a block or two of waiting).
+    fn stalled() -> (VecDeque<f32>, InputClock) {
+        let mut q = VecDeque::new();
+        let mut c = InputClock::default();
+        for k in 0..10 {
+            // ten buffers, each handed over 20 ms after it was complete, 100 ms apart
+            c.feed(&mut q, &[0.0; 4800], 1_000_000 + k * 100_000, 120_000);
+        }
+        (q, c)
+    }
+
+    #[test]
+    fn sound_older_than_the_model_explains_is_let_go_from_the_front() {
+        let (mut q, mut c) = stalled();
+        assert_eq!(q.len(), QUEUE_MAX_FRAMES);
+        // the next block is taken at 2.0 s; the head was captured at 0.88 s: 1.12 s old
+        let shed = c.heal(&mut q, 2_000_000, 0);
+        assert!(shed > 0);
+        let age = c.age_at(&q, 2_000_000).unwrap();
+        // what is left is what the model explains: 120 ms + 100 ms + two blocks
+        assert!((age as i64 - 286_668).abs() < 2_000, "{age}");
+        assert_eq!(c.age_us(), Some(age));
+        // and a queue that is as it should be is left alone
+        assert_eq!(c.heal(&mut q, 2_000_000, 0), 0);
+    }
+
+    #[test]
+    fn the_pictures_age_is_kept_when_it_is_the_larger() {
+        let (mut q, mut c) = stalled();
+        // the cameras' pictures are 700 ms old when shown: the sound is made as old, not cut shorter
+        let shed = c.heal(&mut q, 2_000_000, 700_000);
+        let age = c.age_at(&q, 2_000_000).unwrap();
+        assert!((age as i64 - 700_000).abs() < 2_000, "{age} after {shed}");
+    }
+
+    #[test]
+    fn a_recording_start_measures_the_age_again_and_forgets_the_smoothed_one() {
+        let (mut q, mut c) = stalled();
+        c.age_us = Some(1_100_000.0);
+        let r = c.remeasure(&mut q, 2_000_000, 0);
+        assert!(r.shed_ms > 800, "{r:?}");
+        assert_eq!(r.age_after_us, c.age_us());
+        assert!(r.age_before_us.unwrap() > 1_000_000);
+        assert!(
+            (r.age_after_us.unwrap() as i64 - 286_668).abs() < 2_000,
+            "{r:?}"
+        );
+        // an empty queue has no age to carry over
+        let mut q = VecDeque::new();
+        let r = c.remeasure(&mut q, 9_000_000, 0);
+        assert_eq!((r.age_after_us, c.age_us()), (None, None));
+    }
+
+    #[test]
+    fn sound_without_capture_times_is_bounded_and_cut_at_a_recording_start() {
+        let mut q = VecDeque::new();
+        let mut c = InputClock::default();
+        c.feed_untimed(&mut q, &vec![0.0; 40_000]);
+        assert_eq!(q.len(), UNTIMED_MAX_FRAMES);
+        let r = c.remeasure(&mut q, 1_000_000, 0);
+        assert_eq!(q.len(), UNTIMED_START_FRAMES);
+        assert_eq!((r.age_after_us, r.queue_ms), (None, 100));
+        assert_eq!(c.heal(&mut q, 2_000_000, 0), 0);
     }
 }
