@@ -1566,6 +1566,44 @@
      ]
     },
     {
+     "title": "Remove a video from the show",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Open the [[Media]] panel and find the video's card.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Press [[Remove video…]] at the bottom of the card.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Another way: press and hold the card and choose [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Another way: right-click the card and choose [[Remove video…]], or click the card and press the Delete key.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio asks first. Press [[Remove]] to take the video out, or [[Cancel]] to keep it.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Play it",
      "steps": [
       "Each clip in the show has its own card with a mark for its state: ready, playing, paused or ended.",
@@ -1656,6 +1694,30 @@
      "text": "[[Remove…]] takes a clip out, and its scene with it.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Removing a video takes out its scene and any step that played it. A scene that showed it with other pictures stays, without it.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "The copy of the video inside SnapEye is deleted too, so its space is freed. Your original in Photos or Files is never touched.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Only the video's place in the project is removed. The file stays where it is.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "A video that is on air, picked as the next scene, playing, or part of the show being recorded stays until that is over. Studio says which one it is and what to do first.",
+     "only": [
+      "apple"
      ]
     },
     "A step in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",

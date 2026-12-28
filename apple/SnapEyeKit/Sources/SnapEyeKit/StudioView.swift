@@ -75,6 +75,8 @@ public struct StudioView: View {
     @State var showHow = false
     @State var deletingScene: StudioItem?
     @State var removingDestination: StudioDestinationRow?
+    /// The video the person asked to remove, waiting for their answer.
+    @State var removingMedia: MediaRemoveRequest?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -237,13 +239,37 @@ public struct StudioView: View {
     // MARK: video clips
     @ViewBuilder var mediaCard: some View {
         if mediaImport != nil || !s.mediaPool.isEmpty || !s.clips.isEmpty {
-            StudioCard(tr("Video clips")) {
-                if let mediaImport { mediaImport }
-                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
-                ForEach(s.mediaPool) { m in poolRow(m) }
+            Group {
+                StudioCard(tr("Video clips")) {
+                    if let mediaImport { mediaImport }
+                    if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
+                    ForEach(s.mediaPool) { m in poolRow(m) }
+                }
+                ForEach(s.clips) { c in clipRow(c) }
             }
-            ForEach(s.clips) { c in clipRow(c) }
+            .confirmationDialog(MediaRemovalWords.title(name: removingMedia?.name ?? ""), isPresented: Binding(get: { removingMedia != nil }, set: { if !$0 { removingMedia = nil } }), titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { if let r = removingMedia { removeNow(r) }; removingMedia = nil }
+                    .accessibilityIdentifier("studio-media-remove-confirm")
+                Button("Cancel", role: .cancel) { removingMedia = nil }
+                    .accessibilityIdentifier("studio-media-remove-cancel")
+            } message: { Text(MediaRemovalWords.note) }
         }
+    }
+
+    /// Asks before taking a video out of the project, or says in plain words why it cannot go now (on air, in Preview, playing, recorded).
+    func askRemove(_ r: MediaRemoveRequest) {
+        if let b = r.blocked { Task { await model.showMessage(b.message(name: r.name), kind: .hint) }; return }
+        removingMedia = r
+    }
+    private func removeNow(_ r: MediaRemoveRequest) {
+        Task {
+            if let c = r.clip { await model.removeMedia(c, ownedFolder: model.ownedMediaFolder) }
+            else if let m = r.item { await model.removeMedia(m, ownedFolder: model.ownedMediaFolder) }
+        }
+    }
+    /// Right-click, long press and the Delete key all say the same thing as the Remove button.
+    @ViewBuilder private func removeMenu(_ r: MediaRemoveRequest) -> some View {
+        Button(role: .destructive) { askRemove(r) } label: { Label("Remove video…", systemImage: "trash") }
     }
 
     private func poolRow(_ m: MediaItem) -> some View {
@@ -262,9 +288,12 @@ public struct StudioView: View {
             else {
                 Button("Add to show") { Task { await model.press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name]) } }
                     .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-media-clip-" + m.id)
+                Button("Remove") { askRemove(MediaRemoveRequest(item: m)) }
+                    .buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-media-remove-" + m.id)
             }
         }
-        .accessibilityElement(children: .combine)
+        .contextMenu { removeMenu(MediaRemoveRequest(item: m)) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("studio-media-item-" + m.id)
     }
 
@@ -332,7 +361,16 @@ public struct StudioView: View {
                         .accessibilityIdentifier("studio-clip-volume-" + c.id).accessibilityLabel("Volume")
                 }
             }
+            HStack {
+                Spacer(minLength: 0)
+                Button("Remove video…") { askRemove(MediaRemoveRequest(clip: c)) }
+                    .buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-clip-remove-" + c.id)
+            }
         }
+        .contextMenu { removeMenu(MediaRemoveRequest(clip: c)) }
+        #if os(macOS)
+        .focusable().focusEffectDisabled().onDeleteCommand { askRemove(MediaRemoveRequest(clip: c)) }
+        #endif
     }
 
     static func time(_ seconds: Double) -> String {

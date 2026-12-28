@@ -1724,6 +1724,22 @@ impl Rig {
         pilot.press(studio, now, "media_import", Some(import))
     }
 
+    /// After a media file was removed from the show: close the clips that went, now and not at the
+    /// next tick, so their decoders let go of the file before the app deletes its copy.
+    fn release_clips(&mut self) {
+        let mut ch = std::mem::take(&mut self.clip_host);
+        if let (Some(v), Some(a)) = (&mut self.video, &self.audio) {
+            ch.close_gone(v, a);
+        }
+        self.clip_host = ch;
+    }
+
+    /// Whether the clip `id` is open here (its decoders hold the file).
+    #[cfg(test)]
+    fn clip_open(&self, id: &str) -> bool {
+        self.clip_host.is_open(id)
+    }
+
     /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
     /// presses), keep the picture engine in step: a phone-style source gets a push source that
     /// pictures are fed into, and a removed source loses its handle.
@@ -2030,6 +2046,9 @@ impl Surface for RigSurface {
         if r.is_ok() && (id == "source_add" || id == "source_remove") {
             g.sync_source(id, arg);
         }
+        if r.is_ok() && id == "media_remove" {
+            g.release_clips();
+        }
         r
     }
 
@@ -2196,6 +2215,17 @@ impl StudioState {
         let g = self.running.lock().unwrap();
         g.as_ref()
             .map_or(0, |r| r.outputs.ticks.load(Ordering::SeqCst))
+    }
+
+    /// Whether the clip `id` is open (its decoders hold the file).
+    #[cfg(test)]
+    fn clip_open(&self, id: &str) -> bool {
+        let rig = match self.running.lock().unwrap().as_ref() {
+            Some(r) => r.rig.clone(),
+            None => return false,
+        };
+        let g = rig.lock().unwrap();
+        g.clip_open(id)
     }
 
     /// The newest program picture.
@@ -5568,9 +5598,20 @@ mod tests {
             &s,
             &json!({"op": "press", "id": format!("preview:{}", others[1])}),
         );
+        assert!(
+            s.clip_open(&id),
+            "the clip's decoders hold the file before the removal"
+        );
         let r = handle(&s, &json!({"op": "press", "id": "media_remove", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
         assert!(find(&r, "clip").is_empty());
+        // The decoders let go of the file at once (not at the next tick), so the app can delete
+        // its copy right after. The engine itself never deletes a file: that is the app's.
+        assert!(
+            !s.clip_open(&id),
+            "the decoders are released when the removal returns"
+        );
+        assert!(std::path::Path::new(&file).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

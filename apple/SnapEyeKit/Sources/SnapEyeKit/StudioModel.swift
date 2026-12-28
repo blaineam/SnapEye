@@ -17,6 +17,9 @@ public final class StudioModel: ObservableObject {
     /// When the state last arrived, so a playing clip's position can be extrapolated between polls.
     @Published public private(set) var stateStamp = Date()
     private let client: StudioClient
+    /// The folder where the app keeps its own copies of the videos people add (iPhone and iPad). Removing a video from the project
+    /// deletes its copy there and nothing else; nil where the app does not copy (the Mac plays the file where it is).
+    public var ownedMediaFolder: URL?
     /// The engine draws one design picture at a time: the editor's own, the gallery's cards and the screenshots all take turns,
     /// instead of several threads rendering at once (which also starves the engine's tick on a slow machine).
     private let previewGate = PreviewGate()

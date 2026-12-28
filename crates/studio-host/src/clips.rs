@@ -146,6 +146,45 @@ impl ClipHost {
         Some(a.lock().ok()?.lock_stats().0)
     }
 
+    /// Whether a clip is open here (its decoders hold the file).
+    pub fn is_open(&self, id: &str) -> bool {
+        self.open.contains_key(id)
+    }
+
+    /// Close every clip the show no longer has: its decoders (and so the file) are let go, its
+    /// picture source and its sound input are taken away. A tick does this; a removal does it at
+    /// once, so the file can be deleted right after.
+    pub fn close_gone(&mut self, video: &mut VideoEngine, audio: &Mutex<AudioEngine>) {
+        let gone: Vec<String> = self
+            .open
+            .keys()
+            .filter(|id| {
+                !video
+                    .studio
+                    .project()
+                    .sources
+                    .iter()
+                    .any(|s| s.id == **id && matches!(s.kind, SourceKind::Media { .. }))
+            })
+            .cloned()
+            .collect();
+        for id in gone {
+            self.open.remove(&id);
+            video.remove_source(&id);
+            if let Ok(mut a) = audio.lock() {
+                a.remove_clip(&id);
+            }
+        }
+        self.failed.retain(|id, _| {
+            video
+                .studio
+                .project()
+                .sources
+                .iter()
+                .any(|s| s.id == *id && matches!(s.kind, SourceKind::Media { .. }))
+        });
+    }
+
     /// Why a clip could not be opened, if it could not.
     pub fn problem(&self, id: &str) -> Option<&str> {
         self.failed.get(id).map(String::as_str)
@@ -176,20 +215,7 @@ impl ClipHost {
                 _ => None,
             })
             .collect();
-        // Close what the show no longer has.
-        let gone: Vec<String> = self
-            .open
-            .keys()
-            .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
-            .cloned()
-            .collect();
-        for id in gone {
-            self.open.remove(&id);
-            video.remove_source(&id);
-            if let Ok(mut a) = audio.lock() {
-                a.remove_clip(&id);
-            }
-        }
+        self.close_gone(video, audio);
         self.failed
             .retain(|id, _| wanted.iter().any(|(w, _, _)| w == id));
         // Open what it has gained.

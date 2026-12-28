@@ -1566,6 +1566,44 @@
      ]
     },
     {
+     "title": "Quitar un vídeo del programa",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Abre el panel [[Media]] y busca la tarjeta del vídeo.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Pulsa [[Remove video…]] en la parte inferior de la tarjeta.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Otra forma: mantén pulsada la tarjeta y elige [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Otra forma: haz clic con el botón derecho en la tarjeta y elige [[Remove video…]], o haz clic en la tarjeta y pulsa la tecla Suprimir.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio pregunta primero. Pulsa [[Remove]] para quitar el vídeo o [[Cancel]] para conservarlo.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Reproducirlo",
      "steps": [
       "Cada clip del programa tiene su propia tarjeta con una marca de su estado: listo, reproduciendo, en pausa o terminado.",
@@ -1656,6 +1694,30 @@
      "text": "[[Remove…]] saca un clip, y su escena con él.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Al quitar un vídeo se quitan también su escena y cualquier paso que lo reproducía. Una escena que lo mostraba junto a otras imágenes se queda, sin él.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "También se borra la copia del vídeo dentro de SnapEye, así que se libera su espacio. Tu original en Fotos o Archivos no se toca nunca.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Solo se quita el lugar del vídeo en el proyecto. El archivo se queda donde está.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Un vídeo que está en el aire, elegido como escena siguiente, en reproducción o dentro del programa que se está grabando se queda hasta que eso termine. Studio dice de cuál se trata y qué hacer primero.",
+     "only": [
+      "apple"
      ]
     },
     "Un paso de la escaleta puede reproducir, pausar, detener o reiniciar un clip, así que una pulsación puede cambiar la imagen e iniciar el vídeo.",

@@ -1566,6 +1566,44 @@
      ]
     },
     {
+     "title": "Rimuovere un video dallo show",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Apri il pannello [[Media]] e trova la scheda del video.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Premi [[Remove video…]] in fondo alla scheda.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Un altro modo: tieni premuta la scheda e scegli [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Un altro modo: fai clic con il tasto destro sulla scheda e scegli [[Remove video…]], oppure fai clic sulla scheda e premi il tasto Canc.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio chiede prima conferma. Premi [[Remove]] per togliere il video, oppure [[Cancel]] per tenerlo.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Riprodurla",
      "steps": [
       "Ogni clip nello show ha un proprio riquadro con un contrassegno del suo stato: pronta, in riproduzione, in pausa o terminata.",
@@ -1656,6 +1694,30 @@
      "text": "[[Remove…]] toglie una clip, e con lei la sua scena.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Rimuovendo un video si tolgono anche la sua scena e ogni passaggio che lo riproduceva. Una scena che lo mostrava insieme ad altre immagini resta, senza di esso.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "Viene eliminata anche la copia del video dentro SnapEye, così si libera spazio. Il tuo originale in Foto o File non viene mai toccato.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Viene tolto solo il posto del video nel progetto. Il file resta dov'è.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Un video in onda, scelto come scena successiva, in riproduzione o parte dello show che si sta registrando resta fino a quando non è finita. Studio dice quale caso è e cosa fare prima.",
+     "only": [
+      "apple"
      ]
     },
     "Un passaggio della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e avviare il video.",

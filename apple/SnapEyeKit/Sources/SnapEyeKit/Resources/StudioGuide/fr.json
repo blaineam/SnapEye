@@ -864,6 +864,27 @@
      ]
     },
     {
+     "title": "Retirer une vidéo de l'émission",
+     "steps": [
+      "Ouvrez le panneau [[Médias]] et trouvez la carte de la vidéo.",
+      "Appuyez sur [[Retirer la vidéo…]] en bas de la carte.",
+      {
+       "text": "Autre possibilité : maintenez le doigt sur la carte et choisissez [[Retirer la vidéo…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Autre possibilité : faites un clic droit sur la carte et choisissez [[Retirer la vidéo…]], ou cliquez sur la carte et appuyez sur la touche Suppr.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio demande d'abord confirmation. Appuyez sur [[Retirer]] pour retirer la vidéo, ou sur [[Annuler]] pour la garder."
+     ]
+    },
+    {
      "title": "Le lire",
      "steps": [
       "Chaque clip de l’émission a sa propre carte avec une marque indiquant son état : prêt, en lecture, en pause ou terminé.",
@@ -903,6 +924,21 @@
       "mac"
      ]
     },
+    "Retirer une vidéo retire aussi sa scène et chaque étape qui la lisait. Une scène qui la montrait avec d'autres images reste, sans elle.",
+    {
+     "text": "La copie de la vidéo dans SnapEye est supprimée aussi, ce qui libère son espace. Votre original dans Photos ou Fichiers n'est jamais modifié.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Seule la place de la vidéo dans le projet est retirée. Le fichier reste où il est.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Une vidéo à l'antenne, choisie comme scène suivante, en cours de lecture ou faisant partie de l'émission en cours d'enregistrement reste jusqu'à ce que cela soit terminé. Studio dit de quel cas il s'agit et ce qu'il faut faire d'abord.",
     "Une étape du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut changer l’image et démarrer la vidéo.",
     "Un écran en direct ne peut pas être une source. Pour amener le contenu d’un écran dans une émission, enregistrez d’abord l’écran, puis ajoutez l’enregistrement comme clip."
    ],

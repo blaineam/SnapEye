@@ -351,6 +351,64 @@
         }
       }
     },
+    "%@ is in the show that is being recorded. Stop the recording first, then remove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gehört zur Show, die gerade aufgenommen wird. Beende zuerst die Aufnahme und entferne es dann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is in the show that is being recorded. Stop the recording first, then remove it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está en el programa que se está grabando. Detén primero la grabación y luego quítalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fait partie de l'émission en cours d'enregistrement. Arrêtez d'abord l'enregistrement, puis retirez-la."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fa parte dello show che si sta registrando. Interrompi prima la registrazione, poi rimuovilo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は録画中のショーに含まれています。先に録画を止めてから取り除いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이(가) 녹화 중인 쇼에 들어 있습니다. 먼저 녹화를 멈춘 뒤 제거하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está no show que está sendo gravado. Pare a gravação primeiro e depois remova."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 在正在录制的节目中。请先停止录制，再移除它。"
+          }
+        }
+      }
+    },
     "%@ is no longer available.": {
       "localizations": {
         "de": {
@@ -579,6 +637,180 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@已关闭。它的场景仍在使用中(正在直播、预览、转场,或被其他场景或布局使用),所以场景会保留。先结束或移除该用途,再删除此场景即可。"
+          }
+        }
+      }
+    },
+    "%@ is on air. Take another scene first, then remove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist auf Sendung. Schalte zuerst eine andere Szene auf Sendung und entferne es dann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is on air. Take another scene first, then remove it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está en el aire. Pon primero otra escena en el aire y luego quítalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est à l'antenne. Passez d'abord à une autre scène, puis retirez-la."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è in onda. Metti prima in onda un'altra scena, poi rimuovilo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は放送中です。先に別のシーンに切り替えてから取り除いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이(가) 방송 중입니다. 먼저 다른 장면으로 전환한 뒤 제거하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está no ar. Coloque outra cena no ar primeiro e depois remova."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在播出。请先切换到另一个场景，再移除它。"
+          }
+        }
+      }
+    },
+    "%@ is picked as the next scene. Pick another scene first, then remove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist als nächste Szene gewählt. Wähle zuerst eine andere Szene und entferne es dann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is picked as the next scene. Pick another scene first, then remove it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está elegido como escena siguiente. Elige primero otra escena y luego quítalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est choisie comme scène suivante. Choisissez d'abord une autre scène, puis retirez-la."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è scelto come scena successiva. Scegli prima un'altra scena, poi rimuovilo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は次のシーンとして選ばれています。先に別のシーンを選んでから取り除いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이(가) 다음 장면으로 선택되어 있습니다. 먼저 다른 장면을 선택한 뒤 제거하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está escolhido como a próxima cena. Escolha outra cena primeiro e depois remova."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已被选为下一个场景。请先选另一个场景，再移除它。"
+          }
+        }
+      }
+    },
+    "%@ is playing. Stop it first, then remove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wird gerade abgespielt. Halte es zuerst an und entferne es dann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is playing. Stop it first, then remove it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se está reproduciendo. Deténlo primero y luego quítalo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est en cours de lecture. Arrêtez-la d'abord, puis retirez-la."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è in riproduzione. Fermalo prima, poi rimuovilo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は再生中です。先に停止してから取り除いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 이(가) 재생 중입니다. 먼저 정지한 뒤 제거하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está sendo reproduzido. Pare-o primeiro e depois remova."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在播放。请先停止，再移除它。"
           }
         }
       }
@@ -22489,6 +22721,64 @@
         }
       }
     },
+    "It is taken out of this project, with its scenes and steps. Your original video is not touched.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird samt seinen Szenen und Schritten aus diesem Projekt entfernt. Dein Originalvideo bleibt unberührt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is taken out of this project, with its scenes and steps. Your original video is not touched."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quita de este proyecto junto con sus escenas y pasos. Tu vídeo original no se toca."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle est retirée de ce projet, avec ses scènes et ses étapes. Votre vidéo d'origine n'est pas modifiée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene tolto da questo progetto, insieme alle sue scene e ai suoi passaggi. Il tuo video originale non viene toccato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトから、関連するシーンとステップごと取り除かれます。元のビデオには手を加えません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트에서 관련 장면과 단계와 함께 제거됩니다. 원본 비디오는 그대로 둡니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele é removido deste projeto, com suas cenas e etapas. Seu vídeo original não é alterado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会连同相关的场景和步骤一起从此项目中移除。你的原始视频不会被改动。"
+          }
+        }
+      }
+    },
     "It stopped before any picture was saved. You can delete it.": {
       "extractionState": "manual",
       "localizations": {
@@ -42534,6 +42824,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "要移除品牌标志吗？"
+          }
+        }
+      }
+    },
+    "Remove video…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video entfernen…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove video…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar vídeo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer la vidéo…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi video…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオを取り除く…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오 제거…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover vídeo…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除视频…"
           }
         }
       }

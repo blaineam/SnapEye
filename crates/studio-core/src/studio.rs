@@ -30,6 +30,10 @@ impl StudioError {
             StudioError::UnknownSource(_) => "unknown_source",
             StudioError::NoSlots(_) => "layout_no_slots",
             StudioError::NothingToShow(_) => "layout_nothing_to_show",
+            StudioError::MediaOnAir(_) => "media_on_air",
+            StudioError::MediaInPreview(_) => "media_in_preview",
+            StudioError::MediaPlaying(_) => "media_playing",
+            StudioError::MediaRecorded(_) => "media_recorded",
             _ => return None,
         })
     }
@@ -63,6 +67,14 @@ pub enum StudioError {
     DuplicateMedia(String),
     #[error("media file '{0}' is used by a clip")]
     MediaInUse(String),
+    #[error("'{0}' is on air, or in a scene that is: take another scene first")]
+    MediaOnAir(String),
+    #[error("'{0}' is in Preview: choose another scene there first")]
+    MediaInPreview(String),
+    #[error("'{0}' is playing: stop it first")]
+    MediaPlaying(String),
+    #[error("'{0}' is in the show that is being recorded: stop the recording first")]
+    MediaRecorded(String),
     #[error("{0}")]
     BadMedia(String),
     #[error("clip '{0}' has no known length: import its file into the media pool first")]
@@ -1767,6 +1779,8 @@ impl Surface for Studio {
                 let ms = |us: Micros| us / 1000;
                 items.push(json!({
                     "kind": "clip", "id": src.id, "name": src.name, "path": path,
+                    "media": item.map(|m| m.id.clone()),
+                    "remove_blocked": self.media_removal_block(&src.id).and_then(|e| e.code()),
                     "durationMs": v.as_ref().map(|v| ms(v.duration_us)),
                     "hasVideo": item.is_none_or(|m| m.width.is_some() || m.height.is_some() || !m.has_audio),
                     "hasAudio": *audio && item.is_none_or(|m| m.has_audio),
@@ -2873,6 +2887,149 @@ impl Studio {
         Ok(())
     }
 
+    /// The pool file a press means by `id`: the file's own id, or the id of a clip that plays it.
+    fn media_item_for(&self, id: &str) -> Option<&MediaItem> {
+        self.project.media.iter().find(|m| m.id == id).or_else(|| {
+            let src = self.project.sources.iter().find(|s| s.id == id)?;
+            let crate::scene::SourceKind::Media { path, .. } = &src.kind else {
+                return None;
+            };
+            self.project.media.iter().find(|m| m.path == *path)
+        })
+    }
+
+    /// Everything that plays the pool file `path`: the clips, and the scenes that show one of them
+    /// (as a layer, or in a layout's slot).
+    fn media_users(&self, path: &str) -> (Vec<Id>, Vec<Id>) {
+        let clips: Vec<Id> = self
+            .project
+            .sources
+            .iter()
+            .filter(
+                |s| matches!(&s.kind, crate::scene::SourceKind::Media { path: p, .. } if p == path),
+            )
+            .map(|s| s.id.clone())
+            .collect();
+        let mut scenes: Vec<Id> = self
+            .project
+            .scenes
+            .iter()
+            .filter(|sc| sc.layers.iter().any(|l| clips.contains(&l.source)))
+            .map(|sc| sc.id.clone())
+            .collect();
+        for (sc, u) in &self.project.scene_layouts {
+            if !scenes.contains(sc) && u.slots.values().any(|v| clips.contains(v)) {
+                scenes.push(sc.clone());
+            }
+        }
+        (clips, scenes)
+    }
+
+    /// Why the pool file `media` cannot be removed right now, if it cannot: a scene that shows it is
+    /// on air (or moving on or off the program), or in Preview; one of its clips is playing; or a
+    /// recording is running (it keeps a file for each source and an edit list that names them).
+    pub fn media_removal_block(&self, media: &str) -> Option<StudioError> {
+        let (path, name) = match self.media_item_for(media) {
+            Some(m) => (m.path.clone(), m.name.clone()),
+            None => {
+                let s = self.project.sources.iter().find(|s| s.id == media)?;
+                match &s.kind {
+                    crate::scene::SourceKind::Media { path, .. } => (path.clone(), s.name.clone()),
+                    _ => return None,
+                }
+            }
+        };
+        let (clips, scenes) = self.media_users(&path);
+        let on_air = |s: &Id| {
+            self.program.as_ref() == Some(s)
+                || self.standby_return.as_ref() == Some(s)
+                || self
+                    .active
+                    .as_ref()
+                    .is_some_and(|a| a.to == *s || a.from.as_ref() == Some(s))
+        };
+        if scenes.iter().any(on_air) {
+            return Some(StudioError::MediaOnAir(name));
+        }
+        if scenes.iter().any(|s| self.preview.as_ref() == Some(s)) {
+            return Some(StudioError::MediaInPreview(name));
+        }
+        if clips.iter().any(|c| {
+            self.clips
+                .get(c)
+                .is_some_and(|rt| matches!(rt.state, ClipState::Playing | ClipState::Preparing))
+        }) {
+            return Some(StudioError::MediaPlaying(name));
+        }
+        // A recording keeps each source's own file and an edit list that names the clips and
+        // scenes: a clip in the show stays until it ends (an item with no clip is only a file).
+        if self.recording.is_some() && !clips.is_empty() {
+            return Some(StudioError::MediaRecorded(name));
+        }
+        None
+    }
+
+    /// Take a file out of the project with everything that plays it: its clips, the scenes made
+    /// only of those clips, their steps' actions, and their place in other scenes (a layer in a
+    /// scene with other layers, a slot of a layout), which are left empty. Nothing changes when it
+    /// is refused (see [`Studio::media_removal_block`]). The file on disk is the host's to delete.
+    pub fn remove_media(&mut self, media: &str) -> Result<(), StudioError> {
+        let item = self
+            .media_item_for(media)
+            .cloned()
+            .ok_or_else(|| StudioError::UnknownMedia(media.into()))?;
+        if let Some(e) = self.media_removal_block(media) {
+            return Err(e);
+        }
+        let (clips, scenes) = self.media_users(&item.path);
+        // Where a clip is one layer among others, or fills a slot, that place is emptied first, so
+        // the scene stays and its picture is what is left (or nothing).
+        for sc in &scenes {
+            let alone = self
+                .project
+                .scene(sc)
+                .is_some_and(|s| s.layers.len() == 1 && clips.contains(&s.layers[0].source));
+            if alone {
+                continue;
+            }
+            if let Some(s) = self.project.scenes.iter_mut().find(|s| s.id == *sc) {
+                s.layers.retain(|l| !clips.contains(&l.source));
+            }
+            if let Some(u) = self.project.scene_layouts.get_mut(sc) {
+                u.slots.retain(|_, v| !clips.contains(v));
+            }
+            self.live_layouts.remove(sc);
+        }
+        for c in &clips {
+            self.remove_source(c)?;
+        }
+        // A clip that went to a scene which is now gone goes nowhere instead.
+        let gone: Vec<Id> = self
+            .project
+            .sources
+            .iter()
+            .filter_map(|s| match &s.kind {
+                crate::scene::SourceKind::Media {
+                    on_end: OnEnd::Scene(to),
+                    ..
+                } if self.project.scene(to).is_none() => Some(s.id.clone()),
+                _ => None,
+            })
+            .collect();
+        for src in self
+            .project
+            .sources
+            .iter_mut()
+            .filter(|s| gone.contains(&s.id))
+        {
+            if let crate::scene::SourceKind::Media { on_end, .. } = &mut src.kind {
+                *on_end = OnEnd::Hold;
+            }
+        }
+        self.project.media.retain(|m| m.id != item.id);
+        Ok(())
+    }
+
     /// The range and rules of clip `id`.
     pub fn media_params(&self, id: &str) -> Result<ClipParams, StudioError> {
         let src = self
@@ -3464,31 +3621,21 @@ impl Studio {
                 Ok(())
             }
             "media_remove" => {
-                // The file and the clip made from it on import (same id); a clip on air, or
-                // used by another scene, keeps both.
+                // The file and everything that plays it (see `remove_media`). The id is the
+                // file's or a clip's. Refused while it is on air, in Preview, playing or part of
+                // the recording that is running.
                 let mid = main.ok_or("'media_remove' needs an id")?;
-                let item = self
-                    .project
-                    .media
-                    .iter()
-                    .find(|m| m.id == mid)
-                    .cloned()
-                    .ok_or_else(|| StudioError::UnknownMedia(mid.into()).to_string())?;
-                let own_clip = self.project.sources.iter().any(|s| {
-                    s.id == mid
-                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
-                });
-                let other_use = self.project.sources.iter().any(|s| {
-                    s.id != mid
-                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
-                });
-                if other_use {
-                    return Err(StudioError::MediaInUse(mid.into()).to_string());
+                if self.media_item_for(mid).is_none() {
+                    // a clip with no pool file: only the clip and its scenes
+                    let is_clip = self.project.sources.iter().any(|s| {
+                        s.id == mid && matches!(s.kind, crate::scene::SourceKind::Media { .. })
+                    });
+                    if !is_clip {
+                        return Err(StudioError::UnknownMedia(mid.into()).to_string());
+                    }
+                    return self.remove_source(mid).map_err(|e| e.to_string());
                 }
-                if own_clip {
-                    self.remove_source(mid).map_err(|e| e.to_string())?;
-                }
-                self.media_remove(mid).map_err(|e| e.to_string())
+                self.remove_media(mid).map_err(|e| e.to_string())
             }
             "media_scene" => {
                 // a full-canvas scene over the clip, like `source_add` makes
