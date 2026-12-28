@@ -2745,6 +2745,8 @@ fn start(
             let mut last_picture = Instant::now();
             let mut watch_from = Instant::now();
             let mut audio_done: u64 = 0;
+            // The sound's recording was running on the last turn (a start is when the sound/picture alignment is measured again).
+            let mut was_recording_audio = false;
             // `-SNAPEYE_DIAG`: every 5 s the diary says what the sound/picture alignment is made of.
             let diag_on = std::env::var_os("SNAPEYE_DIAG_FILE").is_some();
             let mut diary_at = Instant::now();
@@ -3103,6 +3105,36 @@ fn start(
                     // the meters and ramps moving.)
                     let target = now * 48 / 1000;
                     let recording_audio = a.audio_recording();
+                    if recording_audio && !was_recording_audio {
+                        // The recording's time zero is now: its first block must begin at or after it (a block that began
+                        // before it would be put at zero and the sound would be late by what it lies before), so the blocks
+                        // owed from before it are given up (nothing before the start is recorded).
+                        let zero = (start.elapsed().as_micros() as u64) * 48 / 1000;
+                        if audio_done < zero {
+                            audio_done = zero.div_ceil(1600) * 1600;
+                        }
+                        // A recording starts: the alignment is measured afresh from what is here now (nothing is carried
+                        // over from the recording before, or from a stretch where the mixer's turns did not come).
+                        if let (Ok(mut q), Ok(mut clocks)) = (phone_audio_tick.lock(), input_clocks_tick.lock()) {
+                            let block_us = (audio_done * 1000 / 48) as i64;
+                            let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                            let wanted = sync::wanted_sound_age_us(picture_age_tick.swap(0, Ordering::Relaxed), mixer_us);
+                            for (id, buf) in q.iter_mut() {
+                                let Some(c) = clocks.get_mut(id) else { continue };
+                                let r = c.remeasure(buf, block_us, wanted);
+                                if diag_on {
+                                    tick_log(&format!(
+                                        "sync {id}: recording starts: sound waiting {} ms, its age {} ms before and {} ms after the measurement was made again ({} ms of stale sound let go)",
+                                        r.queue_ms,
+                                        r.age_before_us.map_or(-1, |a| (a / 1000) as i64),
+                                        r.age_after_us.map_or(-1, |a| (a / 1000) as i64),
+                                        r.shed_ms,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    was_recording_audio = recording_audio;
                     let plan = audio_catch_up(audio_done, target, recording_audio);
                     let mut ran = 0;
                     while ran < plan.run {
@@ -3112,10 +3144,7 @@ fn start(
                             let mut clocks = input_clocks_tick.lock();
                             let block_us = (audio_done * 1000 / 48) as i64;
                             let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
-                            let pic_age = match picture_age_tick.load(Ordering::Relaxed) {
-                                0 => 0,
-                                a => a + sync::TICK_WAIT_US,
-                            };
+                            let pic_age = picture_age_tick.load(Ordering::Relaxed);
                             for (id, buf) in q.iter_mut() {
                                 if a.mixer_ref().channel_levels(id).is_none() {
                                     buf.clear(); // no mixer input for it (yet): don't let it pile up
@@ -3125,7 +3154,7 @@ fn start(
                                     // a fed input: its age at the mix is noted
                                     Some(c) => {
                                         // a camera slower than this input: the sound waits for its picture
-                                        c.delay_to(buf, pic_age.saturating_sub(mixer_us));
+                                        c.delay_to(buf, sync::wanted_sound_age_us(pic_age, mixer_us));
                                         c.take_block(buf, 1600, block_us)
                                     }
                                     None => {
@@ -3151,7 +3180,7 @@ fn start(
                             .map(|(i, b)| (i.as_str(), b.as_slice()))
                             .collect();
                         let out = if recording_audio {
-                            a.process_follow(&inputs, 1600, target.saturating_sub(audio_done))
+                            a.process_follow(&inputs, 1600, ((start.elapsed().as_micros() as u64) * 48 / 1000).saturating_sub(audio_done))
                         } else {
                             a.process(&inputs, 1600)
                         };
@@ -3198,6 +3227,24 @@ fn start(
                         audio_done += plan.skip;
                         a.skip_audio_frames(plan.skip);
                     }
+                    // Sound that has waited longer than the model explains (the mixer's turns stopped, or were given up)
+                    // is let go: it would stay that late for every recording after.
+                    if let (Ok(mut q), Ok(mut clocks)) = (phone_audio_tick.lock(), input_clocks_tick.lock()) {
+                        let block_us = (audio_done * 1000 / 48) as i64;
+                        let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                        let wanted = sync::wanted_sound_age_us(picture_age_tick.load(Ordering::Relaxed), mixer_us);
+                        for (id, buf) in q.iter_mut() {
+                            let Some(c) = clocks.get_mut(id) else { continue };
+                            let (before, shed) = (c.age_at(buf, block_us), c.heal(buf, block_us, wanted));
+                            if shed > 0 && diag_on {
+                                tick_log(&format!(
+                                    "sync {id}: {} ms of stale sound let go (it was {} ms old at the mix)",
+                                    shed * 1000 / 48_000,
+                                    before.map_or(-1, |a| (a / 1000) as i64),
+                                ));
+                            }
+                        }
+                    }
                     // The pictures wait as long as the sound's age at the mix, and the mixer's own delay.
                     // (the input queues are locked before the clocks, as everywhere else)
                     let queue_lens: std::collections::HashMap<String, usize> = if diary_due {
@@ -3231,7 +3278,7 @@ fn start(
                                 let sound_us = d.age_at_mix_us.unwrap_or(0) + mixer_us;
                                 let offset_ms = (sound_us as i64 - latency as i64) / 1000;
                                 tick_log(&format!(
-                                    "sync {id}: shell age {} ms (used {}, buffer {}), age at mix {} ms, queue {} ms, mixer {} ms, picture age on arrival {} ms, pictures held {} ms [{}], trim {} ms (stamp +{} ms, line {} ms), effective offset sound-picture {} ms",
+                                    "sync {id}: shell age {} ms (used {}, buffer {}), age at mix {} ms, queue {} ms, mixer {} ms, picture age on arrival {} ms, pictures held {} ms [{}], trim {} ms (stamp +{} ms, line {} ms), stale sound let go so far {} ms, effective offset sound-picture {} ms",
                                     d.said_age_us / 1000,
                                     d.used_age_us / 1000,
                                     d.buffer_ms,
@@ -3244,6 +3291,7 @@ fn start(
                                     clock.trim_ms(),
                                     d.advance_ms,
                                     d.delay_ms,
+                                    d.shed_ms,
                                     offset_ms + clock.trim_ms().max(0) as i64,
                                 ));
                             }

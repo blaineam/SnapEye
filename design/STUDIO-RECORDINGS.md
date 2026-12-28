@@ -169,3 +169,19 @@ Report: at 1080p the microphone lags behind the camera feeds; a clip's sound is 
 **Cause of the lag:** the capture-age hold lived in each camera's source, so the one program picture was made from held pictures (up to 400 ms, plus a negative Mic delay), and the preview was made from the program. It also applied with no recording running.
 
 **Now:** (1) the hold is set only while something takes the program (`sync::program_hold_us`; the same condition that makes the program draw at the full canvas); (2) while it is set, each tick draws the program again at the view size from the newest pictures (`Engine::set_fresh_view`, `TickOutput::fresh`, `operator_view()`), then puts the held pictures back, so the next program picture is unchanged. The scene-preview picture and other aux scenes are still drawn from the held pictures (they are not the self-view). Cost while recording or streaming: one more draw at screen size and one more upload of each camera's picture per tick. Test: `crates/studio-host/tests/preview_age.rs`. Diary: the `preview:` line.
+
+## The voice trails the camera after a big video was loaded (owner report, build .31x, 2026-12-27): a queue that never gets shorter
+
+Report: in step at 1080p30 until a 4K Dolby Vision video from Photos was loaded into a stage; selecting the stage glitched the sound for about a second, then the voice trailed the front camera in every recording, with the video removed, until the app was force quit.
+
+**Mechanism (deduced from the code; reproduced on a virtual clock in `crates/studio-host/tests/sync_after_stall.rs`; not measured on the phone):**
+
+1. An input's sound waits in a queue (bound: one second) and the mixer takes 1600 frames per block, as fast as the microphone fills it. A queue that is deep therefore stays deep: nothing makes it shorter.
+2. Opening a clip happens on the tick thread under the show's lock (`clips.rs`, `Clip::open`), so a big file stops the mixer's turns for seconds while the microphone keeps filling the queue to its bound.
+3. With no recording the host mixes at most three blocks a turn and gives the rest up (`audio_catch_up`); giving blocks up moves the mixer's clock, not the queue. With a recording the owed blocks are all mixed, which empties the queue, so the stall had to happen in the preview (selecting the stage), as reported.
+4. The sound at the head of the queue is then a second old; the model measures that (age at the mix up to 1.1 s), but the pictures wait at most 400 ms for the sound, so the voice is heard the difference late, in every recording, until the engine is stopped. No Photos or audio-session change is needed for it and none is made by the import (no session call in the video path).
+5. The silence `delay_to` puts in front of a queue when the cameras' pictures are older than the sound (a stalled app delivers pictures late too) is the same kind of leftover: it is never taken out again.
+
+**Fix:** the queue is trimmed from the front after every mixing turn to what the model explains (`InputClock::heal`); the alignment is measured afresh at each recording start (`InputClock::remeasure`, with the cameras' smoothed picture age forgotten); sound without capture times is bounded at 250 ms (this was the Mac app's path: up to a second); the first block of a recording begins at or after the recording's zero and its "behind" is read at the moment of the call.
+
+**Proved on the virtual clock:** a preview with a stall of 0.4 to 4 s (pictures on time or held up with it), then a recording: flash and beep within 20 ms; the same test without the trim of the queue: 567 ms; the old behaviour: 580 ms. **Deduced only:** that the phone's stall is the clip's opening (no phone trace exists; the diary now prints, at each recording start, the sound waiting, its age before and after and what was let go, so one recording after the same steps shows it). **Only CI can prove:** the iOS build and the Swift suites (nothing in Swift changed).
