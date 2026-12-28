@@ -461,6 +461,18 @@ impl PushHandle {
         })
     }
 
+    /// Whether pictures are being held for their time right now (a hold is set and the source's
+    /// pictures carry capture times).
+    pub fn holding(&self) -> bool {
+        self.slot.lock().is_ok_and(|s| s.hold_us > 0 && s.timed)
+    }
+
+    /// The newest picture that arrived, held or not: what the operator's own view shows, which is
+    /// never made to wait for sound (see `Engine::set_fresh_view`).
+    pub fn newest(&self) -> Option<Frame> {
+        self.slot.lock().ok()?.frame.clone()
+    }
+
     /// The hold in force (see [`set_hold`](Self::set_hold)).
     pub fn hold_us(&self) -> Micros {
         self.slot.lock().map_or(0, |s| s.hold_us)

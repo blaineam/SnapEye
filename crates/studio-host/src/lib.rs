@@ -199,6 +199,9 @@ struct Outputs {
     /// (no lock), finish_tick itself, and the whole locked part after the render. For the log line
     /// of a slow press.
     phase_us: [std::sync::atomic::AtomicU64; 4],
+    /// How old the newest camera picture in the operator's view was at the last tick, since it
+    /// reached the host (µs; `u64::MAX` when no camera has sent one). For the diary.
+    view_age_us: std::sync::atomic::AtomicU64,
     /// Pictures the tick thread has finished (the program picture is stored with it).
     ticks: std::sync::atomic::AtomicU64,
     /// Mono samples the host's own capture has delivered to channels.
@@ -2801,7 +2804,6 @@ fn start(
                         // Clips: open and close their decoders, make the picture and sound follow the show.
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
-                            v.set_picture_latency(picture_latency_tick.load(Ordering::Relaxed));
                             if diary_due {
                                 held_line = v
                                     .held_picture_ages_us(now)
@@ -2876,6 +2878,14 @@ fn start(
                                     (!outside_needs_canvas && !FULL_PREVIEW.load(Ordering::Relaxed))
                                         .then(|| view_size(canvas.0, canvas.1)),
                                 );
+                                // Pictures wait for the sound only while something takes the program (a recording, a stream, the virtual
+                                // camera, NDI): nothing else needs them aligned. The operator's own view is never made of held pictures:
+                                // it is drawn again, small, from the newest ones (design/STUDIO-RECORDINGS.md, "The self-view").
+                                v.set_picture_latency(sync::program_hold_us(
+                                    picture_latency_tick.load(Ordering::Relaxed),
+                                    outside_needs_canvas,
+                                ));
+                                v.set_fresh_view(Some(view_size(canvas.0, canvas.1)));
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
                                     preview: matches!(want, Some(CamWant::Preview)),
                                     monitor: false,
@@ -2944,12 +2954,14 @@ fn start(
                                 extras::after_tick(v, &out, &outputs_tick.thumbs);
                                 // What the operator sees has the brand marks that are on for the
                                 // preview drawn in.
+                                let view_src = out.fresh.take().unwrap_or_else(|| out.live.clone());
                                 let marked = v.frame_for(
                                     studio_core::bug::OutputKind::Preview,
-                                    &out.live,
+                                    &view_src,
                                     now,
                                 );
-                                let shown = marked.as_ref().unwrap_or(&out.live);
+                                let shown = marked.as_ref().unwrap_or(&view_src);
+                                outputs_tick.view_age_us.store(out.view_age_us.unwrap_or(u64::MAX), Ordering::Relaxed);
                                 let shown_size = (shown.width, shown.height);
                                 // Destinations get the program at full size with the marks that are on
                                 // for the stream (each scales it to its own size); NDI its own.
@@ -2990,7 +3002,7 @@ fn start(
                                 let (vw, vh) = view_size(shown_size.0, shown_size.1);
                                 let f = match marked {
                                     Some(m) => fit_view(m, vw, vh),
-                                    None => fit_view(std::mem::replace(&mut out.live, studio_video::Frame::new(0, 0, Vec::new(), 0)), vw, vh),
+                                    None => fit_view(view_src, vw, vh),
                                 };
                                 live = Some((f.width, f.height, f.rgba.into()));
                                 let aux = match &want {
@@ -3202,6 +3214,14 @@ fn start(
                         picture_latency_tick.store(latency, Ordering::Relaxed);
                         if diary_due {
                             diary_at = Instant::now();
+                            let va = outputs_tick.view_age_us.load(Ordering::Relaxed);
+                            tick_log(&format!(
+                                "preview: newest camera picture in the self-view is {} ms old at the tick (arrival to display; capture to host {} ms on top), program hold {} ms applies to recording/outputs only, view drawn from newest pictures: {}",
+                                if va == u64::MAX { -1 } else { (va / 1000) as i64 },
+                                picture_age_tick.load(Ordering::Relaxed) / 1000,
+                                latency / 1000,
+                                latency > 0,
+                            ));
                             let pic = picture_age_tick.load(Ordering::Relaxed);
                             for (id, clock) in c.iter() {
                                 let Some(d) = clock.diag(queue_lens.get(id).copied().unwrap_or(0)) else { continue };
