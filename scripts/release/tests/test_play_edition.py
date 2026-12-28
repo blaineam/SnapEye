@@ -58,6 +58,11 @@ class PlayEdition(unittest.TestCase):
             self.assertEqual(code, 1, bad)
             self.assertIn("classes_dex", out)
 
+    def test_webrtc_field_trials_are_not_an_offer_but_a_free_trial_is(self):
+        lib = "base__lib__x86_64__lib.so"
+        self.assertEqual(run("bundle", app(base__resources_pb=self.CLEAN, **{lib: b"\x00field trial string\x00"}))[0], 0)
+        self.assertEqual(run("bundle", app(base__resources_pb=self.CLEAN, **{lib: b"\x00free trial\x00"}))[0], 1)
+
     def test_a_file_that_is_not_the_play_edition_is_refused(self):
         code, out = run("bundle", app(base__resources_pb=b"nothing here"))
         self.assertEqual(code, 1)

@@ -38,6 +38,9 @@ LISTING_WORDS = {
     "pt-BR": ["plano", "pago", "paga", "assinatura", "compr", "preço", "licença", "vende", "prévia gratuita", "teste gratuito"],
     "zh-Hans": ["方案", "套餐", "付费", "购买", "订阅", "价格", "许可证", "销售", "试用", "免费预览"],
 }
+# WebRTC's own library calls its experiments "field trials" (a symbol nobody sees), so the bare word is not looked for in
+# native libraries. "free trial" and every other word still are, and the app's own words are never in one.
+NOT_IN_NATIVE = {"trial"}
 SKIP = (".png", ".webp", ".jpg", ".ttf", ".otf")   # pictures and fonts: no words, only chance matches
 
 
@@ -74,6 +77,7 @@ def bundle_hits(path):
     # Format arguments are stored as written, so a text is compared up to its first one.
     phrases = [t for t in (re.split(r"%\d", t)[0].strip() for t in texts) if len(t.encode()) >= 16]
     words = re.compile(b"|".join(_word(w) for w in EVERYWHERE), re.I)
+    native = re.compile(b"|".join(_word(w) for w in EVERYWHERE if w not in NOT_IN_NATIVE), re.I)
     exact = re.compile(b"|".join([_word(n) for n in names] + [re.escape(t.encode()) for t in phrases]))
     hits, marked = [], False
     with zipfile.ZipFile(path) as z:
@@ -82,7 +86,7 @@ def bundle_hits(path):
                 continue
             data = z.read(name)
             marked = marked or PLAY_MARK in data
-            found = {m.group().decode(errors="replace") for rx in (words, exact) for m in rx.finditer(data)}
+            found = {m.group().decode(errors="replace") for rx in (native if name.endswith(".so") else words, exact) for m in rx.finditer(data)}
             hits += [(name, w) for w in sorted(found)]
     return hits, marked
 
