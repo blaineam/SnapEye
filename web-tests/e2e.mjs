@@ -85,7 +85,10 @@ if (recordable) {
     const v = document.createElement("video");
     v.muted = true; v.src = it.url;
     await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error("the recording does not decode")); });
-    v.currentTime = 1; await new Promise((r) => (v.onseeked = r));
+    // `seeked` fires before the frame at the new position is decoded and presented, so drawing right then can read a black canvas.
+    // Ask for the next presented frame before seeking, then draw it (a 5 s ceiling only so a browser without the API cannot hang the run).
+    const presented = new Promise((r) => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => r()); setTimeout(r, 5000); });
+    v.currentTime = 1; await new Promise((r) => (v.onseeked = r)); await presented;
     const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
     const g = c.getContext("2d"); g.drawImage(v, 0, 0);
     const px = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3));

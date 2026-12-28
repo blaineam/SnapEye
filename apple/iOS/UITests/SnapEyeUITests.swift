@@ -121,7 +121,10 @@ final class SnapEyeUITests: XCTestCase {
     }
     func closePanel() {
         let close = panelCloseButton
-        if close.exists { close.tap() }
+        guard close.exists else { return }
+        close.tap()
+        // The panel slides away; a tap on the strip while it still covers it lands on the panel, not the scene.
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)], timeout: 20), .completed, "the panel has closed")
     }
     /// The Record button: its value is the engine's recording phase (idle, preparing, recording, stopping).
     /// The app's own diary (dispatch timings, file writers, main-thread watchdog), line by line so the CI log filter keeps it.
@@ -946,6 +949,7 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(strip.count, 2)
         let first = strip.element(boundBy: 0), second = strip.element(boundBy: 1)
         func onAir(_ scene: XCUIElement) {
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: scene)], timeout: 20), .completed, "the scene's tile is in reach")
             scene.tap()
             XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: scene)], timeout: 20), .completed, "tapping a scene puts it on air")
         }

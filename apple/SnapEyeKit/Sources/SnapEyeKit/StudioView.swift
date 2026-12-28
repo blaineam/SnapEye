@@ -247,14 +247,16 @@ public struct StudioView: View {
                     if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
                     ForEach(s.mediaPool) { m in poolRow(m) }
                 }
+                // One dialog, on the one card: on the Group it would be applied to every child and every clip row would carry its own
+                // Remove/Cancel buttons (duplicate identifiers, several dialogs for one request).
+                .confirmationDialog(MediaRemovalWords.title(name: removingMedia?.name ?? ""), isPresented: Binding(get: { removingMedia != nil }, set: { if !$0 { removingMedia = nil } }), titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) { if let r = removingMedia { removeNow(r) }; removingMedia = nil }
+                        .accessibilityIdentifier("studio-media-remove-confirm")
+                    Button("Cancel", role: .cancel) { removingMedia = nil }
+                        .accessibilityIdentifier("studio-media-remove-cancel")
+                } message: { Text(MediaRemovalWords.note) }
                 ForEach(s.clips) { c in clipRow(c) }
             }
-            .confirmationDialog(MediaRemovalWords.title(name: removingMedia?.name ?? ""), isPresented: Binding(get: { removingMedia != nil }, set: { if !$0 { removingMedia = nil } }), titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { if let r = removingMedia { removeNow(r) }; removingMedia = nil }
-                    .accessibilityIdentifier("studio-media-remove-confirm")
-                Button("Cancel", role: .cancel) { removingMedia = nil }
-                    .accessibilityIdentifier("studio-media-remove-cancel")
-            } message: { Text(MediaRemovalWords.note) }
         }
     }
 
