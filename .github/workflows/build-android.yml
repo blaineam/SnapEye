@@ -1,7 +1,8 @@
 name: Build Android (release)
 # Part of the release pipeline (design/RELEASE-PIPELINE.md). A signed APK (direct download) and signed AAB
 # (Google Play) when the upload keystore secrets exist; a debug-signed release build otherwise (dry run, never
-# attached to a release). Version name from VERSION, version code derived from it (scripts/version.sh code).
+# attached to a release). The AAB is the Google Play edition (-PsnapeyeStore=play: free, names no paid version);
+# the APK is the direct edition. Version name from VERSION, version code derived from it (scripts/version.sh code).
 on:
   workflow_call:
     inputs:
@@ -79,7 +80,13 @@ jobs:
             props+=(-PdebugSignedRelease)
           fi
           unset KEYSTORE_BASE64
-          ./gradlew --no-daemon "${props[@]}" :app:assembleRelease :app:bundleRelease
+          # Two editions: the direct APK first, then the Google Play bundle with its own code and resources.
+          ./gradlew --no-daemon "${props[@]}" :app:assembleRelease
+          ./gradlew --no-daemon "${props[@]}" -PsnapeyeStore=play :app:bundleRelease
+      - name: The bundle is the Google Play edition, the APK the direct one
+        run: |
+          python3 -I scripts/release/play_edition.py bundle android/app/build/outputs/bundle/release/app-release.aab
+          python3 -I scripts/release/play_edition.py bundle --direct android/app/build/outputs/apk/release/app-release.apk
       - name: Check the signature and the version inside the APK
         env:
           READY: ${{ steps.key.outputs.ready }}

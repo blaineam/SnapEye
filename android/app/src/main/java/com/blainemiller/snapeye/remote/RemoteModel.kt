@@ -17,8 +17,8 @@ sealed interface RemoteUi {
     data class Connected(
         val host: String, val state: RemoteState?, val busy: String? = null, val error: String? = null,
         val sample: Boolean = false, val unreachable: Boolean = false,
-        /** Set when the computer refused a press for want of the plan: the screen then shows the paywall. */
-        val paywall: PaidFeatureRequired? = null,
+        /** Set when the computer refused to start what was pressed; each edition says it its own way (src/direct, src/play). */
+        val refused: PaidFeatureRequired? = null,
     ) : RemoteUi
 }
 
@@ -143,7 +143,7 @@ class RemoteModel(
     private suspend fun send(request: JSONObject) {
         val a = api ?: return
         try { a.studio(request) } catch (e: PaidFeatureRequired) {
-            showPaywall(e)
+            showRefusal(e)
             return
         } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(error = e.message) ?: it }
@@ -152,12 +152,12 @@ class RemoteModel(
         refresh()
     }
 
-    /** A refused press is the paywall, not an error banner. */
-    private fun showPaywall(e: PaidFeatureRequired) {
-        _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = null, paywall = e) ?: it }
+    /** A refused press stays on screen until it is dismissed, unlike an error banner. */
+    private fun showRefusal(e: PaidFeatureRequired) {
+        _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = null, refused = e) ?: it }
     }
 
-    fun dismissPaywall() { _ui.update { (it as? RemoteUi.Connected)?.copy(paywall = null) ?: it } }
+    fun dismissRefusal() { _ui.update { (it as? RemoteUi.Connected)?.copy(refused = null) ?: it } }
 
     private fun dropPictures() {
         versions.clear(); watchedAt = null; thumbnailsAt = null
@@ -221,7 +221,7 @@ class RemoteModel(
         val a = api ?: return
         _ui.update { (it as? RemoteUi.Connected)?.copy(busy = id, error = null) ?: it }
         try { a.press(id) } catch (e: PaidFeatureRequired) {
-            showPaywall(e)
+            showRefusal(e)
             return
         } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(busy = null, error = e.message) ?: it }
@@ -233,7 +233,7 @@ class RemoteModel(
     suspend fun pressComputer(id: String) {
         val a = api ?: return
         try { a.pressComputer(id) } catch (e: PaidFeatureRequired) {
-            showPaywall(e)
+            showRefusal(e)
             return
         } catch (e: RemoteException) {
             _ui.update { (it as? RemoteUi.Connected)?.copy(error = e.message) ?: it }

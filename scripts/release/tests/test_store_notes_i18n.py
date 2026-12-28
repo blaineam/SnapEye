@@ -1,8 +1,12 @@
 """Localized store listings: every locale present, store limits, wording rules, the app name untranslated."""
 import re
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import play_edition  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 NOTES = ROOT / "design/store-notes"
@@ -60,14 +64,9 @@ class I18n(unittest.TestCase):
             # Italian/Spanish "oro" as a whole word only: "lavoro " is not a colour
             self.assertNotRegex(t, r"\boro\b", f"{f.relative_to(NOTES)} contains 'oro'")
 
-    def test_play_copy_says_the_android_app_sells_nothing(self):
-        # Play copy may name the computer and Apple platforms (the plan is bought there), but the Android app has no
-        # billing: it must never point at Google Play purchases, and must say Studio recording and going live need a plan
-        for f in (NOTES / "play").rglob("*.txt"):
-            t = f.read_text(encoding="utf-8").lower()
-            for p in ("microsoft store", "in-app purchase on android"):
-                self.assertNotIn(p, t, f"{f.relative_to(NOTES)} contains {p!r}")
-        self.assertIn("plan", read(NOTES / "play/en-US/full.txt").lower())
+    def test_play_copy_names_no_paid_version(self):
+        # The Google Play edition is free and mentions no plan anywhere; the word lists are in scripts/release/play_edition.py
+        self.assertEqual(play_edition.listing_hits(NOTES / "play"), [])
 
     def test_metainfo_is_translated_and_well_formed(self):
         root = ET.parse(ROOT / "packaging/linux/io.github.blaineam.SnapEye.metainfo.xml").getroot()

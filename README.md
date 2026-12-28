@@ -66,8 +66,8 @@ The code in this repository stays open under the AGPL-3.0-or-later, and the lice
 - **Where it is bought:** on iPhone, iPad and in the Mac App Store app, as an in-app purchase through
   the App Store. On Windows, Linux and the direct-download Mac, in the app, which opens a checkout
   page in your browser; the app then claims a licence that it verifies offline and refreshes in the
-  background. The Android app sells nothing; its remote shows the plan of the computer it is paired
-  with.
+  background. The Android app sells nothing; in the direct download its remote shows the plan of the computer
+  it is paired with.
 
 How this relates to the source: the check that decides whether Studio may record or go live is small
 and sits in open code ([design/studio-paid.md](design/studio-paid.md)). The AGPL lets you build

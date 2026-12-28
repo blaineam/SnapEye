@@ -4,7 +4,7 @@ English texts: `apple-whats-new.txt`, `play-whats-new.txt`, `msstore-whats-new.t
 
 Localized listings for the nine languages (en-US and the owner's Big 8: zh-Hans, ja, de-DE, fr-FR, es-ES, ko, pt-BR, it):
 
-- `play/<locale>/{title,short,full,whats-new}.txt`: Google Play (limits 30, 80, 4000, 500).
+- `play/<locale>/{title,short,full,whats-new}.txt`: Google Play (limits 30, 80, 4000, 500). It names no plan, price or purchase: `scripts/release/play_edition.py listing`.
 - `msstore/<locale>/{description,short,features,keywords,release-notes}.txt`: Microsoft Store (features and keywords one per line).
 - `apple-review-notes.txt`: the Notes field of App Review Information (English, 4000 characters at most); `asc.py review` sends it with each submission. `apple-review/` holds the Resolution Center reply, the review recording shot list and what each answer rests on (not sent).
 - Apple copy lives in the owner's `appstore-metadata.<locale>.md` files (rocket and Levi format, not in git).

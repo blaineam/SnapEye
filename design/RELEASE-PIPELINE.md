@@ -136,7 +136,8 @@ is off until the repository variable `SNAPEYE_RELEASE_AUTOTAG` is `true`.** The 
    - iOS and Mac App Store (`build-apple-stores.yml`, `scripts/ci/apple-archive.sh`): archive + export on `macos-26`
      with Xcode's **cloud-managed signing** (`-allowProvisioningUpdates` and the App Store Connect API key), so no
      certificates or profiles are stored as secrets. Without the key it archives unsigned (proves it builds).
-   - Android (`build-android.yml`): signed APK (release) and AAB (store artifact only) from the upload keystore, the
+   - Android (`build-android.yml`): signed APK (release, the direct edition) and AAB (store artifact only, the Google
+     Play edition: `-PsnapeyeStore=play`, scanned by `play_edition.py`) from the upload keystore, the
      signature compared with the committed `android/signing-cert.sha256`, version code read back from the APK; debug-signed
      dry run otherwise.
    - Linux (`linux-packages.yml`): deb, rpm, AppImage, tar.gz for x86-64 and arm64, plus a Flatpak bundle

@@ -11,6 +11,9 @@ on:
       - 'web-tests/fixtures/**'
       - 'web-tests/golden.test.mjs'
       - 'docs/app/phone.js'
+      - 'design/store-notes/play/**'
+      - 'design/store-notes/play-whats-new.txt'
+      - 'scripts/release/play_edition.py'
       - '.github/workflows/android.yml'
   workflow_dispatch: {}
 
@@ -53,6 +56,10 @@ jobs:
           done
           exit 1
 
+      # The direct edition must still show the computer's plan, which also proves the scan of the Play bundle can see.
+      - name: The direct APK keeps its paid strings
+        run: python3 -I scripts/release/play_edition.py bundle --direct android/app/build/outputs/apk/release/app-release.apk
+
       - name: What Robolectric was given (diagnostic)
         if: failure()
         run: find android/app/build/robolectric-jars -maxdepth 2 | head -20
@@ -73,6 +80,48 @@ jobs:
         with:
           name: SnapEye-android-test-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+
+  # The Google Play edition (-PsnapeyeStore=play): the free app, which names no plan, price or purchase in the app or on Play.
+  # Its own tests, lint and bundle, then a scan of everything inside the bundle and of the nine-language listing.
+  play:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The Play listing names no paid version
+        run: python3 -I scripts/release/play_edition.py listing
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: false
+
+      - name: Unit tests, Compose tests, lint and bundle of the Play edition
+        working-directory: android
+        run: |
+          refresh=""
+          for attempt in 1 2 3 4 5 6; do
+            ./gradlew --no-daemon $refresh -PsnapeyeStore=play -PdebugSignedRelease :app:testDebugUnitTest :app:lintDebug :app:bundleRelease && exit 0
+            echo "attempt $attempt failed, waiting before retrying"
+            refresh="--refresh-dependencies"
+            sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: The Play bundle names no paid version
+        run: python3 -I scripts/release/play_edition.py bundle android/app/build/outputs/bundle/release/app-release.aab
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SnapEye-android-play-test-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 14
 
   # The real WebRTC stack, the MediaCodec pipeline, the gallery and the app itself on an emulator.
@@ -239,10 +288,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # A signed APK and AAB as workflow artifacts, by hand only (never for pull requests, so their code
+  # A signed APK (direct edition) and AAB (Google Play edition) as workflow artifacts, by hand only (never for pull requests, so their code
   # cannot reach the key). It publishes nothing. See design/RELEASING-ANDROID.md.
   release:
-    needs: [build, emulator]
+    needs: [build, play, emulator]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
@@ -289,7 +338,12 @@ jobs:
           trap 'rm -f "$SNAPEYE_ANDROID_KEYSTORE"' EXIT
           (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$SNAPEYE_ANDROID_KEYSTORE")
           unset KEYSTORE_BASE64
-          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
+          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon -PsnapeyeStore=play :app:bundleRelease
+
+      - name: The bundle is the Google Play edition
+        if: steps.key.outputs.ready == 'true'
+        run: python3 -I scripts/release/play_edition.py bundle android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Check the signature
         if: steps.key.outputs.ready == 'true'

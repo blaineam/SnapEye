@@ -14,8 +14,8 @@ class SupportScreenTest {
 
     @Test fun supportRowsAreOnTheAboutTab() {
         compose.onNodeWithTag("tab-about").performClick()
-        // Installed by the test runner, not by Google Play, so the funding row shows here too.
-        for (tag in listOf("support-issue", "support-feature", "support-question", "love-rate", "love-share", "support-funding", "love-apps")) {
+        // Installed by the test runner, not by Google Play, so the direct edition's funding row shows here too.
+        for (tag in listOfNotNull("support-issue", "support-feature", "support-question", "love-rate", "love-share", "support-funding".takeUnless { BuildConfig.PLAY_EDITION }, "love-apps")) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
         }
     }

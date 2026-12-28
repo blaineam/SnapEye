@@ -8,8 +8,6 @@
     <string name="love_header" formatted="true">Ti piace %1$s?</string>
     <string name="love_rate" formatted="true">Valuta %1$s</string>
     <string name="love_rate_sub">Le valutazioni sono il modo in cui le persone la scoprono</string>
-    <string name="funding_title">Sostieni lo sviluppo futuro</string>
-    <string name="funding_sub">Gratis, senza pubblicità: aiuta a finanziare ciò che verrà</string>
     <string name="apps_title">Le mie altre app</string>
     <string name="apps_sub">Sviluppate da una sola persona, con la stessa cura</string>
     <string name="love_footer" formatted="true">%1$s è realizzato da una sola persona, senza pubblicità, senza tracciamento e senza capitali di rischio alle spalle. Lasciare una valutazione richiede dieci secondi e decide davvero se qualcun altro lo scoprirà.</string>
@@ -237,27 +235,6 @@
     <string name="input_usb">Microfono USB</string>
     <string name="input_bluetooth">Cuffie Bluetooth</string>
     <string name="input_level">Livello del microfono</string>
-    <string name="plan_free_preview">Anteprima gratuita</string>
-    <string name="plan_title">Il tuo piano</string>
-    <string name="plan_name_free">Anteprima gratuita</string>
-    <string name="plan_name_trial">Prova</string>
-    <string name="plan_name_active">SnapEye Studio</string>
-    <string name="plan_name_grace">Periodo di tolleranza</string>
-    <string name="plan_name_expired">Scaduto</string>
-    <string name="plan_source" formatted="true">Origine: %1$s</string>
-    <string name="plan_ends" formatted="true">Termina: %1$s</string>
-    <string name="plan_never">mai</string>
-    <string name="plan_src_licence">Licenza</string>
-    <string name="plan_src_play">Google Play</string>
-    <string name="plan_src_storekit">App Store</string>
-    <string name="plan_src_suite">Miller Suite</string>
-    <string name="plan_held">Il piano appartiene a SnapEye Studio sul computer. Questo telefono lo mostra ma non può acquistarlo; con il piano sul computer, questo telefono controlla tutto.</string>
-    <string name="plan_nothing_removed">Niente di ciò che hai creato viene mai rimosso: registrazioni e progetti restano, qualunque sia il piano.</string>
-    <string name="paywall_title">SnapEye Studio</string>
-    <string name="paywall_reason">Registrare e andare in diretta richiedono SnapEye Studio. Tutto il resto puoi provarlo.</string>
-    <string name="paywall_keep">Continua a provare tutto il resto</string>
-    <string name="lock_needs">Richiede SnapEye Studio</string>
-    <string name="paywall_optional">Le funzioni a pagamento sono del tutto facoltative. Il tuo sostegno finanzia nuove funzioni e le correzioni richieste da ogni nuovo dispositivo o aggiornamento del sistema operativo. SnapEye è realizzata e mantenuta da una sola persona come progetto per passione, non come lavoro a tempo pieno, insieme a più di ventiquattro altre app. Se la trovi utile, il tuo sostegno è apprezzato. L’app gratuita resta gratuita in ogni caso.</string>
     <string name="camera_flip">Cambia</string>
     <string name="camera_fit">Adatta</string>
     <string name="camera_fit_desc">Mostra l’immagine intera</string>

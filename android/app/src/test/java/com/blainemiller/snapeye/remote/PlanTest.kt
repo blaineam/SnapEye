@@ -49,7 +49,7 @@ class PlanTest {
         assertFalse(off.locks("recording")); assertFalse(off.preview)
     }
 
-    @Test fun `only the engine's refusal is a paywall`() {
+    @Test fun `only the engine's own refusal is one`() {
         val r = paidFeatureRefusal("""{"ok":false,"error":"Recording and going live need SnapEye Studio.","code":"paid_feature","feature":"recording","plan":"expired"}""")!!
         assertEquals("recording", r.feature); assertEquals("expired", r.plan)
         assertNull(paidFeatureRefusal("""{"ok":false,"error":"no such button"}"""))
@@ -64,18 +64,18 @@ class PlanTest {
     }
     private val paired = Paired("aa", "bb", "pin", listOf("192.168.1.20"), 8723, "Studio PC")
 
-    @Test fun `a refused press opens the paywall, not an error banner, and keeps it until dismissed`() = runBlocking {
+    @Test fun `a refused press is not an error banner, and stays until dismissed`() = runBlocking {
         val m = RemoteModel(MemoryPairingStore(paired), { Refusing() })
         m.refresh(); m.press("record")
         var u = m.ui.value as RemoteUi.Connected
-        assertEquals("recording", u.paywall!!.feature); assertNull(u.error); assertNotNull(u.state)
+        assertEquals("recording", u.refused!!.feature); assertNull(u.error); assertNotNull(u.state)
         m.refresh()                                    // the poll must not close it
-        assertNotNull((m.ui.value as RemoteUi.Connected).paywall)
-        m.dismissPaywall()
-        assertNull((m.ui.value as RemoteUi.Connected).paywall)
+        assertNotNull((m.ui.value as RemoteUi.Connected).refused)
+        m.dismissRefusal()
+        assertNull((m.ui.value as RemoteUi.Connected).refused)
         m.studioPress("stream_start")
         u = m.ui.value as RemoteUi.Connected
-        assertEquals("live", u.paywall!!.feature)
+        assertEquals("live", u.refused!!.feature)
     }
 
     private val host = FakeHost()
