@@ -643,6 +643,7 @@
  "It starts with Windows and lives in the notification area. Press Ctrl+Shift+5 for the toolbar.": "它会随 Windows 启动并常驻通知区域。按 Ctrl+Shift+5 即可打开工具栏。",
  "Italic": "斜体",
  "Items, one per line": "条目,每行一个",
+ "Its own titles and overlays are deleted with it.": "该场景专属的标题和叠加图文也会一并删除。",
  "Its scene is removed with it.": "它对应的场景也会一并移除。",
  "JPEG": "JPEG",
  "Keep a copy on this device while streaming": "推流时在此设备上保留一份副本",

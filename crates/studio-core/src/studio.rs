@@ -442,8 +442,32 @@ impl Studio {
             self.project.scene_layouts.remove(id);
             self.live_layouts.remove(id);
         }
+        self.drop_scene_layout_copies(&mine);
         self.drop_stage_overlays(self.last_now, &mine);
         Ok(())
+    }
+
+    /// Scenes that are gone take their own copies of a layout (named for them) with them, unless something else still uses one.
+    fn drop_scene_layout_copies(&mut self, scenes: &[Id]) {
+        let used: Vec<Id> = self
+            .project
+            .scene_layouts
+            .values()
+            .map(|u| u.layout.clone())
+            .chain(self.runner.rundown().cues.iter().flat_map(|c| {
+                c.actions.iter().filter_map(|a| match a {
+                    crate::rundown::CueAction::Layout { layout, .. } => Some(layout.clone()),
+                    _ => None,
+                })
+            }))
+            .chain(self.live_layouts.values().map(|l| l.layout.clone()))
+            .collect();
+        self.project.layouts.retain(|l| {
+            used.contains(&l.id)
+                || !scenes
+                    .iter()
+                    .any(|sc| scene_copy_name(&l.name, sc, sc).is_some())
+        });
     }
 
     /// A stage that is gone takes its own titles and overlays with it; the ones shown on every
@@ -505,7 +529,23 @@ impl Studio {
             name: new_name,
             layers: src.layers.clone(),
         });
-        if let Some(u) = self.project.scene_layouts.get(scene).cloned() {
+        if let Some(mut u) = self.project.scene_layouts.get(scene).cloned() {
+            // A layout the person changed on this scene is this scene's own copy (named for it): the duplicate gets a copy of its
+            // own, so changing one never changes the other.
+            if let Some(own) = self.project.layout(&u.layout) {
+                if let Some(name) = scene_copy_name(&own.name, scene, &id) {
+                    let new_id = (1..)
+                        .map(|n| format!("custom-{n}"))
+                        .find(|c| self.project.layout(c).is_none())
+                        .expect("an unused id exists");
+                    self.project.layouts.push(layout::Layout {
+                        id: new_id.clone(),
+                        name,
+                        tiles: own.tiles,
+                    });
+                    u.layout = new_id;
+                }
+            }
             self.project.scene_layouts.insert(id.clone(), u);
         }
         let owned: Vec<crate::overlay::Overlay> = self
@@ -553,6 +593,7 @@ impl Studio {
                     && !matches!(a, crate::rundown::CueAction::Layout { scene: Some(s), .. } if s == scene)
             });
         }
+        self.drop_scene_layout_copies(&[scene.to_string()]);
         self.project.rundown = rundown.clone();
         self.runner.set_rundown(rundown);
         self.drop_stage_overlays(now, &[scene.to_string()]);
@@ -5874,6 +5915,14 @@ impl Studio {
             let _ = self.overlay_hide(now, Some("comment"));
         }
     }
+}
+
+/// The name of the project's own copy of a layout that belongs to a scene is `<kind> (set up) · <scene id>` (the apps write it
+/// when a person changes a layout on that scene). Given such a name for `scene`, the same name for `to`; `None` for any other.
+fn scene_copy_name(name: &str, scene: &str, to: &str) -> Option<String> {
+    let kind = name.strip_suffix(scene)?.strip_suffix(" \u{b7} ")?;
+    kind.ends_with(" (set up)")
+        .then(|| format!("{kind} \u{b7} {to}"))
 }
 
 #[cfg(test)]

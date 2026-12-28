@@ -134,7 +134,7 @@
      "title": "Eine Szene über ihre Kachel bearbeiten oder löschen",
      "steps": [
       "Klicke mit der rechten Maustaste auf eine Kachel oder nimm die Drei-Punkte-Taste, die erscheint, wenn du darauf zeigst.",
-      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach."
+      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach. Ihre eigenen Titel und Einblendungen werden mit gelöscht; Titel, die in jeder Szene angezeigt werden, bleiben."
      ]
     },
     {

@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting."
+      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting. Its own titles and overlays are deleted with it; titles shown on every stage stay."
      ]
     },
     {

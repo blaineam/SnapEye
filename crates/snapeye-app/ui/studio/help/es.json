@@ -134,7 +134,7 @@
      "title": "Editar o eliminar una escena desde su miniatura",
      "steps": [
       "Haz clic derecho en una miniatura, o usa el botón de tres puntos que aparece al pasar el puntero por encima.",
-      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar."
+      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar. Sus propios títulos y superposiciones se eliminan con ella; los títulos que se muestran en todas las escenas permanecen."
      ]
     },
     {

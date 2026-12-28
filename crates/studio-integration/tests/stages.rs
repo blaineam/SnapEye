@@ -399,3 +399,93 @@ fn a_recording_re_renders_with_the_stage_of_each_moment() {
     assert_eq!(ids(secs(5)), ["a1", "g"]);
     assert_eq!(ids(secs(15)), ["b1", "g"]);
 }
+
+/// A person's change to a layout on a scene is saved as that scene's own copy, named `<kind> (set up) · <scene id>`. A copy of the
+/// scene gets a copy of the layout of its own (changing one never moves the other), and deleting a scene deletes its copy, so none is
+/// left behind in the project.
+#[test]
+fn a_scenes_own_layout_copy_is_copied_with_it_and_deleted_with_it() {
+    let mut s = studio();
+    let tiles = json!([{"slot": "content", "rect": {"x":0.0,"y":0.0,"w":1.0,"h":1.0}, "z": 0, "style": {}}]);
+    let r = press(
+        &mut s,
+        1,
+        "layout_save",
+        json!({"name": "Picture in picture (set up) \u{b7} cam1", "tiles": tiles}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    // another scene's copy, and one the person named themselves, are never touched
+    press(
+        &mut s,
+        1,
+        "layout_save",
+        json!({"name": "Picture in picture (set up) \u{b7} cam2", "tiles": tiles}),
+    );
+    press(
+        &mut s,
+        1,
+        "layout_save",
+        json!({"name": "My own", "tiles": tiles}),
+    );
+    let r = press(&mut s, 1, "layout:custom-1", json!({"scene": "cam1"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let r = press(&mut s, 2, "scene_duplicate", json!({"id": "cam1"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let names: Vec<String> = s.project().layouts.iter().map(|l| l.name.clone()).collect();
+    assert!(
+        names.contains(&"Picture in picture (set up) \u{b7} cam1-copy".to_string()),
+        "{names:?}"
+    );
+    let own = s.project().scene_layouts["cam1-copy"].layout.clone();
+    assert_ne!(own, "custom-1", "the copy points at a layout of its own");
+    assert_eq!(
+        s.project().layout(&own).unwrap().name,
+        "Picture in picture (set up) \u{b7} cam1-copy"
+    );
+    assert_eq!(s.project().scene_layouts["cam1"].layout, "custom-1");
+    // deleting the scene takes its copy and nothing else
+    s.switch(3, "cam2", None, Origin::Manual).unwrap();
+    let r = press(&mut s, 4, "scene_delete", json!({"id": "cam1"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let names: Vec<String> = s.project().layouts.iter().map(|l| l.name.clone()).collect();
+    assert!(
+        !names.iter().any(|n| n.ends_with("\u{b7} cam1")),
+        "{names:?}"
+    );
+    assert!(names.contains(&"Picture in picture (set up) \u{b7} cam2".to_string()));
+    assert!(names.contains(&"My own".to_string()));
+    assert!(
+        names.contains(&"Picture in picture (set up) \u{b7} cam1-copy".to_string()),
+        "the copy's own survives"
+    );
+}
+
+/// The apps delete a scene by removing its source (`source_remove`); its own layout copy goes the same way.
+#[test]
+fn removing_a_scenes_source_removes_its_own_layout_copy_too() {
+    let mut s = studio();
+    let tiles = json!([{"slot": "content", "rect": {"x":0.0,"y":0.0,"w":1.0,"h":1.0}, "z": 0, "style": {}}]);
+    press(
+        &mut s,
+        1,
+        "layout_save",
+        json!({"name": "Side by side (set up) \u{b7} cam2", "tiles": tiles}),
+    );
+    press(
+        &mut s,
+        1,
+        "layout_save",
+        json!({"name": "My own", "tiles": tiles}),
+    );
+    let r = press(&mut s, 1, "layout:custom-1", json!({"scene": "cam2"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let r = press(&mut s, 2, "source_remove", json!({"id": "c2"}));
+    assert_eq!(r["ok"], true, "{r}");
+    let names: Vec<&str> = s
+        .project()
+        .layouts
+        .iter()
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(names, ["My own"]);
+}

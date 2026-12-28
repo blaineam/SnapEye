@@ -134,7 +134,7 @@
      "title": "Editar ou excluir uma cena pela miniatura",
      "steps": [
       "Clique com o botão direito em uma miniatura, ou use o botão de três pontos que aparece quando você passa o ponteiro sobre ela.",
-      "Escolha [[Editar cena]] para abrir o painel [[Cenas]] nela, ou [[Excluir cena…]] para removê-la. O Studio pergunta antes de excluir."
+      "Escolha [[Editar cena]] para abrir o painel [[Cenas]] nela, ou [[Excluir cena…]] para removê-la. O Studio pergunta antes de excluir. Os títulos e sobreposições exclusivos dela também são excluídos; os títulos exibidos em todas as cenas permanecem."
      ]
     },
     {

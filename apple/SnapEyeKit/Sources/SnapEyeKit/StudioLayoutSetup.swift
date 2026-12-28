@@ -41,6 +41,30 @@ public enum StudioLayoutKind: String, CaseIterable, Sendable {
     public func customName(scene: String) -> String { customName + Self.sceneMark + scene }
     static let sceneMark = " \u{00B7} "
 
+    /// The kind's name as a person reads it (the English key; `tr` it where it is shown).
+    var plainName: String {
+        switch self {
+        case .sideBySide: return "Side by side"
+        case .pictureInPicture: return "Picture in picture"
+        case .fourAcross: return "Four across"
+        }
+    }
+
+    /// What a person is shown for a layout the project owns. A scene's own copy is stored under `<kind> · <scene id>` (see
+    /// `customName(scene:)`); the id is a key, never words, so it is shown as the kind and the scene's own name (and as the kind alone
+    /// when the scene is gone). Any other layout keeps its name.
+    public static func shownName(_ name: String, scenes: [StudioItem]) -> String {
+        for kind in allCases {
+            if name == kind.customName { return tr(kind.plainName) }
+            if name.hasPrefix(kind.customName + sceneMark) {
+                let id = String(name.dropFirst((kind.customName + sceneMark).count))
+                guard let scene = scenes.first(where: { $0.itemID == id }) else { return tr(kind.plainName) }
+                return tr(kind.plainName) + sceneMark + scene.name
+            }
+        }
+        return name
+    }
+
     /// Which of the three a layout is: a built-in by its id, the project's own copy by its name (a scene's own copy or the older
     /// one shared by every scene).
     public static func of(id: String?, name: String? = nil, custom: Bool = false) -> StudioLayoutKind? {

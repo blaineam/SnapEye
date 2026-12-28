@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Scegli [[Edit scene]] per aprire il pannello [[Scenes]] su quella scena, oppure [[Delete scene…]] per toglierla. Studio chiede conferma prima di eliminare."
+      "Scegli [[Edit scene]] per aprire il pannello [[Scenes]] su quella scena, oppure [[Delete scene…]] per toglierla. Studio chiede conferma prima di eliminare. Anche i suoi titoli e overlay vengono eliminati; i titoli mostrati in tutte le scene restano."
      ]
     },
     {

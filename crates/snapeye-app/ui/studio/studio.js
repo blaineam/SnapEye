@@ -5,7 +5,7 @@ import { pickEngine } from "./transports.js";
 import { TRANSITIONS } from "./fake-engine.js";
 import { views, patchLive, isSample } from "./views.js";
 import { esc, openMenu } from "./ui-lib.js";
-import { syncCanvas } from "./titles.js";
+import { syncCanvas, itemsOf } from "./titles.js";
 import { openPaywall, lockEl, locked, planOf } from "./plan.js";
 import { installPlanHost } from "./plan-host.js";
 import { chordOf, bound } from "./keys.js";
@@ -112,7 +112,7 @@ function send(id, arg) {
  *  the name inside the sentence ('Delete "{1}"?'); otherwise the name is shown under the title. */
 function ask(title, name, note, yes) {
   const d = $("#confirm"), own = `<span data-no-i18n>${esc(name)}</span>`, inline = title.includes("{1}");
-  d.innerHTML = `<h2 data-testid="confirm-title">${inline ? esc(title).replace("{1}", own) : esc(title)}</h2>${inline ? "" : `<p><b data-no-i18n>${esc(name)}</b></p>`}${note ? `<p class="muted">${note.includes("{1}") ? esc(note).replace("{1}", own) : esc(note)}</p>` : ""}<form method="dialog" class="row end"><button class="btn quiet" value="no" data-testid="confirm-no">Cancel</button><button class="btn danger" value="yes" data-testid="confirm-yes">${esc(yes)}</button></form>`;
+  d.innerHTML = `<h2 data-testid="confirm-title">${inline ? esc(title).replace("{1}", own) : esc(title)}</h2>${inline ? "" : `<p><b data-no-i18n>${esc(name)}</b></p>`}${[].concat(note || []).map((n) => `<p class="muted">${n.includes("{1}") ? esc(n).replace("{1}", own) : esc(n)}</p>`).join("")}<form method="dialog" class="row end"><button class="btn quiet" value="no" data-testid="confirm-no">Cancel</button><button class="btn danger" value="yes" data-testid="confirm-yes">${esc(yes)}</button></form>`;
   return new Promise((done) => { d.onclose = () => done(d.returnValue === "yes"); d.returnValue = "no"; d.showModal(); });
 }
 /** Delete a scene. One that is on air, or picked next, is replaced first: the stage is never left empty. */
@@ -121,7 +121,9 @@ async function deleteScene(id) {
   const other = s.scenes.find((x) => x.id !== id && !x.hidden);
   if (!other) { ui.error = "Add another scene first: the stage can't be left empty."; showError(); return; }
   const live = s.program === id, next = s.preview === id;
-  const note = live ? "It is on air. Studio puts another scene on air first." : next ? "It is picked next. Studio picks another scene first." : "";
+  // The engine removes the titles and overlays that belong to this scene alone (not those shown on every stage) with it: say so.
+  const owns = itemsOf(s).some((it) => it.o.global === false && it.o.scene === id);
+  const note = [live ? "It is on air. Studio puts another scene on air first." : next ? "It is picked next. Studio picks another scene first." : "", owns ? "Its own titles and overlays are deleted with it." : ""].filter(Boolean);
   if (!(await ask("Delete this scene?", sc.name, note, "Delete scene"))) return;
   if (live) { await send("set_preview", other.id); await send("cut"); }
   if (live || next) await send("set_preview", other.id);

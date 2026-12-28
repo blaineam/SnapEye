@@ -70,7 +70,7 @@ public extension StudioState {
     var stepTitles: [(id: String, name: String, on: Bool)] { items("overlay").map { ($0.itemID, $0.name, $0.raw["on"]?.bool ?? false) } }
     /// The layouts a step can switch to: the built-in ones by their shown names, then the project's own.
     var stepLayouts: [(id: String, name: String)] {
-        let own = items("layout").filter { i in !StudioLayoutChoice.all.contains { $0.id == i.itemID } }.map { ($0.itemID, $0.name) }
+        let own = items("layout").filter { i in !StudioLayoutChoice.all.contains { $0.id == i.itemID } }.map { ($0.itemID, StudioLayoutKind.shownName($0.name, scenes: scenes)) }
         return StudioLayoutChoice.all.map { ($0.id, tr($0.name)) } + own
     }
 }

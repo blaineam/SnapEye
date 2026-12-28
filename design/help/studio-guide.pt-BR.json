@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Escolha [[Edit scene]] para abrir o painel [[Scenes]] nela, ou [[Delete scene…]] para removê-la. O Studio pergunta antes de excluir."
+      "Escolha [[Edit scene]] para abrir o painel [[Scenes]] nela, ou [[Delete scene…]] para removê-la. O Studio pergunta antes de excluir. Os títulos e sobreposições exclusivos dela também são excluídos; os títulos exibidos em todas as cenas permanecem."
      ]
     },
     {

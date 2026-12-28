@@ -23070,6 +23070,64 @@
         }
       }
     },
+    "Its own titles and overlays are deleted with it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre eigenen Titel und Einblendungen werden mit gelöscht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its own titles and overlays are deleted with it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus propios títulos y superposiciones también se eliminan."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses propres titres et incrustations sont supprimés avec elle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche i suoi titoli e overlay vengono eliminati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このシーン専用のタイトルとオーバーレイも一緒に削除されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 장면에만 속한 타이틀과 오버레이도 함께 삭제됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os títulos e sobreposições exclusivos dela também são excluídos."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该场景专属的标题和叠加图文也会一并删除。"
+          }
+        }
+      }
+    },
     "JPEG": {
       "localizations": {
         "de": {

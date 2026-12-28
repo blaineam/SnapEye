@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Choisissez [[Edit scene]] pour ouvrir le panneau [[Scenes]] sur cette scène, ou [[Delete scene…]] pour la retirer. Studio demande confirmation avant de supprimer."
+      "Choisissez [[Edit scene]] pour ouvrir le panneau [[Scenes]] sur cette scène, ou [[Delete scene…]] pour la retirer. Studio demande confirmation avant de supprimer. Ses propres titres et incrustations sont supprimés avec elle ; les titres affichés dans toutes les scènes restent."
      ]
     },
     {

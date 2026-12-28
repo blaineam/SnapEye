@@ -134,7 +134,7 @@
      "title": "Modificare o eliminare una scena dal suo riquadro",
      "steps": [
       "Fai clic con il tasto destro su un riquadro, oppure usa il pulsante con i tre puntini che compare quando ci passi sopra.",
-      "Scegli [[Modifica scena]] per aprire il pannello [[Scene]] su quella scena, oppure [[Elimina scena…]] per toglierla. Studio chiede conferma prima di eliminare."
+      "Scegli [[Modifica scena]] per aprire il pannello [[Scene]] su quella scena, oppure [[Elimina scena…]] per toglierla. Studio chiede conferma prima di eliminare. Anche i suoi titoli e overlay vengono eliminati; i titoli mostrati in tutte le scene restano."
      ]
     },
     {
