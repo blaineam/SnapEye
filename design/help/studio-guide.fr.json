@@ -1576,6 +1576,44 @@
      ]
     },
     {
+     "title": "Retirer une vidéo de l'émission",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Ouvrez le panneau [[Media]] et trouvez la carte de la vidéo.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Appuyez sur [[Remove video…]] en bas de la carte.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Autre possibilité : maintenez le doigt sur la carte et choisissez [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Autre possibilité : faites un clic droit sur la carte et choisissez [[Remove video…]], ou cliquez sur la carte et appuyez sur la touche Suppr.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio demande d'abord confirmation. Appuyez sur [[Remove]] pour retirer la vidéo, ou sur [[Cancel]] pour la garder.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Le lire",
      "steps": [
       "Chaque clip de l’émission a sa propre carte avec une marque indiquant son état : prêt, en lecture, en pause ou terminé.",
@@ -1666,6 +1704,30 @@
      "text": "[[Remove…]] retire un clip, et sa scène avec lui.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Retirer une vidéo retire aussi sa scène et chaque étape qui la lisait. Une scène qui la montrait avec d'autres images reste, sans elle.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "La copie de la vidéo dans SnapEye est supprimée aussi, ce qui libère son espace. Votre original dans Photos ou Fichiers n'est jamais modifié.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Seule la place de la vidéo dans le projet est retirée. Le fichier reste où il est.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Une vidéo à l'antenne, choisie comme scène suivante, en cours de lecture ou faisant partie de l'émission en cours d'enregistrement reste jusqu'à ce que cela soit terminé. Studio dit de quel cas il s'agit et ce qu'il faut faire d'abord.",
+     "only": [
+      "apple"
      ]
     },
     "Une étape du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut changer l’image et démarrer la vidéo.",

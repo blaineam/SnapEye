@@ -874,6 +874,27 @@
      ]
     },
     {
+     "title": "Rimuovere un video dallo show",
+     "steps": [
+      "Apri il pannello [[Media]] e trova la scheda del video.",
+      "Premi [[Rimuovi video…]] in fondo alla scheda.",
+      {
+       "text": "Un altro modo: tieni premuta la scheda e scegli [[Rimuovi video…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Un altro modo: fai clic con il tasto destro sulla scheda e scegli [[Rimuovi video…]], oppure fai clic sulla scheda e premi il tasto Canc.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio chiede prima conferma. Premi [[Rimuovi]] per togliere il video, oppure [[Annulla]] per tenerlo."
+     ]
+    },
+    {
      "title": "Riprodurla",
      "steps": [
       "Ogni clip nello show ha un proprio riquadro con un contrassegno del suo stato: pronta, in riproduzione, in pausa o terminata.",
@@ -913,6 +934,21 @@
       "mac"
      ]
     },
+    "Rimuovendo un video si tolgono anche la sua scena e ogni passaggio che lo riproduceva. Una scena che lo mostrava insieme ad altre immagini resta, senza di esso.",
+    {
+     "text": "Viene eliminata anche la copia del video dentro SnapEye, così si libera spazio. Il tuo originale in Foto o File non viene mai toccato.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Viene tolto solo il posto del video nel progetto. Il file resta dov'è.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Un video in onda, scelto come scena successiva, in riproduzione o parte dello show che si sta registrando resta fino a quando non è finita. Studio dice quale caso è e cosa fare prima.",
     "Un passaggio della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e avviare il video.",
     "Uno schermo dal vivo non può essere una sorgente. Per portare in uno show il contenuto di uno schermo, registra prima lo schermo e aggiungi la registrazione come clip."
    ],

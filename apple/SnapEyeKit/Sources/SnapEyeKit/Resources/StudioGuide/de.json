@@ -874,6 +874,27 @@
      ]
     },
     {
+     "title": "Ein Video aus der Show entfernen",
+     "steps": [
+      "Öffne den Bereich [[Medien]] und suche die Karte des Videos.",
+      "Drücke unten auf der Karte auf [[Video entfernen…]].",
+      {
+       "text": "Alternativ: Halte die Karte gedrückt und wähle [[Video entfernen…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Alternativ: Klicke die Karte mit der rechten Maustaste an und wähle [[Video entfernen…]], oder klicke die Karte an und drücke die Entf-Taste.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio fragt zuerst nach. Drücke [[Entfernen]], um das Video zu entfernen, oder [[Abbrechen]], um es zu behalten."
+     ]
+    },
+    {
      "title": "Ihn abspielen",
      "steps": [
       "Jeder Clip in der Show hat eine eigene Karte mit einer Markierung für seinen Zustand: bereit, läuft, pausiert oder beendet.",
@@ -913,6 +934,21 @@
       "mac"
      ]
     },
+    "Beim Entfernen eines Videos verschwinden auch seine Szene und jeder Schritt, der es abgespielt hat. Eine Szene, die es zusammen mit anderen Bildern zeigte, bleibt ohne das Video bestehen.",
+    {
+     "text": "Auch die Kopie des Videos in SnapEye wird gelöscht, der Speicherplatz wird also frei. Dein Original in Fotos oder Dateien wird nie angetastet.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Es wird nur der Platz des Videos im Projekt entfernt. Die Datei bleibt, wo sie ist.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Ein Video, das auf Sendung ist, als nächste Szene gewählt ist, gerade abgespielt wird oder zur Show gehört, die aufgenommen wird, bleibt, bis das vorbei ist. Studio sagt, welcher Fall es ist und was du zuerst tun musst.",
     "Ein Schritt im Ablauf kann einen Clip abspielen, pausieren, stoppen oder neu starten, sodass ein Druck das Bild wechseln und das Video starten kann.",
     "Ein Live-Bildschirm kann keine Quelle sein. Bildschirminhalte bringst du in eine Show, indem du den Bildschirm zuerst aufnimmst und die Aufnahme als Clip hinzufügst."
    ],

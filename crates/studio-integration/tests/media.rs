@@ -84,13 +84,7 @@ fn the_pool_lists_imports_and_refuses_what_is_wrong() {
         assert!(!ok(&press(&mut s, 0, "media_import", arg.clone())), "{arg}");
     }
     assert_eq!(s.project().media.len(), 1);
-    // a file a clip plays cannot be removed; an unused one can
-    assert!(!ok(&press(
-        &mut s,
-        0,
-        "media_remove",
-        json!({"id":"intro"})
-    )));
+    // an unused file can be removed (one a clip plays goes with its clip: see the removal tests below)
     assert!(ok(&press(
         &mut s,
         0,
@@ -963,5 +957,279 @@ fn the_host_reports_clip_health_through_a_press() {
             !ok(&press(&mut s, secs(4), "clip_health", arg.clone())),
             "{arg}"
         );
+    }
+}
+
+// ----- removing a media item from the project -----
+
+mod removal {
+    use super::*;
+    use studio_core::layout::LayoutUse;
+    use studio_core::media::MediaItem;
+    use studio_core::scene::{Layer, Scene, Source, SourceKind};
+
+    fn clip_source(id: &str, path: &str) -> Source {
+        Source {
+            id: id.into(),
+            name: id.into(),
+            kind: SourceKind::Media {
+                path: path.into(),
+                looped: false,
+                start_at_us: 0,
+                end_at_us: None,
+                volume: 1.0,
+                audio: true,
+                on_end: studio_core::media::OnEnd::Hold,
+                play_on_take: true,
+            },
+        }
+    }
+
+    /// The wide shot on air; a file "intro" with two clips on it ("bumper", alone in its own scene,
+    /// and "extra"), a scene "pip" that shows the wide shot with "bumper" over it, a scene "grid"
+    /// whose layout slot "inset" holds "extra", and a clip "other" on a different file that goes
+    /// to "bumper" when it ends.
+    fn project() -> Studio {
+        let mut p = common::project();
+        p.default_transition = Transition::Cut;
+        for (id, path, secs_) in [
+            ("intro", "/media/intro.mp4", 10),
+            ("keep", "/media/keep.mp4", 5),
+        ] {
+            p.media.push(MediaItem {
+                id: id.into(),
+                name: id.into(),
+                path: path.into(),
+                duration_us: secs(secs_),
+                size_bytes: 1,
+                has_audio: true,
+                width: Some(320),
+                height: Some(180),
+                thumbnail: None,
+            });
+        }
+        p.sources.push(clip_source("bumper", "/media/intro.mp4"));
+        p.sources.push(clip_source("extra", "/media/intro.mp4"));
+        let mut other = clip_source("other", "/media/keep.mp4");
+        if let SourceKind::Media { on_end, .. } = &mut other.kind {
+            *on_end = studio_core::media::OnEnd::Scene("bumper".into());
+        }
+        p.sources.push(other);
+        p.scenes.push(Scene {
+            id: "bumper".into(),
+            name: "Bumper".into(),
+            layers: vec![Layer::full("bumper")],
+        });
+        p.scenes.push(Scene {
+            id: "pip".into(),
+            name: "Picture in picture".into(),
+            layers: vec![Layer::full("cw"), Layer::full("bumper")],
+        });
+        p.scenes.push(Scene {
+            id: "grid".into(),
+            name: "Grid".into(),
+            layers: vec![Layer::full("c1")],
+        });
+        p.scenes.push(Scene {
+            id: "keep".into(),
+            name: "Keep".into(),
+            layers: vec![Layer::full("other")],
+        });
+        p.scene_layouts.insert(
+            "grid".into(),
+            LayoutUse {
+                layout: "full-content".into(),
+                slots: [("inset".to_string(), "extra".to_string())].into(),
+            },
+        );
+        let mut s = Studio::new(p);
+        s.switch(0, "wide", None, Origin::Manual).unwrap();
+        s
+    }
+
+    fn remove(s: &mut Studio, now: u64, id: &str) -> Value {
+        press(s, now, "media_remove", json!({"id": id}))
+    }
+
+    fn has_source(s: &Studio, id: &str) -> bool {
+        s.project().sources.iter().any(|x| x.id == id)
+    }
+
+    #[test]
+    fn removing_a_file_takes_its_clips_and_empties_the_places_that_showed_them() {
+        let mut s = project();
+        let r = press(
+            &mut s,
+            0,
+            "cue_add",
+            json!({"name":"Bumper","actions":[{"type":"scene","scene":"bumper"},{"type":"media","clip":"bumper","command":{"type":"play"}}]}),
+        );
+        assert!(ok(&r), "{r}");
+        let r = remove(&mut s, secs(1), "intro");
+        assert!(ok(&r), "{r}");
+        // the file, both clips and the scene made only of the clip are gone
+        assert!(s.project().media.iter().all(|m| m.id != "intro"));
+        assert!(!has_source(&s, "bumper") && !has_source(&s, "extra"));
+        assert!(s.project().scenes.iter().all(|x| x.id != "bumper"));
+        // the scene that showed the wide shot with the clip over it keeps the wide shot
+        let pip = s.project().scene("pip").unwrap();
+        assert_eq!(pip.layers.len(), 1);
+        assert_eq!(pip.layers[0].source, "cw");
+        // the layout slot that held the clip is empty, the scene stays
+        assert!(s.project().scene("grid").is_some());
+        assert!(s.project().scene_layouts["grid"].slots.is_empty());
+        assert!(
+            s.project().problems().is_empty(),
+            "{:?}",
+            s.project().problems()
+        );
+        // a step that took the clip's scene and played the clip keeps nothing of it
+        let cue = &s.project().rundown.cues[0];
+        assert!(cue.actions.is_empty(), "{:?}", cue.actions);
+        // a clip that went to the removed scene when it ended now holds
+        match &s
+            .project()
+            .sources
+            .iter()
+            .find(|x| x.id == "other")
+            .unwrap()
+            .kind
+        {
+            SourceKind::Media { on_end, .. } => {
+                assert_eq!(*on_end, studio_core::media::OnEnd::Hold)
+            }
+            _ => unreachable!(),
+        }
+        // what plays another file is untouched
+        assert!(s.project().media.iter().any(|m| m.id == "keep"));
+        assert!(s.project().scene("keep").is_some());
+        // and the engine still ticks, with nothing left to decode or mix for the clips
+        s.tick(secs(2)).unwrap();
+        assert!(s.clip_view("bumper", secs(2)).is_none());
+        assert!(s.clip_audio(secs(2)).is_empty());
+    }
+
+    #[test]
+    fn removing_by_a_clips_id_means_its_file() {
+        let mut s = project();
+        let r = remove(&mut s, 0, "extra");
+        assert!(ok(&r), "{r}");
+        assert!(s.project().media.iter().all(|m| m.id != "intro"));
+        assert!(!has_source(&s, "bumper"));
+    }
+
+    #[test]
+    fn the_last_item_can_go_and_the_pool_is_empty() {
+        let mut s = project();
+        assert!(ok(&remove(&mut s, 0, "intro")));
+        assert!(ok(&remove(&mut s, 0, "keep")));
+        assert!(s.project().media.is_empty());
+        assert!(s
+            .project()
+            .sources
+            .iter()
+            .all(|x| !matches!(x.kind, SourceKind::Media { .. })));
+        let items = s.state().items;
+        assert!(items
+            .iter()
+            .all(|i| i["kind"] != "clip" && i["kind"] != "media_item"));
+        assert!(!ok(&remove(&mut s, 0, "keep")), "nothing left to remove");
+        assert!(
+            !ok(&remove(&mut s, 0, "c1")),
+            "a camera is not a media item"
+        );
+        assert!(has_source(&s, "c1"));
+    }
+
+    #[test]
+    fn nothing_is_removed_while_a_scene_that_shows_it_is_on_air_or_in_preview() {
+        for scene in ["bumper", "pip"] {
+            let mut s = project();
+            s.switch(secs(1), scene, None, Origin::Manual).unwrap();
+            let before = s.project().clone();
+            let r = remove(&mut s, secs(2), "intro");
+            assert!(!ok(&r), "{scene}: {r}");
+            assert_eq!(s.project(), &before, "{scene}: a refusal changes nothing");
+            let clip = item(&s, "clip", "bumper");
+            assert_eq!(clip["remove_blocked"], "media_on_air", "{scene}");
+            // off air it goes
+            s.switch(secs(3), "wide", None, Origin::Manual).unwrap();
+            assert!(ok(&remove(&mut s, secs(4), "intro")), "{scene}");
+        }
+        // the layout slot's scene counts too
+        let mut s = project();
+        s.switch(secs(1), "grid", None, Origin::Manual).unwrap();
+        assert!(!ok(&remove(&mut s, secs(2), "intro")));
+        // preview
+        let mut s = project();
+        assert!(ok(&press(&mut s, 0, "preview:pip", json!(null))));
+        let r = remove(&mut s, secs(1), "intro");
+        assert!(!ok(&r), "{r}");
+        assert_eq!(
+            item(&s, "clip", "bumper")["remove_blocked"],
+            "media_in_preview"
+        );
+        assert!(ok(&press(&mut s, secs(2), "preview:cam1", json!(null))));
+        assert!(ok(&remove(&mut s, secs(3), "intro")));
+    }
+
+    #[test]
+    fn a_clip_that_is_playing_is_not_removed_from_under_its_sound() {
+        let mut s = project();
+        let r = press(&mut s, secs(1), "media_play", json!({"clip": "extra"}));
+        assert!(ok(&r), "{r}");
+        s.tick(secs(2)).unwrap();
+        assert_eq!(
+            s.clip_view("extra", secs(2)).unwrap().state,
+            ClipState::Playing
+        );
+        let before = s.project().clone();
+        let r = remove(&mut s, secs(2), "intro");
+        assert!(!ok(&r), "{r}");
+        assert_eq!(s.project(), &before);
+        assert_eq!(item(&s, "clip", "extra")["remove_blocked"], "media_playing");
+        assert!(ok(&press(
+            &mut s,
+            secs(3),
+            "media_stop",
+            json!({"clip": "extra"})
+        )));
+        assert!(ok(&remove(&mut s, secs(4), "intro")));
+        assert!(s.clip_audio(secs(4)).is_empty());
+    }
+
+    #[test]
+    fn a_clip_in_the_show_stays_while_it_is_being_recorded() {
+        let mut s = project();
+        // a file nobody plays is only a file: it can go during a recording
+        assert!(ok(&press(
+            &mut s,
+            0,
+            "media_import",
+            json!({"id":"spare","path":"/media/spare.mp4","duration_us":secs(3),"clip":false})
+        )));
+        s.start_recording(secs(1)).unwrap();
+        s.tick(secs(2)).unwrap();
+        let before = s.project().clone();
+        let r = remove(&mut s, secs(3), "intro");
+        assert!(!ok(&r), "{r}");
+        assert_eq!(s.project(), &before);
+        assert_eq!(
+            item(&s, "clip", "bumper")["remove_blocked"],
+            "media_recorded"
+        );
+        assert!(ok(&remove(&mut s, secs(3), "spare")));
+        assert!(s.recording(), "the recording runs on");
+        s.stop_recording(secs(5)).unwrap();
+        // after it ends the item can go
+        assert!(ok(&remove(&mut s, secs(6), "intro")));
+    }
+
+    #[test]
+    fn the_state_says_which_file_a_clip_plays() {
+        let s = project();
+        let clip = item(&s, "clip", "bumper");
+        assert_eq!(clip["media"], "intro");
+        assert_eq!(clip["remove_blocked"], Value::Null);
     }
 }

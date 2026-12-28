@@ -170,6 +170,11 @@ public struct MediaClip: Equatable, Sendable, Identifiable {
     public var loop: Bool, audio: Bool, black: Bool
     public var playOnTake: Bool = true
     public var sceneId: String?
+    /// The pool file this clip plays (the id `media_remove` takes), the file's path, and why the engine would refuse to remove it
+    /// right now (`media_on_air`, `media_in_preview`, `media_playing`, `media_recorded`), nil when it can go.
+    public var mediaID: String?
+    public var path: String = ""
+    public var removeBlocked: String?
     /// Decoder health (design/STUDIO-PROTOCOL.md "Decoder health"): loading, or could not play, with the reason in words.
     public var preparing: Bool = false, failed: Bool = false
     public var reason: String?
@@ -198,6 +203,9 @@ extension StudioState {
                                audio: r["hasAudio"]?.bool ?? false, black: r["black"]?.bool ?? false)
             c.playOnTake = r["playOnTake"]?.bool ?? true
             c.sceneId = r["sceneId"]?.string
+            c.mediaID = r["media"]?.string
+            c.path = r["path"]?.string ?? ""
+            c.removeBlocked = r["remove_blocked"]?.string
             c.preparing = r["preparing"]?.bool ?? (c.state == "preparing")
             c.failed = r["failed"]?.bool ?? (c.state == "error")
             c.reason = r["reason"]?.string ?? r["error"]?.string

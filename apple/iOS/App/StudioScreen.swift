@@ -222,6 +222,7 @@ final class StudioController: ObservableObject {
         snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        model.ownedMediaFolder = try? Self.mediaFolderURL()
         qualityModel.onQuality = { [weak self] q in
             q.save(); snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)      // the program follows at once (after a running recording ends)
             self?.cameraDirector.setQuality(q)
@@ -301,7 +302,10 @@ final class StudioController: ObservableObject {
         logoContinuation = nil
     }
 
-    private func mediaFolder() throws -> URL {
+    private func mediaFolder() throws -> URL { try Self.mediaFolderURL() }
+
+    /// Where the app keeps its own copies of the videos people add. Removing a video deletes its copy here and nothing outside it.
+    nonisolated static func mediaFolderURL() throws -> URL {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let dir = base.appendingPathComponent("SnapEye Studio Media", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

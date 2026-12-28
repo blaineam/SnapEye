@@ -874,6 +874,27 @@
      ]
     },
     {
+     "title": "Quitar un vídeo del programa",
+     "steps": [
+      "Abre el panel [[Medios]] y busca la tarjeta del vídeo.",
+      "Pulsa [[Quitar vídeo…]] en la parte inferior de la tarjeta.",
+      {
+       "text": "Otra forma: mantén pulsada la tarjeta y elige [[Quitar vídeo…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Otra forma: haz clic con el botón derecho en la tarjeta y elige [[Quitar vídeo…]], o haz clic en la tarjeta y pulsa la tecla Suprimir.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio pregunta primero. Pulsa [[Quitar]] para quitar el vídeo o [[Cancelar]] para conservarlo."
+     ]
+    },
+    {
      "title": "Reproducirlo",
      "steps": [
       "Cada clip del programa tiene su propia tarjeta con una marca de su estado: listo, reproduciendo, en pausa o terminado.",
@@ -913,6 +934,21 @@
       "mac"
      ]
     },
+    "Al quitar un vídeo se quitan también su escena y cualquier paso que lo reproducía. Una escena que lo mostraba junto a otras imágenes se queda, sin él.",
+    {
+     "text": "También se borra la copia del vídeo dentro de SnapEye, así que se libera su espacio. Tu original en Fotos o Archivos no se toca nunca.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Solo se quita el lugar del vídeo en el proyecto. El archivo se queda donde está.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Un vídeo que está en el aire, elegido como escena siguiente, en reproducción o dentro del programa que se está grabando se queda hasta que eso termine. Studio dice de cuál se trata y qué hacer primero.",
     "Un paso de la escaleta puede reproducir, pausar, detener o reiniciar un clip, así que una pulsación puede cambiar la imagen e iniciar el vídeo.",
     "Una pantalla en vivo no puede ser una fuente. La manera de llevar contenido de pantalla a un programa es grabar antes la pantalla y añadir la grabación como clip."
    ],

@@ -874,6 +874,27 @@
      ]
     },
     {
+     "title": "Remove a video from the show",
+     "steps": [
+      "Open the [[Media]] panel and find the video's card.",
+      "Press [[Remove video…]] at the bottom of the card.",
+      {
+       "text": "Another way: press and hold the card and choose [[Remove video…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Another way: right-click the card and choose [[Remove video…]], or click the card and press the Delete key.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio asks first. Press [[Remove]] to take the video out, or [[Cancel]] to keep it."
+     ]
+    },
+    {
      "title": "Play it",
      "steps": [
       "Each clip in the show has its own card with a mark for its state: ready, playing, paused or ended.",
@@ -913,6 +934,21 @@
       "mac"
      ]
     },
+    "Removing a video takes out its scene and any step that played it. A scene that showed it with other pictures stays, without it.",
+    {
+     "text": "The copy of the video inside SnapEye is deleted too, so its space is freed. Your original in Photos or Files is never touched.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Only the video's place in the project is removed. The file stays where it is.",
+     "only": [
+      "mac"
+     ]
+    },
+    "A video that is on air, picked as the next scene, playing, or part of the show being recorded stays until that is over. Studio says which one it is and what to do first.",
     "A step in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",
     "A live screen cannot be a source. Recording the screen first and adding the recording as a clip is the way to bring screen content into a show."
    ],

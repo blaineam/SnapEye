@@ -1576,6 +1576,44 @@
      ]
     },
     {
+     "title": "Remover um vídeo do show",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Abra o painel [[Media]] e encontre o cartão do vídeo.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Pressione [[Remove video…]] na parte de baixo do cartão.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Outra forma: mantenha o cartão pressionado e escolha [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Outra forma: clique com o botão direito no cartão e escolha [[Remove video…]], ou clique no cartão e pressione a tecla Delete.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "O Studio pergunta antes. Pressione [[Remove]] para tirar o vídeo ou [[Cancel]] para mantê-lo.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Tocá-lo",
      "steps": [
       "Cada clipe do programa tem um cartão próprio com uma marca do estado dele: pronto, tocando, em pausa ou encerrado.",
@@ -1666,6 +1704,30 @@
      "text": "[[Remove…]] tira um clipe, e a cena dele junto.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Remover um vídeo também remove a cena dele e qualquer etapa que o reproduzia. Uma cena que o mostrava junto com outras imagens continua, sem ele.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "A cópia do vídeo dentro do SnapEye também é apagada, então o espaço é liberado. Seu original em Fotos ou Arquivos nunca é tocado.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Só o lugar do vídeo no projeto é removido. O arquivo continua onde está.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Um vídeo que está no ar, escolhido como próxima cena, sendo reproduzido ou parte do show que está sendo gravado fica até isso acabar. O Studio diz qual é o caso e o que fazer primeiro.",
+     "only": [
+      "apple"
      ]
     },
     "Uma etapa do roteiro pode tocar, pausar, parar ou reiniciar um clipe, então um toque pode trocar a imagem e iniciar o vídeo.",

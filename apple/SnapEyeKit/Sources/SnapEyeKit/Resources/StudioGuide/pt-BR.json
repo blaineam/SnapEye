@@ -874,6 +874,27 @@
      ]
     },
     {
+     "title": "Remover um vídeo do show",
+     "steps": [
+      "Abra o painel [[Mídia]] e encontre o cartão do vídeo.",
+      "Pressione [[Remover vídeo…]] na parte de baixo do cartão.",
+      {
+       "text": "Outra forma: mantenha o cartão pressionado e escolha [[Remover vídeo…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Outra forma: clique com o botão direito no cartão e escolha [[Remover vídeo…]], ou clique no cartão e pressione a tecla Delete.",
+       "only": [
+        "mac"
+       ]
+      },
+      "O Studio pergunta antes. Pressione [[Remover]] para tirar o vídeo ou [[Cancelar]] para mantê-lo."
+     ]
+    },
+    {
      "title": "Tocá-lo",
      "steps": [
       "Cada clipe do programa tem um cartão próprio com uma marca do estado dele: pronto, tocando, em pausa ou encerrado.",
@@ -913,6 +934,21 @@
       "mac"
      ]
     },
+    "Remover um vídeo também remove a cena dele e qualquer etapa que o reproduzia. Uma cena que o mostrava junto com outras imagens continua, sem ele.",
+    {
+     "text": "A cópia do vídeo dentro do SnapEye também é apagada, então o espaço é liberado. Seu original em Fotos ou Arquivos nunca é tocado.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Só o lugar do vídeo no projeto é removido. O arquivo continua onde está.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Um vídeo que está no ar, escolhido como próxima cena, sendo reproduzido ou parte do show que está sendo gravado fica até isso acabar. O Studio diz qual é o caso e o que fazer primeiro.",
     "Uma etapa do roteiro pode tocar, pausar, parar ou reiniciar um clipe, então um toque pode trocar a imagem e iniciar o vídeo.",
     "Uma tela ao vivo não pode ser uma fonte. O jeito de trazer conteúdo de tela para um programa é gravar a tela antes e adicionar a gravação como clipe."
    ],

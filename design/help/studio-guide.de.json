@@ -1576,6 +1576,44 @@
      ]
     },
     {
+     "title": "Ein Video aus der Show entfernen",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Öffne den Bereich [[Media]] und suche die Karte des Videos.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Drücke unten auf der Karte auf [[Remove video…]].",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Alternativ: Halte die Karte gedrückt und wähle [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Alternativ: Klicke die Karte mit der rechten Maustaste an und wähle [[Remove video…]], oder klicke die Karte an und drücke die Entf-Taste.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio fragt zuerst nach. Drücke [[Remove]], um das Video zu entfernen, oder [[Cancel]], um es zu behalten.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Ihn abspielen",
      "steps": [
       "Jeder Clip in der Show hat eine eigene Karte mit einer Markierung für seinen Zustand: bereit, läuft, pausiert oder beendet.",
@@ -1666,6 +1704,30 @@
      "text": "[[Remove…]] nimmt einen Clip heraus und seine Szene mit ihm.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Beim Entfernen eines Videos verschwinden auch seine Szene und jeder Schritt, der es abgespielt hat. Eine Szene, die es zusammen mit anderen Bildern zeigte, bleibt ohne das Video bestehen.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "Auch die Kopie des Videos in SnapEye wird gelöscht, der Speicherplatz wird also frei. Dein Original in Fotos oder Dateien wird nie angetastet.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Es wird nur der Platz des Videos im Projekt entfernt. Die Datei bleibt, wo sie ist.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Ein Video, das auf Sendung ist, als nächste Szene gewählt ist, gerade abgespielt wird oder zur Show gehört, die aufgenommen wird, bleibt, bis das vorbei ist. Studio sagt, welcher Fall es ist und was du zuerst tun musst.",
+     "only": [
+      "apple"
      ]
     },
     "Ein Schritt im Ablauf kann einen Clip abspielen, pausieren, stoppen oder neu starten, sodass ein Druck das Bild wechseln und das Video starten kann.",
