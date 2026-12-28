@@ -19,6 +19,20 @@ build and a Play listing are made when that day comes.
 - The Rust core is not linked: nothing in this app needs it yet (naming and the code format are small
   and tested against shared fixtures instead). Revisit when Studio logic is wanted on the phone.
 
+## Two editions
+
+| | Google Play | Direct APK (GitHub releases) |
+|---|---|---|
+| Build | `./gradlew -PsnapeyeStore=play :app:bundleRelease` | `./gradlew :app:assembleRelease` |
+| Its own code and words | `src/play`, `src/testPlay` | `src/direct`, `src/testDirect` |
+| The computer's plan in the Remote | not shown; a press the computer refuses for want of it gives one plain line | shown, with the lock and the paywall text |
+| Row to fund the work (About) | none | shown (hidden if Google Play installed the app) |
+
+The Play edition is free and names no plan, price, trial or purchase, in the app or in its listing. The computer's own
+gate is the same for both: the phone never decides. A word about the paid plan belongs in `src/direct/res` only.
+`scripts/release/play_edition.py` scans the built bundle and `design/store-notes/play/` and fails on a paid word; it runs in
+`android.yml` (job `play`) and in `build-android.yml` before the bundle is kept for the release.
+
 ## Tests (all in CI, `.github/workflows/android.yml`)
 
 | Test | Where |
@@ -26,6 +40,7 @@ build and a Play listing are made when that day comes.
 | Code format against `web-tests/fixtures/codes.json`, both directions with the browser client | JVM + Node |
 | Remote client against a fake host, remote model, Compose UI of the remote | JVM (Robolectric) |
 | Tabs, rationale screens before each permission, privacy text | JVM (Robolectric) |
+| Google Play edition: a computer with, without or past its plan looks the same; the refused press; no funding row; the bundle and listing scan | JVM (Robolectric) + `play_edition.py` |
 | QR code reading | JVM |
 | WebRTC end to end: a host offer code made like `phone.js`, the app's answer code, frames arrive | emulator, API 30 and 35 |
 | MediaCodec recorder: video, video + audio sync, playable file | emulator |
@@ -52,7 +67,7 @@ It creates `~/.android-keys/snapeye`, records the certificate fingerprint in
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 Back the folder up; every update must be signed with the same key. (With Play App Signing the key
 is the upload key.) The workflow's `release` job (manual dispatch only, never on pull requests)
-builds a signed APK and AAB, checks the signature against the recorded fingerprint, and keeps them
+builds a signed APK (direct edition) and AAB (Google Play edition), checks the signature against the recorded fingerprint, and keeps them
 as workflow artifacts. It does not create a tag, a GitHub release or a Play upload.
 
 ## Play listing

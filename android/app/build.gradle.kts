@@ -6,6 +6,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Two editions of one app. `-PsnapeyeStore=play` is the Google Play edition: it is free and names no plan, price or
+// purchase anywhere, in code or in resources (src/play, src/testPlay). Without it, the APK people download from us
+// (src/direct, src/testDirect), whose Remote shows the plan of the computer it is paired with.
+val playEdition = when (val store = providers.gradleProperty("snapeyeStore").orNull) {
+    null -> false
+    "play" -> true
+    else -> error("snapeyeStore is '$store'; the only store edition is 'play'")
+}
+val edition = if (playEdition) "play" else "direct"
+
 android {
     namespace = "com.blainemiller.snapeye"
     compileSdk = 36
@@ -17,8 +27,12 @@ android {
         versionCode = providers.gradleProperty("snapeyeVersionCode").orNull?.toInt() ?: 1000099
         versionName = providers.gradleProperty("snapeyeVersionName").orNull ?: "1.0.0"
         testInstrumentationRunner = "com.blainemiller.snapeye.SnapEyeTestRunner"
+        buildConfigField("boolean", "PLAY_EDITION", playEdition.toString())
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
+
+    sourceSets.getByName("main") { java.srcDir("src/$edition/java"); res.srcDir("src/$edition/res") }
+    sourceSets.getByName("test").java.srcDir(if (playEdition) "src/testPlay/java" else "src/testDirect/java")
 
     // Release signing comes from the environment (CI secrets), never from the repository.
     // See design/RELEASING-ANDROID.md. `-PdebugSignedRelease` signs with the debug key for tests.

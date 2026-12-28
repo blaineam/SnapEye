@@ -20,11 +20,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.blainemiller.snapeye.BuildConfig
 import com.blainemiller.snapeye.R
 
 /** Where each row goes. Kept in one place so a test can check them. */
 object SupportLinks {
-    const val FUNDING = "https://wemiller.com/support/"
     const val FAQ = "https://wemiller.com/tools/snapeye/faq/"
     const val ISSUES = "https://github.com/blaineam/SnapEye/issues/new"
     const val APPS = "https://wemiller.com/apps/"
@@ -37,6 +37,7 @@ object SupportLinks {
  * and the same translations. The funding row is hidden when Google Play installed the app, which mirrors how
  * MillerKit hides it in anything Apple distributes: Play's payments policy is strict about links that take money
  * outside Play, so the store build stays clear of it and direct downloads (GitHub, F-Droid-style APKs) show it.
+ * The Google Play edition has no such row at all (src/play).
  */
 object Distribution {
     private const val PLAY_STORE = "com.android.vending"
@@ -59,7 +60,7 @@ fun rememberSupportActions(): SupportActions {
     return SupportActions(
         open = { url -> openLink(context, url) },
         share = { share(context) },
-        showFunding = Distribution.allowsFundingLink(Distribution.installer(context)),
+        showFunding = !BuildConfig.PLAY_EDITION && Distribution.allowsFundingLink(Distribution.installer(context)),
     )
 }
 
@@ -73,7 +74,7 @@ private fun share(context: Context) {
 }
 
 @Composable
-private fun LinkRow(tag: String, title: String, subtitle: String? = null, onClick: () -> Unit) {
+internal fun LinkRow(tag: String, title: String, subtitle: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).testTag(tag).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
@@ -100,9 +101,7 @@ fun SupportSections(actions: SupportActions = rememberSupportActions()) {
         Text(stringResource(R.string.love_header, app), style = MaterialTheme.typography.titleMedium)
         LinkRow("love-rate", stringResource(R.string.love_rate, app), stringResource(R.string.love_rate_sub)) { actions.open(SupportLinks.PLAY) }
         LinkRow("love-share", stringResource(R.string.love_share, app)) { actions.share() }
-        if (actions.showFunding) {
-            LinkRow("support-funding", stringResource(R.string.funding_title), stringResource(R.string.funding_sub)) { actions.open(SupportLinks.FUNDING) }
-        }
+        FundingRow(actions)
         LinkRow("love-apps", stringResource(R.string.apps_title), stringResource(R.string.apps_sub)) { actions.open(SupportLinks.APPS) }
         Text(stringResource(R.string.love_footer, app), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

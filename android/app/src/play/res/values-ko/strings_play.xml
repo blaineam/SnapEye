@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_not_started">컴퓨터의 SnapEye가 이 작업을 시작하지 않았습니다. 컴퓨터에서 SnapEye를 확인하세요.</string>
+</resources>

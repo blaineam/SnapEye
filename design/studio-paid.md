@@ -152,7 +152,12 @@ change (purchase, renewal, restore, lapse). They take the **best** of every proo
 |---|---|---|
 | iPhone, iPad, Mac App Store | StoreKit 2 `Transaction.currentEntitlements` and `.updates`: the SnapEye products below **and** the Miller Suite products through the shared `MillerSuite` package | `expires_at` = the transaction's `expirationDate` (`null` for the lifetime non-consumable); `trial` when `offerType == .introductory` |
 | Mac direct download, Windows, Linux, Android | The licensing service: a signed licence `SNP1.<claims>.<sig>` verified **offline** against the pinned Ed25519 keys in `Licensing/clients/endpoints.json` (`clients/swift`, `kotlin`, `ts`), refreshed in the background. A Suite or Ultimate licence carries `studio` through the plan's `includes: {snapeye: [studio]}` | the licence's `exp` (`0` = never, so lifetime) |
-| Android on Google Play | Play Billing for the Play build with the same products; or the licensing licence if the account is linked | as above |
+| Android on Google Play | None. The Play edition is free, sells nothing and names no plan, price or purchase in the app or on Play (owner decision, December 2026) | never one |
+
+**Android today:** the app has no Studio of its own and no paid feature of its own (the engine is not linked, see
+`RELEASING-ANDROID.md`), so neither edition has the licensing verifier above. The direct APK's Remote shows the plan of
+the computer it is paired with; the Play edition says only that the computer didn't start a refused press. If Studio
+comes to Android, its paid part goes into the direct APK alone, unlocked with a licence.
 
 **Product ids** (already in `Licensing/catalog.json`, `catalog.live.json`; the catalog product is
 `snapeye`, prefix `SNP1`, feature `studio`, apps `snapeye-ios`, `snapeye-mac`, `snapeye-android`,
@@ -190,8 +195,8 @@ carries SnapEye, which it does. A build still honours the `LICENSING_ENV` overri
 3. **`Licensing/catalog.json` and `catalog.live.json`:** SnapEye's plans and the Suite/Ultimate
    `includes: {snapeye: [studio]}` are already there. The lifetime plan carries a placeholder price
    from an earlier note; the owner has not set one, so treat it as unset and set it when decided.
-   Google Play and Microsoft Store product ids for the same plans are not yet in the catalog.
-4. **Play Console and Microsoft Store:** the matching in-app products and subscriptions.
+   Microsoft Store product ids for the same plans are not yet in the catalog (Google Play has none).
+4. **Microsoft Store:** the matching in-app products and subscriptions.
 
 ### Paid-feature wording (App Store guideline 2.3.2)
 
@@ -245,8 +250,8 @@ Decision: **A**, with the gate as built. B and C stay recorded here only as what
 - **Windows, Linux, direct Mac, web Studio:** the licensing client (verify offline, refresh,
   restore) feeding the engine; the page reads the `entitlement` item and the refusal's `feature`
   for the same lock and paywall.
-- **Android:** Play Billing for the Play build, the licensing verifier elsewhere; the Kotlin Studio
-  screens read the same item.
+- **Android:** nothing to sell while the app has no Studio (section 3). No Play Billing; a paid Studio would come in the
+  direct APK with the licensing verifier.
 - **Store listings and site:** paid-feature labelling, price strings from the stores, the optional
   line, nine languages, in-app products, the pricing page, no "no in-app purchases" copy.
 - **Tests (each platform):** locked state shown and Record and Go Live marked; the refusal
