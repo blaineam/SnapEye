@@ -151,9 +151,11 @@ public struct StudioView: View {
         let item = s.items("layout").first { $0.itemID == id }
         return StudioLayoutKind.of(id: id, name: item?.raw["name"]?.string, custom: item?.raw["custom"]?.bool ?? false)
     }
-    /// The project's own copy of a layout kind, once the person has changed it: tapping the layout again brings that back.
+    /// The scene on air's own copy of a layout kind, once the person has changed it there: tapping the layout again brings that
+    /// back. Another scene's copy is never used (its changes belong to that scene).
     func customLayoutID(_ kind: StudioLayoutKind) -> String? {
-        s.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName }?.itemID
+        guard let scene = s.programScene else { return nil }
+        return s.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName(scene: scene) }?.itemID
     }
 
     var scenes: some View {

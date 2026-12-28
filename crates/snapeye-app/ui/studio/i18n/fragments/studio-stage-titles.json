@@ -1,0 +1,22 @@
+{
+ "Show on every stage": {
+  "de": "In jeder Szene anzeigen",
+  "es": "Mostrar en todas las escenas",
+  "fr": "Afficher dans toutes les scènes",
+  "it": "Mostra in tutte le scene",
+  "ja": "すべてのシーンで表示",
+  "ko": "모든 장면에 표시",
+  "pt-BR": "Mostrar em todas as cenas",
+  "zh-Hans": "在所有场景中显示"
+ },
+ "Off keeps it with the scene it was added to.": {
+  "de": "Aus: bleibt bei der Szene, zu der es hinzugefügt wurde.",
+  "es": "Desactivado: se queda con la escena a la que se añadió.",
+  "fr": "Désactivé : reste avec la scène où il a été ajouté.",
+  "it": "Disattivato: resta con la scena a cui è stato aggiunto.",
+  "ja": "オフにすると、追加したシーンだけに付きます。",
+  "ko": "끄면 추가한 장면에만 남습니다.",
+  "pt-BR": "Desativado: fica com a cena em que foi adicionado.",
+  "zh-Hans": "关闭后,仅保留在添加它的场景中。"
+ }
+}

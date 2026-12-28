@@ -571,6 +571,36 @@ impl EditList {
         t: Micros,
         safe: crate::bug::SafeArea,
     ) -> Vec<crate::overlay::OverlayDraw> {
+        self.overlay_draws_at_stage(t, safe, self.stage_at(t))
+    }
+
+    /// The stage on air at `t` by this edit list, and how far a transition into it has got (the
+    /// same rule the live program uses, see `crate::overlay::StageView`).
+    pub fn stage_at(&self, t: Micros) -> crate::overlay::StageView<'_> {
+        let Some(i) = self.events.iter().rposition(|e| e.at <= t) else {
+            return crate::overlay::StageView::settled(None);
+        };
+        let ev = &self.events[i];
+        let elapsed = t - ev.at;
+        let dur = ev.transition.duration_us();
+        if i > 0 && dur > 0 && elapsed < dur {
+            return crate::overlay::StageView {
+                from: Some(self.events[i - 1].scene.as_str()),
+                to: Some(ev.scene.as_str()),
+                progress: elapsed as f32 / dur as f32,
+            };
+        }
+        crate::overlay::StageView::settled(Some(ev.scene.as_str()))
+    }
+
+    /// [`EditList::overlay_draws_at`] with the stage view given: an overlay that belongs to a
+    /// stage is drawn only while that stage is (or is going to or from) the program.
+    pub fn overlay_draws_at_stage(
+        &self,
+        t: Micros,
+        safe: crate::bug::SafeArea,
+        view: crate::overlay::StageView<'_>,
+    ) -> Vec<crate::overlay::OverlayDraw> {
         use crate::overlay::{Overlay, OverlayRt};
         let mut live: Vec<(Overlay, Option<OverlayRt>)> = Vec::new();
         for e in self.overlay_events.iter().filter(|e| e.at <= t) {
@@ -610,7 +640,12 @@ impl EditList {
                     rt.hiding_at = Some(at);
                 }
             }
-            if let Some(d) = rt.draw(&o, t, None, safe) {
+            let share = view.weight(o.scene.as_deref());
+            if share <= 0.0 {
+                continue;
+            }
+            if let Some(mut d) = rt.draw(&o, t, None, safe) {
+                d.alpha *= share;
                 out.push((rt.shown_at, d));
             }
         }

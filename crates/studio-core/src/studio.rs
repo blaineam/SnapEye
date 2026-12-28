@@ -55,6 +55,8 @@ pub enum StudioError {
     UnknownSource(String),
     #[error("source '{0}' is on air or in preview, or another scene uses it")]
     SourceInUse(String),
+    #[error("scene '{0}' is on air, in preview or moving: take another scene first")]
+    SceneInUse(String),
     #[error("no media clip called '{0}'")]
     UnknownClip(String),
     #[error("no file called '{0}' in the media pool")]
@@ -428,6 +430,120 @@ impl Studio {
             self.project.scene_layouts.remove(id);
             self.live_layouts.remove(id);
         }
+        self.drop_stage_overlays(self.last_now, &mine);
+        Ok(())
+    }
+
+    /// A stage that is gone takes its own titles and overlays with it; the ones shown on every
+    /// stage stay. Cues that showed or hid a removed one lose that action.
+    fn drop_stage_overlays(&mut self, now: Micros, scenes: &[Id]) {
+        let gone: Vec<Id> = self
+            .project
+            .overlays
+            .iter()
+            .filter(|o| o.scene.as_ref().is_some_and(|s| scenes.contains(s)))
+            .map(|o| o.id.clone())
+            .collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.project.overlays.retain(|o| !gone.contains(&o.id));
+        for id in &gone {
+            if self.overlays_rt.remove(id).is_some() {
+                self.note_overlay(now, id, crate::edit::OverlayOp::Hide);
+            }
+            self.note_overlay(now, id, crate::edit::OverlayOp::Clear);
+        }
+        let mut rundown = self.runner.rundown().clone();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(
+                |x| !matches!(x, CueAction::Overlay { overlay, .. } if gone.contains(overlay)),
+            );
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+    }
+
+    /// `scene_duplicate`: a copy of a stage (its layers, its layout and who fills it) with its own
+    /// titles and overlays copied for the copy; the ones shown on every stage are not copied.
+    pub fn duplicate_scene(
+        &mut self,
+        now: Micros,
+        scene: &str,
+        name: Option<&str>,
+    ) -> Result<Id, StudioError> {
+        let src = self
+            .project
+            .scene(scene)
+            .cloned()
+            .ok_or_else(|| StudioError::UnknownScene(scene.into()))?;
+        let base = format!("{scene}-copy");
+        let mut id = base.clone();
+        let mut n = 2;
+        while self.project.scenes.iter().any(|s| s.id == id) {
+            id = format!("{base}-{n}");
+            n += 1;
+        }
+        let new_name = name
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map_or_else(|| format!("{} copy", src.name), String::from);
+        self.project.scenes.push(Scene {
+            id: id.clone(),
+            name: new_name,
+            layers: src.layers.clone(),
+        });
+        if let Some(u) = self.project.scene_layouts.get(scene).cloned() {
+            self.project.scene_layouts.insert(id.clone(), u);
+        }
+        let owned: Vec<crate::overlay::Overlay> = self
+            .project
+            .overlays
+            .iter()
+            .filter(|o| o.scene.as_deref() == Some(scene))
+            .cloned()
+            .collect();
+        for mut o in owned {
+            let base = o.id.clone();
+            let mut oid = format!("{base}-2");
+            let mut k = 3;
+            while self.project.overlays.iter().any(|x| x.id == oid) {
+                oid = format!("{base}-{k}");
+                k += 1;
+            }
+            o.id = oid.clone();
+            o.scene = Some(id.clone());
+            self.project.overlays.push(o.clone());
+            self.note_overlay(now, &oid, crate::edit::OverlayOp::Set { def: o });
+        }
+        Ok(id)
+    }
+
+    /// `scene_delete`: remove a stage and the titles and overlays that belong to it. Refused while
+    /// the stage is on air, in preview, mid-transition or the standby return.
+    pub fn delete_scene(&mut self, now: Micros, scene: &str) -> Result<(), StudioError> {
+        self.has_scene(scene)?;
+        let is = |o: &Option<Id>| o.as_deref() == Some(scene);
+        let moving = self
+            .active
+            .as_ref()
+            .is_some_and(|a| a.to == scene || a.from.as_deref() == Some(scene));
+        if is(&self.program) || is(&self.preview) || is(&self.standby_return) || moving {
+            return Err(StudioError::SceneInUse(scene.into()));
+        }
+        self.project.scenes.retain(|s| s.id != scene);
+        self.project.scene_layouts.remove(scene);
+        self.live_layouts.remove(scene);
+        let mut rundown = self.runner.rundown().clone();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(|a| {
+                !matches!(a, crate::rundown::CueAction::Scene { scene: s, .. } if s == scene)
+                    && !matches!(a, crate::rundown::CueAction::Layout { scene: Some(s), .. } if s == scene)
+            });
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+        self.drop_stage_overlays(now, &[scene.to_string()]);
         Ok(())
     }
 
@@ -1674,6 +1790,9 @@ impl Surface for Studio {
                         "left_us": left, "at_zero": left == 0})
                 }),
                 "design": o.design,
+                // The stage it belongs to (null: it is on every stage) and whether it shows now.
+                "scene": o.scene, "global": o.is_global(),
+                "on_stage": self.stage_view(self.last_now).weight(o.scene.as_deref()) > 0.0,
                 "x": o.x, "y": o.y,
                 "place_box": o.design.as_ref().map(|d| self.title_box(o, d.aspect)),
                 "on": on, "alpha": draw.as_ref().map_or(0.0, |d| d.alpha),
@@ -1981,6 +2100,26 @@ impl Surface for Studio {
             | "countdown_start" | "countdown_pause" | "countdown_reset" | "countdown_restart" => {
                 self.overlay_press(now, id, arg)
                     .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "scene_duplicate" | "scene_delete" => {
+                let a = arg.cloned().unwrap_or(Value::Null);
+                let sid = a
+                    .get("id")
+                    .or_else(|| a.get("scene"))
+                    .and_then(Value::as_str)
+                    .or(a.as_str())
+                    .filter(|i| !i.is_empty())
+                    .ok_or_else(|| PressError::Refused("name the stage by 'id'".into()))?
+                    .to_string();
+                if id == "scene_delete" {
+                    self.delete_scene(now, &sid)
+                        .map_err(|e| PressError::Refused(e.to_string()))?;
+                } else {
+                    let name = a.get("name").and_then(Value::as_str);
+                    self.duplicate_scene(now, &sid, name)
+                        .map_err(|e| PressError::Refused(e.to_string()))?;
+                }
                 return Ok(());
             }
             "guest_add" | "guest_admit" | "guest_preview" | "guest_take" | "guest_mute"
@@ -4808,6 +4947,7 @@ impl Studio {
     ) -> Vec<crate::overlay::OverlayDraw> {
         let mut order: Vec<(&Id, &crate::overlay::OverlayRt)> = self.overlays_rt.iter().collect();
         order.sort_by_key(|(_, r)| r.shown_at);
+        let view = self.stage_view(now);
         order
             .into_iter()
             .filter_map(|(id, rt)| {
@@ -4815,9 +4955,32 @@ impl Studio {
                 if !o.outputs.has(output) {
                     return None;
                 }
-                rt.draw(o, now, self.wall, self.project.bug.safe_area)
+                // Only this stage's and the global ones; across a transition each fades with its stage.
+                let share = view.weight(o.scene.as_deref());
+                if share <= 0.0 {
+                    return None;
+                }
+                let mut d = rt.draw(o, now, self.wall, self.project.bug.safe_area)?;
+                d.alpha *= share;
+                Some(d)
             })
             .collect()
+    }
+
+    /// The stage on air at `now`, and how far a transition between two stages has got.
+    pub fn stage_view(&self, now: Micros) -> crate::overlay::StageView<'_> {
+        if let Some(a) = &self.active {
+            let dur = a.transition.duration_us();
+            let el = now.saturating_sub(a.start);
+            if dur > 0 && el < dur {
+                return crate::overlay::StageView {
+                    from: a.from.as_deref(),
+                    to: Some(a.to.as_str()),
+                    progress: el as f32 / dur as f32,
+                };
+            }
+        }
+        crate::overlay::StageView::settled(self.program.as_deref())
     }
 
     /// Take down what has finished coming down or has run its hold, called from `tick`.
@@ -4888,6 +5051,31 @@ impl Studio {
         let num = |k: &str| a.get(k).and_then(Value::as_f64);
         if let Some(n) = text("name") {
             o.name = n.trim().to_string();
+        }
+        // Which stage it belongs to: `scene` names one (null: none), `global` true shows it on every
+        // stage, `global` false keeps its stage or gives it the one on air.
+        match a.get("scene") {
+            None => {}
+            Some(Value::Null) => o.scene = None,
+            Some(Value::String(sc)) => {
+                self.has_scene(sc).map_err(|e| e.to_string())?;
+                o.scene = Some(sc.clone());
+            }
+            Some(_) => return Err("scene is a scene id or null".into()),
+        }
+        match a.get("global") {
+            None => {}
+            Some(Value::Bool(true)) => o.scene = None,
+            Some(Value::Bool(false)) => {
+                if o.scene.is_none() {
+                    o.scene = Some(
+                        self.program
+                            .clone()
+                            .ok_or("no stage is on air to keep it on")?,
+                    );
+                }
+            }
+            Some(_) => return Err("global is true or false".into()),
         }
         if let Some(f) = a.get("fields") {
             let m = f.as_object().ok_or("fields is an object of text")?;
@@ -5140,6 +5328,8 @@ impl Studio {
                 };
                 let mut o =
                     crate::overlay::Overlay::from_preset(preset, &oid, &name).expect("checked");
+                // A new one belongs to the stage on air (to none when nothing is on air yet).
+                o.scene = self.program.clone();
                 self.overlay_fields(a, &mut o)?;
                 if let Some(p) = o.problems().into_iter().next() {
                     return Err(p);

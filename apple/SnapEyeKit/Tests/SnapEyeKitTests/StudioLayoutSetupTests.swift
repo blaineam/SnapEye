@@ -217,7 +217,7 @@ final class StudioLayoutSetupTests: XCTestCase {
         XCTAssertNil(StudioLayoutSetup(try StudioClient(transport: FakeStudio([Self.state(layouts: Self.standard, current: "nope")])).state()))
     }
     func testTheProjectsOwnCopyIsFoundByItsName() throws {
-        let own = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName, true, Self.pipBR), ("custom-2", "My own", true, Self.pipBR)]
+        let own = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName(scene: "wide"), true, Self.pipBR), ("custom-2", "My own", true, Self.pipBR)]
         let on = try setup(Self.state(layouts: own, current: "custom-1"))
         XCTAssertEqual(on.kind, .pictureInPicture); XCTAssertTrue(on.isCustom); XCTAssertEqual(on.customID, "custom-1")
         XCTAssertEqual(try setup(Self.state(layouts: own, current: "pip-br")).customID, "custom-1")
@@ -241,8 +241,8 @@ final class StudioLayoutSetupTests: XCTestCase {
     func testASplitIsSavedAsTheProjectsOwnCopyAndPutOnAir() async throws {
         let before = Self.state(layouts: Self.standard, current: "side-by-side")
         let moved = "[" + Self.tile("content", 0, 0, 0.7, 1) + "," + Self.tile("cam1", 0.7, 0, 0.3, 1) + "]"
-        let saved = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "side-by-side")
-        let onAir = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let saved = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "side-by-side")
+        let onAir = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "custom-1")
         let t = FakeStudio([before, saved, onAir])
         let m = StudioModel(transport: t)
         await m.refresh()
@@ -250,17 +250,17 @@ final class StudioLayoutSetupTests: XCTestCase {
         XCTAssertEqual(t.requests.count, 3)
         let save = request(t.requests[1]); XCTAssertEqual(save["id"] as? String, "layout_save")
         let arg = try XCTUnwrap(save["arg"] as? [String: Any])
-        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.sideBySide.customName); XCTAssertNil(arg["id"])
+        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.sideBySide.customName(scene: "wide")); XCTAssertNil(arg["id"])
         let tiles = try XCTUnwrap(arg["tiles"] as? [[String: Any]])
         XCTAssertEqual((tiles[0]["rect"] as? [String: Double])?["w"], 0.7); XCTAssertEqual((tiles[1]["rect"] as? [String: Double])?["x"], 0.7)
         let go = request(t.requests[2]); XCTAssertEqual(go["id"] as? String, "layout:custom-1")
         XCTAssertEqual((go["arg"] as? [String: Any])?["scene"] as? String, "wide")
     }
     func testASecondChangeUpdatesTheSameCopy() async throws {
-        let own = Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, Self.sideBySide)]
+        let own = Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, Self.sideBySide)]
         let before = Self.state(layouts: own, current: "custom-1")
         let moved = "[" + Self.tile("content", 0, 0, 0.4, 1) + "," + Self.tile("cam1", 0.4, 0, 0.6, 1) + "]"
-        let after = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let after = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "custom-1")
         let t = FakeStudio([before, after])
         let m = StudioModel(transport: t)
         await m.refresh()
@@ -284,5 +284,31 @@ final class StudioLayoutSetupTests: XCTestCase {
         await m.refresh()
         await m.editLayoutTiles { $0 }
         XCTAssertEqual(t.requests.count, 1)
+    }
+
+    // MARK: a scene's changes stay on that scene
+    /// The report: moving the small picture on one scene moved it on every scene that used picture in picture, because the project
+    /// kept one copy per kind. Each scene now has its own copy, named by the scene.
+    func testEachScenesCopyIsItsOwnAndAnotherScenesIsNeverFoundOrChanged() async throws {
+        let talkCopy = ("custom-7", StudioLayoutKind.pictureInPicture.customName(scene: "talk"), true, Self.pipBR)
+        let before = Self.state(layouts: Self.standard + [talkCopy], current: "pip-br")
+        // The scene on air (wide) has no copy of its own, though another scene (talk) does.
+        XCTAssertNil(try setup(before).customID)
+        let moved = "[" + Self.tile("content", 0, 0, 1, 1) + "," + Self.tile("cam1", 0.1, 0.1, 0.3, 0.3) + "]"
+        let saved = Self.state(layouts: Self.standard + [talkCopy, ("custom-8", StudioLayoutKind.pictureInPicture.customName(scene: "wide"), true, moved)], current: "pip-br")
+        let t = FakeStudio([before, saved, saved])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { tiles in tiles.map { var x = $0; if x.slot == "cam1" { x.x = 0.1; x.y = 0.1; x.w = 0.3; x.h = 0.3 }; return x } }
+        let save = request(t.requests[1])
+        let arg = try XCTUnwrap(save["arg"] as? [String: Any])
+        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.pictureInPicture.customName(scene: "wide"))
+        XCTAssertNil(arg["id"], "a new copy for this scene: the other scene's copy (custom-7) is not overwritten")
+    }
+    func testTheOlderCopyEveryScenePicturesSharedStillReadsAsPictureInPictureButIsNotOverwritten() throws {
+        let shared = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName, true, Self.pipBR)]
+        let on = try setup(Self.state(layouts: shared, current: "custom-1"))
+        XCTAssertEqual(on.kind, .pictureInPicture)
+        XCTAssertNil(on.customID, "an edit makes this scene its own copy")
     }
 }

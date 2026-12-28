@@ -487,6 +487,15 @@
      ]
     },
     {
+     "title": "Garder un titre avec sa scène",
+     "steps": [
+      "Un titre ou une incrustation appartient à la scène à l’antenne au moment où vous l’ajoutez. Il ne s’affiche que tant que cette scène est à l’antenne, et ne recouvre donc jamais une image en coin dans une autre scène.",
+      "Pour utiliser le même titre dans toutes les scènes, appuyez sur [[Édition]] sur ce titre, choisissez [[Position]] et activez [[Afficher dans toutes les scènes]].",
+      "Désactivez-le de nouveau pour le garder avec la scène à l’antenne.",
+      "[[Dans cette émission]] liste les titres de la scène à l’antenne et ceux qui s’affichent dans toutes les scènes. Les autres reviennent quand leur scène est à l’antenne."
+     ]
+    },
+    {
      "title": "Le faire entrer et sortir tout seul",
      "steps": [
       "Dans l’éditeur, choisissez [[Minutage]].",
@@ -527,6 +536,7 @@
     "[[Afficher]] met une incrustation à l’antenne immédiatement. Il n’y a pas d’étape « suivant » pour les incrustations, et c’est pourquoi l’éditeur a son propre aperçu privé.",
     "Si vous modifiez un titre déjà à l’antenne, les spectateurs voient chaque changement au moment où vous le faites. Studio vous prévient par une note rouge et un bouton [[Masquer]].",
     "Plusieurs incrustations peuvent être à l’antenne en même temps.",
+    "Lors d’un changement de scène, un titre qui appartient à une scène apparaît ou disparaît en fondu avec cette scène, et un titre affiché dans toutes les scènes reste. Supprimer une scène supprime les titres qui lui appartiennent. Les titres des projets créés avant restent affichés dans toutes les scènes.",
     "Les types sont : les titres habillés, comme les bandeaux, les bandeaux de nom, les cartons de titre, les cartons de fin et les citations ; et les incrustations simples : bandeau, bannière, bandeau d’actualités défilant, compte à rebours, identifiant de réseau social, commentaire de spectateur et image.",
     "Un commentaire de spectateur est saisi à la main. Studio ne va chercher de commentaires nulle part.",
     "Le logo doit être un fichier PNG, SVG ou WebP à fond transparent.",

@@ -1,0 +1,62 @@
+{
+  "Every stage": {
+    "de": "Jede Szene",
+    "es": "Todas las escenas",
+    "fr": "Toutes les scènes",
+    "it": "Tutte le scene",
+    "ja": "すべてのシーン",
+    "ko": "모든 장면",
+    "pt-BR": "Todas as cenas",
+    "zh-Hans": "所有场景"
+  },
+  "Show on every stage": {
+    "de": "In jeder Szene anzeigen",
+    "es": "Mostrar en todas las escenas",
+    "fr": "Afficher dans toutes les scènes",
+    "it": "Mostra in tutte le scene",
+    "ja": "すべてのシーンで表示",
+    "ko": "모든 장면에 표시",
+    "pt-BR": "Mostrar em todas as cenas",
+    "zh-Hans": "在所有场景中显示"
+  },
+  "On every stage. Switch off to keep it with the stage on air only.": {
+    "de": "In jeder Szene. Schalte es aus, damit es nur bei der Szene bleibt, die auf Sendung ist.",
+    "es": "En todas las escenas. Desactívalo para mantenerlo solo con la escena que está en el aire.",
+    "fr": "Dans toutes les scènes. Désactivez pour le garder uniquement avec la scène à l’antenne.",
+    "it": "In tutte le scene. Disattiva per tenerlo solo con la scena in onda.",
+    "ja": "すべてのシーンに表示されます。オフにすると、オンエア中のシーンだけに付きます。",
+    "ko": "모든 장면에 표시됩니다. 끄면 현재 온에어 중인 장면에만 남습니다.",
+    "pt-BR": "Em todas as cenas. Desative para mantê-lo apenas com a cena no ar.",
+    "zh-Hans": "显示在所有场景中。关闭后,仅保留在当前直播的场景中。"
+  },
+  "Only on %@. Switch on to show it on every stage.": {
+    "de": "Nur in „%@“. Schalte ein, um es in jeder Szene anzuzeigen.",
+    "es": "Solo en «%@». Actívalo para mostrarlo en todas las escenas.",
+    "fr": "Seulement dans « %@ ». Activez pour l’afficher dans toutes les scènes.",
+    "it": "Solo in «%@». Attiva per mostrarlo in tutte le scene.",
+    "ja": "「%@」だけに表示されます。オンにするとすべてのシーンで表示します。",
+    "ko": "“%@”에만 표시됩니다. 켜면 모든 장면에 표시합니다.",
+    "pt-BR": "Somente em “%@”. Ative para mostrá-lo em todas as cenas.",
+    "zh-Hans": "仅在“%@”中显示。开启后会在所有场景中显示。"
+  },
+  "this stage": {
+    "de": "dieser Szene",
+    "es": "esta escena",
+    "fr": "cette scène",
+    "it": "questa scena",
+    "ja": "このシーン",
+    "ko": "이 장면",
+    "pt-BR": "esta cena",
+    "zh-Hans": "此场景"
+  },
+  "%lld on other stages. Each shows when its stage is on air.": {
+    "de": "%lld in anderen Szenen. Jedes erscheint, wenn seine Szene auf Sendung ist.",
+    "es": "%lld en otras escenas. Cada uno se muestra cuando su escena está en el aire.",
+    "fr": "%lld dans d’autres scènes. Chacun s’affiche quand sa scène est à l’antenne.",
+    "it": "%lld in altre scene. Ognuno appare quando la sua scena è in onda.",
+    "ja": "他のシーンに%lld件。各項目は、そのシーンがオンエアのときに表示されます。",
+    "ko": "다른 장면에 %lld개. 각각 해당 장면이 온에어일 때 표시됩니다.",
+    "pt-BR": "%lld em outras cenas. Cada um aparece quando sua cena está no ar.",
+    "zh-Hans": "其他场景中有 %lld 项。各项在其所属场景直播时显示。"
+  }
+}

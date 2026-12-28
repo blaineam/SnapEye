@@ -936,6 +936,64 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["studio-title-preview"].exists, "the edit canvas is gone")
     }
 
+    /// A title belongs to the scene that is on air when it is added, so it never lands on another scene's corner picture; "Show on every
+    /// stage" makes it one of the titles every scene shows. (The pictures are the engine's: crates/studio-integration/tests/stages.rs and
+    /// crates/studio-video/tests/stages.rs; this is what a person sees and can reach.)
+    func testATitleStaysWithItsSceneUntilItIsShownOnEveryStage() {
+        launchStudio(["-SNAPEYE_DEMO_STUDIO"])
+        let strip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
+        XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 60), "the sample scenes are in the strip")
+        XCTAssertGreaterThanOrEqual(strip.count, 2)
+        let first = strip.element(boundBy: 0), second = strip.element(boundBy: 1)
+        func onAir(_ scene: XCUIElement) {
+            scene.tap()
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: scene)], timeout: 20), .completed, "tapping a scene puts it on air")
+        }
+        func editIDs() -> Set<String> {
+            Set(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).allElementsBoundByIndex.map(\.identifier))
+        }
+        onAir(first)
+        openPanel("titles")
+        let before = editIDs()
+        let add = app.buttons["studio-title-add-banner-top"]
+        XCTAssertTrue(scrollPanel(to: add, listWith: "studio-title-presets"), "a banner can be added")
+        add.tap()
+        XCTAssertTrue(app.buttons["studio-title-done"].waitForExistence(timeout: 20), "adding opens its editor")
+        app.buttons["studio-title-done"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).firstMatch.waitForExistence(timeout: 15))
+        let mine = editIDs().subtracting(before)
+        XCTAssertEqual(mine.count, 1, "the new banner is listed on the scene it was added on")
+        let edit = mine.first ?? ""
+        closePanel()
+
+        // On the other scene the banner is not listed: it belongs to the first one, and the panel says so.
+        onAir(second)
+        openPanel("titles")
+        XCTAssertTrue(app.staticTexts["studio-title-elsewhere"].waitForExistence(timeout: 20), "the panel counts the titles that belong to other scenes")
+        XCTAssertFalse(app.buttons[edit].exists, "another scene's banner is not in this scene's list")
+        closePanel()
+
+        // Back on the first scene it is there, and its editor has the switch (off).
+        onAir(first)
+        openPanel("titles")
+        let row = app.buttons[edit]
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the banner is back with its scene")
+        row.tap()
+        app.buttons["studio-title-tab-position"].tap()
+        let every = app.switches["studio-title-every-stage"].exists ? app.switches["studio-title-every-stage"] : app.descendants(matching: .any)["studio-title-every-stage"]
+        XCTAssertTrue(scrollPanel(to: every, listWith: "studio-title-anchor"), "Show on every stage is in the editor")
+        XCTAssertEqual(every.value as? String, "0", "a new title is kept with its scene")
+        flip(every)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: every)], timeout: 20), .completed, "the switch is on")
+        app.buttons["studio-title-done"].tap()
+        closePanel()
+
+        // Now the other scene lists it too.
+        onAir(second)
+        openPanel("titles")
+        XCTAssertTrue(app.buttons[edit].waitForExistence(timeout: 20), "a title shown on every stage is listed on every scene")
+    }
+
     /// A title starts from a preset, takes a circle from the engine's list of parts, and the circle's shape can be changed.
     func testATitleTakesACircleAndItsShapeCanBeChanged() {
         launchStudio([])

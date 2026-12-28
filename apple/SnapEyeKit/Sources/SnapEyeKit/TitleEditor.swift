@@ -10,14 +10,31 @@ public struct StudioTitleRow: Identifiable, Equatable, Sendable {
     /// design, lower_third, banner, ticker, countdown, image, social or comment.
     public var kind: String
     public var on: Bool
+    /// The stage (scene) it belongs to; nil when it shows on every stage. An engine that has no stages for titles sends neither
+    /// key, and then every title is on every stage, as it always was.
+    public var scene: String?
+    public var isGlobal: Bool { scene == nil }
 
     public init?(_ item: StudioItem) {
         guard item.kind == "overlay" else { return nil }
         id = item.itemID; name = item.name
         kind = item.raw["overlay_kind"]?.string ?? (item.raw["design"] != nil ? "design" : "")
         on = item.raw["on"]?.bool ?? false
+        scene = (item.raw["global"]?.bool ?? true) ? nil : item.raw["scene"]?.string
     }
-    public static func rows(_ state: StudioState) -> [StudioTitleRow] { state.items("overlay").compactMap(StudioTitleRow.init) }
+    /// Every title and overlay of the show, whatever stage it belongs to.
+    public static func allRows(_ state: StudioState) -> [StudioTitleRow] { state.items("overlay").compactMap(StudioTitleRow.init) }
+    /// What the Titles panel lists: those of the stage on air and those shown on every stage. The others are on their own stages
+    /// (`elsewhere` counts them) and appear when that stage is on air.
+    public static func rows(_ state: StudioState) -> [StudioTitleRow] { allRows(state).filter { $0.belongs(to: state.programScene) } }
+    public static func elsewhere(_ state: StudioState) -> Int { allRows(state).count - rows(state).count }
+    /// Whether it is listed with `stage` on air: shown on every stage, or this stage's own. With no stage on air only the global ones.
+    public func belongs(to stage: String?) -> Bool { scene == nil || scene == stage }
+    /// Where a row says it is: "Every stage", or the stage's name.
+    public func stageLabel(_ state: StudioState) -> String {
+        guard let scene else { return tr("Every stage") }
+        return state.scenes.first { $0.itemID == scene }?.name ?? scene
+    }
 
     public var isDesign: Bool { kind == "design" }
     /// The kind in helper text, as an English key.
@@ -262,6 +279,11 @@ public final class TitleEditSession: ObservableObject {
                 o[k] = c
             case "hold_ms":
                 o[k] = v; o.removeValue(forKey: "hold_us")
+            case "global":
+                o[k] = v
+                // Off with no stage yet: the engine gives it the stage on air, which the draft does not know; it is replaced by the
+                // engine's own answer. On: it belongs to no stage.
+                if (v as? Bool) == true { o["scene"] = NSNull() }
             case "anchor":
                 o[k] = v
                 for gone in ["x", "y", "place_box"] { o.removeValue(forKey: gone) }
@@ -342,11 +364,15 @@ struct TitlesPanel: View {
         return VStack(spacing: StudioTheme.s2) {
             StudioCard(tr("In this show"), trailing: Group {
                 if rows.contains(where: \.on) {
-                    Button("Hide all") { Task { await model.press("overlay_hide") } }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-title-hide-all")
+                    Button("Hide all") { Task { for r in rows where r.on { await model.press("overlay_hide", arg: ["id": r.id]) } } }.buttonStyle(StudioButtonStyle(.quiet)).accessibilityIdentifier("studio-title-hide-all")
                 }
             }) {
                 if rows.isEmpty { Text("Nothing here yet. Add a title or overlay below.").studioHelper().accessibilityIdentifier("studio-title-none") }
                 ForEach(rows) { row in showRow(row) }
+                let elsewhere = StudioTitleRow.elsewhere(s)
+                if elsewhere > 0 {
+                    Text(trf("%lld on other stages. Each shows when its stage is on air.", elsewhere)).studioHelper().accessibilityIdentifier("studio-title-elsewhere")
+                }
             }
             if !designs.isEmpty || !overlays.isEmpty {
                 StudioCard(tr("Add a title or overlay")) {
@@ -411,7 +437,7 @@ struct TitlesPanel: View {
     private func showRow(_ row: StudioTitleRow) -> some View {
         let name = VStack(alignment: .leading, spacing: 2) {
             Text(tr(row.name)).font(StudioTheme.bodyStrong).foregroundStyle(StudioTheme.text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Text(tr(row.kindLabel)).studioHelper()
+            Text(tr(row.kindLabel) + " · " + row.stageLabel(s)).studioHelper()
         }
         let dot = Circle().fill(row.on ? StudioTheme.liveText : StudioTheme.line).frame(width: 8, height: 8).accessibilityHidden(true)
         // Always the name on its line and the buttons on the next. The panel is about as wide on a phone, an iPad and a Mac, and
@@ -444,7 +470,10 @@ struct TitlesPanel: View {
         await model.press("design_save_preset", arg: ["id": row.id, "name": name])
         let preset = name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
         let before = Set(model.state.items("overlay").map(\.itemID))
-        await model.press("design_add", arg: ["preset": preset, "name": name])
+        // The copy stays with the stage of the one it was made from (or on every stage, as that one is).
+        var add: [String: Any] = ["preset": preset, "name": name]
+        if let scene = row.scene { add["scene"] = scene } else { add["global"] = true }
+        await model.press("design_add", arg: add)
         if let new = model.state.items("overlay").first(where: { !before.contains($0.itemID) }) { open(new.itemID) }
     }
 }
@@ -990,11 +1019,26 @@ struct TitleEditorBody: View {
                    preview: { session.edit(["margin_pct": $0], .preview) }) { session.edit(["margin_pct": $0], .now) }
         LiveSlider(title: "Opacity", value: r["opacity"]?.double ?? 1, range: 0...1, format: { "\(Int($0 * 100))%" }, id: "studio-title-box-opacity",
                    preview: { session.edit(["opacity": $0], .preview) }) { session.edit(["opacity": $0], .now) }
+        stageToggle(r)
         Text("Shows on").studioHelper()
         let outs = r["outputs"]?.object
         ForEach(StudioOverlayKind.outputKeys.filter { ($0.0 != "ndi" || NDIPlatform.allowed) && (outs == nil || outs?[$0.0] != nil) }, id: \.0) { key, label in
             Toggle(tr(label), isOn: Binding(get: { outs?[key]?.bool ?? true }, set: { session.edit(["outputs": [key: $0]], .now) })).accessibilityIdentifier("studio-title-out-" + key)
         }
+    }
+    /// A title belongs to the stage it was added on, so it never meets another stage's picture in picture. This switch makes it
+    /// one of the titles every stage shows (a name, a logo, a clock).
+    @ViewBuilder private func stageToggle(_ r: JSONValue) -> some View {
+        let global = r["global"]?.bool ?? true
+        Toggle("Show on every stage", isOn: Binding(get: { global }, set: { session.edit(["global": $0], .now) }))
+            .accessibilityIdentifier("studio-title-every-stage")
+        Text(global ? tr("On every stage. Switch off to keep it with the stage on air only.")
+                    : trf("Only on %@. Switch on to show it on every stage.", stageName(r))).studioHelper()
+            .accessibilityIdentifier("studio-title-stage-note")
+    }
+    private func stageName(_ r: JSONValue) -> String {
+        guard let id = r["scene"]?.string else { return tr("this stage") }
+        return s.scenes.first { $0.itemID == id }?.name ?? id
     }
     static func anchorName(_ a: String) -> String { StudioOverlayKind.anchors.first { $0.0 == a }?.1 ?? a }
 

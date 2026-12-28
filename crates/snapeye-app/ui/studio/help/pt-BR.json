@@ -422,6 +422,15 @@
      ]
     },
     {
+     "title": "Manter um título com a sua cena",
+     "steps": [
+      "Um título ou sobreposição pertence à cena que está no ar quando você o adiciona. Ele só aparece enquanto essa cena está no ar, então nunca cobre uma imagem de canto em outra cena.",
+      "Para usar o mesmo título em todas as cenas, toque em [[Editar]] nele, escolha [[Posição]] e ative [[Mostrar em todas as cenas]].",
+      "Desative de novo para mantê-lo com a cena que está no ar.",
+      "[[Neste programa]] lista os títulos da cena no ar e os que aparecem em todas as cenas. Os outros voltam quando a cena deles está no ar."
+     ]
+    },
+    {
      "title": "Fazer com que entre e saia sozinho",
      "steps": [
       "No editor, escolha [[Tempo]].",
@@ -462,6 +471,7 @@
     "[[Mostrar]] coloca uma sobreposição no ar na hora. Para sobreposições não existe a etapa de próximo, e é por isso que o editor tem a sua própria prévia particular.",
     "Se você editar um título que já está no ar, os espectadores veem cada mudança enquanto você a faz. O Studio avisa com uma nota vermelha e um botão [[Ocultar]].",
     "Várias sobreposições podem estar no ar ao mesmo tempo.",
+    "Numa transição entre cenas, um título que pertence a uma cena aparece ou some aos poucos com essa cena, e um que aparece em todas as cenas fica. Remover uma cena remove os títulos que pertencem a ela. Os títulos de projetos feitos antes continuam aparecendo em todas as cenas.",
     "Os tipos são: títulos desenhados, como lower thirds, tarjas de nome, cartões de título, cartões de encerramento e citações; e sobreposições simples: lower third, faixa, letreiro de notícias, contagem regressiva, nome em redes sociais, comentário de espectador e uma imagem.",
     "Um comentário de espectador é digitado à mão. O Studio não busca comentários em lugar nenhum.",
     "O logotipo deve ser um arquivo PNG, SVG ou WebP com fundo transparente.",

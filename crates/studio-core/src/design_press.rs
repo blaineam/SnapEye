@@ -181,6 +181,8 @@ impl Studio {
                     .map(|f| (f.id.clone(), f.default.clone()))
                     .collect();
                 o.design = Some(src.design);
+                // A new title belongs to the stage on air (to none when nothing is on air yet).
+                o.scene = self.program().cloned();
                 // The overlay-level settings (fields, place, outputs, hold...) can ride along.
                 let mut rest = a.clone();
                 if let Some(m) = rest.as_object_mut() {
