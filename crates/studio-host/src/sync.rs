@@ -437,9 +437,68 @@ pub fn smooth_picture_age(old_us: Option<u64>, new_us: u64) -> u64 {
     }
 }
 
+/// Fold the age of a picture that has just arrived into the smoothed picture age in `cell`. The
+/// cell is shared with the tick thread, which takes it (`swap(0)`) when a recording starts so the
+/// alignment is measured afresh: a read of the old value and a write of the new one as two steps
+/// could put back, after that reset, a value smoothed from the age that was just thrown away. One
+/// compare-and-swap loop never does: when the cell was taken in between, the fold is made again
+/// from the empty cell.
+pub fn fold_picture_age(cell: &std::sync::atomic::AtomicU64, new_us: u64) {
+    fold_picture_age_with(cell, new_us, &mut || {});
+}
+
+/// [`fold_picture_age`], calling `between` after the old value is read and before the new one is
+/// written (each time it is tried): the moment a reset can come in. For the tests.
+#[doc(hidden)]
+pub fn fold_picture_age_with(
+    cell: &std::sync::atomic::AtomicU64,
+    new_us: u64,
+    between: &mut dyn FnMut(),
+) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut old = cell.load(Relaxed);
+    loop {
+        between();
+        let new = smooth_picture_age(Some(old), new_us);
+        match cell.compare_exchange_weak(old, new, Relaxed, Relaxed) {
+            Ok(_) => return,
+            Err(now) => old = now,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_age_folded_while_a_recording_resets_it_is_not_put_back() {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        // The cell holds 100 ms; a picture 200 ms old is being folded in, and the tick thread
+        // takes the cell (a recording starts) after the old value was read and before the new one
+        // was written. The age that was thrown away must not come back smoothed into the new one:
+        // the cell ends with the picture's own age.
+        let cell = AtomicU64::new(100_000);
+        let mut reset = false;
+        fold_picture_age_with(&cell, 200_000, &mut || {
+            if !reset {
+                reset = true;
+                assert_eq!(cell.swap(0, Relaxed), 100_000);
+            }
+        });
+        assert_eq!(
+            cell.load(Relaxed),
+            200_000,
+            "the age that was reset came back"
+        );
+        // And with no reset the fold smooths as before.
+        let cell = AtomicU64::new(100_000);
+        fold_picture_age(&cell, 200_000);
+        assert_eq!(
+            cell.load(Relaxed),
+            smooth_picture_age(Some(100_000), 200_000)
+        );
+    }
 
     /// Buffers of 4800 frames (100 ms) captured back to back, each reaching the host 130 ms
     /// after its first sample was captured, taken by the mixer 1600 frames at a time on the

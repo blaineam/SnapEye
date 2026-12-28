@@ -666,9 +666,29 @@ mod tests {
         std::fs::set_permissions(&pacat, std::fs::Permissions::from_mode(0o755)).unwrap();
         let mut b = pulse::Pulse::with_programs("false", pacat.to_str().unwrap());
         assert!(b.list().is_empty());
-        let mut o = b.open(None).unwrap();
+        // Another test thread that forks while this script is still open for writing holds a copy
+        // of the descriptor until its own exec, and an exec of the script in that moment fails
+        // with "text file busy" (os error 26): the open is tried again, as a person would.
+        let mut tries = 0;
+        let mut o = loop {
+            match b.open(None) {
+                Ok(o) => break o,
+                Err(e) if e.contains("os error 26") && tries < 200 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => panic!("the stand-in player did not start: {e}"),
+            }
+        };
         assert!(o.write(&[0.25, -0.25]));
-        std::thread::sleep(Duration::from_millis(200));
+        // Dropping the output kills the player (it must not linger), so the player is waited for
+        // until it has kept the samples: a fixed sleep was not enough on a loaded machine, where the
+        // shell had not started `cat` yet.
+        let until = Instant::now() + Duration::from_secs(60);
+        while std::fs::metadata(&got).map_or(0, |m| m.len()) < 8 {
+            assert!(Instant::now() < until, "the player never kept the samples");
+            std::thread::sleep(Duration::from_millis(5));
+        }
         drop(o);
         let data = std::fs::read(&got).unwrap();
         assert_eq!(

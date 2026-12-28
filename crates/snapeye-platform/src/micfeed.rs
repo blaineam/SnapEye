@@ -205,8 +205,15 @@ mod tests {
         assert!(hiss < raw_hiss - 6.0, "hiss only {hiss} dB");
     }
 
-    /// What the Linux recording job does with real GStreamer: speech-like bursts over white hiss, a
-    /// whole 10 s recording with and without the clean-up, hiss above 4 kHz compared.
+    /// What the Linux recording job does with real GStreamer: speech-like bursts over white hiss
+    /// through the capture process, the clean-up thread and a recorder, hiss above 4 kHz compared
+    /// with the same sound before the clean-up.
+    ///
+    /// Deterministic: the sound is a file made here (seeded hiss, bursts of a tone), played by the
+    /// capture process as fast as the pipe takes it, not a live source mixed in real time (which
+    /// dropped and stretched buffers on a loaded machine, so the two recordings this test used to
+    /// compare held different sound and the margin varied by several dB from run to run). The
+    /// margin is measured between the sound that went in and the sound that came out of the same run.
     #[test]
     fn through_gstreamer_hiss_under_speech_is_cut_by_a_real_margin() {
         let have = |e: &str| {
@@ -217,13 +224,14 @@ mod tests {
                 .status()
                 .is_ok_and(|s| s.success())
         };
-        if !(have("fdsrc") && have("audiotestsrc") && have("wavenc") && have("wavparse")) {
+        if !(have("fdsrc") && have("filesrc") && have("wavenc") && have("wavparse")) {
             eprintln!("skipped: GStreamer is not installed");
             return;
         }
         let dir = std::env::temp_dir().join(format!("micfeed-voice-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        // 20 s of 300 Hz bursts with a wobble, 0.3 s on / 0.3 s off, as a 16-bit stereo wav
+        // 20 s of 300 Hz bursts with a wobble, 0.3 s on / 0.3 s off, over white hiss from a fixed
+        // seed, as a 16-bit stereo wav
         let n = 48_000 * 20;
         let mut wav = Vec::new();
         wav.extend_from_slice(b"RIFF");
@@ -234,101 +242,83 @@ mod tests {
         }
         wav.extend_from_slice(b"data");
         wav.extend_from_slice(&((n * 4) as u32).to_le_bytes());
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut input: Vec<f32> = Vec::with_capacity(n);
         for i in 0..n {
             let t = i as f32 / 48_000.0;
-            let v = if t % 0.6 < 0.3 {
+            let voice = if t % 0.6 < 0.3 {
                 0.1 * (std::f32::consts::TAU * 300.0 * t).sin()
                     * (1.0 + 0.5 * (std::f32::consts::TAU * 5.0 * t).sin())
             } else {
                 0.0
             };
-            let s = ((v * 32767.0) as i16).to_le_bytes();
-            wav.extend_from_slice(&s);
-            wav.extend_from_slice(&s);
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let hiss = ((seed >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0) * 0.03;
+            let q = ((voice + hiss).clamp(-1.0, 1.0) * 32767.0) as i16;
+            input.push(f32::from(q) / 32767.0);
+            wav.extend_from_slice(&q.to_le_bytes());
+            wav.extend_from_slice(&q.to_le_bytes());
         }
         let voice = dir.join("voice.wav");
         std::fs::write(&voice, wav).unwrap();
         let caps = "audio/x-raw,format=F32LE,rate=48000,channels=2,layout=interleaved";
-        let capture = || {
-            let mut c = Command::new("gst-launch-1.0");
-            c.args(
+        let mut capture = Command::new("gst-launch-1.0");
+        capture.args(
+            format!(
+                "-q filesrc location={} ! wavparse ! audioconvert ! audioresample ! {caps} ! fdsink fd=1",
+                voice.display()
+            )
+            .split_whitespace(),
+        );
+        let out_wav = dir.join("clean.wav");
+        let mut rec = Command::new("gst-launch-1.0")
+            .args(
                 format!(
-                    "-q audiomixer name=m ! {caps} ! fdsink fd=1 audiotestsrc wave=white-noise volume=0.03 is-live=true ! audioconvert ! {caps} ! m. filesrc location={} ! wavparse ! audioconvert ! audioresample ! {caps} ! identity sync=true ! m.",
-                    voice.display()
+                    "-e fdsrc fd=0 do-timestamp=true ! {caps} ! audioconvert ! wavenc ! filesink location={}",
+                    out_wav.display()
                 )
                 .split_whitespace(),
-            );
-            c
-        };
-        let recorder = |out: &std::path::Path| {
-            Command::new("gst-launch-1.0")
-                .args(
-                    format!(
-                        "-e fdsrc fd=0 do-timestamp=true ! {caps} ! audioconvert ! wavenc ! filesink location={}",
-                        out.display()
-                    )
-                    .split_whitespace(),
-                )
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap()
-        };
-        let read = |p: &std::path::Path| -> Vec<f32> {
-            std::fs::read(p).unwrap()[44..]
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|f| f32::from_le_bytes([f[0], f[1], f[2], f[3]]))
-                .collect()
-        };
-        let mut gains = Vec::new();
-        for run in 0..3 {
-            // plain: capture straight into the recorder
-            let plain_wav = dir.join(format!("plain{run}.wav"));
-            let mut rec = recorder(&plain_wav);
-            let mut cap = capture()
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap();
-            let (mut from, mut to) = (cap.stdout.take().unwrap(), rec.stdin.take().unwrap());
-            let t = std::thread::spawn(move || {
-                let _ = std::io::copy(&mut from, &mut to);
-            });
-            std::thread::sleep(std::time::Duration::from_secs(10));
-            let _ = cap.kill();
-            let _ = cap.wait();
-            let _ = t.join();
-            let _ = rec.wait();
-            // cleaned
-            let clean_wav = dir.join(format!("clean{run}.wav"));
-            let mut rec = recorder(&clean_wav);
-            let feed = MicFeed::start(capture(), rec.stdin.take().unwrap()).unwrap();
-            std::thread::sleep(std::time::Duration::from_secs(10));
-            feed.stop();
-            let _ = rec.wait();
-            let band =
-                |v: &[f32]| studio_clean_metrics::band_energy_db(v, 48_000.0, 4_000.0, 12_000.0);
-            let (p, c) = (read(&plain_wav), read(&clean_wav));
-            let (p, c) = (band(&p), band(&c));
-            println!(
-                "run {run}: hiss above 4 kHz {p:.1} dB plain, {c:.1} dB cleaned ({:.1} dB)",
-                p - c
-            );
-            gains.push(p - c);
+            )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut feed = MicFeed::start(capture, rec.stdin.take().unwrap()).unwrap();
+        // the capture ends when the file has been played: everything is in the pipe before it stops
+        let _ = feed.capture.wait();
+        if let Some(t) = feed.thread.take() {
+            let _ = t.join(); // the clean-up has the end of the stream; the recorder's input is closed
         }
+        let _ = rec.wait();
+        let cleaned: Vec<f32> = std::fs::read(&out_wav).unwrap()[44..]
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|f| f32::from_le_bytes([f[0], f[1], f[2], f[3]]))
+            .collect();
         if std::env::var_os("KEEP").is_none() {
             let _ = std::fs::remove_dir_all(&dir);
         } else {
             eprintln!("kept {}", dir.display());
         }
-        let worst = gains.iter().cloned().fold(f32::MAX, f32::min);
+        assert_eq!(
+            cleaned.len(),
+            input.len(),
+            "the whole sound went through the pipes, none lost or added"
+        );
+        let band = |v: &[f32]| studio_clean_metrics::band_energy_db(v, 48_000.0, 4_000.0, 12_000.0);
+        let (before, after) = (band(&input), band(&cleaned));
+        println!(
+            "hiss above 4 kHz {before:.1} dB before, {after:.1} dB cleaned ({:.1} dB)",
+            before - after
+        );
         assert!(
-            worst >= 14.0,
-            "hiss only {worst} dB lower in the worst run: {gains:?}"
+            before - after >= 14.0,
+            "hiss only {} dB lower",
+            before - after
         );
     }
 }

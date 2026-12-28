@@ -204,6 +204,14 @@ struct Outputs {
     view_age_us: std::sync::atomic::AtomicU64,
     /// Pictures the tick thread has finished (the program picture is stored with it).
     ticks: std::sync::atomic::AtomicU64,
+    /// Tests only: how long each draw takes besides its own work (ms), the slow ticks of a runner
+    /// with no graphics card (a software renderer takes a second a picture).
+    #[cfg(test)]
+    render_stall_ms: std::sync::atomic::AtomicU64,
+    /// For tests (it is always built, so integration tests can use it): the tick thread is asked to stand still between ticks (`park`) and says it has
+    /// (`parked`), so a press can be answered with no tick running anywhere.
+    park: AtomicBool,
+    parked: AtomicBool,
     /// Mono samples the host's own capture has delivered to channels.
     captured: Arc<std::sync::atomic::AtomicU64>,
 }
@@ -1738,7 +1746,6 @@ impl Rig {
     }
 
     /// Whether the clip `id` is open here (its decoders hold the file).
-    #[cfg(test)]
     fn clip_open(&self, id: &str) -> bool {
         self.clip_host.is_open(id)
     }
@@ -2220,9 +2227,44 @@ impl StudioState {
             .map_or(0, |r| r.outputs.ticks.load(Ordering::SeqCst))
     }
 
-    /// Whether the clip `id` is open (its decoders hold the file).
+    /// Tests only: make every draw take `ms` longer (the slow ticks of a runner with a software
+    /// renderer), from the next tick on.
     #[cfg(test)]
-    fn clip_open(&self, id: &str) -> bool {
+    fn stall_renders(&self, ms: u64) {
+        if let Some(r) = self.running.lock().unwrap().as_ref() {
+            r.outputs.render_stall_ms.store(ms, Ordering::SeqCst);
+        }
+    }
+
+    /// For tests: stand the tick thread still between two ticks (returns once it has stopped, so no tick is running
+    /// or can start) until [`StudioState::unpark_ticks`]. The presses are answered as ever.
+    #[doc(hidden)]
+    pub fn park_ticks(&self) {
+        let o = self
+            .running
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|r| r.outputs.clone());
+        let o = o.expect("the engine is running");
+        o.park.store(true, Ordering::SeqCst);
+        let until = Instant::now() + Duration::from_secs(30);
+        while !o.parked.load(Ordering::SeqCst) {
+            assert!(Instant::now() < until, "the tick thread never stood still");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn unpark_ticks(&self) {
+        if let Some(r) = self.running.lock().unwrap().as_ref() {
+            r.outputs.park.store(false, Ordering::SeqCst);
+        }
+    }
+
+    /// Whether the clip `id` is open (its decoders hold the file). For tests.
+    #[doc(hidden)]
+    pub fn clip_open(&self, id: &str) -> bool {
         let rig = match self.running.lock().unwrap().as_ref() {
             Some(r) => r.rig.clone(),
             None => return false,
@@ -2291,9 +2333,7 @@ impl StudioState {
         let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba, now);
         let rig = r.rig.clone();
         if let Some(age) = age_us {
-            let a = &r.picture_age;
-            let old = a.load(Ordering::Relaxed);
-            a.store(sync::smooth_picture_age(Some(old), age), Ordering::Relaxed);
+            sync::fold_picture_age(&r.picture_age, age);
         }
         drop(g);
         let mut rig = rig.lock().ok()?;
@@ -2791,6 +2831,13 @@ fn start(
             // The microphone is open only while autopilot is armed.
             let mut mic: Option<Mic> = None;
             while !flag.load(Ordering::SeqCst) {
+                {
+                    while outputs_tick.park.load(Ordering::SeqCst) && !flag.load(Ordering::SeqCst) {
+                        outputs_tick.parked.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                    outputs_tick.parked.store(false, Ordering::SeqCst);
+                }
                 let now = start.elapsed().as_micros() as u64;
                 pres_tick.tick(now);
                 let listening = match follow_tick.lock() {
@@ -2950,6 +2997,13 @@ fn start(
                 let phase2 = Instant::now();
                 // A draw that panics (graphics memory, a driver) must not end the turns for good: the picture is skipped, the program is
                 // made again by the watchdog if it stays lost, and the log says what happened.
+                #[cfg(test)]
+                if job.is_some() {
+                    let ms = outputs_tick.render_stall_ms.load(Ordering::Relaxed);
+                    if ms > 0 {
+                        std::thread::sleep(Duration::from_millis(ms));
+                    }
+                }
                 let rendered = job.and_then(|j| {
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || j.render())) {
                         Ok(r) => Some(r),
@@ -3133,7 +3187,10 @@ fn start(
                     // recording fills such a gap with silence itself, and a burst of catch-up blocks
                     // would be taken for real time. (Without microphones the blocks are silence, which keeps
                     // the meters and ramps moving.)
-                    let target = now * 48 / 1000;
+                    // From the clock as it is now, not as it was when this turn began: a slow picture (the draw ran for a second)
+                    // would make `now` that much stale, and the recording's time zero (taken fresh, below) would lie after
+                    // the blocks owed, so nothing was mixed until the clock caught up and the recording was silent.
+                    let target = (start.elapsed().as_micros() as u64) * 48 / 1000;
                     let recording_audio = a.audio_recording();
                     if recording_audio && !was_recording_audio {
                         // The recording's time zero is now: its first block must begin at or after it (a block that began
@@ -4661,6 +4718,17 @@ mod tests {
 
     #[test]
     fn a_recording_carries_the_sound_that_was_fed_in() {
+        a_recording_carries_the_sound(0);
+    }
+
+    /// The same, on the ticks of a runner with no graphics card (a second a picture): the recording
+    /// opens, runs and stops through draws that each take a second.
+    #[test]
+    fn a_recording_through_ticks_of_a_second_carries_the_sound_that_was_fed_in() {
+        a_recording_carries_the_sound(1000);
+    }
+
+    fn a_recording_carries_the_sound(stall_ms: u64) {
         let _turn = heavy();
         let tools = |n: &str| {
             std::process::Command::new(n)
@@ -4707,12 +4775,19 @@ mod tests {
                     })
                     .collect();
                 n += 480;
-                s2.feed_audio("mic1", &block);
+                // The shells hand sound over with the time it was captured (an untimed hand-over keeps only the
+                // last quarter second, which a one-second tick would throw away three quarters of).
+                if stall_ms > 0 {
+                    s2.feed_audio_aged("mic1", &block, Some(10_000));
+                } else {
+                    s2.feed_audio("mic1", &block);
+                }
                 next += Duration::from_millis(10);
                 std::thread::sleep(next.saturating_duration_since(Instant::now()));
             }
         });
         std::thread::sleep(Duration::from_millis(300));
+        s.stall_renders(stall_ms);
         // The engine prewarms the encoder probe on a thread when it starts; wait for it, as the
         // few seconds between opening Studio and pressing Record do for a person.
         let _ = studio_video::default_sinks(true);
@@ -5670,6 +5745,9 @@ mod tests {
             s.clip_open(&id),
             "the clip's decoders hold the file before the removal"
         );
+        // With no tick running at all (the tick thread stands still), the press itself must close
+        // the decoders: a tick that came after it would hide a press that left them open.
+        s.park_ticks();
         let r = handle(&s, &json!({"op": "press", "id": "media_remove", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
         assert!(find(&r, "clip").is_empty());
@@ -5677,8 +5755,9 @@ mod tests {
         // its copy right after. The engine itself never deletes a file: that is the app's.
         assert!(
             !s.clip_open(&id),
-            "the decoders are released when the removal returns"
+            "the decoders are released when the removal returns, with no tick having run"
         );
+        s.unpark_ticks();
         assert!(std::path::Path::new(&file).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

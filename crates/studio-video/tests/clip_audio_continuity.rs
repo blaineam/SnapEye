@@ -142,18 +142,25 @@ fn tone(chunk: u64, cost_ms: u64, mono: bool) -> ToneDecoder {
 #[test]
 fn a_clip_read_in_short_blocks_has_no_holes_with_a_decoder_a_little_slower_than_the_chunk() {
     // 50 ms chunks that take 5 ms to make: ten times faster than playing, as a phone decodes AAC.
-    // The reader takes a block of 1600 frames (33 ms of sound) every 10 ms, 3.3 times faster than
-    // playing, so the decoder (10x) stays ahead of it by 3x, however late a sleep wakes.
-    let (short, out) = pull(tone(2_400, 5, false), 6, Duration::from_millis(10), 0);
+    // The reader takes a block of 1600 frames (33 ms of sound) every 20 ms, 1.7 times faster than
+    // playing. A sleep of 5 ms lasts 15.6 ms on a Windows timer, which makes the decoder 3.2 times
+    // faster than playing there (10x elsewhere): it still stays ahead of this reader, as it would not
+    // of one that took a block every 10 ms (that was 3.3x, and the decoder lost the race on Windows).
+    let (short, out) = pull(tone(2_400, 5, false), 6, Duration::from_millis(20), 0);
     assert_eq!(short, 0, "{short} blocks came back short");
     assert_clean_tone(&out, 440.0, "slow decoder");
 }
 
 #[test]
 fn a_clip_read_in_short_blocks_has_no_holes_while_other_threads_take_the_processor() {
-    // Fewer cores than busy threads: the decoder is descheduled while it holds the window.
+    // Fewer cores than busy threads: the decoder is descheduled while it holds the window. The
+    // reader plays at the speed of playing (a block of 33 ms of sound every 33 ms), which is what the
+    // audio thread does: a reader 6.6x faster than playing (5 ms a block) outran a decoder whose
+    // 2 ms sleeps last 15.6 ms on a Windows timer and never get the processor back for longer under
+    // this load (3.2x playing speed at best), and every block came back short. That measured the
+    // test machine, not the clip: no clip can play faster than its decoder makes sound.
     let busy = std::thread::available_parallelism().map_or(4, |n| n.get()) * 2;
-    let (short, out) = pull(tone(2_400, 2, true), 6, Duration::from_millis(5), busy);
+    let (short, out) = pull(tone(2_400, 2, true), 6, Duration::from_millis(33), busy);
     assert_eq!(short, 0, "{short} blocks came back short under load");
     assert_clean_tone(&out, 440.0, "under load");
 }

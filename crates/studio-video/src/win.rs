@@ -115,6 +115,13 @@ struct Mp4Sink {
     /// writer's does, or the video would start late and end short of the sound.
     frame_us: u64,
     started: bool,
+    /// What was handed to the writer, for the line `finish` prints: sound frames, the chunks they
+    /// came in, pictures, and the stamp of the last picture (µs). When a file's sound is longer than
+    /// the recording this says whether the writer was given too much or made too much of it.
+    fed_sound_frames: u64,
+    fed_chunks: u64,
+    fed_pictures: u64,
+    last_picture_us: u64,
 }
 
 const AAC_DELAY: usize = 1024;
@@ -157,6 +164,10 @@ impl Mp4Sink {
             audio_hold: Vec::new(),
             frame_us,
             started: false,
+            fed_sound_frames: 0,
+            fed_chunks: 0,
+            fed_pictures: 0,
+            last_picture_us: 0,
         }
     }
 
@@ -181,6 +192,8 @@ impl FrameSink for Mp4Sink {
         if self.audio_hold.len() > hold {
             let out = self.audio_hold.len() - hold;
             let chunk: Vec<f32> = self.audio_hold.drain(..out).collect();
+            self.fed_sound_frames += (chunk.len() / usize::from(self.channels.max(1))) as u64;
+            self.fed_chunks += 1;
             self.send(Cmd::Sound(chunk))?;
         }
         Ok(())
@@ -201,12 +214,24 @@ impl FrameSink for Mp4Sink {
                 })?;
             }
         }
+        self.fed_pictures += 1;
+        self.last_picture_us = f.pts;
         self.send(Cmd::Picture {
             bgra: f.to_bgra(),
             pts_100ns: (f.pts * 10) as i64,
         })
     }
     fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
+        if self.audio {
+            eprintln!(
+                "studio-mp4: the writer was given {} frames of sound ({:.3} s) in {} chunks, {} pictures, the last stamped {:.3} s",
+                self.fed_sound_frames,
+                self.fed_sound_frames as f64 / 48_000.0,
+                self.fed_chunks,
+                self.fed_pictures,
+                self.last_picture_us as f64 / 1e6,
+            );
+        }
         drop(self.tx.take()); // the thread drains its queue, then finishes the file
         match self.thread.take() {
             Some(t) => t
