@@ -1,13 +1,11 @@
-SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. L'app est gratuite : elle ne vend rien et n'a ni compte, ni publicité, ni analyse. Le code source est ouvert.
+SnapEye Studio pour Android est le compagnon de SnapEye sur votre ordinateur. L'app est gratuite et n'a ni compte, ni publicité, ni analyse. Le code source est ouvert.
 
 • Téléphone en caméra : associez-le avec un code ou un code QR et envoyez la caméra et le microphone de votre téléphone à SnapEye via votre propre réseau.
-• Télécommande : démarrez et arrêtez un enregistrement et faites une capture d'écran depuis votre téléphone.
+• Télécommande : faites une capture d'écran ou démarrez et arrêtez un enregistrement d'écran sur votre ordinateur, et changez de scène, mixez le son et affichez des titres dans SnapEye Studio.
 • Capture d'écran : enregistrez l'écran de votre téléphone avec le son, ou faites des captures qui arrivent dans votre galerie.
 
-Gratuit sur votre ordinateur : captures d'écran, enregistrement d'écran avec le son, incrustation de la caméra, et SnapEye Studio lui-même (caméras, scènes, titres, incrustations, diapositives, sous-titres et le reste) pour essayer et construire une émission.
+Pas d'ordinateur à portée de main ? Essayez la télécommande avec un studio d'exemple qui fonctionne uniquement sur votre téléphone.
 
-Forfait SnapEye Studio facultatif : dans Studio sur votre ordinateur, l'enregistrement du programme et la diffusion en direct (streaming, NDI, caméra et microphone virtuels, et envoi de diapositives vers un autre écran) nécessitent un forfait SnapEye Studio. Vous l'achetez sur l'ordinateur (Windows, Linux ou Mac) ou dans les apps SnapEye pour iPhone et iPad. Cette app Android ne vend rien ; sa télécommande affiche seulement le forfait de l'ordinateur associé.
-
-Les fonctions payantes sont entièrement facultatives. Votre soutien finance de nouvelles fonctions et les correctifs qu’exige chaque nouvel appareil ou mise à jour du système. SnapEye est conçu et entretenu par une seule personne comme un projet de loisir, et non comme un emploi à plein temps, en plus de plus de vingt-quatre autres apps. Si vous le trouvez utile, votre soutien est apprécié. L’app gratuite reste gratuite dans tous les cas.
+Sur votre ordinateur, SnapEye fait des captures d'écran, enregistre l'écran avec le son et votre caméra par-dessus, et comprend SnapEye Studio, où vous construisez une émission avec des caméras, des scènes, des titres, des incrustations, des diapositives et des sous-titres.
 
 Votre caméra, votre microphone et votre écran ne sont utilisés que lorsque vous les lancez. Rien ne nous parvient : l'image et le son ne vont qu'à un ordinateur que vous associez. Et le code est public pour que vous puissiez vérifier.

@@ -1,13 +1,11 @@
-O SnapEye Studio para Android é o complemento do SnapEye no seu computador. O app é grátis: não vende nada e não tem contas, anúncios nem análises. O código-fonte é aberto.
+O SnapEye Studio para Android é o complemento do SnapEye no seu computador. O app é grátis e não tem contas, anúncios nem análises. O código-fonte é aberto.
 
 • Celular como câmera: pareie com um código ou QR code e envie a câmera e o microfone do celular para o SnapEye pela sua própria rede.
-• Controle remoto: inicie e pare uma gravação e tire uma captura de tela pelo celular.
+• Controle remoto: tire uma captura ou inicie e pare uma gravação de tela no computador, e troque de cena, ajuste o som e mostre títulos no SnapEye Studio.
 • Captura de tela: grave a tela do celular com som ou tire capturas que vão para a sua galeria.
 
-Grátis no computador: capturas de tela, gravação de tela com som, a câmera sobreposta e o próprio SnapEye Studio (câmeras, cenas, títulos, sobreposições, slides, legendas e o resto) para experimentar e montar um programa.
+Sem computador por perto? Experimente o controle remoto com um estúdio de exemplo que roda só no celular.
 
-Plano SnapEye Studio opcional: no Studio, no computador, gravar o programa e transmitir ao vivo (transmissão, NDI, câmera e microfone virtuais e envio de slides para outra tela) exigem um plano SnapEye Studio. Você o compra no computador (Windows, Linux ou Mac) ou nos apps SnapEye para iPhone e iPad. Este app Android não vende nada; o Remote apenas mostra o plano do computador com o qual você o pareou.
-
-Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa como hobby, não como emprego em tempo integral, junto com mais de vinte e quatro outros apps. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.
+No computador, o SnapEye tira capturas, grava a tela com som e com a sua câmera por cima e inclui o SnapEye Studio, onde você monta um programa com câmeras, cenas, títulos, sobreposições, slides e legendas.
 
 Sua câmera, seu microfone e sua tela só são usados quando você inicia. Nada chega até nós: imagem e som vão apenas para um computador que você pareia. E o código é público para você conferir.
