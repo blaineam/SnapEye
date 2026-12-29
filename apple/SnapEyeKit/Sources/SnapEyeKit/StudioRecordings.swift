@@ -280,7 +280,11 @@ struct StudioRecordingPlayer: View {
         NavigationStack {
             Group { if let player { VideoPlayer(player: player) } else { Text(tr("The recording has no program video.")).studioHelper() } }
                 .background(Color.black)
-                .onAppear { if player == nil, let url = entry.programURL { player = AVPlayer(url: url) } }
+                .onAppear {
+                    // The sheet opens to watch: the recording plays by itself (a still first frame read as "nothing loaded").
+                    if player == nil, let url = entry.programURL { player = AVPlayer(url: url) }
+                    player?.play()
+                }
                 .onDisappear { player?.pause() }
                 .navigationTitle(entry.title).inlineTitleOnPhone()
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() }.accessibilityIdentifier("studio-recording-player-done") } }
