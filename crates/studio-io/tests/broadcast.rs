@@ -93,13 +93,29 @@ fn the_program_goes_out_at_the_destinations_size_with_sound_and_a_backup() {
         !json.contains("very-secret-key-123"),
         "the key is nowhere in what the UI sees"
     );
-    feed(&mut b, 100, 30);
-    wait("sent", 15, || {
+    // The program queue is bounded and drops pictures when the encoder is behind (by design: a
+    // live show must not lag). On a loaded machine (seven encodes at once on a two-core runner)
+    // a fixed number of pictures can therefore arrive short, so keep the program running, in
+    // real time, until the destination has what the test asserts, and fail only if it never does.
+    let enough = |server: &RtmpTestServer| {
         server
             .sessions()
             .first()
             .is_some_and(|s| s.video.len() > 80 && s.audio.len() > 50 && s.audio_format().is_some())
-    });
+    };
+    let t = Instant::now();
+    let mut next = 100;
+    while !enough(&server) {
+        assert!(
+            t.elapsed() < Duration::from_secs(60),
+            "timed out: sent (video {:?}, audio {:?}, dropped {})",
+            server.sessions().first().map(|s| s.video.len()),
+            server.sessions().first().map(|s| s.audio.len()),
+            b.status("yt").dropped
+        );
+        feed(&mut b, next, 10);
+        next += 10;
+    }
     let got = server.sessions()[0].clone();
     assert_eq!(got.key, "very-secret-key-123");
     assert_eq!(
