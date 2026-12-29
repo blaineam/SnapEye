@@ -264,7 +264,12 @@ final class StudioController: ObservableObject {
     /// The cameras this device has, as switchable Studio sources (a test pattern where there is none).
     /// Copies a video into the app's own folder (security-scoped access to the original ends right after), probes it and
     /// adds it to the engine as a clip. The engine opens files by path, so the copy has to stay.
+    /// True from the moment a video is picked until it is in the studio, so the panel can show that something is happening
+    /// (a Photos pick spends seconds in the system's own copy before the app sees a file).
+    @Published var importing = false
     func importVideo(_ url: URL, scoped: Bool = true) async {
+        importing = true; importMessage = nil
+        defer { importing = false }
         let access = scoped && url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         do {
@@ -623,16 +628,17 @@ struct StudioScreen: View {
             }
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
-            if case .success(let url) = result { Task { await controller.importVideo(url) } }
+            if case .success(let url) = result { controller.importing = true; Task { await controller.importVideo(url) } }
             else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }
         }
         .fileImporter(isPresented: Binding(get: { controller.pickingLogo }, set: { if !$0, controller.pickingLogo { controller.logoChosen(.failure(CocoaError(.userCancelled))) } }),
                       allowedContentTypes: [.png, .svg, .webP, .image]) { controller.logoChosen($0) }
         .onChange(of: photo) { _, item in
             guard let item else { return }
+            controller.importing = true; controller.importMessage = nil
             Task {
                 if let v = try? await item.loadTransferable(type: PickedVideo.self) { await controller.importVideo(v.url, scoped: false) }
-                else { controller.importMessage = tr("That video could not be loaded from Photos.") }
+                else { controller.importing = false; controller.importMessage = tr("That video could not be loaded from Photos.") }
                 photo = nil
             }
         }
@@ -667,7 +673,10 @@ extension StudioScreen {
                 HStack(spacing: StudioTheme.s1) { files; photos; Spacer(minLength: 0) }
                 VStack(alignment: .leading, spacing: StudioTheme.s1) { files; photos }
             }
-            if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
+            if controller.importing {
+                HStack(spacing: StudioTheme.s1) { ProgressView().controlSize(.small); Text("Adding your video…").font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("studio-media-importing")
+            } else if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
         }
     }
 }

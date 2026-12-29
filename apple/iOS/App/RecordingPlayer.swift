@@ -124,6 +124,8 @@ final class RecordingViewerModel: ObservableObject {
         await player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         guard !closed else { return }
         loaded = true
+        // Opened to watch: it plays by itself (a still frame read as "nothing loaded"). UI tests open on the poster and press Play themselves.
+        if !uiTest, problem == nil { togglePlay() }
         // For the owner's next real recording: was the black preview the recording's own first frame?
         ViewerDiary.note(String(format: "open: first frame luma %.3f, poster %.3f s, video track starts %.3f s, length %.3f s, %.0f fps, shape %.3f",
                                 poster?.firstLuma ?? -1, posterTime, trackStart, duration, 1 / frame, Double(aspect)))
