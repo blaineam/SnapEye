@@ -41,7 +41,15 @@ extension SnapEyeUITests {
         if cancel.exists { cancel.tap(); return }
         let outside = app.otherElements["PopoverDismissRegion"]
         XCTAssertTrue(outside.exists, "the question can be declined: a Cancel, or a tap outside its popover")
-        outside.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        // A point of the dismiss region that the popover does not cover (the popover sits near the Remove button, which can be
+        // anywhere in the panel, so the point is chosen from where the popover is, not fixed).
+        let region = outside.frame, pop = app.popovers.firstMatch.frame
+        let candidates: [CGPoint] = [CGPoint(x: 0.5, y: 0.04), CGPoint(x: 0.5, y: 0.96), CGPoint(x: 0.04, y: 0.5), CGPoint(x: 0.96, y: 0.5),
+                                     CGPoint(x: 0.04, y: 0.04), CGPoint(x: 0.96, y: 0.04), CGPoint(x: 0.04, y: 0.96), CGPoint(x: 0.96, y: 0.96)]
+        let free = candidates.first { c in
+            !pop.insetBy(dx: -8, dy: -8).contains(CGPoint(x: region.minX + c.x * region.width, y: region.minY + c.y * region.height))
+        } ?? candidates[0]
+        outside.coordinate(withNormalizedOffset: CGVector(dx: free.x, dy: free.y)).tap()
     }
 
     func testRemovingAVideoAsksFirstAndTakesItOut() {
