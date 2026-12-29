@@ -111,8 +111,8 @@ final class SnapEyeUITests: XCTestCase {
     /// Bring a control of a long panel into reach the way a person does: by scrolling the panel (the countdown and the banner
     /// are at the end of the "Add a title or overlay" grid, far below the fold).
     /// `marker` is the identifier of something inside the panel's list (the list itself has none).
-    @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
-        PanelReach.reach(app, element, listWith: marker, timeout: timeout)
+    @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, dx: CGFloat = 0.5, timeout: TimeInterval = 30) -> Bool {
+        PanelReach.reach(app, element, listWith: marker, dx: dx, timeout: timeout)
     }
     /// A Toggle's element spans its whole row and a tap at the middle lands on the label, which does not flip it: press the
     /// switch itself, at the trailing edge.
@@ -985,7 +985,9 @@ final class SnapEyeUITests: XCTestCase {
         row.tap()
         app.buttons["studio-title-tab-position"].tap()
         let every = app.switches["studio-title-every-stage"].exists ? app.switches["studio-title-every-stage"] : app.descendants(matching: .any)["studio-title-every-stage"]
-        XCTAssertTrue(scrollPanel(to: every, listWith: "studio-title-anchor"), "Show on every stage is in the editor")
+        // The drag starts in the panel's side margin (dx 0.02): from the middle of the list on a phone it begins on the Opacity slider (the tree
+        // at the failure shows it there), which takes the drag and moves nothing, so the list never brought the switch up out of the bottom.
+        XCTAssertTrue(scrollPanel(to: every, listWith: "studio-title-anchor", dx: 0.02), "Show on every stage is in the editor")
         XCTAssertEqual(every.value as? String, "0", "a new title is kept with its scene")
         flip(every)
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: every)], timeout: 20), .completed, "the switch is on")

@@ -30,15 +30,28 @@ extension SnapEyeUITests {
         return b
     }
 
+    /// SwiftUI gives a confirmation button's identifier to the button and to the button inside it (the tree shows two nested buttons
+    /// with the same id), so the query takes the outer one.
+    private var removeConfirm: XCUIElement { app.buttons.matching(identifier: "studio-media-remove-confirm").firstMatch }
+
+    /// Says no to the question the way the system offers it: an action sheet has a Cancel button; a popover (what iOS draws for a
+    /// dialog on a card, on iPhone and iPad alike: the tree shows a Popover with only Remove) has none and is dismissed by a tap outside.
+    private func declineRemoval() {
+        let cancel = app.buttons["studio-media-remove-cancel"]
+        if cancel.exists { cancel.tap(); return }
+        let outside = app.otherElements["PopoverDismissRegion"]
+        XCTAssertTrue(outside.exists, "the question can be declined: a Cancel, or a tap outside its popover")
+        outside.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+    }
+
     func testRemovingAVideoAsksFirstAndTakesItOut() {
         let id = launchWithTestClip()
         let toggle = app.buttons["studio-clip-toggle-" + id]
         // Cancel keeps it.
         removeButton(id).tap()
-        let confirm = app.buttons["studio-media-remove-confirm"], cancel = app.buttons["studio-media-remove-cancel"]
+        let confirm = removeConfirm
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "the person is asked before a video is removed")
-        XCTAssertTrue(cancel.exists, "with a Cancel")
-        cancel.tap()
+        declineRemoval()
         XCTAssertTrue(waitUntil("exists == false", confirm), "the question goes away")
         XCTAssertTrue(toggle.exists, "Cancel keeps the video")
         // Remove takes it out: its card and its scene tile go, and the panel says there is nothing here yet.
@@ -71,7 +84,7 @@ extension SnapEyeUITests {
         let message = app.staticTexts["studio-message"]
         XCTAssertTrue(message.waitForExistence(timeout: 10), "the reason is said")
         XCTAssertTrue(message.label.contains("on air"), message.label)
-        XCTAssertFalse(app.buttons["studio-media-remove-confirm"].exists, "a video on air is not even offered for removal")
+        XCTAssertFalse(removeConfirm.exists, "a video on air is not even offered for removal")
         XCTAssertTrue(app.buttons["studio-clip-toggle-" + id].exists, "it is still there")
         // Take two other scenes, so the clip's scene is neither on air nor picked next, and it has stopped.
         closePanel()
@@ -82,7 +95,7 @@ extension SnapEyeUITests {
         openPanel("media")
         XCTAssertTrue(waitUntil("exists == true AND label == 'Ready'", state, timeout: 60), "off air the clip is stopped")
         removeButton(id).tap()
-        let confirm = app.buttons["studio-media-remove-confirm"]
+        let confirm = removeConfirm
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "off air it can be removed, after asking")
         confirm.tap()
         XCTAssertTrue(waitUntil("exists == false", app.buttons["studio-clip-toggle-" + id]), "the video is gone")
