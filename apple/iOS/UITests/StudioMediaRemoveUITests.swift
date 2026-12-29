@@ -44,8 +44,10 @@ extension SnapEyeUITests {
         // A point of the dismiss region that the popover does not cover (the popover sits near the Remove button, which can be
         // anywhere in the panel, so the point is chosen from where the popover is, not fixed).
         let region = outside.frame, pop = app.popovers.firstMatch.frame
-        let candidates: [CGPoint] = [CGPoint(x: 0.5, y: 0.04), CGPoint(x: 0.5, y: 0.96), CGPoint(x: 0.04, y: 0.5), CGPoint(x: 0.96, y: 0.5),
-                                     CGPoint(x: 0.04, y: 0.04), CGPoint(x: 0.96, y: 0.04), CGPoint(x: 0.04, y: 0.96), CGPoint(x: 0.96, y: 0.96)]
+        // Points well inside the screen: the top strip of an iPhone is the status bar and Dynamic Island (a tap at the top centre
+        // does not reach the app's dismiss region) and the bottom strip is the home indicator, so the edges are not tried first.
+        let candidates: [CGPoint] = [CGPoint(x: 0.5, y: 0.12), CGPoint(x: 0.5, y: 0.86), CGPoint(x: 0.1, y: 0.5), CGPoint(x: 0.9, y: 0.5),
+                                     CGPoint(x: 0.1, y: 0.12), CGPoint(x: 0.9, y: 0.12), CGPoint(x: 0.1, y: 0.86), CGPoint(x: 0.9, y: 0.86)]
         let free = candidates.first { c in
             !pop.insetBy(dx: -8, dy: -8).contains(CGPoint(x: region.minX + c.x * region.width, y: region.minY + c.y * region.height))
         } ?? candidates[0]

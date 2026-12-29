@@ -476,7 +476,11 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("destinations")
         XCTAssertTrue(app.buttons["studio-preset-rtmp"].waitForExistence(timeout: 8), "the service picker offers Custom")
         XCTAssertFalse(app.switches["studio-stream-ndi"].exists, "no NDI toggle on iPhone or iPad")
-        let mentions = NSPredicate(format: "label CONTAINS[c] 'NDI' OR identifier CONTAINS[c] 'ndi' OR value CONTAINS[c] 'NDI'")
+        // NDI as a word (or an identifier segment such as `studio-stream-ndi`), never as letters inside another word: "pending",
+        // "standard" and "handing" all contain "ndi". The `bridge-trace` element is the app's diagnostic diary (a test-only text of
+        // every start step and "animations pending" line, not something a person sees), so it is not part of the panel.
+        let word = "(?is).*\\bNDI\\b.*"
+        let mentions = NSPredicate(format: "identifier != 'bridge-trace' AND (label MATCHES %@ OR identifier MATCHES %@ OR value MATCHES %@)", word, word, word)
         XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nothing in the Destinations panel says NDI")
         app.buttons["studio-preset-rtmp"].tap()
         XCTAssertTrue(app.textFields["studio-dest-url"].waitForExistence(timeout: 5), "Custom is the address and key form")
