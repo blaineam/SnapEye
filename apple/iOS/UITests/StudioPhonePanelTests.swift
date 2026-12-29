@@ -105,6 +105,19 @@ final class StudioPhonePanelTests: XCTestCase {
         b.tap()
     }
 
+    /// Turn a switch on and wait for its VALUE to say so, not for a fixed time. Right after a rotation the layout is still settling
+    /// (Liquid Glass morphs keep the app from idling for seconds on a loaded runner) and a tap can land on the switch's old place
+    /// and do nothing; the value then still reads off, so the tap is made again from where the switch stands now. It is never
+    /// tapped once it reads on, so it cannot be switched back off.
+    func turnOn(_ toggle: XCUIElement, _ what: String, attempts: Int = 5, settle: TimeInterval = 6, file: StaticString = #filePath, line: UInt = #line) {
+        func isOn() -> Bool { (toggle.value as? String) == "1" }
+        for _ in 0..<attempts where !isOn() {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)], timeout: settle)
+        }
+        XCTAssertTrue(isOn(), "\(what) is on", file: file, line: line)
+    }
+
     /// Move a slider and wait for its VALUE to arrive, not for a fixed time: the value is shown a moment after the thumb moves, and
     /// `adjust(toNormalizedSliderPosition:)` can end before the thumb is at its place when the app is slow to answer. Each time the
     /// value is not accepted within `settle` the adjust is made again from where the slider stands (so a short adjust is finished at its
@@ -390,7 +403,7 @@ final class StudioPhonePanelTests: XCTestCase {
         rotate()
         let preview = app.switches["studio-preview-mode"]
         hittable(preview, "Preview first at the strip's start")
-        if (preview.value as? String) != "1" { preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        turnOn(preview, "Preview first")
         XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears")
         let next = element("studio-next-picture")
         XCTAssertTrue(next.waitForExistence(timeout: 10))
