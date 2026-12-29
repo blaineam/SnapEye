@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import os
 
 /// A light meter of what the Studio costs the main thread, written to the app's diary (`ReaderTrace`, which CI and Hank read from
@@ -58,6 +59,36 @@ final class StudioPerf {
         let line = String(format: "studio perf 5s: main stall max %.0f ms (%d over 100 ms), pump %d turns, read max %.0f ms, main draw max %.1f ms, thermal %d, cpu %.1f s",
                           stallMax, stalls100, turns, readMax, drawMax, ProcessInfo.processInfo.thermalState.rawValue, Self.cpuSeconds())
         ReaderTrace.note(line); log.notice("\(line, privacy: .public)")
+        // UI tests only: what keeps XCUITest from finding the app idle ("App animations complete notification not received") is a
+        // layer that is still animating; the diary names them, so a hang after a rotation says which view it was.
+        if StudioController.uiTest, let pending = Self.animatingLayers() { ReaderTrace.note(pending); log.notice("\(pending, privacy: .public)") }
         windowStart = now; stallMax = 0; stalls100 = 0; turns = 0; readMax = 0; drawMax = 0
+    }
+
+    /// The layers in every window that carry an animation right now, as one diary line (nil when none does): how many, and the
+    /// first few as `LayerClass:key` with `∞` for one that repeats forever (that one never lets the app go idle). Test builds' diary only.
+    static func animatingLayers(limit: Int = 6, nodeCap: Int = 6000) -> String? {
+        var roots: [CALayer] = []
+        for scene in UIApplication.shared.connectedScenes { roots += ((scene as? UIWindowScene)?.windows ?? []).map(\.layer) }
+        return animatingLayers(in: roots, limit: limit, nodeCap: nodeCap)
+    }
+
+    static func animatingLayers(in roots: [CALayer], limit: Int = 6, nodeCap: Int = 6000) -> String? {
+        var count = 0, forever = 0, seen = 0
+        var names: [String] = []
+        func walk(_ l: CALayer) {
+            guard seen < nodeCap else { return }
+            seen += 1
+            for key in l.animationKeys() ?? [] {
+                count += 1
+                let inf = (l.animation(forKey: key)?.repeatCount ?? 0) == .infinity || (l.animation(forKey: key)?.repeatDuration ?? 0) == .infinity
+                if inf { forever += 1 }
+                if names.count < limit { names.append("\(type(of: l)):\(key)\(inf ? "∞" : "")") }
+            }
+            for c in l.sublayers ?? [] { walk(c) }
+        }
+        for r in roots { walk(r) }
+        guard count > 0 else { return nil }
+        return "animations pending: \(count) (\(forever) repeating forever) in \(seen) layers: " + names.joined(separator: ", ")
     }
 }
