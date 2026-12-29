@@ -117,3 +117,58 @@ Whether the phone now stays out of "serious" is not known; the CPU the profile s
 ## A picked video costs the render tick nothing on the CPU (2026-12-25)
 
 Clip pictures are no longer resized or copied to a canvas size in the tick: the GPU shows a video file whole and centred. Costs that were on the tick before, measured on an idle Mac (a phone is slower): resize to the canvas 5.1 ms (1080x1920 portrait) and 11.9 ms (2160x3840); picture clone 0.2 and 1.5 ms. See STUDIO-RECORDINGS.md.
+
+
+## A 4K recording at 7.6 pictures a second (2026-12-29)
+
+Owner report (iPhone 18 Pro Max, build .314): 4K chosen for the recording gave about 7.6 pictures a second (131 ms a picture), and the live
+preview was about a second behind; the recording's sound and picture were together.
+
+### Measured (this Mac, release build)
+
+`crates/studio-host-ffi/tests/fourk_budget.rs` (ignored; run by hand) does what the phone does while it records: one 3840x2160 BGRA camera at 30 with
+capture times, a microphone in tenth-of-a-second buffers, a 3840x2160 program, a 2868-wide screen whose two pictures are read as the app's pump
+reads them, and a writer that copies each picture as `AVAssetWriter`'s pixel buffer does. It has no hardware encoder in it.
+
+| | before | after |
+|---|---|---|
+| one turn of the engine | 61 to 87 ms (the slow-turn log, so its slower turns) | 9.0 to 9.6 ms mean, 15 to 22 worst |
+| program pictures a second | 12.7 | 30 |
+| camera picture into the engine, mean / worst | 6.1 / 59 ms | 2.4 / 20 ms |
+
+One step at a time, on a 3840x2160 picture: scale to 2868x1612 on the processor 26 to 27 ms; RGBA to BGRA 3.3 ms (now 0.95, one pass); camera BGRA
+to RGBA 1.5 ms, turned a quarter 8 ms; `thumb_of` 3 ms.
+
+### The cause
+
+One thread did everything for a picture, in line. The light preview (above) is off while recording, so on each turn:
+
+- the **preview scene was drawn at 3840x2160, read back (33 MB) and scaled to the screen by `Frame::scaled` on the processor, under the rig lock**: about 27
+  of the roughly 63 ms, the largest single step. The app always asks for this picture.
+- each camera picture went to the GPU three times (the held one, the newest for the operator's view, the held one again), 33 MB each, through a new staging
+  buffer every time; the operator's view made its three targets again every turn, and the read-back buffer was thrown away and made again because
+  its size alternated. Title pictures were dropped twice a turn and drawn again.
+- each picture was waited for on its own (three GPU round trips one after the other).
+- the program's file and every camera's own file were each converted (33 MB) and copied into the encoder's buffer (33 MB) in line, with the lock held,
+  and a busy encoder held the whole engine up.
+
+The preview lag is the same fault as far as the code shows: a camera waited for the lock, its picture for the next 131 ms turn, the finished one for
+the pump, which slept 100 ms on top of its own work.
+
+### What the diary says
+
+With `-SNAPEYE_DIAG`, every five seconds in `Documents/snapeye-diag.log` (each stage as `mean/longest` ms):
+
+- `frames 5s:` the program's size and rate, pictures drawn and missed; capture (convert, hand over), composite (upload, draw, gpu, read back), encode
+  (swap, writer, how long the engine waited for the program's encoder, pictures left out of sources' files, the most that waited), the whole turn.
+- `cameras 5s:` per camera: size, pictures, dropped by the system, how old on arrival, time to hand on. `encoder waits 5s:` how long a writer stood waiting for its encoder.
+
+Reading it: a turn over 33 ms with `gpu` large is the graphics chip; `engine waited` or `encoder waits` large is the video encoder (turn off "a file for each source");
+`upload` or `read back` large is memory; few camera pictures or many dropped is the capture side, or heat.
+
+### Not changed, not proven
+
+- Nothing here ran on a phone. The hardware encoder's own speed is not in the Mac's numbers.
+- In the harness the held pictures (`PushSource::poll`) repeat or skip about one camera picture in four, at 1080p as at 4K: two pictures fall due on
+  one turn and none on the next. The hold's code was not touched here; whether a phone shows it is not known (compare a source file's pictures with the program's).
+- The program still goes GPU, memory, encoder. Drawing straight into the encoder's own `CVPixelBuffer` would take away the last read-back and two copies.

@@ -189,8 +189,8 @@ pub struct Frame {
 /// The newest pictures, written by the tick thread and read by the host.
 #[derive(Default)]
 struct Outputs {
-    program: Mutex<Option<Frame>>,
-    preview: Mutex<Option<Frame>>,
+    program: Mutex<Option<Arc<Frame>>>,
+    preview: Mutex<Option<Arc<Frame>>>,
     /// Render the preview picture on each tick (set when a host asks for it).
     want_preview: AtomicBool,
     /// The newest thumbnails for the shells' strip.
@@ -2275,6 +2275,11 @@ impl StudioState {
 
     /// The newest program picture.
     pub fn program_frame(&self) -> Option<Frame> {
+        self.program_picture().map(|f| (*f).clone())
+    }
+
+    /// As `program_frame`, sharing the picture instead of copying it (18 MB for a phone's whole screen).
+    pub fn program_picture(&self) -> Option<Arc<Frame>> {
         let g = self.running.lock().unwrap();
         let o = g.as_ref()?.outputs.clone();
         drop(g);
@@ -2298,6 +2303,11 @@ impl StudioState {
     /// The newest preview picture. The first call turns preview rendering on (it costs a render
     /// each tick), so the picture arrives from the next tick.
     pub fn preview_frame(&self) -> Option<Frame> {
+        self.preview_picture().map(|f| (*f).clone())
+    }
+
+    /// As `preview_frame`, sharing the picture instead of copying it.
+    pub fn preview_picture(&self) -> Option<Arc<Frame>> {
         let g = self.running.lock().unwrap();
         let o = g.as_ref()?.outputs.clone();
         drop(g);
@@ -2336,7 +2346,9 @@ impl StudioState {
             sync::fold_picture_age(&r.picture_age, age);
         }
         drop(g);
-        let mut rig = rig.lock().ok()?;
+        let mut rig = studio_video::perf::STAGES
+            .hand_over
+            .time(|| rig.lock().ok())?;
         let v = rig.video.as_mut()?;
         Some(match age_us {
             Some(age) => v.set_source_frame_captured(id, frame, now.saturating_sub(age)),
@@ -2810,6 +2822,7 @@ fn start(
     let thread = std::thread::Builder::new()
         .name("studio-tick".into())
         .spawn(move || {
+            studio_video::qos::live();
             let mut next = Instant::now();
             // The program's first picture is waited for: from the engine's start, and again at every change of size or rate.
             let mut last_picture = Instant::now();
@@ -2820,6 +2833,7 @@ fn start(
             // `-SNAPEYE_DIAG`: every 5 s the diary says what the sound/picture alignment is made of.
             let diag_on = std::env::var_os("SNAPEYE_DIAG_FILE").is_some();
             let mut diary_at = Instant::now();
+            let mut frames_at = Instant::now();
             // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
             let mut tick_no: u64 = 0;
             let mut chat_seq: u64 = 0;
@@ -2875,6 +2889,7 @@ fn start(
                 let phase1 = Instant::now();
                 let diary_due = diag_on && diary_at.elapsed() >= Duration::from_secs(5);
                 let mut held_line = String::new();
+                let mut drawn_as = ((0, 0), false);
                 // Phase 1, under the lock: the show's clock, the clips and the plan for this picture.
                 // The engine hands out the slow part (drawing and reading the picture back) as a job.
                 let job = match rig.lock() {
@@ -2953,6 +2968,7 @@ fn start(
                                     || broadcast_tick.try_lock().map_or(true, |b| b.active())
                                     || matches!(want, Some(CamWant::Scene(_)));
                                 let canvas = v.output().0;
+                                drawn_as = (canvas, recording_busy);
                                 v.set_lite_view(
                                     (!outside_needs_canvas && !FULL_PREVIEW.load(Ordering::Relaxed))
                                         .then(|| view_size(canvas.0, canvas.1)),
@@ -2965,6 +2981,7 @@ fn start(
                                     outside_needs_canvas,
                                 ));
                                 v.set_fresh_view(Some(view_size(canvas.0, canvas.1)));
+                                v.set_preview_size(Some(view_size(canvas.0, canvas.1)));
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
                                     preview: matches!(want, Some(CamWant::Preview)),
                                     monitor: false,
@@ -3090,10 +3107,12 @@ fn start(
                                     Some(m) => fit_view(m, vw, vh),
                                     None => fit_view(view_src, vw, vh),
                                 };
+                                // (the program's own picture is let go first, so the bytes are handed on, not copied)
+                                out.live = studio_video::Frame::new(0, 0, Vec::new(), now);
                                 live = Some((f.width, f.height, f.rgba.into()));
                                 let aux = match &want {
-                                    Some(CamWant::Preview) => out.preview.clone(),
-                                    Some(CamWant::Scene(k)) => out.scene_frames.get(k.as_str()).cloned(),
+                                    Some(CamWant::Preview) => out.preview.take(),
+                                    Some(CamWant::Scene(k)) => out.scene_frames.remove(k.as_str()),
                                     None => None,
                                 };
                                 preview = aux.map(|f| {
@@ -3397,6 +3416,15 @@ fn start(
                         .collect();
                 }
                 outputs_tick.phase_us[3].store(phase3.elapsed().as_micros() as u64, Ordering::Relaxed);
+                // `-SNAPEYE_DIAG`: every 5 s, what each stage of a picture took, the rate and what was missed (design/STUDIO-HEAT.md).
+                studio_video::perf::STAGES.tick.add(phase1.elapsed());
+                if diag_on && frames_at.elapsed() >= Duration::from_secs(5) {
+                    let secs = frames_at.elapsed().as_secs_f64();
+                    frames_at = Instant::now();
+                    let (size, recording) = drawn_as;
+                    let rate = if ACTIVE_60.load(Ordering::Relaxed) { 60.0 } else { 30.0 };
+                    tick_log(&studio_video::perf::STAGES.line(secs, size, rate, recording));
+                }
                 // A tick that took a long time says where, at most once a second (the cost of one
                 // picture is what a starved machine's frame rate is made of).
                 {
@@ -3431,7 +3459,7 @@ fn start(
                         f(now, Some(&frame));
                     }
                     if let Ok(mut p) = outputs_tick.program.lock() {
-                        *p = Some(frame);
+                        *p = Some(Arc::new(frame));
                     }
                     outputs_tick.ticks.fetch_add(1, Ordering::SeqCst);
                 } else if let Some(f) = &on_tick {
@@ -3439,11 +3467,11 @@ fn start(
                 }
                 if let Some((w, h, px)) = preview {
                     if let Ok(mut p) = outputs_tick.preview.lock() {
-                        *p = Some(Frame {
+                        *p = Some(Arc::new(Frame {
                             width: w,
                             height: h,
                             rgba: px,
-                        });
+                        }));
                     }
                 }
                 // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled

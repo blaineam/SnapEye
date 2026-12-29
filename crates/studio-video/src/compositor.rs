@@ -255,6 +255,32 @@ enum Keying {
     Chroma(ChromaKey),
 }
 
+/// A picture on its way back from the GPU (see [`Compositor::begin_read`]).
+pub struct PendingRead {
+    buffer: wgpu::Buffer,
+    size: u64,
+    row: u32,
+    width: u32,
+    height: u32,
+    pts: u64,
+}
+
+/// A buffer the processor fills and the GPU copies a picture out of; `ready` once the GPU is done with it and it can be filled again.
+struct UploadBuffer {
+    size: u64,
+    buffer: wgpu::Buffer,
+    ready: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// Pictures from this many bytes go through a kept buffer; `write_texture` makes a new one for each, which for a small picture is
+/// nothing and for a 33 MB one was most of the time.
+const UPLOAD_KEPT_FROM: usize = 1 << 20;
+/// Upload buffers kept: the held and the newest picture of four cameras.
+const UPLOADS_KEPT: usize = 8;
+
+/// Read-back buffers kept: the program, the operator's view and the preview.
+const READBACKS_KEPT: usize = 3;
+
 pub struct Compositor {
     gpu: Arc<Gpu>,
     pub width: u32,
@@ -263,9 +289,12 @@ pub struct Compositor {
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     white: GpuImage,
-    /// The buffer the program is read back into, kept between pictures: making a 33 MB buffer at 4K for every picture (and the
-    /// system faulting its pages in) cost more than the copy it was for. Held for the length of a read.
-    readback: std::sync::Mutex<Option<(u64, wgpu::Buffer)>>,
+    /// The buffers pictures are read back into, kept between pictures: making a 33 MB buffer at 4K for every picture (and the
+    /// system faulting its pages in) cost more than the copy it was for. One for each picture of a turn (the program at the canvas,
+    /// the operator's view and the preview at the screen's size), so reading one never throws another's away.
+    readback: std::sync::Mutex<Vec<(u64, wgpu::Buffer)>>,
+    /// The buffers big pictures go to the GPU through, kept between pictures for the same reason.
+    uploads: std::sync::Mutex<Vec<UploadBuffer>>,
 }
 
 fn dir_code(d: Direction) -> f32 {
@@ -384,7 +413,8 @@ impl Compositor {
             layout,
             sampler,
             white,
-            readback: std::sync::Mutex::new(None),
+            readback: std::sync::Mutex::new(Vec::new()),
+            uploads: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -394,7 +424,87 @@ impl Compositor {
 
     /// Replace the contents of an image of the same size (the per-frame path for live sources).
     pub fn write(&self, img: &GpuImage, f: &Frame) {
-        write_image(&self.gpu, img, f);
+        if f.rgba.len() < UPLOAD_KEPT_FROM {
+            return write_image(&self.gpu, img, f);
+        }
+        self.write_through_kept_buffer(img, f);
+    }
+
+    fn write_through_kept_buffer(&self, img: &GpuImage, f: &Frame) {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        assert_eq!((img.width, img.height), (f.width, f.height));
+        let line = f.width as usize * 4;
+        let row = line.div_ceil(256) * 256;
+        let size = row as u64 * u64::from(f.height);
+        let kept = {
+            let mut k = self.uploads.lock().unwrap_or_else(|e| e.into_inner());
+            k.iter()
+                .position(|b| b.size == size && b.ready.load(SeqCst))
+                .map(|i| k.remove(i).buffer)
+        };
+        let buffer = kept.unwrap_or_else(|| {
+            self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("studio-upload"),
+                size,
+                usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::MAP_WRITE,
+                mapped_at_creation: true,
+            })
+        });
+        {
+            let mut to = buffer
+                .slice(..)
+                .get_mapped_range_mut()
+                .expect("map the upload buffer");
+            if row == line {
+                to.copy_from_slice(&f.rgba);
+            } else {
+                for (y, px) in f.rgba.chunks_exact(line).enumerate() {
+                    to.slice(y * row..y * row + line).copy_from_slice(px);
+                }
+            }
+        }
+        buffer.unmap();
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        enc.copy_buffer_to_texture(
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row as u32),
+                    rows_per_image: Some(f.height),
+                },
+            },
+            wgpu::TexelCopyTextureInfo {
+                texture: &img.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d {
+                width: f.width,
+                height: f.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.gpu.queue.submit(Some(enc.finish()));
+        // Ready again when the GPU has copied it (heard at the turn's one wait).
+        let ready = Arc::new(AtomicBool::new(false));
+        let r2 = ready.clone();
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Write, move |r| r2.store(r.is_ok(), SeqCst));
+        let mut k = self.uploads.lock().unwrap_or_else(|e| e.into_inner());
+        if k.len() >= UPLOADS_KEPT {
+            k.remove(0);
+        }
+        k.push(UploadBuffer {
+            size,
+            buffer,
+            ready,
+        });
     }
 }
 
@@ -470,22 +580,32 @@ impl Compositor {
 
     /// Read a picture back to the CPU (stamped `pts`).
     pub fn read(&self, img: &GpuImage, pts: u64) -> Frame {
+        let r = self.begin_read(img, pts);
+        self.wait();
+        self.end_read(r)
+    }
+
+    /// Ask the GPU to copy a picture out once it is drawn, without waiting for it: the picture may be drawn over straight after
+    /// (the copy is in the queue before). Several can be asked for, then waited for once ([`Compositor::wait`]) and taken with
+    /// [`Compositor::end_read`].
+    pub fn begin_read(&self, img: &GpuImage, pts: u64) -> PendingRead {
         let (w, h) = (img.width, img.height);
         let row = (w * 4).div_ceil(256) * 256;
         let size = u64::from(row) * u64::from(h);
-        let mut kept = self.readback.lock().unwrap_or_else(|e| e.into_inner());
-        if kept.as_ref().is_none_or(|(s, _)| *s != size) {
-            *kept = Some((
+        let kept = {
+            let mut k = self.readback.lock().unwrap_or_else(|e| e.into_inner());
+            k.iter()
+                .position(|(s, _)| *s == size)
+                .map(|i| k.swap_remove(i).1)
+        };
+        let buffer = kept.unwrap_or_else(|| {
+            self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("studio-readback"),
                 size,
-                self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("studio-readback"),
-                    size,
-                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                    mapped_at_creation: false,
-                }),
-            ));
-        }
-        let buf = &kept.as_ref().expect("just made").1;
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            })
+        });
         let mut enc = self
             .gpu
             .device
@@ -498,7 +618,7 @@ impl Compositor {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
-                buffer: buf,
+                buffer: &buffer,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(row),
@@ -512,21 +632,49 @@ impl Compositor {
             },
         );
         self.gpu.queue.submit(Some(enc.finish()));
-        let slice = buf.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |r| r.expect("map the readback buffer"));
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |r| r.expect("map the readback buffer"));
+        PendingRead {
+            buffer,
+            size,
+            row,
+            width: w,
+            height: h,
+            pts,
+        }
+    }
+
+    /// Wait until the GPU has finished everything asked of it.
+    pub fn wait(&self) {
         self.gpu
             .device
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the GPU finished");
-        let data = slice.get_mapped_range().expect("map the readback range");
-        let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
-        for y in 0..h as usize {
-            let s = y * row as usize;
-            rgba.extend_from_slice(&data[s..s + w as usize * 4]);
+    }
+
+    /// Take a picture asked for with [`Compositor::begin_read`], after [`Compositor::wait`].
+    pub fn end_read(&self, r: PendingRead) -> Frame {
+        let line = r.width as usize * 4;
+        let mut rgba = Vec::with_capacity(line * r.height as usize);
+        {
+            let data = r
+                .buffer
+                .slice(..)
+                .get_mapped_range()
+                .expect("map the readback range");
+            for y in 0..r.height as usize {
+                let s = y * r.row as usize;
+                rgba.extend_from_slice(&data[s..s + line]);
+            }
         }
-        drop(data);
-        buf.unmap();
-        Frame::new(w, h, rgba, pts)
+        r.buffer.unmap();
+        let mut kept = self.readback.lock().unwrap_or_else(|e| e.into_inner());
+        if kept.len() >= READBACKS_KEPT {
+            kept.remove(0);
+        }
+        kept.push((r.size, r.buffer));
+        Frame::new(r.width, r.height, rgba, r.pts)
     }
 
     fn draw(

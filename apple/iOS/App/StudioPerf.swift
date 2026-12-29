@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import os
+import SnapEyeKit
 
 /// A light meter of what the Studio costs the main thread, written to the app's diary (`ReaderTrace`, which CI and Hank read from
 /// the UI-test mirror file) and to the unified log (subsystem `com.blainemiller.snapeye`, category `studio-perf`) as one line
@@ -59,6 +60,10 @@ final class StudioPerf {
         let line = String(format: "studio perf 5s: main stall max %.0f ms (%d over 100 ms), pump %d turns, read max %.0f ms, main draw max %.1f ms, thermal %d, cpu %.1f s",
                           stallMax, stalls100, turns, readMax, drawMax, ProcessInfo.processInfo.thermalState.rawValue, Self.cpuSeconds())
         ReaderTrace.note(line); log.notice("\(line, privacy: .public)")
+        // Beside the engine's own `frames 5s:` line: what the cameras gave and what the encoders made the writers wait.
+        for (name, tally) in [("cameras 5s", FrameTally.cameras), ("encoder waits 5s", FrameTally.encoders)] {
+            if let said = tally.take() { ReaderTrace.note("\(name): \(said)"); log.notice("\(name, privacy: .public): \(said, privacy: .public)") }
+        }
         // UI tests only: what keeps XCUITest from finding the app idle ("App animations complete notification not received") is a
         // layer that is still animating; the diary names them, so a hang after a rotation says which view it was.
         if StudioController.uiTest, let pending = Self.animatingLayers() { ReaderTrace.note(pending); log.notice("\(pending, privacy: .public)") }

@@ -34,6 +34,7 @@ pub mod neural;
 pub mod outputs;
 pub mod overlay;
 pub mod pause;
+pub mod perf;
 pub mod program;
 pub mod qos;
 pub mod record;
@@ -46,6 +47,7 @@ pub mod stinger;
 pub mod thumbs;
 pub mod titleraster;
 pub mod visualizer;
+pub mod writer_thread;
 
 pub use compositor::{pick_key_color, ChromaKey, Compositor, GpuImage, SceneFx};
 pub use frame::Frame;

@@ -253,12 +253,24 @@ impl Frame {
 
     /// The same picture as BGRA (what Media Foundation and Direct3D want).
     pub fn to_bgra(&self) -> Vec<u8> {
-        let mut v: Vec<u8> = self.rgba.to_vec();
-        work::copied(v.len());
-        for p in v.as_chunks_mut::<4>().0 {
-            p.swap(0, 2);
-        }
+        let mut v = Vec::new();
+        self.to_bgra_into(&mut v);
         v
+    }
+
+    /// As [`Frame::to_bgra`], into a buffer kept between pictures (a new 33 MB one for every 4K picture costs more to fault in than
+    /// to fill), in one pass.
+    pub fn to_bgra_into(&self, out: &mut Vec<u8>) {
+        out.resize(self.rgba.len(), 0);
+        for (o, p) in out
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(self.rgba.as_chunks::<4>().0)
+        {
+            *o = [p[2], p[1], p[0], p[3]];
+        }
+        work::copied(out.len());
     }
 
     /// Largest per-channel difference to another frame of the same size (255 if sizes differ).
@@ -363,6 +375,27 @@ mod scaled_tests {
                 reference(&f, w, h),
                 "{fw}x{fh} -> {w}x{h}"
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod bgra_tests {
+    use super::*;
+
+    #[test]
+    fn bgra_into_a_kept_buffer_is_the_picture_whatever_the_buffer_held() {
+        let mut kept = vec![9u8; 100];
+        for (w, h) in [(5, 3), (2, 2), (8, 4)] {
+            let px: Vec<u8> = (0..w * h * 4).map(|i| (i * 7 % 251) as u8).collect();
+            let f = Frame::new(w, h, px.clone(), 0);
+            f.to_bgra_into(&mut kept);
+            let want: Vec<u8> = px
+                .chunks(4)
+                .flat_map(|p| [p[2], p[1], p[0], p[3]])
+                .collect();
+            assert_eq!(kept, want);
+            assert_eq!(f.to_bgra(), want);
         }
     }
 }

@@ -42,17 +42,30 @@ final class StudioCameraRig: NSObject, CameraHardware, @unchecked Sendable {
         }
         func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
             guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-            CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-            guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
-            let stride = CVPixelBufferGetBytesPerRow(pb), h = CVPixelBufferGetHeight(pb)
+            let arrived = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+            CVPixelBufferLockBaseAddress(pb, .readOnly)
+            guard let base = CVPixelBufferGetBaseAddress(pb) else { CVPixelBufferUnlockBaseAddress(pb, .readOnly); return }
+            let stride = CVPixelBufferGetBytesPerRow(pb), w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+            // The camera's own memory, held until the engine has read it: a copy here was 33 MB for every 4K picture.
+            nonisolated(unsafe) let held = Unmanaged.passRetained(pb)
+            let bgra = Data(bytesNoCopy: base, count: stride * h, deallocator: .custom { _, _ in
+                CVPixelBufferUnlockBaseAddress(held.takeUnretainedValue(), .readOnly)
+                held.release()
+            })
             // Upright however the device is held: the system knows the angle that makes this camera level. It is put on the
             // connection (`standUpright`), so the picture arrives turned, whatever way this camera's sensor is mounted; what the
             // connection did not turn (an angle it does not support) is left to the engine, and nothing is turned twice.
             let wanted = CameraUpright.quarterTurns(Double(coordinator?.videoRotationAngleForHorizonLevelCapture ?? 0))
             let applied = CameraUpright.quarterTurns(Double(connection.videoRotationAngle))
-            deliver(PictureFrame(width: CVPixelBufferGetWidth(pb), height: h, bytesPerRow: stride, bgra: Data(bytes: base, count: stride * h),
-                                 rotation: CameraUpright.remainingTurn(wanted: wanted, applied: applied),
-                                 capturedAt: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds))
+            let capturedAt = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+            deliver(PictureFrame(width: w, height: h, bytesPerRow: stride, bgra: bgra,
+                                 rotation: CameraUpright.remainingTurn(wanted: wanted, applied: applied), capturedAt: capturedAt))
+            FrameTally.cameras.taken(id, ms: (CMClockGetTime(CMClockGetHostTimeClock()).seconds - arrived) * 1000, age: (arrived - capturedAt) * 1000, size: "\(w)x\(h)")
+        }
+
+        /// A picture the system threw away: the one before it was still being handed to the engine.
+        func captureOutput(_ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+            FrameTally.cameras.dropped(id)
         }
 
         /// The picture goes to the engine upright and NOT mirrored, the front camera included (the person's own preview mirrors a

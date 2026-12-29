@@ -355,6 +355,10 @@ struct CallbackSink {
     /// recording-clock time of the first.
     skipped: u64,
     first_skip_us: Option<u64>,
+    /// The picture in the encoder's byte order, kept between pictures.
+    bgra: Vec<u8>,
+    /// The program's own file (the others are the sources').
+    program: bool,
 }
 
 // SAFETY: see the callbacks' own promise above; the handle is only used by this sink.
@@ -377,32 +381,57 @@ impl SinkFactory for CallbackSinks {
                 path.display()
             )));
         }
-        Ok(Box::new(CallbackSink {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let sink = CallbackSink {
             cb: self.0,
             handle,
             path: path.display().to_string(),
             written: 0,
             skipped: 0,
             first_skip_us: None,
-        }))
+            bgra: Vec::new(),
+            program: name.starts_with("program"),
+        };
+        // Only a source's own file may leave a picture out; the program (and any file made offline) waits for its writer.
+        let may_skip = name.starts_with("iso-");
+        Ok(Box::new(crate::writer_thread::QueuedSink::new(
+            Box::new(sink),
+            may_skip,
+        )?))
     }
 }
 
 impl FrameSink for CallbackSink {
     fn write(&mut self, f: &Frame) -> Result<(), RecordError> {
-        let bgra = f.to_bgra();
-        let rc = (self.cb.write)(
-            self.cb.user,
-            self.handle,
-            bgra.as_ptr(),
-            f.width,
-            f.height,
-            f.width * 4,
-            f.pts,
-        );
+        use crate::perf::STAGES;
+        let (swap, write) = if self.program {
+            (&STAGES.program_swap, &STAGES.program_write)
+        } else {
+            (&STAGES.source_swap, &STAGES.source_write)
+        };
+        swap.time(|| f.to_bgra_into(&mut self.bgra));
+        let rc = write.time(|| {
+            (self.cb.write)(
+                self.cb.user,
+                self.handle,
+                self.bgra.as_ptr(),
+                f.width,
+                f.height,
+                f.width * 4,
+                f.pts,
+            )
+        });
         if rc == 1 {
             // Answer 1: the picture was not taken because this file's encoder was behind. A gap in a file, said at the end.
             self.skipped += 1;
+            if !self.program {
+                STAGES
+                    .source_left_out
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             self.first_skip_us.get_or_insert(f.pts);
             return Ok(());
         }

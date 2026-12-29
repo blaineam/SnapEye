@@ -15,7 +15,7 @@ use studio_core::transition::TransitionFrame;
 
 use crate::caption::CaptionLayer;
 use crate::colorstage::{ColorStage, PreparedGrade};
-use crate::compositor::{Compositor, GpuImage, SceneFx};
+use crate::compositor::{Compositor, GpuImage, PendingRead, SceneFx};
 use crate::frame::Frame;
 use crate::gpu::Gpu;
 use crate::titleraster::{RenderedTitle, SimpleTitleRaster, TitleRasterizer};
@@ -102,6 +102,9 @@ impl Slot {
 pub struct Program {
     comp: Compositor,
     slots: HashMap<String, Slot>,
+    /// The newest pictures of sources whose program picture is held back to meet the sound, for the operator's own view: beside the
+    /// held ones, so neither is sent to the GPU twice.
+    newest: HashMap<String, (Slot, crate::frame::Pixels)>,
     a: GpuImage,
     b: GpuImage,
     out: GpuImage,
@@ -119,7 +122,13 @@ pub struct Program {
     /// While the program is drawn small for a preview nobody records or sends (see [`Program::set_lite`]): the canvas-sized
     /// targets and the canvas size, kept to swap back to without making them again.
     full: Option<Full>,
+    /// The targets of the last lighter size, kept while the program is at the canvas: a recording's turn draws the program at the
+    /// canvas and the operator's view at the screen's size, thirty times a second.
+    spare: Option<Full>,
 }
+
+/// Title pictures kept hold at most this much (an animated title leaves one behind for every picture).
+const TITLES_KEPT_BYTES: u64 = 192 << 20;
 
 /// The canvas-sized targets and size set aside while the program is drawn at a lighter size.
 struct Full {
@@ -140,6 +149,7 @@ impl Program {
     /// were drawn for the old size and are dropped to be drawn again.)
     pub fn resize(&mut self, width: u32, height: u32) {
         self.set_lite(None);
+        self.spare = None;
         if (width, height) == self.size() {
             return;
         }
@@ -161,6 +171,7 @@ impl Program {
             out: comp.target(),
             comp,
             slots: HashMap::new(),
+            newest: HashMap::new(),
             raster: Box::new(SimpleTitleRaster),
             title_cache: HashMap::new(),
             title_seen: HashMap::new(),
@@ -171,6 +182,7 @@ impl Program {
             label_cache: HashMap::new(),
             scene_tiles: HashMap::new(),
             full: None,
+            spare: None,
         }
     }
 
@@ -192,26 +204,33 @@ impl Program {
             return;
         }
         if let Some(f) = self.full.take() {
-            self.comp.width = f.size.0;
-            self.comp.height = f.size.1;
-            self.a = f.a;
-            self.b = f.b;
-            self.out = f.out;
+            self.spare = Some(self.swap_targets(f));
         }
         if let Some((w, h)) = size {
-            let full = Full {
-                a: std::mem::replace(&mut self.a, self.comp.new_image(w, h)),
-                b: std::mem::replace(&mut self.b, self.comp.new_image(w, h)),
-                out: std::mem::replace(&mut self.out, self.comp.new_image(w, h)),
-                size: canvas,
+            let next = match self.spare.take() {
+                Some(s) if s.size == (w, h) => s,
+                _ => Full {
+                    a: self.comp.new_image(w, h),
+                    b: self.comp.new_image(w, h),
+                    out: self.comp.new_image(w, h),
+                    size: (w, h),
+                },
             };
-            self.comp.width = w;
-            self.comp.height = h;
-            self.full = Some(full);
+            self.full = Some(self.swap_targets(next));
         }
-        // Titles and name plates were drawn for the other size.
-        self.title_cache.clear();
-        self.label_cache.clear();
+        // (Titles and name plates are kept by the size they were drawn for.)
+    }
+
+    /// Draw into `t` from now on; returns the targets in use until now.
+    fn swap_targets(&mut self, t: Full) -> Full {
+        let size = self.size();
+        (self.comp.width, self.comp.height) = t.size;
+        Full {
+            a: std::mem::replace(&mut self.a, t.a),
+            b: std::mem::replace(&mut self.b, t.b),
+            out: std::mem::replace(&mut self.out, t.out),
+            size,
+        }
     }
 
     /// Burn captions into every frame rendered from now on. The cues must be on the same clock as
@@ -340,23 +359,45 @@ impl Program {
     /// source has a colour grade (see [`Program::set_source_grade`]) it is applied here, before
     /// the picture is keyed or composited.
     pub fn set_source_frame(&mut self, id: &str, f: &Frame) {
-        match self.slots.get_mut(id) {
-            Some(s) if (s.image.width, s.image.height) == (f.width, f.height) => {
+        let slot = self.slots.remove(id);
+        let slot = self.filled(id, slot, f);
+        self.slots.insert(id.into(), slot);
+    }
+
+    /// `slot` (or a new one, when there is none or the size changed) holding `f`, graded as the source is.
+    fn filled(&self, id: &str, slot: Option<Slot>, f: &Frame) -> Slot {
+        let mut slot = match slot {
+            Some(mut s) if (s.image.width, s.image.height) == (f.width, f.height) => {
                 self.comp.write(&s.image, f);
                 s.last_pts = f.pts;
+                s
             }
-            _ => {
-                self.slots.insert(
-                    id.into(),
-                    Slot {
-                        image: self.comp.upload(f),
-                        graded: None,
-                        last_pts: f.pts,
-                    },
-                );
-            }
+            _ => Slot {
+                image: self.comp.upload(f),
+                graded: None,
+                last_pts: f.pts,
+            },
+        };
+        self.grade_slot(id, &mut slot);
+        slot
+    }
+
+    /// The newest pictures of the sources held back in the program (see [`Program::begin_newest`]). One already there is not sent
+    /// to the GPU again; a source that is not named is drawn as the program has it.
+    pub fn set_newest(&mut self, pictures: &[(String, Frame)]) {
+        self.newest
+            .retain(|id, _| pictures.iter().any(|(i, _)| i == id));
+        for (id, f) in pictures {
+            let was = self.newest.remove(id);
+            let kept = match was {
+                Some((s, px)) if px.same_as(&f.rgba) => (s, px),
+                was => {
+                    let slot = self.filled(id, was.map(|(s, _)| s), f);
+                    (slot, f.rgba.clone())
+                }
+            };
+            self.newest.insert(id.clone(), kept);
         }
-        self.regrade(id);
     }
 
     /// Set (or clear, with `None` or an identity grade) the colour correction of a source: a 3x3
@@ -369,16 +410,21 @@ impl Program {
             }
             _ => {
                 self.grades.remove(id);
-                if let Some(s) = self.slots.get_mut(id) {
-                    s.graded = None;
-                }
             }
         }
-        self.regrade(id);
+        if let Some(mut s) = self.slots.remove(id) {
+            self.grade_slot(id, &mut s);
+            self.slots.insert(id.into(), s);
+        }
+        if let Some((mut s, px)) = self.newest.remove(id) {
+            self.grade_slot(id, &mut s);
+            self.newest.insert(id.into(), (s, px));
+        }
     }
 
-    fn regrade(&mut self, id: &str) {
-        let (Some(g), Some(s)) = (self.grades.get(id), self.slots.get_mut(id)) else {
+    fn grade_slot(&self, id: &str, s: &mut Slot) {
+        let Some(g) = self.grades.get(id) else {
+            s.graded = None;
             return;
         };
         let (w, h) = (s.image.width, s.image.height);
@@ -395,6 +441,7 @@ impl Program {
 
     pub fn forget_source(&mut self, id: &str) {
         self.slots.remove(id);
+        self.newest.remove(id);
         self.grades.remove(id);
     }
 
@@ -409,6 +456,18 @@ impl Program {
         scene: &str,
         fx: &SceneFx,
     ) -> (Frame, Vec<String>) {
+        let (read, missing) = self.begin_scene(project, scene, fx);
+        self.comp.wait();
+        (self.comp.end_read(read), missing)
+    }
+
+    /// As [`Program::render_scene`], asking the GPU for the picture without waiting for it (see [`Compositor::begin_read`]).
+    pub fn begin_scene(
+        &mut self,
+        project: &Project,
+        scene: &str,
+        fx: &SceneFx,
+    ) -> (PendingRead, Vec<String>) {
         // A scene that uses a layout is drawn from its resolved tiles, as on air.
         let tiled = self
             .scene_tiles
@@ -432,7 +491,7 @@ impl Program {
                 vec![]
             }
         };
-        (self.comp.read(&self.out, 0), missing)
+        (self.comp.begin_read(&self.out, 0), missing)
     }
 
     /// Draw the program for `plan`. `stinger` is the stinger video's current frame, if the plan
@@ -445,6 +504,45 @@ impl Program {
         stinger: Option<&Frame>,
         pts: Micros,
     ) -> Frame {
+        let read = self.begin_render(project, plan, fx, stinger, pts);
+        self.comp.wait();
+        self.comp.end_read(read)
+    }
+
+    /// As [`Program::render`], asking the GPU for the picture without waiting for it (see [`Compositor::begin_read`]).
+    pub fn begin_render(
+        &mut self,
+        project: &Project,
+        plan: &Plan,
+        fx: &SceneFx,
+        stinger: Option<&Frame>,
+        pts: Micros,
+    ) -> PendingRead {
+        self.begin(project, plan, fx, stinger, pts, false)
+    }
+
+    /// As [`Program::begin_render`], made of the pictures given to [`Program::set_newest`] where there are any: the operator's own
+    /// view while the program's pictures wait for the sound.
+    pub fn begin_newest(
+        &mut self,
+        project: &Project,
+        plan: &Plan,
+        fx: &SceneFx,
+        stinger: Option<&Frame>,
+        pts: Micros,
+    ) -> PendingRead {
+        self.begin(project, plan, fx, stinger, pts, true)
+    }
+
+    fn begin(
+        &mut self,
+        project: &Project,
+        plan: &Plan,
+        fx: &SceneFx,
+        stinger: Option<&Frame>,
+        pts: Micros,
+        newest: bool,
+    ) -> PendingRead {
         // Scenes that use a layout are drawn from their resolved tiles.
         let mut over: HashMap<String, Scene> = HashMap::new();
         let mut fx = fx.clone();
@@ -458,8 +556,14 @@ impl Program {
             }
         }
         let fx = &fx;
-        let slots = &self.slots;
-        let images = |id: &str| slots.get(id).map(Slot::shown);
+        let (slots, fresh) = (&self.slots, &self.newest);
+        let images = |id: &str| {
+            newest
+                .then(|| fresh.get(id).map(|(s, _)| s))
+                .flatten()
+                .or_else(|| slots.get(id))
+                .map(Slot::shown)
+        };
         let scene = |id: &Option<String>| {
             id.as_deref()
                 .and_then(|i| over.get(i).or_else(|| project.scene(i)))
@@ -486,7 +590,10 @@ impl Program {
         // A title's age starts when it first appears and ends when it goes.
         self.title_seen
             .retain(|h, _| plan.titles.iter().any(|(t, _)| t == h));
-        if self.title_cache.len() > 96 {
+        let held: u64 = (self.title_cache.values())
+            .map(|(i, _)| u64::from(i.width) * u64::from(i.height) * 4)
+            .sum();
+        if self.title_cache.len() > 96 || held > TITLES_KEPT_BYTES {
             self.title_cache.clear(); // animated titles leave one picture per frame behind
         }
         for (html, look) in &plan.titles {
@@ -497,10 +604,13 @@ impl Program {
                 let seen = *self.title_seen.entry(html.clone()).or_insert(pts);
                 // One picture per 1/60 s of age: the same frame asked for twice (a re-render, a
                 // preview beside the live picture) is drawn once.
-                format!("{html}\u{0}{}", pts.saturating_sub(seen) / 16_667)
+                format!(
+                    "{html}\u{0}{w}x{h}\u{0}{}",
+                    pts.saturating_sub(seen) / 16_667
+                )
             } else {
                 self.title_seen.entry(html.clone()).or_insert(pts);
-                html.clone()
+                format!("{html}\u{0}{w}x{h}")
             };
             let age = pts.saturating_sub(self.title_seen[html]);
             let (img, rect) = self.title_cache.entry(key).or_insert_with(|| {
@@ -523,7 +633,7 @@ impl Program {
             self.comp
                 .overlay(&self.out, &img, c.rect, c.alpha, 0.0, 0.0);
         }
-        self.comp.read(&self.out, pts)
+        self.comp.begin_read(&self.out, pts)
     }
 }
 

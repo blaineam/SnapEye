@@ -273,9 +273,9 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     // SAFETY: caller contract above.
     let host = unsafe { &*h };
     let frame = if preview != 0 {
-        host.0.preview_frame()
+        host.0.preview_picture()
     } else {
-        host.0.program_frame()
+        host.0.program_picture()
     };
     match frame {
         Some(f) if f.rgba.len() <= out_len => {
@@ -310,9 +310,9 @@ pub unsafe extern "C" fn snapeye_studio_frame_size(
     // SAFETY: caller contract above.
     let host = unsafe { &*h };
     let frame = if preview != 0 {
-        host.0.preview_frame()
+        host.0.preview_picture()
     } else {
-        host.0.program_frame()
+        host.0.program_picture()
     };
     match frame {
         Some(f) => {
@@ -777,6 +777,7 @@ unsafe fn source_frame_bgra_at(
         height: nh as u32,
         rgba,
     };
+    studio_video::perf::STAGES.convert.add(entered.elapsed());
     let age_us = age_after_conversion(age_us, entered.elapsed());
     i32::from(host.0.set_source_frame_aged(id, frame, age_us) == Some(true))
 }

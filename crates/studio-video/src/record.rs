@@ -45,6 +45,10 @@ pub trait FrameSink: Send {
     fn note(&self) -> Option<String> {
         None
     }
+    /// Wait until everything handed over so far is written (a sink that writes on a thread of its own), and say if that failed.
+    fn settle(&mut self) -> Result<(), RecordError> {
+        Ok(())
+    }
     /// Finish the file; returns how many pictures it holds.
     fn finish(self: Box<Self>) -> Result<u64, RecordError>;
 }
@@ -945,6 +949,22 @@ impl IsoRecorder {
         Ok(())
     }
 
+    fn settle(&mut self, at_us: Micros) -> Result<(), RecordError> {
+        let mut failed: Vec<(String, RecordError)> = Vec::new();
+        for t in &mut self.tracks {
+            if let Err(e) = t.sink.settle() {
+                failed.push((t.source.clone(), e));
+            }
+        }
+        for (id, e) in failed {
+            self.abandon(&id, at_us, &e);
+        }
+        match &mut self.program {
+            Some((_, sink)) => sink.settle(),
+            None => Ok(()),
+        }
+    }
+
     /// Write the audio that has arrived into the files. Called on every engine tick.
     pub fn drain_audio(&mut self) -> Result<(), RecordError> {
         self.drain_audio_at(None)
@@ -1266,6 +1286,11 @@ impl IsoRecorder {
         // Hold every file to the recording's real length: the last picture stays up to the stop
         // instant, and sound is cut at it (or topped up with silence if the audio side was behind).
         if let Err(e) = self.close_to(length_us) {
+            problems.push(format!("closing the files at the stop time: {e}"));
+        }
+        // What was handed to the writers' own threads is written before their notes are read, and a failure there is said as
+        // one here is.
+        if let Err(e) = self.settle(length_us) {
             problems.push(format!("closing the files at the stop time: {e}"));
         }
         // Audio the writers could not take is said out loud, never silently missing.

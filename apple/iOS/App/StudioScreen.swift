@@ -575,7 +575,8 @@ final class StudioController: ObservableObject {
                     } else { try? self.mic.start() }
                 }
                 else if !wantsMic && self.mic.running { self.mic.stop(); self.speech.stop() }
-                try? await Task.sleep(for: .milliseconds(Self.uiTest ? 300 : 100))   // under UI tests the accessibility queries share the main thread: fewer pictures to draw
+                let rest = PicturePace.rest(afterMs: Date().timeIntervalSince(turnStarted) * 1000, hot: ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue)
+                try? await Task.sleep(for: .milliseconds(Self.uiTest ? 300 : rest))   // under UI tests the accessibility queries share the main thread: fewer pictures to draw
             }
         }
     }

@@ -121,7 +121,10 @@ public final class MP4Writer: @unchecked Sendable {
         lastPTS = ptsMicros
         var waited = 0
         let steps = tolerant ? 0 : maxWaitSteps
+        let asked = Date()
         while !input.isReadyForMoreMediaData && waited < steps { Thread.sleep(forTimeInterval: 0.005); waited += 1 }
+        if input.isReadyForMoreMediaData { FrameTally.encoders.taken(tolerant ? "sources" : "program", ms: Date().timeIntervalSince(asked) * 1000) }
+        else { FrameTally.encoders.dropped(tolerant ? "sources" : "program") }
         if !input.isReadyForMoreMediaData {
             // A writer that has failed is not "behind": say what it says.
             if writer.status == .failed { fail("The video file's writer failed."); return .failed }
