@@ -181,7 +181,7 @@ the service's `/v1/link/apple` and `/v1/claim`, so an iPhone subscriber can unlo
 
 **The environment switch.** `licensed.wemiller.com` is up. Clients read `active` in
 `Licensing/clients/endpoints.json` (`test` or `live`); it can stay `live` once the live catalog
-carries SnapEye, which it does. A build still honours the `LICENSING_ENV` override for testing.
+carries SnapEye, which it does. Only a debug build honours the `LICENSING_ENV` override for testing.
 
 ### What must gain SnapEye (work for the owner and other sessions; this note edits none of it)
 

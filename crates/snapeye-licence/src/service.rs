@@ -34,7 +34,7 @@ pub struct Config {
     pub app: String,
     pub success_url: String,
     pub cancel_url: String,
-    /// `test` or `live`; `None` takes `active` from `endpoints.json` (`LICENSING_ENV` overrides).
+    /// `test` or `live`; `None` takes `active` from `endpoints.json`.
     pub environment: Option<String>,
 }
 
@@ -44,10 +44,27 @@ impl Config {
             app: app.to_string(),
             success_url: "https://wemiller.com/tools/snapeye/?plan=thanks".into(),
             cancel_url: "https://wemiller.com/tools/snapeye/?plan=cancelled".into(),
-            environment: std::env::var("LICENSING_ENV")
-                .ok()
-                .filter(|e| !e.is_empty()),
+            environment: environment(std::env::var("LICENSING_ENV").ok(), cfg!(debug_assertions)),
         }
+    }
+}
+
+/// `LICENSING_ENV` picks the service in a debug build only. A release build always uses the file's
+/// `active` one: pointed at the test service, it would take a test card's licence for a paid one.
+fn environment(over: Option<String>, debug: bool) -> Option<String> {
+    over.filter(|e| debug && !e.is_empty())
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::environment;
+
+    #[test]
+    fn a_release_build_ignores_the_override() {
+        assert_eq!(environment(Some("test".into()), false), None);
+        assert_eq!(environment(Some("test".into()), true), Some("test".into()));
+        assert_eq!(environment(Some(String::new()), true), None);
+        assert_eq!(environment(None, true), None);
     }
 }
 
