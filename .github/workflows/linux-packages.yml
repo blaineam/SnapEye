@@ -48,6 +48,8 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev rpm dpkg-dev binutils
       # No restored build cache: a release build compiles from the locked sources only.
       - run: cargo build --release --locked -p snapeye-app -p snapeye-cli -p snapeye-gst-record
+      - name: The program takes no plan from the environment
+        run: scripts/ci/no-test-plan.sh target/release/SnapEye
       - name: Fetch appimagetool (pinned release, checked against its published digest)
         env:
           TOOL: ${{ matrix.tool }}
@@ -179,6 +181,7 @@ jobs:
       - name: Install it and run it
         run: |
           pacman -U --noconfirm /home/builder/snapeye-*.pkg.tar.zst
+          bash scripts/ci/no-test-plan.sh /usr/bin/snapeye
           sh packaging/linux/smoke.sh
 
   nix:

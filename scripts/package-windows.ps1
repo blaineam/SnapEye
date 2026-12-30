@@ -1,5 +1,6 @@
 # Packages a release build for one architecture: a portable zip, and an unsigned MSIX for the
-# Microsoft Store (the Store signs it). Run after `cargo build --release --target <triple>`.
+# Microsoft Store (the Store signs it). Run after
+# `cargo build --release -p snapeye-app -p snapeye-cli -p studio-vcam-mf --target <triple>`.
 #   ./scripts/package-windows.ps1 -Arch x64 -OutDir dist
 # The Store identity comes from the environment (the values Partner Center shows for the reserved
 # name): SNAPEYE_MSIX_IDENTITY_NAME, SNAPEYE_MSIX_PUBLISHER, SNAPEYE_MSIX_PUBLISHER_DISPLAY.
@@ -12,7 +13,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Arch]
 $bin = Join-Path $root "target/$triple/release"
-foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe') { if (-not (Test-Path (Join-Path $bin $f))) { throw "missing $bin/${f}: build it first" } }
+# studio_vcam_mf.dll is the virtual camera's component: SnapEye looks for it next to SnapEye.exe.
+$programs = 'SnapEye.exe', 'snapeye-cli.exe', 'studio_vcam_mf.dll'
+foreach ($f in $programs) { if (-not (Test-Path (Join-Path $bin $f))) { throw "missing $bin/${f}: build it first" } }
 
 $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version = "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)"').Matches[0].Groups[1].Value
 $msixVersion = ($version -replace '-.*$', '') + '.0'   # the Store reserves the fourth number; a beta suffix is dropped
@@ -23,7 +26,7 @@ $OutDir = (Resolve-Path $OutDir).Path
 $stage = Join-Path ([IO.Path]::GetTempPath()) "snapeye-zip-$Arch"
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $stage | Out-Null
-Copy-Item (Join-Path $bin 'SnapEye.exe'), (Join-Path $bin 'snapeye-cli.exe') $stage
+$programs | ForEach-Object { Copy-Item (Join-Path $bin $_) $stage }
 Copy-Item (Join-Path $root 'LICENSE') $stage
 @"
 SnapEye $version (portable)
@@ -54,7 +57,7 @@ $display = if ($env:SNAPEYE_MSIX_PUBLISHER_DISPLAY) { $env:SNAPEYE_MSIX_PUBLISHE
 $pkg = Join-Path ([IO.Path]::GetTempPath()) "snapeye-msix-$Arch"
 Remove-Item $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "$pkg/Assets" | Out-Null
-Copy-Item (Join-Path $bin 'SnapEye.exe'), (Join-Path $bin 'snapeye-cli.exe') $pkg
+$programs | ForEach-Object { Copy-Item (Join-Path $bin $_) $pkg }
 Copy-Item (Join-Path $root 'LICENSE') $pkg
 Copy-Item (Join-Path $root 'packaging/windows/assets/*.png') "$pkg/Assets"
 $xml = Get-Content (Join-Path $root 'packaging/windows/AppxManifest.xml.in') -Raw

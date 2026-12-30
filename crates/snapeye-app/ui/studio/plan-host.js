@@ -17,5 +17,7 @@ export function installPlanHost() {
     },
     restore: async (input) => inv("plan_restore", { input: String(input || "") }),
     manage: async () => { await inv("plan_manage"); },
+    // Something paid was refused outside this page (the tray's virtual camera): which feature, once.
+    wanted: async () => inv("plan_paywall_wanted"),
   };
 }

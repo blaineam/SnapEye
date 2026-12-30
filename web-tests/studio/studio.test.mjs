@@ -78,6 +78,7 @@ async function open(query = "", opts = {}) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { console.log("page error:", e.message); failures++; });
   page.on("console", (m) => { if (m.type() === "error") { console.log("console error:", m.text()); failures++; } });
+  if (opts.init) await page.addInitScript(opts.init); // what the desktop app puts in the page before it loads
   await page.goto(`${base}?engine=fake&clock=manual&wizard=done${query}`);
   await page.waitForSelector("#rail .railbtn");
   // Most tests drive the Preview/Take flow; the live (picture-only) mode has its own tests.
@@ -3291,6 +3292,7 @@ if (want("paid-studio")) await block(async () => {
   await tid(page, "rec-top").click();
   check(await tid(page, "paywall").isVisible() && (await tid(page, "paywall-reason").textContent()) === REASON, "pressing Record opens the paywall with the refusal's sentence", "no paywall");
   check(await page.locator("#notices .banner.warn").count() === 0 && !(await S(page)).recording.on, "not an error banner, and nothing started", "banner or recording");
+  check((await tid(page, "paywall-support").textContent()) === "Paid features are completely optional. SnapEye is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device or software update requires. If you find SnapEye useful, it is appreciated, and the app keeps working either way.", "the paywall carries the support note word for word", await tid(page, "paywall-support").textContent());
   check((await tid(page, "paywall-support").textContent()).includes("Paid features are completely optional") && await tid(page, "paywall-subscribe").isVisible() && await tid(page, "paywall-restore").isVisible() && await tid(page, "paywall-close").isVisible(), "the paywall has the optional-support line, Subscribe, Restore purchases and Keep trying everything else", "paywall content");
   await tid(page, "paywall-subscribe").click();
   check((await tid(page, "paywall-note").textContent()).includes("can't open the store"), "with no store hook Subscribe says so in words", await tid(page, "paywall-note").textContent());
@@ -3379,6 +3381,31 @@ if (want("paid-studio")) await block(async () => {
   check(JSON.stringify(await page.evaluate(() => window.__calls[3])) === '["restore","ABCD"]', "Settings > Plan restores with the typed key too", "no key sent");
   await tid(page, "plan-subscribe").click();
   check(await tid(page, "paywall").isVisible(), "Subscribe in Settings opens the paywall with the plans", "no paywall");
+  await page.context().close();
+}
+// something paid refused in the tray (the virtual camera there): Studio comes up with the same paywall and its plans
+{
+  const tid = (page, id) => page.getByTestId(id);
+  const init = () => {
+    window.__wanted = "live"; window.__asked = 0;
+    window.snapeyePlan = {
+      loadPlans: async () => [{ id: "snapeye-studio-monthly", period: "month", price: "$1", trial_days: null }, { id: "snapeye-studio-yearly", period: "year", price: "$2", trial_days: 7 }, { id: "snapeye-studio-lifetime", period: "lifetime", price: "$3", trial_days: null }],
+      // the app gives the refusal out once
+      wanted: async () => { window.__asked++; const w = window.__wanted; window.__wanted = null; return w; },
+    };
+  };
+  const page = await open("&plan=free", { live: true, init });
+  await tid(page, "paywall-plan-year").waitFor();
+  check((await page.locator("[data-pwplan]").count()) === 3 && await tid(page, "paywall").evaluate((d) => d.open && d.dataset.feature === "live"), "a refusal in the tray opens the paywall with the three plans when Studio loads", "no paywall");
+  await tid(page, "paywall-close").click();
+  // Studio is open already: the app says so, and it opens again
+  await page.evaluate(() => { window.__wanted = "live"; window.dispatchEvent(new Event("snapeye-paywall")); });
+  await tid(page, "paywall").waitFor({ state: "visible" });
+  await tid(page, "paywall-close").click();
+  // the app says so with nothing wanted (already shown): nothing opens
+  await page.evaluate(() => window.dispatchEvent(new Event("snapeye-paywall")));
+  await page.waitForFunction(() => window.__asked === 3);
+  check(await tid(page, "paywall").isHidden(), "and opens once for each refusal", "opened again");
   await page.context().close();
 }
 // ---- neutral wording (owner decision 2026-12-17): no other company's product, service or maker name

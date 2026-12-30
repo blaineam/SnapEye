@@ -27,12 +27,32 @@ pub fn is_on() -> bool {
     ACTIVE.lock().map(|g| g.is_some()).unwrap_or(false)
 }
 
-/// The tray menu line for the current state.
-pub fn menu_text() -> String {
+/// The tray menu line for the current state. `locked`: starting it needs the Studio plan, and the
+/// line says so, as every paid control does (it is not greyed out: picking it opens the paywall).
+pub fn menu_text(locked: bool) -> String {
     if is_on() {
         t("Turn off the virtual camera")
+    } else if locked {
+        format!(
+            "{} ({})",
+            t("Virtual camera: screen and webcam"),
+            t("Needs SnapEye Studio")
+        )
     } else {
         t("Virtual camera: screen and webcam")
+    }
+}
+
+/// Why [`toggle`] did not start the camera.
+pub enum Refused {
+    /// The plan's gate said no (its answer).
+    Plan(serde_json::Value),
+    Failed(String),
+}
+
+impl From<String> for Refused {
+    fn from(why: String) -> Self {
+        Refused::Failed(why)
     }
 }
 
@@ -53,7 +73,12 @@ fn camera_dll() -> Option<PathBuf> {
 }
 
 /// Turn the virtual camera on or off. Returns a message for a toast: what happened, or why not.
-pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, String> {
+/// `gate` is asked under the lock, just before a start and never when turning off, so two quick
+/// picks cannot start it unasked.
+pub fn toggle(
+    settings: &snapeye_core::settings::Settings,
+    gate: impl FnOnce() -> Option<serde_json::Value>,
+) -> Result<String, Refused> {
     let mut g = ACTIVE.lock().map_err(|e| e.to_string())?;
     if let Some(mut r) = g.take() {
         r.stop.store(true, Ordering::SeqCst);
@@ -62,10 +87,14 @@ pub fn toggle(settings: &snapeye_core::settings::Settings) -> Result<String, Str
         }
         return Ok(t("Virtual camera off"));
     }
+    if let Some(no) = gate() {
+        return Err(Refused::Plan(no));
+    }
     if !studio_vcam::platform::windows::supported() {
         return Err(
             studio_vcam::capability::capability(studio_vcam::capability::Os::Windows { build: 0 })
-                .camera_text,
+                .camera_text
+                .into(),
         );
     }
     let dll = camera_dll()

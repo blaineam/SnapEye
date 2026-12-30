@@ -261,6 +261,7 @@ pub fn run() {
             crate::plan::plan_subscribe,
             crate::plan::plan_restore,
             crate::plan::plan_manage,
+            crate::plan::plan_paywall_wanted,
             crate::pick::studio_pick_file,
             crate::edit::markup_state,
             crate::edit::markup_set,
@@ -380,7 +381,11 @@ fn tray_menu(app: &AppHandle, vr: Option<&str>) -> tauri::Result<Menu<Wry>> {
     )?;
     entries.push(Box::new(replay_toggle.clone()));
     #[cfg(windows)]
-    entries.push(Box::new(item("vcam", &crate::quick_vcam::menu_text())?));
+    {
+        let locked = crate::plan::refuse_quick_vcam(&app.state::<studio_host::StudioState>());
+        let text = crate::quick_vcam::menu_text(locked.is_some());
+        entries.push(Box::new(item("vcam", &text)?));
+    }
     entries.push(Box::new(item("toolbar", &t("Show toolbar"))?));
     entries.push(Box::new(item("markup", &t("Mark up last screenshot"))?));
     entries.push(Box::new(item("trim", &t("Trim last recording"))?));
@@ -418,6 +423,18 @@ fn watch_vr(app: AppHandle) {
             std::thread::sleep(Duration::from_secs(5));
         }
     });
+}
+
+/// Build the tray's menu again, for a line that says something else now.
+#[cfg(windows)]
+pub fn refresh_tray(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("main") else {
+        return; // not built yet (it is built with the current state), or no tray here
+    };
+    let vr = state(app).vr_ready.lock().unwrap().clone();
+    if let Ok(menu) = tray_menu(app, vr.as_deref()) {
+        let _ = tray.set_menu(Some(menu));
+    }
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -494,16 +511,19 @@ fn handle_action(app: &AppHandle, name: &str) {
             let app = app.clone();
             std::thread::spawn(move || {
                 let settings = state(&app).settings.lock().unwrap().clone();
-                match crate::quick_vcam::toggle(&settings) {
+                let gate =
+                    || crate::plan::refuse_quick_vcam(&app.state::<studio_host::StudioState>());
+                match crate::quick_vcam::toggle(&settings, gate) {
                     Ok(msg) => toast_with(&app, &t("Virtual camera"), &msg, "video"),
-                    Err(e) => toast_with(&app, &t("Virtual camera"), &e, "error"),
+                    Err(crate::quick_vcam::Refused::Failed(e)) => {
+                        toast_with(&app, &t("Virtual camera"), &e, "error")
+                    }
+                    Err(crate::quick_vcam::Refused::Plan(no)) => {
+                        log_line("virtual camera: it needs the Studio plan");
+                        crate::plan::open_paywall(&app, &no);
+                    }
                 }
-                if let (Some(tray), Ok(menu)) = (
-                    app.tray_by_id("main"),
-                    tray_menu(&app, state(&app).vr_ready.lock().unwrap().as_deref()),
-                ) {
-                    let _ = tray.set_menu(Some(menu));
-                }
+                refresh_tray(&app);
             });
         }
         "toolbar" => open_toolbar(app),

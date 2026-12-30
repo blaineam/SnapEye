@@ -7,10 +7,10 @@
   #error Pass /DAppVersion=X.Y.Z
 #endif
 #ifndef X64Dir
-  #error Pass /DX64Dir=<folder with the x64 SnapEye.exe and snapeye-cli.exe>
+  #error Pass /DX64Dir=<folder with the x64 SnapEye.exe, snapeye-cli.exe and studio_vcam_mf.dll>
 #endif
 #ifndef Arm64Dir
-  #error Pass /DArm64Dir=<folder with the ARM64 SnapEye.exe and snapeye-cli.exe>
+  #error Pass /DArm64Dir=<folder with the ARM64 SnapEye.exe, snapeye-cli.exe and studio_vcam_mf.dll>
 #endif
 #ifndef OutDir
   #define OutDir "."
@@ -43,8 +43,10 @@ WizardStyle=modern
 [Files]
 Source: "{#X64Dir}\SnapEye.exe"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall
 Source: "{#X64Dir}\snapeye-cli.exe"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall
+Source: "{#X64Dir}\studio_vcam_mf.dll"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall
 Source: "{#Arm64Dir}\SnapEye.exe"; DestDir: "{tmp}\snapeye"; Check: IsArm64; Flags: ignoreversion deleteafterinstall
 Source: "{#Arm64Dir}\snapeye-cli.exe"; DestDir: "{tmp}\snapeye"; Check: IsArm64; Flags: ignoreversion deleteafterinstall
+Source: "{#Arm64Dir}\studio_vcam_mf.dll"; DestDir: "{tmp}\snapeye"; Check: IsArm64; Flags: ignoreversion deleteafterinstall
 
 [Run]
 Filename: "{tmp}\snapeye\SnapEye.exe"; Parameters: "--install --quiet"; Flags: waituntilterminated; Check: WizardSilent

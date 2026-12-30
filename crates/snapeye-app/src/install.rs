@@ -236,6 +236,9 @@ fn make_shortcut(link: &Path, target: &Path, args: &str, description: &str) -> R
     }
 }
 
+/// The Media Foundation source Windows loads for the virtual camera (`studio-vcam-mf`).
+const CAMERA_DLL: &str = "studio_vcam_mf.dll";
+
 pub fn install(quiet: bool) -> Result<PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = install_dir();
@@ -266,6 +269,20 @@ pub fn install(quiet: bool) -> Result<PathBuf, String> {
         }
         _ => dir.join("snapeye-cli.exe").exists(),
     };
+    // The virtual camera's component, if it came along. Windows may still have the old one loaded (a
+    // meeting app is showing the camera): a loaded file can't be written over, but it can be renamed.
+    if let Some(dll) = me.parent().map(|p| p.join(CAMERA_DLL)) {
+        let (to, old) = (dir.join(CAMERA_DLL), dir.join(format!("{CAMERA_DLL}.old")));
+        let _ = std::fs::remove_file(&old);
+        if dll.exists() && dll != to {
+            std::fs::copy(&dll, &to)
+                .or_else(|_| {
+                    std::fs::rename(&to, &old)?;
+                    std::fs::copy(&dll, &to)
+                })
+                .map_err(|e| tf("could not copy the app: {1}", &[&e.to_string()]))?;
+        }
+    }
 
     let version = env!("CARGO_PKG_VERSION");
     let q = format!("\"{}\" --uninstall", target.display());

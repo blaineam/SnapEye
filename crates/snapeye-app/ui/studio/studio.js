@@ -357,6 +357,13 @@ if (!remote) {
   if (engine.state()) go(); else { const off = engine.subscribe(() => { if (!engine.state()) return; off(); go(); }); }
 }
 engine.demo?.marks?.().then((on) => document.body.classList.toggle("no-sample-marks", !on), () => {});
+// The app refused something paid outside this page (the tray's virtual camera) and brought Studio up: the same
+// paywall opens, once the engine has said what the plan is. Asked when the page is ready and when the app says so.
+if (typeof window.snapeyePlan?.wanted === "function") {
+  const ask = () => Promise.resolve(window.snapeyePlan.wanted()).then((f) => { if (f) openPaywall(engine.state(), f); }, () => {});
+  const listen = () => { ask(); window.addEventListener("snapeye-paywall", ask); };
+  if (planOf(engine.state())) listen(); else { const off = engine.subscribe(() => { if (!planOf(engine.state())) return; off(); listen(); }); }
+}
 // Tests drive time and read state through this (manual clock only).
 window.studioTest = { engine, editing: () => ui.selection.titleEdit ?? null, panel: () => panel, advance: (ms) => { for (let t = 0; t < ms; t += 100) engine.tick(Math.min(100, ms - t)); }, tab: () => tab, render: () => render(true) };
 if (engine.state()) render(true); else { const off = engine.subscribe(() => { off(); render(true); }); }
