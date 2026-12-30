@@ -67,7 +67,7 @@ def site_assets(tag, version, repo=REPO):
         "windows-zip": {"url": f"{base}/SnapEye-Setup-{version}.exe", "text": "Installer (.exe) or portable zip"},
         "mac-dmg": {"url": f"{base}/SnapEye-{version}.dmg", "text": "Signed disk image (.dmg)"},
         "linux-packages": {"url": page, "text": ".deb, .rpm and AppImage"},
-        "flatpak": {"url": f"{base}/SnapEye-{version}.flatpak", "text": "Flatpak bundle"},
+        "flatpak": {"url": f"{base}/SnapEye.flatpak", "text": "Flatpak bundle"},
     }
 
 
