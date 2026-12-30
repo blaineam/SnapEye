@@ -267,13 +267,16 @@ final class StudioHostTests: XCTestCase {
         let s = try c.state()
         let out = try XCTUnwrap(s.option("monitor_output"), "the monitor's output is offered")
         XCTAssertTrue((out.choices ?? []).contains { $0.contains("route-1") }, "the reported output is a choice: \(out.choices ?? [])")
+        // The gate is checked on a player of its own: the one wired to the host is also fed by the running engine's own ticks
+        // (one block of sound per tick), which made an exact count race with the engine.
+        let gated = MonitorPlayer()
         let l = [Float](repeating: 0.5, count: 480), r = l
-        player.allowed = { false }
-        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in player.push(lp.baseAddress!, rp.baseAddress!, 480) } }
-        XCTAssertEqual(player.ring.queued, 0, "nothing is queued while the route is the built-in speaker")
-        player.allowed = { true }
-        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in player.push(lp.baseAddress!, rp.baseAddress!, 480) } }
-        XCTAssertEqual(player.ring.queued, 480, "sound is queued once the route is private")
+        gated.allowed = { false }
+        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in gated.push(lp.baseAddress!, rp.baseAddress!, 480) } }
+        XCTAssertEqual(gated.ring.queued, 0, "nothing is queued while the route is the built-in speaker")
+        gated.allowed = { true }
+        l.withUnsafeBufferPointer { lp in r.withUnsafeBufferPointer { rp in gated.push(lp.baseAddress!, rp.baseAddress!, 480) } }
+        XCTAssertEqual(gated.ring.queued, 480, "sound is queued once the route is private")
         XCTAssertFalse(MonitorOutputs.isPrivate(.builtInSpeaker)); XCTAssertFalse(MonitorOutputs.isPrivate(.builtInReceiver))
         XCTAssertTrue(MonitorOutputs.isPrivate(.headphones)); XCTAssertTrue(MonitorOutputs.isPrivate(.bluetoothA2DP)); XCTAssertTrue(MonitorOutputs.isPrivate(.usbAudio))
     }
