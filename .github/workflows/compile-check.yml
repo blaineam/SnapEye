@@ -24,18 +24,7 @@ jobs:
       - run: |
           pacman -Syu --noconfirm xorg-server-xvfb xorg-xrandr xorg-xdpyinfo xorg-xauth > /dev/null
           pacman -Q xorg-server-xvfb
-          Xvfb -help 2>&1 | tail -30
-          cat "$(command -v xvfb-run)" | head -60
-          try() {
-            echo "=== Xvfb $*"
-            Xvfb :7 "$@" 2>&1 & sleep 2
-            DISPLAY=:7 xdpyinfo | grep -A4 "^screen #\|dimensions\|depth of root"
-            DISPLAY=:7 xrandr 2>&1 | head -20
-            DISPLAY=:7 xrandr --fb 1280x720 2>&1; DISPLAY=:7 xrandr -s 1280x720 2>&1; DISPLAY=:7 xdpyinfo | grep dimensions
-            kill %% ; wait || true
-          }
-          try -screen 0 1280x720x24
-          try -screen 0 1920x1080x24
-          try -screen 0 1280x720x24 -extension RANDR
-          try -screen 0 1280x720x24 -crtcs 1
-          try -screen 0 1280x720x24+32
+          for a in "-screen 0 1280x720x24" "-screen 0 1280x720x24 -crtcs 1@1280x720" "-crtcs 1@1280x720 -screen 0 1280x720x24"; do
+            echo "=== $a"
+            xvfb-run -a -s "$a" sh -c 'xdpyinfo | grep dimensions; xrandr' 2>&1 | head -8 || true
+          done
