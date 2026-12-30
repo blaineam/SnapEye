@@ -13,7 +13,12 @@ final class StudioController: ObservableObject {
     static let shared = StudioController()
     let host: StudioHost
     /// The paid Studio plan: StoreKit in the App Store build, the licensing service's signed licence in the download build.
-    let plan: any StudioPlanProviding = BuildFlavour.current == .macAppStore ? StudioPlanStore() : DirectStudioPlan()
+    let plan: any StudioPlanProviding = sellsThroughTheAppStore ? StudioPlanStore() : DirectStudioPlan()
+    /// UI tests run the unsandboxed Debug build; `--fake-capture -SNAPEYE_APP_STORE_PLAN` gives them the App Store build's paywall.
+    static var sellsThroughTheAppStore: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return BuildFlavour.current == .macAppStore || (arguments.contains("--fake-capture") && arguments.contains("-SNAPEYE_APP_STORE_PLAN"))
+    }
     /// Sound inputs for the mixer (device, channel mapping, missing-device state).
     lazy var demo = DemoStudioLoader(host: host)
     private var stateWatch: AnyCancellable?

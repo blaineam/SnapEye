@@ -1,4 +1,5 @@
 import SwiftUI
+import MillerSuite
 
 /// The sentence every paywall and plan row carries (App Store guideline 2.3.2): what is paid, that paying is optional, and what it
 /// funds. The nine translations come from the shared `Licensing/i18n/optional-support.json`, with the app's name filled in.
@@ -90,7 +91,7 @@ enum StudioPlanOffer {
     private static func makeCenter() -> SuiteOfferCenter {
         let center = SuiteOfferCenter(
             policy: SuiteOfferPolicy(appID: "com.blainemiller.snapeye", rules: .utility),
-            productIDs: StudioProducts.standalone,
+            productIDs: StudioProducts.all,
             ownership: { await .check(alreadyPaid: isPaid()) })
         let arguments = ProcessInfo.processInfo.arguments
         center.isEnabled = !["-SNAPEYE_UITEST", "--fake-capture", "--store-art"].contains(where: arguments.contains)
@@ -130,8 +131,6 @@ struct StudioPlanOfferHost: ViewModifier {
     }
 }
 
-/// The paywall (`request` set: a press was refused) and the plan sheet (`request` nil): the sentence, what the plan costs (the
-/// store's own prices), the optional-support line, Subscribe or Renew, Restore purchases, and a way back to everything free.
 /// What the plan sheet shows for a state of the plan, kept apart from the view so the wording and the buttons can be tested:
 /// the way out is "Done" when a plan is held (there is nothing left to keep trying) and "Keep trying everything else" only while
 /// something is locked.
@@ -152,17 +151,48 @@ struct StudioPaywallLayout: Equatable {
     var compactSheet: Bool { paid }
 }
 
+/// The paywall (`request` set: a press was refused) and the plan sheet (`request` nil). Where the App Store sells (`store.showcase`)
+/// the offer is the shared picture paywall with all seven purchases; the download Mac build shows its licence plans as a list. A held
+/// plan shows what is held, Manage subscription and, while a larger plan is still for sale, the way to it.
 struct StudioPaywall<Store: StudioPlanProviding>: View {
     @ObservedObject var store: Store
     let request: StudioPaywallRequest?
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: String?
+    /// The picture paywall is up. Decided as the sheet opens and not by the plan alone, so it does not vanish in the middle of a purchase.
+    @State private var selling: Bool
+
+    init(store: Store, request: StudioPaywallRequest?) {
+        self.store = store; self.request = request
+        _selling = State(initialValue: !store.grant.isPaid)
+    }
 
     private var layout: StudioPaywallLayout { StudioPaywallLayout(paid: store.grant.isPaid, plan: store.grant.plan, request: request) }
 
     var body: some View {
+        Group {
+            if selling, let showcase = store.showcase { pictures(showcase) } else { sheet }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(StudioTheme.rLg)
+        .onAppear { StudioPlanOffer.center.plansOpened() }
+    }
+
+    /// All seven purchases as pictures. Every locked feature is part of Studio, so a refused press opens on Studio's yearly plan and
+    /// says why it was refused.
+    private func pictures(_ showcase: StudioShowcaseStore) -> some View {
+        SuiteShowcaseView(store: showcase, content: .snapeye(), style: .snapeye, focus: request.map { StudioProducts.behind($0.feature) },
+                          onBought: { _ in finished() })
+            .presentationDetents([.large])
+            .onAppear { showcase.refused = request != nil }
+            .onChange(of: store.grant.isPaid) { _, paid in if paid { finished() } }   // restored, or approved while the screen was up
+    }
+    /// After a purchase or a restore: back to what was refused, or to the plan that is held now.
+    private func finished() { if request != nil { dismiss() } else { selling = false } }
+
+    private var sheet: some View {
         let layout = layout
-        NavigationStack {
+        return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: StudioTheme.s2) {
                     if layout.paid { planCard } else {
@@ -176,6 +206,11 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
                         Button(tr("Restore purchases")) { Task { await store.restore() } }.buttonStyle(StudioButtonStyle(.secondary)).disabled(store.busy).accessibilityIdentifier("studio-restore")
                         if layout.showsManage { Button(tr("Manage subscription")) { store.manage() }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-manage") }
                         Spacer(minLength: 0)
+                    }
+                    if layout.paid, store.showcase?.sellsMore == true {
+                        Button(tr("See larger plans")) { selling = true }.buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-more-plans")
+                        // The App Store does not end one plan for another in a different group.
+                        if store.ends != nil { Text(tr("A larger plan includes Studio. After you switch, cancel the subscription you have now so you don’t pay twice.")).studioHelper() }
                     }
                     Text(StudioSupportNote.text + " " + StudioSupportNote.free).studioHelper()
                         .accessibilityIdentifier("studio-support-note")
@@ -202,13 +237,10 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
             }
         }
         .presentationDetents(layout.compactSheet ? [.medium, .large] : [.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(StudioTheme.rLg)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: layout.compactSheet ? 360 : 520)
         #endif
         .task { await store.loadProducts() }
-        .onAppear { StudioPlanOffer.center.plansOpened() }
         .onChange(of: store.grant) { _, g in if g.isPaid && request != nil { dismiss() } }
     }
 

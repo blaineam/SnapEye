@@ -37,11 +37,15 @@ public enum StudioProducts {
     public static let monthly = "com.blainemiller.snapeye.studio.monthly"
     public static let yearly = "com.blainemiller.snapeye.studio.yearly"
     public static let lifetime = "com.blainemiller.snapeye.studio.lifetime"
-    /// What the paywall sells, in the order it shows them.
+    /// SnapEye's own purchases, in the order the paywall shows them.
     public static let standalone = [monthly, yearly, lifetime]
-    /// Miller Suite and Miller Ultimate subscriptions include Studio; they are sold by the Suite screens, not here.
+    /// Miller Suite and Miller Ultimate subscriptions include Studio; the paywall sells them after SnapEye's own.
     public static let suite = ["suite", "ultimate"].flatMap { tier in ["monthly", "yearly"].map { "com.blainemiller.snapeye.suite.\(tier).\($0)" } }
+    /// Everything the App Store paywall sells, and everything that carries Studio.
     public static let all = standalone + suite
+    /// What to offer first to someone who pressed a locked `feature`. Recording, going live and every other paid output are all part of
+    /// Studio, so today each leads to the same yearly plan.
+    static func behind(_ feature: String) -> String { yearly }
     public static func carriesStudio(_ id: String) -> Bool { all.contains(id) }
 }
 

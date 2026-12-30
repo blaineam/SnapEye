@@ -1,5 +1,6 @@
 import SwiftUI
 import StoreKit
+import MillerSuite
 #if canImport(AppKit)
 import AppKit
 #endif
@@ -11,7 +12,13 @@ public struct StudioPlanOption: Identifiable, Equatable {
     public var price: String
     /// The yearly plan's 7-day free trial, shown only while this person is still eligible for it.
     public var trial: Bool
-    public init(id: String, title: String, price: String, trial: Bool) { self.id = id; self.title = title; self.price = price; self.trial = trial }
+    /// The free trial in days this person would really get, nil for none.
+    public var trialDays: Int?
+    /// The price as a number, only to work out "Save N%"; nil where the source gives text alone.
+    public var amount: Decimal?
+    public init(id: String, title: String, price: String, trial: Bool, trialDays: Int? = nil, amount: Decimal? = nil) {
+        self.id = id; self.title = title; self.price = price; self.trial = trial; self.trialDays = trialDays; self.amount = amount
+    }
 }
 
 /// What the paywall needs from a plan source. The App Store build uses `StudioPlanStore`; a build that proves its plan another way
@@ -30,17 +37,24 @@ public protocol StudioPlanProviding: ObservableObject {
     func purchase(_ option: StudioPlanOption) async
     func restore() async
     func manage()
+    /// The App Store's purchases for the picture paywall. nil keeps the plain list: the licence's plans are paid for and cancelled
+    /// on the web, and the picture paywall's renewal terms and offer codes speak of the App Store.
+    var showcase: StudioShowcaseStore? { get }
 }
+public extension StudioPlanProviding { var showcase: StudioShowcaseStore? { nil } }
 
 /// The paid Studio plan on Apple's stores: reads `Transaction.currentEntitlements`, listens to `Transaction.updates`, sells the
-/// standalone products and hands every grant to the engine (`apply`). Opening Studio never needs the network or an account:
+/// seven products (`StudioProducts.all`) and hands every grant to the engine (`apply`). Opening Studio never needs the network or an account:
 /// the last proven grant is applied at launch, then StoreKit's own answer replaces it.
 @MainActor
 public final class StudioPlanStore: StudioPlanProviding {
-    @Published public private(set) var grant: StudioGrant
-    @Published public private(set) var options: [StudioPlanOption] = []
+    @Published public internal(set) var grant: StudioGrant
+    @Published public internal(set) var options: [StudioPlanOption] = []
     @Published public private(set) var busy = false
     @Published public private(set) var notice: String?
+    /// The products the store proved are held now. Empty until it was asked, or for a plan known only from the last run.
+    @Published var held: Set<String> = []
+    public private(set) lazy var showcase: StudioShowcaseStore? = StudioShowcaseStore(plan: self)
     /// The end of the paid period, for the plan row; nil for none or for a lifetime purchase.
     public var ends: Date? { grant.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
 
@@ -109,11 +123,13 @@ public final class StudioPlanStore: StudioPlanProviding {
     /// Reads what the store proves right now and tells the engine.
     public func refresh() async {
         guard fixed == nil else { return }
-        var records: [StudioEntitlementRecord] = []
+        var records: [StudioEntitlementRecord] = [], now: Set<String> = []
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let t) = result, StudioProducts.carriesStudio(t.productID) else { continue }
             records.append(Self.record(t))
+            if t.revocationDate == nil { now.insert(t.productID) }
         }
+        held = now
         let next = StudioGrantMapper.grant(from: records)
         grant = next
         if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Self.savedKey) }
@@ -129,33 +145,50 @@ public final class StudioPlanStore: StudioPlanProviding {
         return (try? JSONDecoder().decode(Raw.self, from: t.jsonRepresentation))?.offerType == 1
     }
 
-    /// The standalone products with the store's own prices.
+    /// Everything the paywall sells, with the store's own prices.
     public func loadProducts() async {
-        guard fixed == nil || askStore, let found = try? await Product.products(for: StudioProducts.standalone) else { return }
+        guard fixed == nil || askStore else { return }
+        let unreachable = tr("The App Store can’t be reached right now. Check your connection and try again.")
+        guard let found = try? await Product.products(for: StudioProducts.all), !found.isEmpty else {
+            if options.isEmpty { notice = unreachable }
+            return
+        }
+        if notice == unreachable { notice = nil }
         var out: [StudioPlanOption] = []
         products = Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
-        for id in StudioProducts.standalone {
+        for id in StudioProducts.all {
             guard let p = found.first(where: { $0.id == id }) else { continue }
-            var trial = false
-            if id == StudioProducts.yearly, let sub = p.subscription, sub.introductoryOffer?.paymentMode == .freeTrial { trial = await sub.isEligibleForIntroOffer }
-            let title = id == StudioProducts.monthly ? tr("Monthly") : id == StudioProducts.yearly ? tr("Yearly") : tr("Lifetime")
-            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial))
+            let trial = await Self.trialDays(p)
+            let title = id.hasSuffix(".monthly") ? tr("Monthly") : id.hasSuffix(".yearly") ? tr("Yearly") : tr("Lifetime")
+            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial != nil, trialDays: trial, amount: p.price))
         }
         options = out
     }
 
-    public func purchase(_ option: StudioPlanOption) async {
-        guard let product = products[option.id] else { return }
+    /// The free trial this person would get, in days; nil when the plan has none or it was already used.
+    private static func trialDays(_ p: Product) async -> Int? {
+        guard let sub = p.subscription, let offer = sub.introductoryOffer, offer.paymentMode == .freeTrial, await sub.isEligibleForIntroOffer else { return nil }
+        let unit = switch offer.period.unit { case .day: 1; case .week: 7; case .month: 30; case .year: 365; @unknown default: 1 }
+        return offer.period.value * unit * max(1, offer.periodCount)
+    }
+
+    public func purchase(_ option: StudioPlanOption) async { _ = await buy(option.id) }
+
+    /// Buys one of the loaded products and says how it ended.
+    func buy(_ id: String) async -> SuiteShowcaseOutcome {
+        guard let product = products[id] else { return .failed }
         busy = true; notice = nil; defer { busy = false }
         do {
             switch try await product.purchase() {
             case .success(let result):
-                if case .verified(let t) = result { await t.finish(); await refresh() } else { notice = tr("The App Store could not confirm that purchase.") }
-            case .pending: notice = tr("The purchase is waiting for approval.")
-            case .userCancelled: break
-            @unknown default: break
+                guard case .verified(let t) = result else { notice = tr("The App Store could not confirm that purchase."); return .failed }
+                await t.finish(); await refresh()
+                return .bought
+            case .pending: notice = tr("The purchase is waiting for approval."); return .pending
+            case .userCancelled: return .cancelled
+            @unknown default: return .failed
             }
-        } catch { notice = error.localizedDescription }
+        } catch { notice = error.localizedDescription; return .failed }
     }
 
     public func restore() async {
