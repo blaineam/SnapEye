@@ -1,0 +1,192 @@
+{
+ "Go live from anywhere": {
+  "de": "Geh von überall live",
+  "es": "Emite en directo desde cualquier sitio",
+  "fr": "Passez en direct de partout",
+  "it": "Vai in diretta da ovunque",
+  "ja": "どこからでもライブ配信",
+  "ko": "어디서나 라이브",
+  "pt-BR": "Entre ao vivo de qualquer lugar",
+  "zh-Hans": "随时随地直播"
+ },
+ "Stream your show, and record it at the same time.": {
+  "de": "Streame deine Show und nimm sie gleichzeitig auf.",
+  "es": "Emite tu programa y grábalo a la vez.",
+  "fr": "Diffusez votre émission et enregistrez-la en même temps.",
+  "it": "Trasmetti il tuo show e registralo insieme.",
+  "ja": "番組を配信しながら同時に録画。",
+  "ko": "방송을 스트리밍하면서 동시에 녹화.",
+  "pt-BR": "Transmita seu programa e grave ao mesmo tempo.",
+  "zh-Hans": "直播节目的同时进行录制。"
+ },
+ "Record the whole show": {
+  "de": "Nimm die ganze Show auf",
+  "es": "Graba el programa entero",
+  "fr": "Enregistrez toute l’émission",
+  "it": "Registra tutto lo show",
+  "ja": "番組をまるごと録画",
+  "ko": "방송 전체 녹화",
+  "pt-BR": "Grave o programa inteiro",
+  "zh-Hans": "录下整场节目"
+ },
+ "With sound, titles and every switch you make.": {
+  "de": "Mit Ton, Titeln und jedem Wechsel.",
+  "es": "Con sonido, títulos y cada cambio que hagas.",
+  "fr": "Avec le son, les titres et chaque changement de plan.",
+  "it": "Con audio, titoli e ogni cambio che fai.",
+  "ja": "音声、タイトル、切り替えもそのまま。",
+  "ko": "소리, 자막, 전환까지 그대로.",
+  "pt-BR": "Com som, títulos e cada troca que você fizer.",
+  "zh-Hans": "包含声音、标题和每次切换。"
+ },
+ "Be your own camera": {
+  "de": "Sei deine eigene Kamera",
+  "es": "Sé tu propia cámara",
+  "fr": "Soyez votre propre caméra",
+  "it": "Diventa la tua videocamera",
+  "ja": "自分がカメラになる",
+  "ko": "나만의 카메라가 되기",
+  "pt-BR": "Seja sua própria câmera",
+  "zh-Hans": "当自己的摄像头"
+ },
+ "Send your show to other apps from a Mac.": {
+  "de": "Sende deine Show vom Mac an andere Apps.",
+  "es": "Envía tu programa a otras apps desde un Mac.",
+  "fr": "Envoyez votre émission vers d’autres apps depuis un Mac.",
+  "it": "Invia il tuo show ad altre app da un Mac.",
+  "ja": "Macからほかのアプリに番組を送れます。",
+  "ko": "Mac에서 다른 앱으로 방송을 보내기.",
+  "pt-BR": "Envie seu programa para outros apps a partir de um Mac.",
+  "zh-Hans": "从 Mac 把节目送到其他 App。"
+ },
+ "Put it on the big screen": {
+  "de": "Bring es auf den großen Bildschirm",
+  "es": "Llévalo a la pantalla grande",
+  "fr": "Affichez-le sur grand écran",
+  "it": "Mettilo sul grande schermo",
+  "ja": "大画面に映す",
+  "ko": "큰 화면으로",
+  "pt-BR": "Coloque na tela grande",
+  "zh-Hans": "放到大屏幕上"
+ },
+ "Send the picture to another display.": {
+  "de": "Sende das Bild an einen anderen Bildschirm.",
+  "es": "Envía la imagen a otra pantalla.",
+  "fr": "Envoyez l’image vers un autre écran.",
+  "it": "Invia l’immagine a un altro schermo.",
+  "ja": "映像を別のディスプレイへ。",
+  "ko": "화면을 다른 디스플레이로 보내기.",
+  "pt-BR": "Envie a imagem para outra tela.",
+  "zh-Hans": "把画面送到另一台显示器。"
+ },
+ "SnapEye and every utility.": {
+  "de": "SnapEye und jedes Dienstprogramm.",
+  "es": "SnapEye y todas las utilidades.",
+  "fr": "SnapEye et tous les utilitaires.",
+  "it": "SnapEye e tutte le utility.",
+  "ja": "SnapEyeとすべてのユーティリティ。",
+  "ko": "SnapEye와 모든 유틸리티.",
+  "pt-BR": "SnapEye e todos os utilitários.",
+  "zh-Hans": "SnapEye 和所有实用工具。"
+ },
+ "Every app and every game.": {
+  "de": "Jede App und jedes Spiel.",
+  "es": "Todas las apps y todos los juegos.",
+  "fr": "Toutes les apps et tous les jeux.",
+  "it": "Tutte le app e tutti i giochi.",
+  "ja": "すべてのアプリとすべてのゲーム。",
+  "ko": "모든 앱과 모든 게임.",
+  "pt-BR": "Todos os apps e todos os jogos.",
+  "zh-Hans": "所有 App 和所有游戏。"
+ },
+ "Free for everyone: screen recording, screenshots, and building and rehearsing a show.": {
+  "de": "Für alle gratis: Bildschirmaufnahme, Screenshots und das Bauen und Proben einer Show.",
+  "es": "Gratis para todos: grabar la pantalla, capturas y montar y ensayar un programa.",
+  "fr": "Gratuit pour tout le monde : enregistrement d’écran, captures, et préparer et répéter une émission.",
+  "it": "Gratis per tutti: registrazione schermo, screenshot, e creare e provare uno show.",
+  "ja": "どなたも無料：画面収録、スクリーンショット、番組づくりとリハーサル。",
+  "ko": "모두에게 무료: 화면 녹화, 스크린샷, 방송 만들기와 리허설.",
+  "pt-BR": "Grátis para todos: gravação de tela, capturas, e montar e ensaiar um programa.",
+  "zh-Hans": "人人免费：屏幕录制、截屏，以及搭建和排练节目。"
+ },
+ "Go live\nlike a studio": {
+  "de": "Live gehen\nwie ein Studio",
+  "es": "En directo\ncomo un estudio",
+  "fr": "En direct\ncomme un studio",
+  "it": "In diretta\ncome uno studio",
+  "ja": "スタジオのように\nライブ配信",
+  "ko": "스튜디오처럼\n라이브",
+  "pt-BR": "Ao vivo\ncomo um estúdio",
+  "zh-Hans": "像演播室一样\n直播"
+ },
+ "Put cameras, titles and slides on one stage, then record it or stream it.": {
+  "de": "Bring Kameras, Titel und Folien auf eine Bühne, dann aufnehmen oder streamen.",
+  "es": "Pon cámaras, títulos y diapositivas en un escenario y grábalo o emítelo.",
+  "fr": "Réunissez caméras, titres et diapos sur une scène, puis enregistrez ou diffusez.",
+  "it": "Metti videocamere, titoli e slide su un palco, poi registra o trasmetti.",
+  "ja": "カメラ、タイトル、スライドをひとつのステージに。録画も配信も。",
+  "ko": "카메라, 자막, 슬라이드를 한 무대에 올리고 녹화하거나 스트리밍.",
+  "pt-BR": "Coloque câmeras, títulos e slides em um palco e grave ou transmita.",
+  "zh-Hans": "把摄像头、标题和幻灯片放上同一舞台，再录制或直播。"
+ },
+ "Or unlock every app I make": {
+  "de": "Oder schalte alle meine Apps frei",
+  "es": "O desbloquea todas mis apps",
+  "fr": "Ou débloquez toutes mes apps",
+  "it": "Oppure sblocca tutte le mie app",
+  "ja": "または、私のアプリをすべて解放",
+  "ko": "또는 제가 만든 모든 앱을 잠금 해제",
+  "pt-BR": "Ou desbloqueie todos os meus apps",
+  "zh-Hans": "或解锁我制作的所有 App"
+ },
+ "Ultimate": {
+  "de": "Ultimate",
+  "es": "Ultimate",
+  "fr": "Ultimate",
+  "it": "Ultimate",
+  "ja": "Ultimate",
+  "ko": "Ultimate",
+  "pt-BR": "Ultimate",
+  "zh-Hans": "Ultimate"
+ },
+ "Miller Suite": {
+  "de": "Miller Suite",
+  "es": "Miller Suite",
+  "fr": "Miller Suite",
+  "it": "Miller Suite",
+  "ja": "Miller Suite",
+  "ko": "Miller Suite",
+  "pt-BR": "Miller Suite",
+  "zh-Hans": "Miller Suite"
+ },
+ "See larger plans": {
+  "de": "Größere Pläne ansehen",
+  "es": "Ver planes más amplios",
+  "fr": "Voir les formules plus complètes",
+  "it": "Vedi i piani più ampi",
+  "ja": "上位プランを見る",
+  "ko": "더 큰 플랜 보기",
+  "pt-BR": "Ver planos maiores",
+  "zh-Hans": "查看更高级的方案"
+ },
+ "A larger plan includes Studio. After you switch, cancel the subscription you have now so you don’t pay twice.": {
+  "de": "Ein größerer Plan enthält Studio. Kündige nach dem Wechsel dein jetziges Abo, damit du nicht doppelt zahlst.",
+  "es": "Un plan más amplio incluye Studio. Después de cambiar, cancela la suscripción que tienes ahora para no pagar dos veces.",
+  "fr": "Une formule plus complète inclut Studio. Après le changement, résiliez votre abonnement actuel pour ne pas payer deux fois.",
+  "it": "Un piano più ampio include Studio. Dopo il cambio, annulla l’abbonamento attuale per non pagare due volte.",
+  "ja": "上位プランには Studio が含まれます。切り替えた後は、二重に支払わないよう現在のサブスクリプションを解約してください。",
+  "ko": "더 큰 플랜에는 Studio가 포함됩니다. 변경한 뒤에는 이중으로 결제되지 않도록 현재 구독을 취소하세요.",
+  "pt-BR": "Um plano maior inclui o Studio. Depois de trocar, cancele a assinatura atual para não pagar duas vezes.",
+  "zh-Hans": "更高级的方案包含 Studio。更换后，请取消当前的订阅，以免重复付费。"
+ },
+ "The App Store can’t be reached right now. Check your connection and try again.": {
+  "de": "Der App Store ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "es": "No se puede acceder a la App Store en este momento. Comprueba tu conexión e inténtalo de nuevo.",
+  "fr": "L’App Store est inaccessible pour le moment. Vérifiez votre connexion et réessayez.",
+  "it": "Al momento non è possibile raggiungere l’App Store. Controlla la connessione e riprova.",
+  "ja": "現在 App Store に接続できません。接続を確認して、もう一度お試しください。",
+  "ko": "지금은 App Store에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "pt-BR": "Não é possível acessar a App Store no momento. Verifique sua conexão e tente novamente.",
+  "zh-Hans": "目前无法连接 App Store。请检查网络连接后重试。"
+ }
+}
