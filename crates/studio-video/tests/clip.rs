@@ -1252,3 +1252,159 @@ fn a_seek_with_no_other_decoder_cuts_short_the_picture_read_that_is_stuck() {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+/// A decoder of `end` units (pictures, or 480-frame runs of sound) whose restarts can fail: `next` answers `None` at once
+/// after a seek, as a decoder process that ends before its first picture does. Every unit first asks `gate`.
+struct FailsRestarts {
+    at: u64,
+    end: u64,
+    /// How many of the next seeks end this way.
+    failing: u32,
+    dead: bool,
+    /// Closed until the test opens it.
+    gate: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl FailsRestarts {
+    fn new(end: u64, failing: u32, open: bool) -> Self {
+        FailsRestarts {
+            at: 0,
+            end,
+            failing,
+            dead: false,
+            gate: std::sync::Arc::new(open.into()),
+        }
+    }
+    fn go(&mut self, to: u64) {
+        self.dead = self.failing > 0;
+        self.failing = self.failing.saturating_sub(1);
+        self.at = to;
+    }
+    fn unit(&mut self) -> Option<u64> {
+        while !self.gate.load(std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if self.dead || self.at >= self.end {
+            return None;
+        }
+        self.at += 1;
+        Some(self.at - 1)
+    }
+}
+
+impl studio_video::clip::VideoDecoder for FailsRestarts {
+    fn seek(&mut self, to_us: u64) {
+        self.go(to_us / 40_000);
+    }
+    fn next(&mut self) -> Option<Frame> {
+        self.unit()
+            .map(|i| Frame::new(2, 2, vec![0; 16], i * 40_000))
+    }
+}
+
+impl studio_video::clip::AudioDecoder for FailsRestarts {
+    fn seek(&mut self, frame: u64) {
+        self.go(frame / 480);
+    }
+    fn next(&mut self) -> Option<Vec<f32>> {
+        self.unit().map(|i| vec![(i + 1) as f32; 960])
+    }
+}
+
+fn two_seconds() -> studio_video::clip::ClipInfo {
+    studio_video::clip::ClipInfo {
+        duration_us: 2_000_000,
+        width: 2,
+        height: 2,
+        fps: 25.0,
+        has_video: true,
+        has_audio: false,
+        rotation: 0,
+    }
+}
+
+/// Ask for the picture at `pos` until picture `want` comes.
+fn until_shown(video: &mut ClipVideo, pos: u64, want: u64, what: &str) {
+    let waiting = Instant::now();
+    while video.frame_at(pos).map(|f| f.pts / 40_000) != Some(want) {
+        assert!(
+            waiting.elapsed() < Duration::from_secs(10),
+            "{what}: picture {want} never came; buffered {}, head ready {}",
+            video.buffered(),
+            video.head_ready()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// The macOS runner's failure of 2026-12-29: the clip wrapped before the spare decoder had the start again, the window's own
+/// restart ended with no picture, and the window (empty, at its "end") never looked at the head that was ready a moment later.
+#[test]
+fn a_wrap_whose_restart_gives_nothing_is_shown_from_the_head_once_that_is_ready() {
+    let main = FailsRestarts::new(50, u32::MAX, true);
+    let spare = FailsRestarts::new(50, 0, false);
+    let open = spare.gate.clone();
+    let mut video =
+        ClipVideo::with_spare(Box::new(main), Some(Box::new(spare)), two_seconds(), None);
+    for i in 0..50 {
+        until_shown(&mut video, i * 40_000 + 20_000, i, "first pass");
+    }
+    // The wrap, with no head yet: the window restarts and gets nothing.
+    assert!(video.frame_at(20_000).is_none());
+    assert!(
+        video.wait_decoded_to(20_000, 10_000),
+        "the restart ends at once"
+    );
+    assert_eq!(video.buffered(), 0);
+    open.store(true, std::sync::atomic::Ordering::SeqCst);
+    for i in 0..50 {
+        until_shown(&mut video, i * 40_000 + 20_000, i, "after the wrap");
+    }
+}
+
+#[test]
+fn a_wrap_whose_sound_restart_gives_nothing_is_heard_from_the_head_once_that_is_ready() {
+    let main = FailsRestarts::new(200, u32::MAX, true);
+    let spare = FailsRestarts::new(200, 0, false);
+    let open = spare.gate.clone();
+    let mut audio = ClipAudio::with_spare(Box::new(main), Some(Box::new(spare)), 96_000);
+    let mut buf = vec![0f32; 960];
+    for pass in 0..2 {
+        for i in 0..200u64 {
+            let waiting = Instant::now();
+            while audio.read(i * 480, &mut buf) < 480 {
+                assert!(
+                    waiting.elapsed() < Duration::from_secs(10),
+                    "pass {pass}: no sound in block {i} ({})",
+                    audio.debug_state()
+                );
+                if pass == 1
+                    && audio
+                        .debug_state()
+                        .contains("for 0 frames (end 0), eof true")
+                {
+                    open.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(buf[0], (i + 1) as f32, "pass {pass}: from the wrong place");
+        }
+    }
+}
+
+/// A seek that gives nothing (into a tail with no pictures, or a decoder that failed) must not leave the clip stuck there.
+#[test]
+fn a_jump_back_after_a_seek_that_gave_nothing_starts_the_decoder_again() {
+    let mut video = ClipVideo::new(
+        Box::new(FailsRestarts::new(50, 1, true)),
+        two_seconds(),
+        None,
+    );
+    for i in 0..50 {
+        until_shown(&mut video, i * 40_000 + 20_000, i, "first pass");
+    }
+    assert!(video.frame_at(1_020_000).is_none());
+    assert!(video.wait_decoded_to(1_020_000, 10_000));
+    assert_eq!(video.buffered(), 0);
+    until_shown(&mut video, 420_000, 10, "the jump back");
+}

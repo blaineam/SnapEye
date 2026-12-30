@@ -483,7 +483,8 @@ impl ClipVideo {
             40_000
         };
         let pos_us = pos_us.min(self.info.duration_us.saturating_sub(frame_us / 2));
-        if pos_us < self.last_pos {
+        let back = pos_us < self.last_pos;
+        if back {
             self.shown_max = None; // a jump back (a loop wrap, a cue): older pictures are right
         }
         self.last_pos = pos_us;
@@ -524,9 +525,12 @@ impl ClipVideo {
         };
         let outside = match (first, last) {
             (Some(a), Some(b)) => pos_us < a || (pos_us > b + reach && !st.eof),
-            _ => false,
+            // Nothing decoded and nothing coming: the last seek ended with no picture (its decoder failed, or there are none
+            // there). A jump back is decoded again; holding on to that empty window would freeze the clip for good.
+            _ => back && st.eof,
         };
-        let head_hit = outside
+        // An empty window (its seek is still being made, or gave nothing) is no reason to pass over a head that has the picture.
+        let head_hit = (outside || st.frames.is_empty())
             && match (st.head.front(), st.head.back()) {
                 (Some(a), Some(b)) => a.pts <= pos_us && pos_us <= b.pts + VIDEO_HEAD_SLACK_US,
                 _ => false,
@@ -536,6 +540,7 @@ impl ClipVideo {
             st.frames = std::mem::take(&mut st.head);
             st.eof = st.head_eof;
             st.seek_to = None;
+            st.landing = None;
             st.epoch += 1;
             st.carry = Some((st.head_epoch, st.epoch));
             st.main = 1 - st.main;
@@ -1106,16 +1111,19 @@ impl ClipAudio {
         let have_from = st.base;
         let have_to = st.base + (st.samples.len() / 2) as u64;
         let head_to = st.head_at + (st.head.len() / 2) as u64;
-        if (start_frame < have_from || start_frame > have_to + 24_000)
+        // (An empty window, whose seek is still being made or gave nothing, does not cover its own start.)
+        if (start_frame < have_from || start_frame > have_to + 24_000 || st.samples.is_empty())
             && start_frame >= st.head_at
             && start_frame < head_to
         {
             // The spare decoder has this stretch ready: it becomes the window. The end of the old
             // window stays readable for a moment (a crossfade tail).
-            let keep_from = have_to.saturating_sub(AUDIO_BEHIND as u64).max(have_from);
-            let skip = ((keep_from - have_from) * 2) as usize;
-            st.prev = st.samples.iter().skip(skip).copied().collect();
-            st.prev_base = keep_from;
+            if !st.samples.is_empty() {
+                let keep_from = have_to.saturating_sub(AUDIO_BEHIND as u64).max(have_from);
+                let skip = ((keep_from - have_from) * 2) as usize;
+                st.prev = st.samples.iter().skip(skip).copied().collect();
+                st.prev_base = keep_from;
+            }
             st.samples = std::mem::take(&mut st.head);
             st.base = st.head_at;
             st.end = head_to;

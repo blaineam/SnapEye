@@ -176,9 +176,17 @@ pub fn audio_pipeline(path: &Path) -> Vec<String> {
     a
 }
 
+/// A decoder process, and whether it was stopped from another thread.
+struct Proc {
+    child: std::sync::Mutex<Child>,
+    cut: std::sync::atomic::AtomicBool,
+}
+
 struct Pipe {
-    child: std::sync::Arc<std::sync::Mutex<Child>>,
+    proc: std::sync::Arc<Proc>,
     out: ChildStdout,
+    /// The last of what the process said on its error output, for the diary when it fails.
+    said: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
     /// Something has come out of it (the first answer is allowed longer: starting takes a while).
     fed: bool,
     /// How long the first answer may take.
@@ -188,48 +196,86 @@ struct Pipe {
 /// Where a decoder's current process can be reached from another thread, to stop a read that is
 /// waiting on it (dropping a clip must not wait for a decoder that has not answered yet).
 #[derive(Clone, Default)]
-struct Killer(std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<std::sync::Mutex<Child>>>>>);
+struct Killer(std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<Proc>>>>);
 
 impl Killer {
-    fn set(&self, c: &std::sync::Arc<std::sync::Mutex<Child>>) {
+    fn set(&self, c: &std::sync::Arc<Proc>) {
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(c.clone());
     }
 
     fn handle(&self) -> crate::clip::AbortFn {
         let k = self.clone();
         std::sync::Arc::new(move || {
-            let child = k.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            if let Some(c) = child {
-                let _ = c.lock().unwrap_or_else(|e| e.into_inner()).kill();
+            let proc = k.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(p) = proc {
+                p.cut.store(true, std::sync::atomic::Ordering::SeqCst);
+                let _ = p.child.lock().unwrap_or_else(|e| e.into_inner()).kill();
             }
         })
     }
 }
 
 impl Pipe {
-    fn spawn(args: &[String], killer: &Killer) -> Option<Pipe> {
-        let mut cmd = Command::new("gst-launch-1.0");
-        cmd.args(args)
+    /// Start `launch` (the program, and arguments that go first) with `args`.
+    fn spawn(launch: &[String], args: &[String], killer: &Killer) -> Option<Pipe> {
+        let (program, first) = launch.split_first()?;
+        let mut cmd = Command::new(program);
+        cmd.args(first)
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         crate::gst_guard::prepare(&mut cmd);
-        let mut child = cmd.spawn().ok()?;
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("studio: a clip decoder could not be started: {e}");
+                return None;
+            }
+        };
         let Some(out) = child.stdout.take() else {
             let _ = child.kill();
             let _ = child.wait();
             return None;
         };
         crate::gst_guard::track(child.id());
-        let child = std::sync::Arc::new(std::sync::Mutex::new(child));
-        killer.set(&child);
+        let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        if let Some(mut err) = child.stderr.take() {
+            // Read all the time, so a talkative process never waits for room; ends with the process.
+            let said = said.clone();
+            let _ = std::thread::Builder::new()
+                .name("studio-clip-said".into())
+                .spawn(move || {
+                    let mut b = [0u8; 512];
+                    while let Ok(n @ 1..) = err.read(&mut b) {
+                        let mut s = said.lock().unwrap_or_else(|e| e.into_inner());
+                        s.extend_from_slice(&b[..n]);
+                        let over = s.len().saturating_sub(SAID_KEPT);
+                        s.drain(..over);
+                    }
+                });
+        }
+        let proc = std::sync::Arc::new(Proc {
+            child: std::sync::Mutex::new(child),
+            cut: false.into(),
+        });
+        killer.set(&proc);
         Some(Pipe {
-            child,
+            proc,
             out,
+            said,
             fed: false,
             start_patience: crate::clip::PREP_TIMEOUT,
         })
     }
+}
+
+/// How much of a decoder process's last words is kept.
+const SAID_KEPT: usize = 600;
+
+/// The program that decodes, and the arguments before the pipeline's own.
+fn gst_launch() -> Vec<String> {
+    vec!["gst-launch-1.0".into()]
 }
 
 /// A decoder process that has given nothing for this long while being read is hung (a local
@@ -267,12 +313,27 @@ pub fn read_or_stall(
     }
 }
 
-/// The decoder process stopped answering.
-struct Stalled;
+/// The decoder process gave no answer that can be believed: it is worth starting once more.
+enum Trouble {
+    /// It stopped answering.
+    Stalled,
+    /// It ended before it gave anything at all, and nobody stopped it: that is a process that failed (a decoder the busy
+    /// system refused it, say), not the end of the file. Holds how it ended and what it said.
+    Failed(String),
+}
+
+impl std::fmt::Display for Trouble {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Trouble::Stalled => write!(f, "stopped answering"),
+            Trouble::Failed(how) => write!(f, "ended before it gave anything ({how})"),
+        }
+    }
+}
 
 impl Pipe {
     /// Fill `buf` from the process; fewer bytes mean it ended.
-    fn fill(&mut self, buf: &mut [u8]) -> Result<usize, Stalled> {
+    fn fill(&mut self, buf: &mut [u8]) -> Result<usize, Trouble> {
         let mut got = 0;
         while got < buf.len() {
             let patience = if self.fed {
@@ -286,18 +347,55 @@ impl Pipe {
                     got += n;
                     self.fed = true;
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => return Err(Stalled),
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => return Err(Trouble::Stalled),
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(_) => break,
             }
         }
         Ok(got)
     }
+
+    fn was_cut(&self) -> bool {
+        self.proc.cut.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The process has closed its output: `Err` when it failed rather than reached the end of the file.
+    fn ended(self) -> Result<(), Trouble> {
+        if self.fed || self.was_cut() {
+            return Ok(());
+        }
+        // Its output is closed, so it is on its way out; a moment for it to go and for its last words.
+        let mut status = None;
+        for _ in 0..50 {
+            let s = {
+                let mut c = self.proc.child.lock().unwrap_or_else(|e| e.into_inner());
+                c.try_wait()
+            };
+            if let Ok(Some(s)) = s {
+                status = Some(s);
+                if std::sync::Arc::strong_count(&self.said) == 1 {
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        if self.was_cut() {
+            return Ok(());
+        }
+        let said = self.said.lock().unwrap_or_else(|e| e.into_inner());
+        let said = String::from_utf8_lossy(&said).trim().replace('\n', " / ");
+        let how = status.map_or("still closing".to_string(), |s| s.to_string());
+        Err(Trouble::Failed(if said.is_empty() {
+            how
+        } else {
+            format!("{how}: {said}")
+        }))
+    }
 }
 
 impl Drop for Pipe {
     fn drop(&mut self) {
-        let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        let mut c = self.proc.child.lock().unwrap_or_else(|e| e.into_inner());
         let _ = c.kill();
         let _ = c.wait();
         crate::gst_guard::untrack(c.id());
@@ -305,6 +403,7 @@ impl Drop for Pipe {
 }
 
 pub struct GstVideo {
+    launch: Vec<String>,
     path: PathBuf,
     size: (u32, u32),
     fps: (u32, u32),
@@ -320,6 +419,7 @@ pub struct GstVideo {
 impl GstVideo {
     pub fn new(path: &Path, size: (u32, u32), fps: (u32, u32)) -> Self {
         GstVideo {
+            launch: gst_launch(),
             path: path.to_path_buf(),
             size,
             fps,
@@ -345,7 +445,10 @@ impl VideoDecoder for GstVideo {
         let target = (to_us as f64 * self.rate() / 1e6).floor() as u64;
         // Already there or just behind: keep reading. Otherwise start the pipe again.
         match &self.pipe {
-            Some(_) if target >= self.next_index && target - self.next_index < 8 => {
+            // (One that was cut short is dead, however near.)
+            Some(p)
+                if !p.was_cut() && target >= self.next_index && target - self.next_index < 8 =>
+            {
                 self.skip = target - self.next_index;
             }
             _ => {
@@ -360,10 +463,8 @@ impl VideoDecoder for GstVideo {
         for attempt in 0..2 {
             match self.try_next(attempt) {
                 Ok(f) => return f,
-                Err(Stalled) => {
-                    eprintln!(
-                        "studio: the clip's picture decoder stopped answering (try {attempt})"
-                    );
+                Err(why) => {
+                    eprintln!("studio: the clip's picture decoder {why} (try {attempt})");
                     // Start it again and decode forward to the same picture.
                     self.pipe = None;
                     self.skip += self.next_index;
@@ -376,9 +477,13 @@ impl VideoDecoder for GstVideo {
 }
 
 impl GstVideo {
-    fn try_next(&mut self, attempt: u32) -> Result<Option<Frame>, Stalled> {
+    fn try_next(&mut self, attempt: u32) -> Result<Option<Frame>, Trouble> {
         if self.pipe.is_none() {
-            let spawned = Pipe::spawn(&video_pipeline(&self.path, self.fps), &self.killer);
+            let spawned = Pipe::spawn(
+                &self.launch,
+                &video_pipeline(&self.path, self.fps),
+                &self.killer,
+            );
             let Some(mut spawned) = spawned else {
                 return Ok(None);
             };
@@ -393,7 +498,9 @@ impl GstVideo {
         };
         loop {
             if pipe.fill(&mut self.buf)? < self.buf.len() {
-                self.pipe = None;
+                if let Some(p) = self.pipe.take() {
+                    p.ended()?;
+                }
                 return Ok(None);
             }
             let idx = self.next_index;
@@ -414,6 +521,7 @@ impl GstVideo {
 }
 
 pub struct GstAudio {
+    launch: Vec<String>,
     path: PathBuf,
     pipe: Option<Pipe>,
     killer: Killer,
@@ -424,6 +532,7 @@ pub struct GstAudio {
 impl GstAudio {
     pub fn new(path: &Path) -> Self {
         GstAudio {
+            launch: gst_launch(),
             path: path.to_path_buf(),
             pipe: None,
             killer: Killer::default(),
@@ -440,7 +549,9 @@ impl AudioDecoder for GstAudio {
 
     fn seek(&mut self, frame: u64) {
         match &self.pipe {
-            Some(_) if frame >= self.next_frame && frame - self.next_frame < 48_000 => {
+            Some(p)
+                if !p.was_cut() && frame >= self.next_frame && frame - self.next_frame < 48_000 =>
+            {
                 self.skip = frame - self.next_frame;
             }
             _ => {
@@ -455,8 +566,8 @@ impl AudioDecoder for GstAudio {
         for attempt in 0..2 {
             match self.try_next(attempt) {
                 Ok(c) => return c,
-                Err(Stalled) => {
-                    eprintln!("studio: the clip's sound decoder stopped answering (try {attempt})");
+                Err(why) => {
+                    eprintln!("studio: the clip's sound decoder {why} (try {attempt})");
                     self.pipe = None;
                     self.skip += self.next_frame;
                     self.next_frame = 0;
@@ -468,9 +579,11 @@ impl AudioDecoder for GstAudio {
 }
 
 impl GstAudio {
-    fn try_next(&mut self, attempt: u32) -> Result<Option<Vec<f32>>, Stalled> {
+    fn try_next(&mut self, attempt: u32) -> Result<Option<Vec<f32>>, Trouble> {
         if self.pipe.is_none() {
-            let Some(mut spawned) = Pipe::spawn(&audio_pipeline(&self.path), &self.killer) else {
+            let Some(mut spawned) =
+                Pipe::spawn(&self.launch, &audio_pipeline(&self.path), &self.killer)
+            else {
                 return Ok(None);
             };
             if attempt == 0 {
@@ -487,7 +600,9 @@ impl GstAudio {
         loop {
             let got = pipe.fill(&mut raw)?;
             if got < 8 {
-                self.pipe = None;
+                if let Some(p) = self.pipe.take() {
+                    p.ended()?;
+                }
                 return Ok(None);
             }
             let frames = (got / 8) as u64;
@@ -542,4 +657,89 @@ pub fn thumbnail(path: &Path, at_us: Micros, max_w: u32) -> Result<Frame, Source
     } else {
         f
     })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A 2x2 picture decoder run by a shell `script` in place of GStreamer; every start adds a line to `$0`.
+    fn video(dir: &Path, script: &str) -> GstVideo {
+        let mut v = GstVideo::new(Path::new("clip.mp4"), (2, 2), (25, 1));
+        v.launch = shell(dir, script);
+        v
+    }
+
+    fn shell(dir: &Path, script: &str) -> Vec<String> {
+        let starts = dir.join("starts").display().to_string();
+        let script = format!("echo x >> \"$0\"; {script}");
+        vec!["sh".into(), "-c".into(), script, starts]
+    }
+
+    fn starts(dir: &Path) -> usize {
+        std::fs::read_to_string(dir.join("starts")).map_or(0, |s| s.lines().count())
+    }
+
+    /// Fails on the first start and gives 7680 zero bytes (many pictures, one run of sound) on the next.
+    const SECOND_TIME: &str = r#"if [ $(wc -l < "$0") -lt 2 ]; then echo refused >&2; exit 1; fi; head -c 7680 /dev/zero"#;
+
+    #[test]
+    fn a_decoder_process_that_ends_before_it_gives_anything_is_started_once_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = video(dir.path(), SECOND_TIME);
+        v.seek(80_000);
+        assert_eq!(v.next().expect("the picture asked for").pts, 80_000);
+        assert_eq!(starts(dir.path()), 2);
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = GstAudio::new(Path::new("clip.mp4"));
+        a.launch = shell(dir.path(), SECOND_TIME);
+        assert_eq!(a.next().expect("sound").len(), 1920);
+        assert_eq!(starts(dir.path()), 2);
+    }
+
+    #[test]
+    fn a_decoder_process_that_always_fails_is_given_up_on_after_two_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(video(dir.path(), "exit 1").next().is_none());
+        assert_eq!(starts(dir.path()), 2);
+    }
+
+    #[test]
+    fn the_end_of_the_file_is_not_a_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = video(dir.path(), "head -c 32 /dev/zero");
+        assert!(v.next().is_some() && v.next().is_some());
+        assert!(v.next().is_none());
+        assert_eq!(starts(dir.path()), 1);
+    }
+
+    #[test]
+    fn a_decoder_process_cut_short_is_not_started_again_until_a_seek() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = video(dir.path(), "exec sleep 60");
+        let cut = v.abort_handle().unwrap();
+        let d = dir.path().to_path_buf();
+        let t = std::thread::spawn(move || {
+            while starts(&d) == 0 {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            cut();
+        });
+        assert!(v.next().is_none());
+        t.join().unwrap();
+        assert_eq!(starts(dir.path()), 1);
+    }
+
+    #[test]
+    fn a_seek_just_ahead_does_not_go_on_reading_a_process_that_was_cut_short() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = video(dir.path(), "head -c 16 /dev/zero; exec sleep 60");
+        assert!(v.next().is_some());
+        v.abort_handle().unwrap()();
+        v.launch = shell(dir.path(), "head -c 7680 /dev/zero");
+        v.seek(120_000);
+        assert_eq!(v.next().expect("the picture asked for").pts, 120_000);
+        assert_eq!(starts(dir.path()), 2);
+    }
 }
