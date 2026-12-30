@@ -27,11 +27,12 @@ public final class LiveCaptioner {
     public var available: Bool { recognizer?.isAvailable == true && SFSpeechRecognizer.authorizationStatus() == .authorized }
 
     public func start(origin: CMTime) {
-        guard let r = recognizer, r.isAvailable else { return }
+        // On-device only: a language without an on-device model gets no captions, never a server round trip (the privacy text says it runs on the Mac).
+        guard let r = recognizer, r.isAvailable, r.supportsOnDeviceRecognition else { return }
         self.origin = origin
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        req.requiresOnDeviceRecognition = r.supportsOnDeviceRecognition
+        req.requiresOnDeviceRecognition = true
         request = req
         task = r.recognitionTask(with: req) { [weak self] result, _ in
             guard let self, let result else { return }
