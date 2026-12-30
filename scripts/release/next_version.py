@@ -3,7 +3,7 @@
 
   next_version.py                   print JSON: current tag, next version, level, commits (no changes)
   next_version.py --apply           also run scripts/version.sh set and roll CHANGELOG.md
-  next_version.py --release-as X.Y.Z   force a version (first release, or a beta)
+  next_version.py --release-as X.Y.Z   force a version (first release, a beta or a release candidate)
 
 Rules (documented in design/RELEASE-PIPELINE.md):
   breaking (`type!:` or a BREAKING CHANGE footer) -> major;  feat -> minor;  anything else that changes the

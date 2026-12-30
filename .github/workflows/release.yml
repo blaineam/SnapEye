@@ -1,5 +1,5 @@
 name: Release
-# The SnapEye release pipeline (design/RELEASE-PIPELINE.md). A tag vX.Y.Z (or vX.Y.Z-beta.N) runs: plan -> gate
+# The SnapEye release pipeline (design/RELEASE-PIPELINE.md). A tag vX.Y.Z (or vX.Y.Z-beta.N, vX.Y.Z-rc.N: testers only) runs: plan -> gate
 # (the whole wave) -> build and sign every platform -> DRAFT GitHub release -> [environment `release`, no
 # reviewer] publish, site links, Homebrew/AUR, TestFlight, Play beta -> [environment `release-promote`, no reviewer] Microsoft
 # Store, Play production, App Review, Flathub. A pushed version tag is the go-ahead: after the green wave it publishes and
@@ -11,7 +11,7 @@ name: Release
 # dry-run mode. No gate, no approval, no publish, no submission, no secrets for the stores.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -70,7 +70,7 @@ jobs:
             [ -z "$FAKE" ] || version=$FAKE
             tag="v$version"
           fi
-          pre=false; case "$version" in *-beta.*) pre=true ;; esac
+          pre=false; case "$version" in *-beta.*|*-rc.*) pre=true ;; esac
           mac_dry=true; [ "$live" = true ] && [ "$HAVE_DEVID" = true ] && mac_dry=false
           { echo "live=$live"; echo "version=$version"; echo "tag=$tag"; echo "prerelease=$pre"; echo "mac_dry=$mac_dry"; } >> "$GITHUB_OUTPUT"
           {
@@ -172,7 +172,7 @@ jobs:
           # release refuses ad hoc and debug-signed files (scripts/release/candidate.py, tested)
           live=(); [ "$LIVE" = true ] && live=(--live)
           python3 -I scripts/release/candidate.py assemble --parts parts --out release "${live[@]}"
-          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${VERSION%%-beta*}" > notes.md
+          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${VERSION%%-*}" > notes.md
           python3 -I scripts/release/downstream.py checksums release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

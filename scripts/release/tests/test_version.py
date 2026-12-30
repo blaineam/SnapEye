@@ -28,7 +28,8 @@ def run(root, *args):
 
 class Derived(unittest.TestCase):
     def test_code_is_monotonic_across_prereleases_and_bumps(self):
-        order = ["0.9.0", "1.0.0-beta.1", "1.0.0-beta.2", "1.0.0", "1.0.1", "1.1.0-beta.1", "1.1.0", "2.0.0"]
+        order = ["0.9.0", "1.0.0-beta.1", "1.0.0-beta.2", "1.0.0-beta.49", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0-rc.49", "1.0.0", "1.0.1-rc.1", "1.0.1",
+                 "1.1.0-beta.1", "1.1.0-rc.1", "1.1.0", "2.0.0"]
         codes = [V.code(v) for v in order]
         self.assertEqual(codes, sorted(codes))
         self.assertEqual(len(set(codes)), len(codes))
@@ -38,9 +39,20 @@ class Derived(unittest.TestCase):
 
     def test_core_drops_prerelease(self):
         self.assertEqual(V.core("1.2.3-beta.4"), "1.2.3")
+        self.assertEqual(V.core("1.2.3-rc.4"), "1.2.3")
+
+    def test_a_candidate_sorts_below_its_final_and_above_every_beta(self):
+        self.assertLess(V.code("1.0.0-beta.49"), V.code("1.0.0-rc.1"))
+        self.assertLess(V.code("1.0.0-rc.49"), V.code("1.0.0"))
+        self.assertEqual(V.code("1.0.0-rc.1"), 1_000_050)
+
+    def test_numbers_out_of_range_are_rejected(self):
+        for bad in ["1.0.0-beta.50", "1.0.0-rc.50", "1.0.0-rc.0", "1.0.0-beta.0"]:
+            with self.assertRaises(SystemExit):
+                V.code(bad)
 
     def test_bad_versions_rejected(self):
-        for bad in ["1.0", "v1.0.0", "1.0.0-rc.1", "1.0.0-beta.100", "01.0.0x"]:
+        for bad in ["1.0", "v1.0.0", "1.0.0-rc", "1.0.0-alpha.1", "1.0.0-beta.100", "1.0.0-rc.100", "01.0.0x"]:
             with self.assertRaises(SystemExit):
                 V.parse(bad)
         with self.assertRaises(SystemExit):

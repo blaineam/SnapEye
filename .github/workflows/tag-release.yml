@@ -32,7 +32,7 @@ jobs:
           if [ "$ENABLED" != true ]; then echo "::notice title=Auto-tag is off::set the repository variable SNAPEYE_RELEASE_AUTOTAG to true to enable it"; exit 0; fi
           v=$(scripts/version.sh get)
           scripts/version.sh check
-          grep -q "^## \[${v%%-beta*}\]" CHANGELOG.md || { echo "::notice title=Not a release commit::CHANGELOG.md has no section for $v"; exit 0; }
+          grep -q "^## \[${v%%-*}\]" CHANGELOG.md || { echo "::notice title=Not a release commit::CHANGELOG.md has no section for $v"; exit 0; }
           tag="v$v"
           if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then echo "$tag already exists"; exit 0; fi
           gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" >/dev/null

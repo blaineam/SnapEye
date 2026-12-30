@@ -97,7 +97,7 @@ def main(argv):
     elif a.cmd == "site":
         m = re.match(r"^v(\d+\.\d+\.\d+)$", a.tag)
         if not m:
-            raise SystemExit("site links are only set for a final vX.Y.Z tag (betas never reach the site)")
+            raise SystemExit("site links are only set for a final vX.Y.Z tag (betas and release candidates never reach the site)")
         j = Path(a.root) / "docs/assets/downloads.json"
         data = json.loads(j.read_text(encoding="utf-8"))
         data.update(site_assets(a.tag, m.group(1), a.repo))

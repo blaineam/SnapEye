@@ -79,7 +79,7 @@ has been tagged, published or submitted.** Dry runs are the default everywhere.
 
 ## Versioning
 
-`VERSION` holds `X.Y.Z` or `X.Y.Z-beta.N`. `scripts/version.sh set|bump|get|code|core|check` writes or checks 14
+`VERSION` holds `X.Y.Z`, `X.Y.Z-beta.N` or `X.Y.Z-rc.N`. `scripts/version.sh set|bump|get|code|core|check` writes or checks 14
 consumers: the Cargo workspace version (the MSIX, zips, installer and Linux packages read it), `Cargo.lock`'s workspace
 crates, `tauri.conf.json`, the Android `versionName`/`versionCode` defaults, `MARKETING_VERSION` and
 `CURRENT_PROJECT_VERSION` in the three `project.yml` files (iOS, macOS, camera extension), the Homebrew cask, the Nix
@@ -88,14 +88,17 @@ flake, the AUR `pkgver` (`-` becomes `_`), and the newest AppStream `<release>`.
 `check` fails otherwise. `release-tools.yml` runs `check` and the script tests in every wave and on pull requests that
 touch a consumer.
 
-Build numbers: `code` = `major*1,000,000 + minor*10,000 + patch*100 + (beta N, or 99 for a final)`, so
-`1.0.0-beta.2 < 1.0.0 < 1.0.1`, and it fits Play's 2.1 billion limit. Android uses it directly. Apple builds use
+Build numbers: `code` = `major*1,000,000 + minor*10,000 + patch*100 + pre`, where `pre` is the beta N (1..49), 49 plus the
+candidate N (1..49) for a release candidate, or 99 for a final, so `1.0.0-beta.2 < 1.0.0-rc.1 < 1.0.0 < 1.0.1`, and it fits Play's 2.1 billion limit. Android uses it directly. Apple builds use
 `<code>.<GITHUB_RUN_NUMBER>` (passed on the xcodebuild command line, so a re-run of one version still uploads and
 the camera extension matches its app); `MARKETING_VERSION` is always the plain `X.Y.Z`.
 
-**Beta tags** `vX.Y.Z-beta.N` build everything, publish a GitHub *pre-release*, and reach only the beta channels
-(TestFlight, the Play `SnapEye Beta` track). They never touch the site, Homebrew, the AUR, the Microsoft Store,
-Play production, App Review or Flathub.
+**The tag decides where a release goes** (there is no approval click; see the environments below). **Beta tags**
+`vX.Y.Z-beta.N` and **release-candidate tags** `vX.Y.Z-rc.N` build everything, publish a GitHub *pre-release* (never
+"latest"), and reach only the tester channels (TestFlight, the Play `SnapEye Beta` track). They never touch the site,
+Homebrew, the AUR, the Microsoft Store, Play production, App Review or Flathub. A final `vX.Y.Z` goes to production
+everywhere. A candidate sorts below its final version in TestFlight and Play (see build numbers). Both environments accept
+any `v*` tag, so no rule change is needed for `-rc.N` tags.
 
 ## Next version and the release PR
 

@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       release_as:
-        description: 'Force the version, e.g. 1.0.0 or 1.1.0-beta.1 (empty: from the commits)'
+        description: 'Force the version, e.g. 1.0.0 or 1.1.0-beta.1 or 1.1.0-rc.1 (empty: from the commits)'
         type: string
         default: ''
 
@@ -68,7 +68,7 @@ jobs:
           fi
           git commit -qm "release: v$V"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/release/next
-          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${V%%-beta*}" > body.md
+          python3 -I scripts/release/downstream.py notes CHANGELOG.md "${V%%-*}" > body.md
           {
             echo; echo "---"
             echo "Merging this pull request makes the tag \`v$V\`, which builds every platform into a **draft** release."

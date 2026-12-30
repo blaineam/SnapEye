@@ -6,7 +6,9 @@ Consumers (CONSUMERS below) are (file, regex with one group around the version, 
 
 Derived numbers:
   code      monotonic integer: major*1_000_000 + minor*10_000 + patch*100 + pre, where pre is the beta
-            number (1..98) for X.Y.Z-beta.N and 99 for a final X.Y.Z. So 1.0.0-beta.3 < 1.0.0 < 1.0.1.
+            number (1..49) for X.Y.Z-beta.N, 49 plus the candidate number (1..49, so 50..98) for X.Y.Z-rc.N, and 99
+            for a final X.Y.Z. So 1.0.0-beta.3 < 1.0.0-rc.1 < 1.0.0 < 1.0.1: a candidate always sorts below its final
+            version in TestFlight and Play.
   core      X.Y.Z without any pre-release (Apple marketing versions cannot carry one).
 """
 import argparse
@@ -15,16 +17,16 @@ import re
 import sys
 from pathlib import Path
 
-SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d{1,2}))?$")
+SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d{1,2}))?$")
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def parse(v):
     m = SEMVER.match(v)
     if not m:
-        raise SystemExit(f"not a version (want X.Y.Z or X.Y.Z-beta.N): {v!r}")
-    major, minor, patch, pre = m.groups()
-    return int(major), int(minor), int(patch), (int(pre) if pre else None)
+        raise SystemExit(f"not a version (want X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N): {v!r}")
+    major, minor, patch, kind, pre = m.groups()
+    return int(major), int(minor), int(patch), ((kind, int(pre)) if pre else None)
 
 
 def core(v):
@@ -36,9 +38,13 @@ def code(v):
     a, b, c, pre = parse(v)
     if minor_or_patch_too_big(b, c):
         raise SystemExit("minor and patch must be below 100 for the derived build number")
-    if pre is not None and not 1 <= pre <= 98:
-        raise SystemExit("beta number must be 1..98")
-    return a * 1_000_000 + b * 10_000 + c * 100 + (pre if pre is not None else 99)
+    n = 99
+    if pre is not None:
+        kind, num = pre
+        if not 1 <= num <= 49:
+            raise SystemExit(f"{kind} number must be 1..49")
+        n = num if kind == "beta" else 49 + num
+    return a * 1_000_000 + b * 10_000 + c * 100 + n
 
 
 def minor_or_patch_too_big(b, c):
