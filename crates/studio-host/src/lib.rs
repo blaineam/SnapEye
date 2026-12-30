@@ -290,6 +290,17 @@ impl CompositeSurface {
         self
     }
 
+    /// The press a key would make: what the chord in a `key` press's `arg` is bound to. The plan's
+    /// gate asks this, so a key bound to a paid control is that control's press and not a free one.
+    fn key_press(&self, arg: &Value) -> Option<(String, Value)> {
+        let chord = arg.get("chord").unwrap_or(arg).as_str()?;
+        let b = self.keys.as_ref()?.0.lookup(chord)?;
+        Some((
+            key_target(&b.press).to_string(),
+            b.arg.clone().unwrap_or(Value::Null),
+        ))
+    }
+
     fn press_keys(
         &mut self,
         now: Micros,
@@ -1047,22 +1058,34 @@ fn start_playback() -> Option<playback::Playback> {
     }
 }
 
-/// Capture the bound inputs into the mixer's input queues (the same ones `feed_audio` fills).
-fn start_capture(
-    wiring: inputs::Wiring,
+/// Where the captured sound goes: the mixer's input queues, through the input's clock like every
+/// other sound without capture times (`feed_audio`). The clock is what bounds the queue, and what
+/// lets the start of a recording let go of the sound a stalled mixer left waiting
+/// ([`sync::InputClock::remeasure`]): without one, a quarter of a second stayed for good.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+fn capture_feed(
     queues: phone::PhoneAudio,
+    clocks: InputClocks,
     captured: Arc<std::sync::atomic::AtomicU64>,
-) -> Option<capture::CaptureThread> {
-    let feed: capture::Feed = Arc::new(move |channel, mono| {
+) -> capture::Feed {
+    Arc::new(move |channel, mono| {
         captured.fetch_add(mono.len() as u64, Ordering::SeqCst);
+        // (the input queues are locked before the clocks, as everywhere else)
         let Ok(mut all) = queues.lock() else { return 0 };
+        let Ok(mut clocks) = clocks.lock() else {
+            return 0;
+        };
         let q = all.entry(channel.to_string()).or_default();
-        q.extend(mono.iter().copied());
-        while q.len() > capture::MOST_WAITING {
-            q.pop_front();
-        }
+        clocks
+            .entry(channel.to_string())
+            .or_default()
+            .feed_untimed(q, mono);
         q.len()
-    });
+    })
+}
+
+/// Capture the bound inputs into the mixer's input queues (the same ones `feed_audio` fills).
+fn start_capture(wiring: inputs::Wiring, feed: capture::Feed) -> Option<capture::CaptureThread> {
     #[cfg(windows)]
     {
         capture::spawn(capture::wasapi::Wasapi::default, wiring, feed)
@@ -2726,7 +2749,12 @@ fn start(
     let counted = captured.clone();
     let capture_thread = config
         .capture_inputs
-        .then(|| start_capture(wiring, phone_audio.clone(), counted))
+        .then(|| {
+            start_capture(
+                wiring,
+                capture_feed(phone_audio.clone(), input_clocks.clone(), counted),
+            )
+        })
         .flatten();
     let demos_tick = demos.clone();
     let outputs = Arc::new(Outputs {
@@ -3947,7 +3975,15 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
     if request["op"] == "press" {
         if let Some(id) = request["id"].as_str() {
             let recording = running.rig.lock().is_ok_and(|r| r.recording_started());
-            if let Some(no) = state.entitlements.refuse(id, &request["arg"], recording) {
+            // A key is the control it is bound to (the map takes any control, and is a file).
+            let bound = (id == "key")
+                .then(|| running.surface.key_press(&request["arg"]))
+                .flatten();
+            let (id, arg) = match &bound {
+                Some((press, arg)) => (press.as_str(), arg),
+                None => (id, &request["arg"]),
+            };
+            if let Some(no) = state.entitlements.refuse(id, arg, recording) {
                 return no;
             }
         }
@@ -7240,6 +7276,75 @@ mod tests {
         assert!(paid(&press(&s, "vcam_on", json!(true))));
         assert!(!paid(&press(&s, "stream_stop", Value::Null)));
         assert!(!paid(&press(&s, "overlay_add", json!({"name": "x"}))));
+    }
+
+    #[test]
+    fn sound_captured_on_the_desktop_does_not_stay_late_after_a_stall() {
+        // The desktop's own capture (Windows, Linux) while the mixer stands still for four seconds:
+        // opening a big video, say.
+        let (queues, clocks): (phone::PhoneAudio, InputClocks) = Default::default();
+        let captured = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let feed = capture_feed(queues.clone(), clocks.clone(), captured.clone());
+        let mut left = 0;
+        for _ in 0..400 {
+            left = feed("mic", &[0.5; 480]);
+        }
+        assert_eq!(captured.load(Ordering::SeqCst), 400 * 480, "all is counted");
+        assert_eq!(left, sync::UNTIMED_MAX_FRAMES, "and only so much waits");
+        // A recording starts: what waited is let go down to what a start may carry.
+        let mut q = queues.lock().unwrap();
+        let mut c = clocks.lock().unwrap();
+        let (q, c) = (q.get_mut("mic").unwrap(), c.get_mut("mic").unwrap());
+        let r = c.remeasure(q, 4_000_000, 0);
+        assert_eq!(q.len(), sync::UNTIMED_START_FRAMES);
+        assert_eq!(r.shed_ms, 150);
+    }
+
+    #[test]
+    fn a_key_bound_to_a_paid_control_is_refused_like_the_control_itself() {
+        let _h = heavy();
+        let s = StudioState::new(HostConfig::default());
+        let press =
+            |id: &str, arg: Value| handle(&s, &json!({"op": "press", "id": id, "arg": arg}));
+        s.set_entitlement(None);
+        let r = press(
+            "keys_set",
+            json!({"bindings": [
+                {"chord": "Ctrl+1", "press": "stream_start"},
+                {"chord": "Ctrl+2", "press": "vcam_on"},
+                {"chord": "Ctrl+3", "press": "vmic_on", "arg": true},
+                {"chord": "Ctrl+4", "press": "stream_ndi", "arg": {"on": true}},
+                {"chord": "Ctrl+5", "press": "pres_output", "arg": {"id": "x", "on": true}},
+                {"chord": "Ctrl+6", "press": "record"},
+                {"chord": "Ctrl+7", "press": "stream_stop"},
+                {"chord": "Ctrl+8", "press": "vcam_on", "arg": false},
+                {"chord": "Space", "press": "take"},
+            ]}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        for n in 1..=5 {
+            // Both ways a client may name the chord, and a spelling the map puts right itself.
+            for arg in [
+                json!({"chord": format!("Ctrl+{n}")}),
+                json!(format!("control + {n}")),
+            ] {
+                let r = press("key", arg);
+                assert!(
+                    r["code"] == "paid_feature" && r["feature"] == "live",
+                    "key {n}: {r}"
+                );
+            }
+        }
+        let r = press("key", json!({"chord": "Ctrl+6"}));
+        assert!(
+            r["code"] == "paid_feature" && r["feature"] == "recording",
+            "{r}"
+        );
+        // Stopping, turning off, free controls and unbound keys are never refused for the plan.
+        for chord in ["Ctrl+7", "Ctrl+8", "Space", "F9"] {
+            let r = press("key", json!({"chord": chord}));
+            assert_ne!(r["code"], "paid_feature", "{chord}: {r}");
+        }
     }
 
     #[test]

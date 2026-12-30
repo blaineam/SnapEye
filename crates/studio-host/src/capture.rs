@@ -38,9 +38,6 @@ const RATE: u32 = 48_000;
 /// Held back before the first block (and again after an underrun), so the mixer's own clock does
 /// not run into gaps between the device's blocks: about 70 ms.
 const PREFILL: usize = 3_200;
-/// More than this waiting means the device runs faster than the mixer: drop old sound so the delay
-/// does not grow. About a quarter of a second.
-pub const MOST_WAITING: usize = 12_000;
 
 /// Linear resampling of one mono stream to 48 kHz, across block boundaries.
 #[derive(Default)]
