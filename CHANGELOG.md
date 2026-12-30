@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
 ### What's new on Windows, Linux and Android
 
 **The Studio plan (Windows and Linux)**
@@ -43,11 +45,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - The phone remote is encrypted. You allow each phone on the computer once, and can remove it there. A paired phone can run the show and nothing else. Phones paired with 1.0.0 need to be paired again.
 - The apps are in nine languages: English, German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil) and Chinese (Simplified).
 
-### Engineering notes
+The list of technical changes is in [CHANGELOG.md](https://github.com/blaineam/SnapEye/blob/main/CHANGELOG.md).
+
+## [1.0.1 technical changes]
 
 - Windows, plan: the tray's virtual camera (`quick_vcam`) asks the engine's gate (`vcam_on`) under its own lock before it starts, says "Needs SnapEye Studio" in the menu while locked, and a refusal brings Studio up with its paywall (`plan_paywall_wanted`, taken once). Turning it off is never refused.
-- Engine, plan: a key bound to a paid control (`stream_start`, `vcam_on`, `vmic_on`, `stream_ndi`, `pres_output`) went past the gate, because the gate looked at the press `key` and not at what it presses. It now asks about the bound control. Test: `a_key_bound_to_a_paid_control_is_refused_like_the_control_itself`.
-- Desktop, plan: a release build ignores `LICENSING_ENV`, so it can't be pointed at the test license service, whose test cards would have unlocked Studio for free.
+- Engine, plan: a key bound to a paid control asks the plan like the control itself. Test: `a_key_bound_to_a_paid_control_is_refused_like_the_control_itself`.
+- Desktop, plan: only a debug build reads `LICENSING_ENV`.
 - Desktop, plan: `SNAPEYE_TEST_PLAN` exists in debug builds only. `scripts/ci/no-test-plan.sh` fails a Windows, Linux or Arch package build whose program knows the name.
 - Windows and Linux Studio, sound: the desktop's own capture feeds the mixer through the input's clock, as every other input does, so the start of a recording lets go of the sound a stalled mixer left waiting (100 ms at most stays, not 250). Test: `sound_captured_on_the_desktop_does_not_stay_late_after_a_stall`. The capture still has no hardware times, so the picture is not yet held for the sound's age on these systems.
 - Windows packages: `studio_vcam_mf.dll` is built, signed with the programs, and carried by the zip, the MSIX and the installer (`SnapEye.exe --install` copies it, also over one that is in use). Not proved here: the camera from an installed or a Store copy on Windows 11, which hosted runners cannot run.
