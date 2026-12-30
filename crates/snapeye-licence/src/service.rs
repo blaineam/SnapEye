@@ -55,19 +55,6 @@ fn environment(over: Option<String>, debug: bool) -> Option<String> {
     over.filter(|e| debug && !e.is_empty())
 }
 
-#[cfg(test)]
-mod environment_tests {
-    use super::environment;
-
-    #[test]
-    fn a_release_build_ignores_the_override() {
-        assert_eq!(environment(Some("test".into()), false), None);
-        assert_eq!(environment(Some("test".into()), true), Some("test".into()));
-        assert_eq!(environment(Some(String::new()), true), None);
-        assert_eq!(environment(None, true), None);
-    }
-}
-
 /// A plan as the service lists it (prices are the service's, never typed into the app).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlanInfo {
@@ -586,5 +573,18 @@ impl Manager {
             .lock()
             .map(|s| s.revocations.ids.clone())
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::environment;
+
+    #[test]
+    fn a_release_build_ignores_the_override() {
+        assert_eq!(environment(Some("test".into()), false), None);
+        assert_eq!(environment(Some("test".into()), true), Some("test".into()));
+        assert_eq!(environment(Some(String::new()), true), None);
+        assert_eq!(environment(None, true), None);
     }
 }
