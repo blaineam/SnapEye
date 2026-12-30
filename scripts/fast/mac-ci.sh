@@ -38,6 +38,8 @@ src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsyn
 
 # the hardened-runtime ad hoc runner cannot load the ad hoc test bundle in the guest (library validation: "different Team IDs"): sign the runner without it
 g "cd $DD/Build/Products/Debug && codesign --force --deep --sign - SnapEyeUITests-Runner.app" >/dev/null 2>&1 || true
+# a permission prompt left from an earlier run covers the app window and makes its controls "not hittable": clear it first
+g "killall UserNotificationCenter" >/dev/null 2>&1 || true
 only=()
 case "$what" in unit) only=(-only-testing:SnapEyeAppTests);; ui) only=(-only-testing:SnapEyeUITests);; esac
 xr=$(g "ls $DD/Build/Products/SnapEye_*.xctestrun | head -1")
