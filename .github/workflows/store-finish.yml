@@ -59,7 +59,7 @@ jobs:
     steps:
       # Which kind of release this finishes: an rc or beta stays with testers here too.
       - id: channel
-        uses: blaineam/ark/release@2928728f403962702b1f021f1ba82784c17119c5 # release-tags
+        uses: blaineam/ark/release@3544e916508da947d5d74025fa80f7341bc4aabf # release-tags
         with:
           ref: refs/tags/${{ inputs.tag }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

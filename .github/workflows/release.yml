@@ -41,6 +41,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
+    permissions: { contents: read, actions: write }   # reads the test runs of the tagged commit, and starts the ones it lacks
     outputs:
       live: ${{ steps.p.outputs.live }}
       version: ${{ steps.p.outputs.version }}
@@ -53,7 +54,7 @@ jobs:
           persist-credentials: false
       # The one rule every app shares: a plain tag is for everyone, -rc.N and -beta.N are for testers only, any other tag is refused.
       - id: channel
-        uses: blaineam/ark/release@2928728f403962702b1f021f1ba82784c17119c5 # release-tags
+        uses: blaineam/ark/release@3544e916508da947d5d74025fa80f7341bc4aabf # release-tags
       - id: p
         env:
           IS_TAG: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}

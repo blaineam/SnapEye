@@ -1,0 +1,10 @@
+{
+  "stages": {
+    "lint": [{ "inside": "release/gate" }],
+    "build": [{ "inside": "release/gate" }],
+    "unit": [{ "inside": "release/gate" }],
+    "qa": [{ "inside": "release/gate" }],
+    "e2e": [{ "inside": "release/gate" }],
+    "cross-device": [{ "inside": "release/gate" }]
+  }
+}
