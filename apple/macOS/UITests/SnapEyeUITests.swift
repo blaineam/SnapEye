@@ -75,6 +75,25 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertFalse(paid.descendants(matching: .any)["studio-paywall-sentence"].exists)
     }
 
+    /// The App Store build's paywall on the Mac: a refused output opens the picture paywall, which says why, has Restore, the terms and
+    /// the optional-support line, and closes.
+    func testTheAppStorePaywallOpensOnARefusedOutput() throws {
+        app.terminate()
+        let s = XCUIApplication()
+        s.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio", "-SNAPEYE_STUDIO_PLAN", "free", "-SNAPEYE_APP_STORE_PLAN"]
+        s.launch(); app = s
+        func item(_ id: String) -> XCUIElement { s.descendants(matching: .any)[id] }
+        XCTAssertTrue(s.windows["SnapEye Studio"].waitForExistence(timeout: 20), "Studio window")
+        XCTAssertTrue(item("studio-rail-destinations").waitForExistence(timeout: 20), "the rail"); item("studio-rail-destinations").click()
+        XCTAssertTrue(item("program-monitor-toggle").waitForExistence(timeout: 20)); item("program-monitor-toggle").click()
+        XCTAssertTrue(item("SuiteShowcaseMessage").waitForExistence(timeout: 15), "the paywall opens and says why")
+        for id in ["SuiteShowcaseHeadline", "SuiteShowcaseRestore", "SuiteShowcaseTerms", "SuiteShowcasePrivacy", "SuiteSupportNote", "SuiteShowcaseFree"] { XCTAssertTrue(item(id).exists, id) }
+        XCTAssertFalse(s.windows["program-monitor"].exists, "no monitor window without the plan")
+        let picture = XCTAttachment(screenshot: s.screenshot()); picture.name = "paywall-mac"; picture.lifetime = .keepAlways; add(picture)
+        item("SuiteShowcaseClose").click()
+        XCTAssertTrue(item("SuiteShowcaseMessage").waitForNonExistence(timeout: 10), "the paywall closes")
+    }
+
     /// Studio mode: the native SwiftUI Studio (SnapEyeKit.StudioView) over the engine host. The launch is separate
     /// (`--studio`), so this test relaunches the app.
     func testStudioWindowIsNativeAndTheEngineAnswers() throws {

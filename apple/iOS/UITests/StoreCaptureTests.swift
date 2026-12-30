@@ -38,7 +38,7 @@ final class StoreCaptureTests: XCTestCase {
     }
 
     /// App Review pictures for the in-app products: the paywall over the sample Studio with the store configuration's own plans
-    /// (`-SNAPEYE_STORE_PRODUCTS`), one picture per plan with that plan selected. Files: <out>/iap/studio.<plan>.png, plus suite.png.
+    /// (`-SNAPEYE_STORE_PRODUCTS`), one picture per plan with that plan selected. Files: <out>/iap/studio.<plan>.png, suite.<plan>.png and ultimate.<plan>.png.
     func testIapReviewShots() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("phone only") }
         app.terminate()
@@ -51,20 +51,31 @@ final class StoreCaptureTests: XCTestCase {
         XCTAssertTrue(record.waitForExistence(timeout: 60))
         Thread.sleep(forTimeInterval: 4)
         record.tap()
-        XCTAssertTrue(app.staticTexts["studio-paywall-sentence"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["studio-option-yearly"].waitForExistence(timeout: 30), "the store's plans loaded")
-        XCTAssertTrue(app.staticTexts["7-day free trial"].exists, "the trial is shown on the yearly plan")
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == '7-day free trial'")).count, 1, "and only there")
+        XCTAssertTrue(app.staticTexts["SuiteShowcaseMessage"].waitForExistence(timeout: 30))
+        func offer(_ id: String) -> XCUIElement { app.buttons["SuiteOffer.com.blainemiller.snapeye." + id] }
+        XCTAssertTrue(offer("studio.yearly").waitForExistence(timeout: 30), "the store's plans loaded")
+        XCTAssertTrue(offer("studio.yearly").label.contains("7 days free"), "the trial is shown on the yearly plan")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'SuiteOffer.' AND label CONTAINS '7 days free'")).count, 1, "and only there")
         let folder = dir.appendingPathComponent("iap"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         func take(_ name: String) throws {
             Thread.sleep(forTimeInterval: 1.0)
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
         }
         for plan in ["lifetime", "monthly", "yearly"] {
-            app.buttons["studio-option-" + plan].tap()
+            offer("studio." + plan).tap()
             try take("studio." + plan)
         }
-        try take("suite")   // the yearly picture again: the Suite plans have no buy screen of their own
+        for tier in ["suite", "ultimate"] {
+            let card = app.buttons["SuiteBundle." + tier]
+            for _ in 0..<8 where !card.isHittable { app.swipeUp() }
+            card.tap()
+            for period in ["monthly", "yearly"] {
+                XCTAssertTrue(offer("suite.\(tier).\(period)").waitForExistence(timeout: 10))
+                offer("suite.\(tier).\(period)").tap()
+                try take("\(tier).\(period)")
+            }
+            app.buttons["SuiteShowcaseBack"].tap()
+        }
     }
 
     /// The camera screen waiting for the computer (the code to send back floats over the picture), then streaming once the

@@ -672,12 +672,52 @@ final class SnapEyeUITests: XCTestCase {
         let record = app.buttons["studio-record"]
         XCTAssertTrue(record.waitForExistence(timeout: 30), "Record is drawn, not hidden")
         record.tap()
-        XCTAssertTrue(app.staticTexts["studio-paywall-sentence"].waitForExistence(timeout: 20), "the paywall opens with the refusal sentence")
-        XCTAssertTrue(app.buttons["studio-restore"].exists, "Restore purchases is there")
-        XCTAssertTrue(app.staticTexts["studio-support-note"].exists, "so is the optional-support line")
-        app.buttons["studio-paywall-close"].tap()
-        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["studio-paywall-sentence"])], timeout: 10) == .completed, "Keep trying everything else closes it")
+        XCTAssertTrue(app.staticTexts["SuiteShowcaseMessage"].waitForExistence(timeout: 20), "the paywall opens and says why")
+        XCTAssertEqual(app.staticTexts["SuiteShowcaseMessage"].label, "Recording and going live need SnapEye Studio. You can try everything else.")
+        XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].exists, "Restore purchases is there")
+        XCTAssertTrue(app.descendants(matching: .any)["SuiteShowcaseTerms"].exists && app.descendants(matching: .any)["SuiteShowcasePrivacy"].exists, "with the terms and the privacy policy")
+        XCTAssertTrue(app.staticTexts["SuiteSupportNote"].exists, "so is the optional-support line")
+        XCTAssertTrue(app.descendants(matching: .any)["SuiteShowcaseFree"].exists, "and what stays free")
+        app.buttons["SuiteShowcaseClose"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["SuiteShowcaseMessage"])], timeout: 10) == .completed, "the close button closes it")
         XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
+    }
+
+    /// The paywall sells everything SnapEye has in the App Store: Studio's three purchases first, then the two plans of each bundle.
+    /// The products come from SnapEye.storekit.
+    func testThePaywallSellsAllSevenPurchases() throws {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "free", "-SNAPEYE_STORE_PRODUCTS"])
+        let record = app.buttons["studio-record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 30))
+        record.tap()
+        let own = "com.blainemiller.snapeye.studio.", suite = "com.blainemiller.snapeye.suite."
+        func offer(_ id: String) -> XCUIElement { app.buttons["SuiteOffer." + id] }
+        XCTAssertTrue(offer(own + "yearly").waitForExistence(timeout: 30), "the store's products loaded")
+        for period in ["monthly", "yearly", "lifetime"] { XCTAssertTrue(offer(own + period).exists, period) }
+        XCTAssertTrue(offer(own + "yearly").isSelected, "a locked feature opens on Studio's yearly plan")
+        XCTAssertTrue(app.buttons["SuiteShowcaseBuy"].isEnabled)
+        XCTAssertTrue(app.staticTexts["SuiteRenewalLine"].exists, "the renewal terms are beside the button")
+        try paywallPicture("studio")
+        for tier in ["suite", "ultimate"] {
+            let card = app.buttons["SuiteBundle." + tier]
+            XCTAssertTrue(card.waitForExistence(timeout: 10), tier)
+            for _ in 0..<8 where !card.isHittable { app.swipeUp() }
+            card.tap()
+            XCTAssertTrue(offer(suite + tier + ".yearly").waitForExistence(timeout: 10), "\(tier) yearly")
+            XCTAssertTrue(offer(suite + tier + ".monthly").exists, "\(tier) monthly")
+            try paywallPicture(tier)
+            app.buttons["SuiteShowcaseBack"].tap()
+            XCTAssertTrue(offer(own + "lifetime").waitForExistence(timeout: 10), "back to SnapEye's own")
+        }
+        app.buttons["SuiteShowcaseClose"].tap()
+    }
+
+    /// A picture for the gallery the CI run uploads (`SNAPEYE_GALLERY`); nothing is written in an ordinary run.
+    private func paywallPicture(_ name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["SNAPEYE_GALLERY"], !folder.isEmpty else { return }
+        Thread.sleep(forTimeInterval: 1)
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("paywall-\(name).png"))
     }
 
     /// Owner report 2026-12-24: with Studio on, the plan sheet still offered "Keep trying everything else", was mostly empty and ended in a
@@ -743,7 +783,7 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "Settings has the plan row")
         if !plan.isHittable { scrollPanel(to: plan, listWith: "studio-settings-how") }
         plan.tap()
-        XCTAssertTrue(app.buttons["studio-restore"].waitForExistence(timeout: 10), "the plan sheet opens while the Settings panel is up")
+        XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].waitForExistence(timeout: 10), "the plan sheet opens while the Settings panel is up")
     }
 
     /// First launch: the welcome offers the sample studio or a blank one, in words; the choice is made once.
