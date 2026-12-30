@@ -8,3 +8,6 @@ apple/build/
 soren-artifacts/
 soren-junit.xml
 soren-results.json
+
+# Store pictures CI makes (scripts/store-art/capture.sh)
+/store-shots/
