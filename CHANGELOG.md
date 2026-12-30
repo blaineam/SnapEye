@@ -4,6 +4,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### What's new on Windows, Linux and Android
+
+**The Studio plan (Windows and Linux)**
+- Recording the program and going live from Studio (streaming, NDI, the virtual camera and microphone, slides on another screen) now need the optional SnapEye Studio plan. In 1.0.0, an early build, they were open. Screenshots, screen recording, the webcam overlay, game capture, your phone as a camera and trying everything else in Studio stay free, with no account.
+- The plan is monthly, yearly with a 7-day free trial, or a one-time lifetime purchase. You buy it in SnapEye, which opens a secure checkout in your browser. It works without a connection between its occasional checks, and nothing you already made is ever locked or removed.
+- On Windows the tray's "Virtual camera: screen and webcam" is part of the plan too, like the virtual camera in Studio.
+
+**Studio (Windows and Linux)**
+- A new Studio starts blank instead of with made-up microphones and scenes; a sample project is one click away.
+- Titles and overlays stay with the scene you add them to. "Show on every stage" keeps one up everywhere.
+- One list for every title and overlay, one editor for all of them, and countdowns, tickers and pictures you can place by hand.
+- Effects: pick a source by its live picture, then crop, turn, straighten and mirror it right there.
+- The Rundown explains itself: plan your show as steps, then run it with one button.
+- Help is now a full guide, in nine languages, that works offline.
+- Side panels float over the picture instead of squeezing it.
+- Recordings: sound and picture stay in step, also after a large video was loaded; 4K recordings keep their frame rate; the clicks and gaps some recordings had are gone.
+- Your own view shows the newest camera picture while you record, instead of a delayed one.
+- Videos with their own sound play without crackling, loop without freezing and keep their shape.
+
+**Windows**
+- The packages now include the virtual camera's component, which 1.0.0 left out.
+- Trim: mark any number of moments and save them as full-size pictures.
+- Opening Studio or settings while SnapEye is running no longer sometimes gives a blank white window.
+- A saved replay no longer misses a couple of seconds in the middle.
+
+**Linux**
+- A missing video decoder is named, with the packages to install.
+- Titles in Chinese, Japanese and Korean find the right fonts on every distribution.
+
+**Android**
+- The camera screen is rebuilt: the picture fills the window the right way up, with a choice of lens and of microphone and a level meter.
+- Recordings open in a new viewer: scrub a filmstrip, trim, and save or share single frames. Recordings can be deleted from the list.
+- The Remote shows live pictures of your scenes, with a mixer and titles, in two columns on tablets.
+- A Quick Settings tile starts and stops a screen recording.
+
+**Security and languages**
+- The phone remote is encrypted. You allow each phone on the computer once, and can remove it there. A paired phone can run the show and nothing else. Phones paired with 1.0.0 need to be paired again.
+- The apps are in nine languages: English, German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil) and Chinese (Simplified).
+
+### Engineering notes
+
+- Windows, plan: the tray's virtual camera (`quick_vcam`) asks the engine's gate (`vcam_on`) under its own lock before it starts, says "Needs SnapEye Studio" in the menu while locked, and a refusal brings Studio up with its paywall (`plan_paywall_wanted`, taken once). Turning it off is never refused.
+- Engine, plan: a key bound to a paid control (`stream_start`, `vcam_on`, `vmic_on`, `stream_ndi`, `pres_output`) went past the gate, because the gate looked at the press `key` and not at what it presses. It now asks about the bound control. Test: `a_key_bound_to_a_paid_control_is_refused_like_the_control_itself`.
+- Desktop, plan: `SNAPEYE_TEST_PLAN` exists in debug builds only. `scripts/ci/no-test-plan.sh` fails a Windows, Linux or Arch package build whose program knows the name.
+- Windows and Linux Studio, sound: the desktop's own capture feeds the mixer through the input's clock, as every other input does, so the start of a recording lets go of the sound a stalled mixer left waiting (100 ms at most stays, not 250). Test: `sound_captured_on_the_desktop_does_not_stay_late_after_a_stall`. The capture still has no hardware times, so the picture is not yet held for the sound's age on these systems.
+- Windows packages: `studio_vcam_mf.dll` is built, signed with the programs, and carried by the zip, the MSIX and the installer (`SnapEye.exe --install` copies it, also over one that is in use). Not proved here: the camera from an installed or a Store copy on Windows 11, which hosted runners cannot run.
+- Support note: new wording under the paywall in the desktop and direct Android apps and in the Linux and Microsoft Store texts.
+- Linux package test: `smoke.sh` starts Xvfb itself. Arch's `xvfb-run` (xorg-server-xvfb 26.1.0) started a 1280x1024 screen whatever it was asked for.
 - Dependencies: updated `zbus` to 5.19.2 (RUSTSEC-2026-0740) and `tiny_http` to 0.12.2 (RUSTSEC-2026-0729, RUSTSEC-2026-0730).
 - Linux: updated `zbus` to 5.19.1 (RUSTSEC-2026-0724: one D-Bus message with an unknown header field could cut the app off from the bus) and replaced the yanked `field-offset` 0.3.6.
 - Android: a Google Play edition (`-PsnapeyeStore=play`) that names no paid version. Its Remote draws no plan card, preview mark or lock, the paid strings and the funding row are not in the bundle at all, and a press the computer refuses for want of the plan gives one plain line in nine languages. The computer's own gate is unchanged, and the APK downloaded from GitHub looks and works as before. The release pipeline builds the Play bundle with the switch and the APK without it. The Play listing and release notes are rewritten in nine languages without the plan. `scripts/release/play_edition.py` scans the built bundle and the listing for paid words in CI and in the release build. (design/RELEASING-ANDROID.md)

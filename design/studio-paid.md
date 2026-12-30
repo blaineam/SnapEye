@@ -292,7 +292,10 @@ file beside the settings: licence, newest revocation list, install id, a checkou
 - **Tests:** the crate's tests (vectors, grant mapping read back through the engine's own
   `Grant::from_json` and `plan_at`, refresh, lapse, revocation, restore, checkout, offline launch)
   run in CI; `SNAPEYE_TEST_PLAN=active|trial|expired|free` stands in for a licence in the scripted
-  Windows runs that record from Studio.
+  Windows runs that record from Studio, in debug builds only (`scripts/ci/no-test-plan.sh` checks
+  the packaged programs).
+- **Outside the page:** the Windows tray's virtual camera asks the same gate (`vcam_on`) before it
+  starts; a refusal opens Studio with its paywall. A key bound to a gated press is gated as that press.
 - **The direct Mac:** `studio-host-ffi` exposes the crate on the macOS slice only
   (`snapeye_licence_new|start|plans|checkout|claim_pending|restore|manage_url|free`, JSON in and out,
   blocking calls never on the main thread). `DirectStudioPlan` (app id `snapeye-mac`, store
