@@ -175,6 +175,12 @@ The Suite and Ultimate rows reuse the shared `MillerSuite` mechanism rather than
 StoreKit entitlements are per bundle id, so Suite coverage in SnapEye is carried by the Suite
 package and worker exactly as for the other apps.
 
+**The App Store paywall** (iPhone, iPad, Mac App Store) is the shared picture screen from the `MillerSuite` package, copied into
+`apple/MillerSuite` with `apple/scripts/sync-miller-suite.sh`. It sells all seven products above. `StudioPlanStore` does the buying
+and `StudioShowcaseStore` hands its products to the screen; pictures are in `apple/Paywall`, words in `PaywallContent.swift`. The
+download Mac build keeps the plain list, because its plans come from the licensing service and not from the App Store. The bundle
+pictures read the private Suite registry, which the build embeds when it is given one (`apple/scripts/embed-suite-registry.sh`).
+
 **Restore purchases** is in every build's paywall and plan settings (StoreKit `AppStore.sync()`;
 licensing: re-read the account's licence). A purchase on one store is linked to the others through
 the service's `/v1/link/apple` and `/v1/claim`, so an iPhone subscriber can unlock Windows.
