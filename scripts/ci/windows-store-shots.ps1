@@ -17,6 +17,7 @@ Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 $env:SNAPEYE_DATA_DIR = $data
 $env:SNAPEYE_LANG = $Lang
 $env:SNAPEYE_TEST_PLAN = 'active'  # the store pictures show Studio with its plan
+$env:SNAPEYE_HIDE_SAMPLE_MARKS = '1'
 $env:SNAPEYE_DEMO_STUDIO = '1'    # the store pictures show the sample studio: it is only ever loaded when asked for
 $sfx = if ($Lang) { ".$Lang" } else { '' }
 # Window titles are translated: look them up in the app's own table.
@@ -292,12 +293,17 @@ if ($studio -ne [IntPtr]::Zero) {
         [void](Invoke-StudioPage "(document.querySelector('[data-testid=confirm-yes]') || {click(){}}).click(); 'ok'")
         Start-Sleep -Milliseconds 600
         Close-Panel
-        # The page is translated: the same Studio shots in each store language.
-        foreach ($lang in @('de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans')) {
-            [void](Invoke-StudioPage "location.replace(location.pathname + '?lang=$lang'); 'ok'")
-            Start-Sleep -Seconds 3
-            Take-StudioShots ".$lang"
-        }
+        Studio-Press 'preview:demo-single'; Studio-Press 'cut'; Studio-Press 'preview:demo-two-up'
+        Panel 'effects'
+        [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=picture]') || {click(){}}).click(); 'ok'")
+        Start-Sleep -Seconds 3
+        Wait-Picture
+        Shot 'studio-effects' { Snap-Studio 'studio-effects' }
+        Close-Panel
+        Panel 'titles'
+        Start-Sleep -Seconds 2
+        Shot 'studio-titles' { Snap-Studio 'studio-titles' }
+        Close-Panel
     } catch { Fail "Studio shots: $($_.Exception.Message)" }
 }
 Get-Process SnapEye -ErrorAction SilentlyContinue | Stop-Process -Force
