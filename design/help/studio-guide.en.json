@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting."
+      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting. Its own titles and overlays are deleted with it; titles shown on every stage stay."
      ]
     },
     {
@@ -343,6 +343,19 @@
      ]
     },
     {
+     "title": "Choose the camera quality",
+     "only": [
+      "touch"
+     ],
+     "steps": [
+      "Open the [[Settings]] panel and find [[Camera quality]].",
+      "Under [[Picture size]], leave [[Automatic]] on, or pick a size. Under [[Frame rate]], do the same. A size or rate you pick is never lowered when the device gets warm.",
+      "A size the cameras cannot do is shown switched off with the reason. A size marked as working with one camera at a time takes the cameras over while it runs.",
+      "Under [[Picture on screen]], choose how sharp the program and preview are on this screen. Under [[Recording and streaming size]], choose the size of what is recorded and streamed; it applies at once, or when a running recording ends. Turn on [[Preview at full quality]] only if you want the preview drawn at the full recording size even when nothing is recorded; it runs the phone hotter. What is recorded and streamed never depends on it.",
+      "Pick [[Automatic]] again to go back to lowering the cameras when the device is warm."
+     ]
+    },
+    {
      "title": "Use a plugged-in camera or capture card",
      "only": [
       "ipad",
@@ -441,7 +454,13 @@
       "web"
      ]
     },
-    "A still picture or a live screen cannot be added as a source of its own. Use a slide for a full-screen still, a picture overlay for a logo, and a recorded clip for screen content."
+    "A still picture or a live screen cannot be added as a source of its own. Use a slide for a full-screen still, a picture overlay for a logo, and a recorded clip for screen content.",
+    {
+     "text": "Camera quality is yours to set: SnapEye lowers the cameras for heat only while it is on Automatic. A fixed choice stays, and if the device gets too hot the system itself may stop the cameras; Studio then says so on the camera.",
+     "only": [
+      "touch"
+     ]
+    }
    ],
    "tryThis": [
     {
@@ -619,7 +638,7 @@
      "steps": [
       "Choose [[Side by side]], [[Picture in picture]] or [[Four across]] in the card [[Layout]]. A card to set it up appears below.",
       "Under each picture, choose the source that fills it. [[Swap pictures]] exchanges the two.",
-      "Side by side: drag [[Left picture width]] to change the split. Picture in picture: choose a corner and drag [[Small picture size]].",
+      "Side by side: drag [[Left picture width]] to change the split. Picture in picture: choose a corner and drag [[Small picture size]]. You can also drag the small picture itself anywhere, and pinch it to resize.",
       "Under [[Crop and position]], choose a picture, then use [[Zoom]], [[Side to side]], [[Up and down]] and [[Trim edges]] to show only the part you want. [[Reset this picture]] puts it back.",
       "Your changes are made to the scene on air and kept with the project. [[Back to the standard layout]] returns to the built-in one."
      ]
@@ -828,6 +847,15 @@
      ]
     },
     {
+     "title": "Keep a title with its scene",
+     "steps": [
+      "A title or overlay belongs to the scene that is on air when you add it. It shows only while that scene is on air, so it never covers a corner picture in another scene.",
+      "To use the same title in every scene, press [[Edit]] on it, choose [[Position]] and switch on [[Show on every stage]].",
+      "Switch it off again to keep it with the scene that is on air.",
+      "[[In this show]] lists the titles of the scene on air and the ones shown in every scene. The others come back when their scene is on air."
+     ]
+    },
+    {
      "title": "Make it come and go by itself",
      "steps": [
       "In the editor choose [[Timing]].",
@@ -901,6 +929,7 @@
     "[[Show]] puts an overlay on air at once. There is no next step for overlays, which is why the editor has its own private preview.",
     "If you edit a title that is already on air, viewers see each change as you make it. Studio warns you with a red note and a [[Hide]] button.",
     "Several overlays can be on air together.",
+    "In a change between scenes, a title that belongs to one scene fades out or in with that scene, and one shown in every scene stays. Removing a scene removes the titles that belong to it. Titles from projects made before this keep showing in every scene.",
     "The kinds are: designed titles such as lower thirds, name straps, title cards, end cards and quotes; and simple overlays: lower third, banner, news ticker, countdown, social handle, viewer comment, and a picture.",
     "A viewer comment is typed by hand. Studio does not fetch comments from anywhere.",
     "The logo should be a PNG, SVG or WebP file with a transparent background.",
@@ -1333,6 +1362,12 @@
      ]
     },
     "Headphone listening is a fraction of a second behind. It is right for checking levels and following a guest, not for a singer hearing their own voice.",
+    {
+     "text": "If the voice is heard a little before or after the lips move in a recording, move [[Mic delay]] under the input picker: plus puts the microphone later against the picture, minus earlier. 0 is the automatic alignment, and your choice is kept.",
+     "only": [
+      "touch"
+     ]
+    },
     "The clean-up is built for steady noise such as hiss, fans and hum. It does little about people talking nearby, clicks, or music in the background.",
     "A channel whose device has been unplugged says so, and picks the device up again when it comes back.",
     "A paired phone and a clip with sound get channels of their own automatically. They have a level, mute, pan and solo, but no clean-up, and they leave when their source leaves.",
@@ -1541,6 +1576,44 @@
      ]
     },
     {
+     "title": "Remove a video from the show",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Open the [[Media]] panel and find the video's card.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Press [[Remove video…]] at the bottom of the card.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Another way: press and hold the card and choose [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Another way: right-click the card and choose [[Remove video…]], or click the card and press the Delete key.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio asks first. Press [[Remove]] to take the video out, or [[Cancel]] to keep it.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Play it",
      "steps": [
       "Each clip in the show has its own card with a mark for its state: ready, playing, paused or ended.",
@@ -1631,6 +1704,30 @@
      "text": "[[Remove…]] takes a clip out, and its scene with it.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Removing a video takes out its scene and any step that played it. A scene that showed it with other pictures stays, without it.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "The copy of the video inside SnapEye is deleted too, so its space is freed. Your original in Photos or Files is never touched.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Only the video's place in the project is removed. The file stays where it is.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "A video that is on air, picked as the next scene, playing, or part of the show being recorded stays until that is over. Studio says which one it is and what to do first.",
+     "only": [
+      "apple"
      ]
     },
     "A step in the rundown can play, pause, stop or restart a clip, so one press can change the picture and start the video.",
@@ -1807,6 +1904,12 @@
       "Inside is the program as one video, one video for each camera, and the list of switches.",
       {
        "text": "Open the Files app and look in SnapEye's own folder, inside the folder SnapEye Studio.",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Or press [[Studio recordings]] in the [[Outputs]] panel to see them all, with how each one ended. When a recording ends, a card also offers [[Watch]] and [[Show in Files]].",
        "only": [
         "touch"
        ]
@@ -4169,6 +4272,20 @@
     "Carry on running the show from the remote."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "A recording stopped on its own",
+   "cause": "One of the files being written could not keep up, or its writer failed. A camera's own file failing does not end the recording any more: it is dropped with a note and the program file carries on. Only the program file failing ends it.",
+   "fix": [
+    "Open [[Studio recordings]] in the [[Outputs]] panel. The recording says why it ended, in the writer's own words, and which camera files were dropped.",
+    "In [[Size, frame rate and quality]], switch off [[Record each source separately]] to save only the program file. It is much lighter for the phone.",
+    "If the phone is hot, choose a lower size or rate in the same place. It is your choice and you can always raise it again."
+   ]
   },
   {
    "id": "recording-where",

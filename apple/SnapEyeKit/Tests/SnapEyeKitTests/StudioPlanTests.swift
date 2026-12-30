@@ -68,6 +68,30 @@ final class StudioPlanTests: XCTestCase {
         XCTAssertEqual(StudioProducts.standalone, ["com.blainemiller.snapeye.studio.monthly", "com.blainemiller.snapeye.studio.yearly", "com.blainemiller.snapeye.studio.lifetime"])
     }
 
+    // MARK: the plan sheet (owner report: Studio on, yet "Keep trying everything else", a mostly empty sheet)
+
+    func testAHeldPlanSheetSaysDoneAndNeverOffersToKeepTrying() {
+        for plan in ["active", "trial"] {
+            let l = StudioPaywallLayout(paid: true, plan: plan, request: nil)
+            XCTAssertEqual(l.closeTitle, tr("Done"), plan)
+            XCTAssertNotEqual(l.closeTitle, tr("Keep trying everything else"), plan)
+            XCTAssertEqual(l.closeIdentifier, "studio-paywall-done")
+            XCTAssertTrue(l.showsManage); XCTAssertFalse(l.showsSubscribe)
+            XCTAssertTrue(l.compactSheet, "a short sheet hugs its content instead of leaving a mostly empty page")
+        }
+        XCTAssertEqual(StudioPaywallLayout(paid: true, plan: "trial", request: nil).heading, tr("Free trial"))
+        XCTAssertEqual(StudioPaywallLayout(paid: true, plan: "active", request: nil).heading, tr("SnapEye Studio is on"))
+    }
+
+    func testAnUnpaidSheetOffersTheWayBackToTheFreeApp() {
+        let l = StudioPaywallLayout(paid: false, plan: "free", request: nil)
+        XCTAssertEqual(l.closeTitle, tr("Keep trying everything else"))
+        XCTAssertEqual(l.closeIdentifier, "studio-paywall-close")
+        XCTAssertTrue(l.showsSubscribe); XCTAssertFalse(l.showsManage); XCTAssertFalse(l.compactSheet); XCTAssertFalse(l.renew)
+        let expired = StudioPaywallRequest(refusal: refusal)
+        XCTAssertTrue(StudioPaywallLayout(paid: false, plan: "expired", request: expired).renew, "an ended plan reads Renew")
+    }
+
     // MARK: what the engine's answers do in the model
 
     private let refusal = #"{"ok":false,"error":"x","code":"paid_feature","feature":"live","plan":"expired"}"#

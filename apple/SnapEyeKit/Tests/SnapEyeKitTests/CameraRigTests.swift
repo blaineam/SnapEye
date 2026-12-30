@@ -19,6 +19,13 @@ final class FakeRig: CameraHardware, @unchecked Sendable {
     var onRestart: (() -> Void)?
     /// Times a set-up over the hardware budget was committed (a real device raises an error for the whole session then).
     var overBudgetCommits = 0
+    /// The person's camera quality, and what each camera can do of it (default: everything, together).
+    var quality = CameraQuality.automatic
+    var offers: [String: CameraQualityOffer] = [:]
+    var fitFrom: [Int] = []
+
+    func setQuality(_ q: CameraQuality) { quality = q; calls.append("quality \(q.height.map(String.init) ?? "auto")/\(q.fps.map(String.init) ?? "auto")") }
+    func offer(_ id: String, quality q: CameraQuality) -> CameraQualityOffer { offers[id] ?? .together }
 
     init(_ able: CameraRigAbility) { self.able = able }
 
@@ -28,7 +35,7 @@ final class FakeRig: CameraHardware, @unchecked Sendable {
         if refuse.contains(id) { return nil }
         if !able.multiCam && !able.independent && !able.free.contains(id) { silenced.formUnion(attached.filter { !able.free.contains($0) }) }
         // Like the real rig: beside running cameras the new one goes in at the smallest step, and is left out when even that is over.
-        let last = CameraPlan.steps.count - 1
+        let last = CameraPlan.lastStep(quality: quality)
         let at = attached.isEmpty ? step : last
         let c = cost(attached.count + 1, at)
         if c.hardware > 1 && !attached.isEmpty { calls.append("refused \(id)"); return CameraCost(hardware: 9) }
@@ -39,7 +46,10 @@ final class FakeRig: CameraHardware, @unchecked Sendable {
     func detach(_ id: String) { calls.append("detach \(id)"); attached.removeAll { $0 == id }; silenced.remove(id) }
     func fit(from step: Int) -> (step: Int, cost: CameraCost) {
         var s = step
-        while cost(attached.count, s).hardware > 1 || cost(attached.count, s).pressure > 1, s < CameraPlan.steps.count - 1 { s += 1 }
+        fitFrom.append(step)
+        // A fixed quality is not lowered for heat (pressure); only the hardware budget can stop it.
+        let heatMatters = !quality.isFullyFixed
+        while cost(attached.count, s).hardware > 1 || (heatMatters && cost(attached.count, s).pressure > 1), s < CameraPlan.lastStep(quality: quality) { s += 1 }
         let c = cost(attached.count, s)
         if c.hardware > 1 { overBudgetCommits += 1 }
         calls.append("fit \(step)->\(s)"); self.step = s

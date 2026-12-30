@@ -30,6 +30,10 @@ impl StudioError {
             StudioError::UnknownSource(_) => "unknown_source",
             StudioError::NoSlots(_) => "layout_no_slots",
             StudioError::NothingToShow(_) => "layout_nothing_to_show",
+            StudioError::MediaOnAir(_) => "media_on_air",
+            StudioError::MediaInPreview(_) => "media_in_preview",
+            StudioError::MediaPlaying(_) => "media_playing",
+            StudioError::MediaRecorded(_) => "media_recorded",
             _ => return None,
         })
     }
@@ -55,6 +59,8 @@ pub enum StudioError {
     UnknownSource(String),
     #[error("source '{0}' is on air or in preview, or another scene uses it")]
     SourceInUse(String),
+    #[error("scene '{0}' is on air, in preview or moving: take another scene first")]
+    SceneInUse(String),
     #[error("no media clip called '{0}'")]
     UnknownClip(String),
     #[error("no file called '{0}' in the media pool")]
@@ -63,6 +69,14 @@ pub enum StudioError {
     DuplicateMedia(String),
     #[error("media file '{0}' is used by a clip")]
     MediaInUse(String),
+    #[error("'{0}' is on air, or in a scene that is: take another scene first")]
+    MediaOnAir(String),
+    #[error("'{0}' is in Preview: choose another scene there first")]
+    MediaInPreview(String),
+    #[error("'{0}' is playing: stop it first")]
+    MediaPlaying(String),
+    #[error("'{0}' is in the show that is being recorded: stop the recording first")]
+    MediaRecorded(String),
     #[error("{0}")]
     BadMedia(String),
     #[error("clip '{0}' has no known length: import its file into the media pool first")]
@@ -296,6 +310,14 @@ impl Studio {
     pub fn preview(&self) -> Option<&Id> {
         self.preview.as_ref()
     }
+    /// Change the size and rate the program is made at, while the show runs. Layers and layouts are placed in fractions of the
+    /// canvas, so every scene keeps its arrangement at the new size; nothing else in the project changes.
+    pub fn set_output(&mut self, canvas: (u32, u32), fps: crate::time::Fps) {
+        self.project.canvas.width = canvas.0;
+        self.project.canvas.height = canvas.1;
+        self.project.fps = fps;
+    }
+
     fn check_new_source(&self, source: &Source) -> Result<(), StudioError> {
         if self.project.sources.iter().any(|s| s.id == source.id) {
             return Err(StudioError::DuplicateSource(source.id.clone()));
@@ -420,6 +442,161 @@ impl Studio {
             self.project.scene_layouts.remove(id);
             self.live_layouts.remove(id);
         }
+        self.drop_scene_layout_copies(&mine);
+        self.drop_stage_overlays(self.last_now, &mine);
+        Ok(())
+    }
+
+    /// Scenes that are gone take their own copies of a layout (named for them) with them, unless something else still uses one.
+    fn drop_scene_layout_copies(&mut self, scenes: &[Id]) {
+        let used: Vec<Id> = self
+            .project
+            .scene_layouts
+            .values()
+            .map(|u| u.layout.clone())
+            .chain(self.runner.rundown().cues.iter().flat_map(|c| {
+                c.actions.iter().filter_map(|a| match a {
+                    crate::rundown::CueAction::Layout { layout, .. } => Some(layout.clone()),
+                    _ => None,
+                })
+            }))
+            .chain(self.live_layouts.values().map(|l| l.layout.clone()))
+            .collect();
+        self.project.layouts.retain(|l| {
+            used.contains(&l.id)
+                || !scenes
+                    .iter()
+                    .any(|sc| scene_copy_name(&l.name, sc, sc).is_some())
+        });
+    }
+
+    /// A stage that is gone takes its own titles and overlays with it; the ones shown on every
+    /// stage stay. Cues that showed or hid a removed one lose that action.
+    fn drop_stage_overlays(&mut self, now: Micros, scenes: &[Id]) {
+        let gone: Vec<Id> = self
+            .project
+            .overlays
+            .iter()
+            .filter(|o| o.scene.as_ref().is_some_and(|s| scenes.contains(s)))
+            .map(|o| o.id.clone())
+            .collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.project.overlays.retain(|o| !gone.contains(&o.id));
+        for id in &gone {
+            if self.overlays_rt.remove(id).is_some() {
+                self.note_overlay(now, id, crate::edit::OverlayOp::Hide);
+            }
+            self.note_overlay(now, id, crate::edit::OverlayOp::Clear);
+        }
+        let mut rundown = self.runner.rundown().clone();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(
+                |x| !matches!(x, CueAction::Overlay { overlay, .. } if gone.contains(overlay)),
+            );
+        }
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+    }
+
+    /// `scene_duplicate`: a copy of a stage (its layers, its layout and who fills it) with its own
+    /// titles and overlays copied for the copy; the ones shown on every stage are not copied.
+    pub fn duplicate_scene(
+        &mut self,
+        now: Micros,
+        scene: &str,
+        name: Option<&str>,
+    ) -> Result<Id, StudioError> {
+        let src = self
+            .project
+            .scene(scene)
+            .cloned()
+            .ok_or_else(|| StudioError::UnknownScene(scene.into()))?;
+        let base = format!("{scene}-copy");
+        let mut id = base.clone();
+        let mut n = 2;
+        while self.project.scenes.iter().any(|s| s.id == id) {
+            id = format!("{base}-{n}");
+            n += 1;
+        }
+        let new_name = name
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map_or_else(|| format!("{} copy", src.name), String::from);
+        self.project.scenes.push(Scene {
+            id: id.clone(),
+            name: new_name,
+            layers: src.layers.clone(),
+        });
+        if let Some(mut u) = self.project.scene_layouts.get(scene).cloned() {
+            // A layout the person changed on this scene is this scene's own copy (named for it): the duplicate gets a copy of its
+            // own, so changing one never changes the other.
+            if let Some(own) = self.project.layout(&u.layout) {
+                if let Some(name) = scene_copy_name(&own.name, scene, &id) {
+                    let new_id = (1..)
+                        .map(|n| format!("custom-{n}"))
+                        .find(|c| self.project.layout(c).is_none())
+                        .expect("an unused id exists");
+                    self.project.layouts.push(layout::Layout {
+                        id: new_id.clone(),
+                        name,
+                        tiles: own.tiles,
+                    });
+                    u.layout = new_id;
+                }
+            }
+            self.project.scene_layouts.insert(id.clone(), u);
+        }
+        let owned: Vec<crate::overlay::Overlay> = self
+            .project
+            .overlays
+            .iter()
+            .filter(|o| o.scene.as_deref() == Some(scene))
+            .cloned()
+            .collect();
+        for mut o in owned {
+            let base = o.id.clone();
+            let mut oid = format!("{base}-2");
+            let mut k = 3;
+            while self.project.overlays.iter().any(|x| x.id == oid) {
+                oid = format!("{base}-{k}");
+                k += 1;
+            }
+            o.id = oid.clone();
+            o.scene = Some(id.clone());
+            self.project.overlays.push(o.clone());
+            self.note_overlay(now, &oid, crate::edit::OverlayOp::Set { def: o });
+        }
+        Ok(id)
+    }
+
+    /// `scene_delete`: remove a stage and the titles and overlays that belong to it. Refused while
+    /// the stage is on air, in preview, mid-transition or the standby return.
+    pub fn delete_scene(&mut self, now: Micros, scene: &str) -> Result<(), StudioError> {
+        self.has_scene(scene)?;
+        let is = |o: &Option<Id>| o.as_deref() == Some(scene);
+        let moving = self
+            .active
+            .as_ref()
+            .is_some_and(|a| a.to == scene || a.from.as_deref() == Some(scene));
+        if is(&self.program) || is(&self.preview) || is(&self.standby_return) || moving {
+            return Err(StudioError::SceneInUse(scene.into()));
+        }
+        self.project.scenes.retain(|s| s.id != scene);
+        self.project.scene_layouts.remove(scene);
+        self.live_layouts.remove(scene);
+        let mut rundown = self.runner.rundown().clone();
+        for cue in &mut rundown.cues {
+            cue.actions.retain(|a| {
+                !matches!(a, crate::rundown::CueAction::Scene { scene: s, .. } if s == scene)
+                    && !matches!(a, crate::rundown::CueAction::Layout { scene: Some(s), .. } if s == scene)
+            });
+        }
+        self.drop_scene_layout_copies(&[scene.to_string()]);
+        self.project.rundown = rundown.clone();
+        self.runner.set_rundown(rundown);
+        self.drop_stage_overlays(now, &[scene.to_string()]);
         Ok(())
     }
 
@@ -449,6 +626,29 @@ impl Studio {
         };
         if a.get("scene").and_then(Value::as_bool).unwrap_or(true) {
             let sn = a.get("scene_name").and_then(Value::as_str).unwrap_or(&name);
+            // A source that is here with no scene showing it (its scene is gone, the source stayed) is switched on again: it gets
+            // its scene back, so a camera that is on is never one with nothing to put on air.
+            let shown = |p: &Project, id: &str| {
+                p.scenes
+                    .iter()
+                    .any(|sc| sc.layers.iter().any(|l| l.source == id))
+            };
+            if self.project.sources.iter().any(|s| s.id == source.id)
+                && !shown(&self.project, &source.id)
+            {
+                let mut id = source.id.clone();
+                let mut n = 2;
+                while self.project.scenes.iter().any(|s| s.id == id) {
+                    id = format!("{}-{n}", source.id);
+                    n += 1;
+                }
+                self.project.scenes.push(Scene {
+                    id,
+                    name: sn.into(),
+                    layers: vec![Layer::full(&source.id)],
+                });
+                return Ok(());
+            }
             self.add_source_scene(source, sn)
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -1643,6 +1843,9 @@ impl Surface for Studio {
                         "left_us": left, "at_zero": left == 0})
                 }),
                 "design": o.design,
+                // The stage it belongs to (null: it is on every stage) and whether it shows now.
+                "scene": o.scene, "global": o.is_global(),
+                "on_stage": self.stage_view(self.last_now).weight(o.scene.as_deref()) > 0.0,
                 "x": o.x, "y": o.y,
                 "place_box": o.design.as_ref().map(|d| self.title_box(o, d.aspect)),
                 "on": on, "alpha": draw.as_ref().map_or(0.0, |d| d.alpha),
@@ -1736,6 +1939,8 @@ impl Surface for Studio {
                 let ms = |us: Micros| us / 1000;
                 items.push(json!({
                     "kind": "clip", "id": src.id, "name": src.name, "path": path,
+                    "media": item.map(|m| m.id.clone()),
+                    "remove_blocked": self.media_removal_block(&src.id).and_then(|e| e.code()),
                     "durationMs": v.as_ref().map(|v| ms(v.duration_us)),
                     "hasVideo": item.is_none_or(|m| m.width.is_some() || m.height.is_some() || !m.has_audio),
                     "hasAudio": *audio && item.is_none_or(|m| m.has_audio),
@@ -1950,6 +2155,26 @@ impl Surface for Studio {
             | "countdown_start" | "countdown_pause" | "countdown_reset" | "countdown_restart" => {
                 self.overlay_press(now, id, arg)
                     .map_err(PressError::Refused)?;
+                return Ok(());
+            }
+            "scene_duplicate" | "scene_delete" => {
+                let a = arg.cloned().unwrap_or(Value::Null);
+                let sid = a
+                    .get("id")
+                    .or_else(|| a.get("scene"))
+                    .and_then(Value::as_str)
+                    .or(a.as_str())
+                    .filter(|i| !i.is_empty())
+                    .ok_or_else(|| PressError::Refused("name the stage by 'id'".into()))?
+                    .to_string();
+                if id == "scene_delete" {
+                    self.delete_scene(now, &sid)
+                        .map_err(|e| PressError::Refused(e.to_string()))?;
+                } else {
+                    let name = a.get("name").and_then(Value::as_str);
+                    self.duplicate_scene(now, &sid, name)
+                        .map_err(|e| PressError::Refused(e.to_string()))?;
+                }
                 return Ok(());
             }
             "guest_add" | "guest_admit" | "guest_preview" | "guest_take" | "guest_mute"
@@ -2842,6 +3067,149 @@ impl Studio {
         Ok(())
     }
 
+    /// The pool file a press means by `id`: the file's own id, or the id of a clip that plays it.
+    fn media_item_for(&self, id: &str) -> Option<&MediaItem> {
+        self.project.media.iter().find(|m| m.id == id).or_else(|| {
+            let src = self.project.sources.iter().find(|s| s.id == id)?;
+            let crate::scene::SourceKind::Media { path, .. } = &src.kind else {
+                return None;
+            };
+            self.project.media.iter().find(|m| m.path == *path)
+        })
+    }
+
+    /// Everything that plays the pool file `path`: the clips, and the scenes that show one of them
+    /// (as a layer, or in a layout's slot).
+    fn media_users(&self, path: &str) -> (Vec<Id>, Vec<Id>) {
+        let clips: Vec<Id> = self
+            .project
+            .sources
+            .iter()
+            .filter(
+                |s| matches!(&s.kind, crate::scene::SourceKind::Media { path: p, .. } if p == path),
+            )
+            .map(|s| s.id.clone())
+            .collect();
+        let mut scenes: Vec<Id> = self
+            .project
+            .scenes
+            .iter()
+            .filter(|sc| sc.layers.iter().any(|l| clips.contains(&l.source)))
+            .map(|sc| sc.id.clone())
+            .collect();
+        for (sc, u) in &self.project.scene_layouts {
+            if !scenes.contains(sc) && u.slots.values().any(|v| clips.contains(v)) {
+                scenes.push(sc.clone());
+            }
+        }
+        (clips, scenes)
+    }
+
+    /// Why the pool file `media` cannot be removed right now, if it cannot: a scene that shows it is
+    /// on air (or moving on or off the program), or in Preview; one of its clips is playing; or a
+    /// recording is running (it keeps a file for each source and an edit list that names them).
+    pub fn media_removal_block(&self, media: &str) -> Option<StudioError> {
+        let (path, name) = match self.media_item_for(media) {
+            Some(m) => (m.path.clone(), m.name.clone()),
+            None => {
+                let s = self.project.sources.iter().find(|s| s.id == media)?;
+                match &s.kind {
+                    crate::scene::SourceKind::Media { path, .. } => (path.clone(), s.name.clone()),
+                    _ => return None,
+                }
+            }
+        };
+        let (clips, scenes) = self.media_users(&path);
+        let on_air = |s: &Id| {
+            self.program.as_ref() == Some(s)
+                || self.standby_return.as_ref() == Some(s)
+                || self
+                    .active
+                    .as_ref()
+                    .is_some_and(|a| a.to == *s || a.from.as_ref() == Some(s))
+        };
+        if scenes.iter().any(on_air) {
+            return Some(StudioError::MediaOnAir(name));
+        }
+        if scenes.iter().any(|s| self.preview.as_ref() == Some(s)) {
+            return Some(StudioError::MediaInPreview(name));
+        }
+        if clips.iter().any(|c| {
+            self.clips
+                .get(c)
+                .is_some_and(|rt| matches!(rt.state, ClipState::Playing | ClipState::Preparing))
+        }) {
+            return Some(StudioError::MediaPlaying(name));
+        }
+        // A recording keeps each source's own file and an edit list that names the clips and
+        // scenes: a clip in the show stays until it ends (an item with no clip is only a file).
+        if self.recording.is_some() && !clips.is_empty() {
+            return Some(StudioError::MediaRecorded(name));
+        }
+        None
+    }
+
+    /// Take a file out of the project with everything that plays it: its clips, the scenes made
+    /// only of those clips, their steps' actions, and their place in other scenes (a layer in a
+    /// scene with other layers, a slot of a layout), which are left empty. Nothing changes when it
+    /// is refused (see [`Studio::media_removal_block`]). The file on disk is the host's to delete.
+    pub fn remove_media(&mut self, media: &str) -> Result<(), StudioError> {
+        let item = self
+            .media_item_for(media)
+            .cloned()
+            .ok_or_else(|| StudioError::UnknownMedia(media.into()))?;
+        if let Some(e) = self.media_removal_block(media) {
+            return Err(e);
+        }
+        let (clips, scenes) = self.media_users(&item.path);
+        // Where a clip is one layer among others, or fills a slot, that place is emptied first, so
+        // the scene stays and its picture is what is left (or nothing).
+        for sc in &scenes {
+            let alone = self
+                .project
+                .scene(sc)
+                .is_some_and(|s| s.layers.len() == 1 && clips.contains(&s.layers[0].source));
+            if alone {
+                continue;
+            }
+            if let Some(s) = self.project.scenes.iter_mut().find(|s| s.id == *sc) {
+                s.layers.retain(|l| !clips.contains(&l.source));
+            }
+            if let Some(u) = self.project.scene_layouts.get_mut(sc) {
+                u.slots.retain(|_, v| !clips.contains(v));
+            }
+            self.live_layouts.remove(sc);
+        }
+        for c in &clips {
+            self.remove_source(c)?;
+        }
+        // A clip that went to a scene which is now gone goes nowhere instead.
+        let gone: Vec<Id> = self
+            .project
+            .sources
+            .iter()
+            .filter_map(|s| match &s.kind {
+                crate::scene::SourceKind::Media {
+                    on_end: OnEnd::Scene(to),
+                    ..
+                } if self.project.scene(to).is_none() => Some(s.id.clone()),
+                _ => None,
+            })
+            .collect();
+        for src in self
+            .project
+            .sources
+            .iter_mut()
+            .filter(|s| gone.contains(&s.id))
+        {
+            if let crate::scene::SourceKind::Media { on_end, .. } = &mut src.kind {
+                *on_end = OnEnd::Hold;
+            }
+        }
+        self.project.media.retain(|m| m.id != item.id);
+        Ok(())
+    }
+
     /// The range and rules of clip `id`.
     pub fn media_params(&self, id: &str) -> Result<ClipParams, StudioError> {
         let src = self
@@ -3433,31 +3801,21 @@ impl Studio {
                 Ok(())
             }
             "media_remove" => {
-                // The file and the clip made from it on import (same id); a clip on air, or
-                // used by another scene, keeps both.
+                // The file and everything that plays it (see `remove_media`). The id is the
+                // file's or a clip's. Refused while it is on air, in Preview, playing or part of
+                // the recording that is running.
                 let mid = main.ok_or("'media_remove' needs an id")?;
-                let item = self
-                    .project
-                    .media
-                    .iter()
-                    .find(|m| m.id == mid)
-                    .cloned()
-                    .ok_or_else(|| StudioError::UnknownMedia(mid.into()).to_string())?;
-                let own_clip = self.project.sources.iter().any(|s| {
-                    s.id == mid
-                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
-                });
-                let other_use = self.project.sources.iter().any(|s| {
-                    s.id != mid
-                        && matches!(&s.kind, crate::scene::SourceKind::Media { path, .. } if *path == item.path)
-                });
-                if other_use {
-                    return Err(StudioError::MediaInUse(mid.into()).to_string());
+                if self.media_item_for(mid).is_none() {
+                    // a clip with no pool file: only the clip and its scenes
+                    let is_clip = self.project.sources.iter().any(|s| {
+                        s.id == mid && matches!(s.kind, crate::scene::SourceKind::Media { .. })
+                    });
+                    if !is_clip {
+                        return Err(StudioError::UnknownMedia(mid.into()).to_string());
+                    }
+                    return self.remove_source(mid).map_err(|e| e.to_string());
                 }
-                if own_clip {
-                    self.remove_source(mid).map_err(|e| e.to_string())?;
-                }
-                self.media_remove(mid).map_err(|e| e.to_string())
+                self.remove_media(mid).map_err(|e| e.to_string())
             }
             "media_scene" => {
                 // a full-canvas scene over the clip, like `source_add` makes
@@ -4777,6 +5135,7 @@ impl Studio {
     ) -> Vec<crate::overlay::OverlayDraw> {
         let mut order: Vec<(&Id, &crate::overlay::OverlayRt)> = self.overlays_rt.iter().collect();
         order.sort_by_key(|(_, r)| r.shown_at);
+        let view = self.stage_view(now);
         order
             .into_iter()
             .filter_map(|(id, rt)| {
@@ -4784,9 +5143,32 @@ impl Studio {
                 if !o.outputs.has(output) {
                     return None;
                 }
-                rt.draw(o, now, self.wall, self.project.bug.safe_area)
+                // Only this stage's and the global ones; across a transition each fades with its stage.
+                let share = view.weight(o.scene.as_deref());
+                if share <= 0.0 {
+                    return None;
+                }
+                let mut d = rt.draw(o, now, self.wall, self.project.bug.safe_area)?;
+                d.alpha *= share;
+                Some(d)
             })
             .collect()
+    }
+
+    /// The stage on air at `now`, and how far a transition between two stages has got.
+    pub fn stage_view(&self, now: Micros) -> crate::overlay::StageView<'_> {
+        if let Some(a) = &self.active {
+            let dur = a.transition.duration_us();
+            let el = now.saturating_sub(a.start);
+            if dur > 0 && el < dur {
+                return crate::overlay::StageView {
+                    from: a.from.as_deref(),
+                    to: Some(a.to.as_str()),
+                    progress: el as f32 / dur as f32,
+                };
+            }
+        }
+        crate::overlay::StageView::settled(self.program.as_deref())
     }
 
     /// Take down what has finished coming down or has run its hold, called from `tick`.
@@ -4857,6 +5239,31 @@ impl Studio {
         let num = |k: &str| a.get(k).and_then(Value::as_f64);
         if let Some(n) = text("name") {
             o.name = n.trim().to_string();
+        }
+        // Which stage it belongs to: `scene` names one (null: none), `global` true shows it on every
+        // stage, `global` false keeps its stage or gives it the one on air.
+        match a.get("scene") {
+            None => {}
+            Some(Value::Null) => o.scene = None,
+            Some(Value::String(sc)) => {
+                self.has_scene(sc).map_err(|e| e.to_string())?;
+                o.scene = Some(sc.clone());
+            }
+            Some(_) => return Err("scene is a scene id or null".into()),
+        }
+        match a.get("global") {
+            None => {}
+            Some(Value::Bool(true)) => o.scene = None,
+            Some(Value::Bool(false)) => {
+                if o.scene.is_none() {
+                    o.scene = Some(
+                        self.program
+                            .clone()
+                            .ok_or("no stage is on air to keep it on")?,
+                    );
+                }
+            }
+            Some(_) => return Err("global is true or false".into()),
         }
         if let Some(f) = a.get("fields") {
             let m = f.as_object().ok_or("fields is an object of text")?;
@@ -5109,6 +5516,8 @@ impl Studio {
                 };
                 let mut o =
                     crate::overlay::Overlay::from_preset(preset, &oid, &name).expect("checked");
+                // A new one belongs to the stage on air (to none when nothing is on air yet).
+                o.scene = self.program.clone();
                 self.overlay_fields(a, &mut o)?;
                 if let Some(p) = o.problems().into_iter().next() {
                     return Err(p);
@@ -5506,6 +5915,14 @@ impl Studio {
             let _ = self.overlay_hide(now, Some("comment"));
         }
     }
+}
+
+/// The name of the project's own copy of a layout that belongs to a scene is `<kind> (set up) · <scene id>` (the apps write it
+/// when a person changes a layout on that scene). Given such a name for `scene`, the same name for `to`; `None` for any other.
+fn scene_copy_name(name: &str, scene: &str, to: &str) -> Option<String> {
+    let kind = name.strip_suffix(scene)?.strip_suffix(" \u{b7} ")?;
+    kind.ends_with(" (set up)")
+        .then(|| format!("{kind} \u{b7} {to}"))
 }
 
 #[cfg(test)]

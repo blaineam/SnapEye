@@ -22,8 +22,6 @@ use studio_video::rerender::{self, IsoReader};
 use studio_video::sources::TestPattern;
 use studio_video::{gpu_for_tests, Frame};
 
-mod common;
-
 const W: u32 = 320;
 const H: u32 = 180;
 
@@ -609,9 +607,6 @@ fn a_recording_with_a_tone_has_an_aac_track_of_the_right_length_pitch_and_sync()
 
 #[test]
 fn a_real_recording_with_a_slow_start_is_the_length_it_was_pressed_for() {
-    if common::inconclusive_for_load("slow start recording") {
-        return;
-    }
     let Some(inner) = sinks() else { return };
     let Some(gpu) = gpu_for_tests() else { return };
     struct Slow(GstSinks);
@@ -642,26 +637,25 @@ fn a_real_recording_with_a_slow_start_is_the_length_it_was_pressed_for() {
         )),
     );
     eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
-    let t0 = std::time::Instant::now();
-    let clock = || t0.elapsed().as_micros() as u64;
+    // The show's clock is virtual: the engine is told the time, so a loaded runner (a 25 fps program
+    // that cannot be drawn 25 times a second) cannot make it skip pictures and fail a test that is
+    // about the length of the file. The 1.5 s the writer takes to open moves the clock by as much.
+    let mut clock = 0u64;
     for _ in 0..3 {
-        eng.tick(clock()).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        eng.tick(clock).unwrap();
+        clock += 40_000;
     }
     let prepared = eng
         .prepare_recording(dir.path(), Box::new(Slow(inner)), None)
         .unwrap();
-    let origin = clock();
+    clock += 1_500_000;
+    let origin = clock;
     eng.begin_recording(prepared, origin).unwrap();
-    while clock() - origin < 2_000_000 {
-        let now = clock();
-        eng.tick(now).unwrap();
-        let next = origin + ((now - origin) / 40_000 + 1) * 40_000;
-        std::thread::sleep(std::time::Duration::from_micros(
-            next.saturating_sub(clock()),
-        ));
+    while clock - origin < 2_000_000 {
+        eng.tick(clock).unwrap();
+        clock += 40_000;
     }
-    let stopped = clock();
+    let stopped = clock;
     let m = eng.stop_recording(stopped).unwrap();
     assert!(m.problems.is_empty(), "{:?}", m.problems);
     // How long the recording really ran on this machine's clock (at least the 2 s asked for).

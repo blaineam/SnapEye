@@ -95,6 +95,46 @@ final class StudioPhonePanelTests: XCTestCase {
         return nil
     }
 
+    /// Tap a control of the bars by its identifier: wait (generously, a loaded runner stalls the app's main thread for a second at a
+    /// time) until it exists and is hittable, then tap that one element. No predicate scan over the tree: the one that looked for the
+    /// End stream button by label took 470 s in a busy recording Studio, and a bare `.tap()` gave up on its query after 539 s.
+    func tapWhenReady(_ id: String, timeout: TimeInterval = 90, file: StaticString = #filePath, line: UInt = #line) {
+        let b = app.buttons[id]
+        XCTAssertTrue(b.waitForExistence(timeout: timeout), "the \(id) button exists", file: file, line: line)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: b)], timeout: timeout), .completed, "the \(id) button is in reach", file: file, line: line)
+        b.tap()
+    }
+
+    /// Turn a switch on and wait for its VALUE to say so, not for a fixed time. Right after a rotation the layout is still settling
+    /// (Liquid Glass morphs keep the app from idling for seconds on a loaded runner) and a tap can land on the switch's old place
+    /// and do nothing; the value then still reads off, so the tap is made again from where the switch stands now. It is never
+    /// tapped once it reads on, so it cannot be switched back off.
+    func turnOn(_ toggle: XCUIElement, _ what: String, attempts: Int = 5, settle: TimeInterval = 6, file: StaticString = #filePath, line: UInt = #line) {
+        func isOn() -> Bool { (toggle.value as? String) == "1" }
+        for _ in 0..<attempts where !isOn() {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)], timeout: settle)
+        }
+        XCTAssertTrue(isOn(), "\(what) is on", file: file, line: line)
+    }
+
+    /// Move a slider and wait for its VALUE to arrive, not for a fixed time: the value is shown a moment after the thumb moves, and
+    /// `adjust(toNormalizedSliderPosition:)` can end before the thumb is at its place when the app is slow to answer. Each time the
+    /// value is not accepted within `settle` the adjust is made again from where the slider stands (so a short adjust is finished at its
+    /// cause, not waited out). Returns the last percentage read and how many adjusts it took.
+    @discardableResult
+    func adjustSlider(_ slider: XCUIElement, to position: CGFloat, accepting accepted: ClosedRange<Int>, attempts: Int = 6, settle: TimeInterval = 4) -> (percent: Int, adjusts: Int) {
+        func percent() -> Int { Int((slider.value as? String ?? "").filter(\.isNumber)) ?? -1 }
+        var adjusts = 0
+        for _ in 0..<attempts {
+            slider.adjust(toNormalizedSliderPosition: position); adjusts += 1
+            let arrived = NSPredicate { _, _ in accepted.contains(percent()) }
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: arrived, object: nil)], timeout: settle) == .completed { break }
+        }
+        if adjusts > 1 { print("PANELNOTE \(device): the slider needed \(adjusts) adjusts to reach \(accepted); now \(slider.value ?? "?")") }
+        return (percent(), adjusts)
+    }
+
     func closeOpenPanel() {
         if close.exists { close.tap() }
         _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)], timeout: 5)
@@ -363,7 +403,7 @@ final class StudioPhonePanelTests: XCTestCase {
         rotate()
         let preview = app.switches["studio-preview-mode"]
         hittable(preview, "Preview first at the strip's start")
-        if (preview.value as? String) != "1" { preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        turnOn(preview, "Preview first")
         XCTAssertTrue(app.buttons["studio-take"].waitForExistence(timeout: 10), "Take appears")
         let next = element("studio-next-picture")
         XCTAssertTrue(next.waitForExistence(timeout: 10))
@@ -391,9 +431,14 @@ final class StudioPhonePanelTests: XCTestCase {
             let custom = app.buttons["studio-preset-rtmp"]
             XCTAssertTrue(custom.waitForExistence(timeout: 10)); custom.tap()
             for (id, text) in [("studio-dest-name", "Test ingest"), ("studio-dest-url", ingest)] {
-                let f = app.textFields[id]; XCTAssertTrue(f.waitForExistence(timeout: 10)); f.tap(); f.typeText(text)
+                let f = app.textFields[id]; XCTAssertTrue(f.waitForExistence(timeout: 10))
+                // The panel moves up when the keyboard comes: bring the field into reach, then wait for real keyboard focus before typing.
+                PanelReach.reach(app, f)
+                XCTAssertTrue(enterText(text, in: f), "typed into \(id)")
             }
-            let key = app.secureTextFields["studio-dest-key"]; key.tap(); key.typeText("k")
+            let key = app.secureTextFields["studio-dest-key"]; XCTAssertTrue(key.waitForExistence(timeout: 10))
+            PanelReach.reach(app, key)
+            XCTAssertTrue(enterText("k", in: key), "typed into the key")
             app.buttons["studio-dest-add"].tap()
             XCTAssertTrue(element("studio-dest-test-ingest").waitForExistence(timeout: 10) || app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'studio-dest-state-'")).firstMatch.waitForExistence(timeout: 10), "the destination is saved")
             closeOpenPanel()
@@ -401,26 +446,27 @@ final class StudioPhonePanelTests: XCTestCase {
         rotate()
         var wentLive = false
         if !ingest.isEmpty {
-            app.buttons["studio-go-live"].tap()
+            tapWhenReady("studio-go-live")
             let live = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: element("studio-pill-live"))], timeout: 45) == .completed
             wentLive = live
             if !live { print("PANELNOTE \(device): the stream did not reach the ingest: \(app.buttons["studio-go-live"].label)") }
         }
         let record = app.buttons["studio-record"]
-        record.tap()
+        tapWhenReady("studio-record")
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'recording'"), evaluatedWith: record)], timeout: 60), .completed, "recording")
         XCTAssertTrue(element("studio-pill-rec").waitForExistence(timeout: 10), "the Recording pill is on the picture")
         let pill = element("studio-pill-rec").frame
         XCTAssertTrue(program.frame.insetBy(dx: -1, dy: -1).contains(pill), "the pill \(pill) is on the program picture \(program.frame)")
         assertLandscape("live and recording", panel: nil)
         shot("landscape-live-recording")
-        record.tap()
+        tapWhenReady("studio-record")
         _ = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'idle'"), evaluatedWith: record)], timeout: 90)
         // Only if this test went live: a scan for the Live pill over the whole tree of a busy recording Studio timed out (470 s on the SE).
         if wentLive {
-            app.buttons["studio-go-live"].tap()
-            let end = app.buttons.matching(NSPredicate(format: "label == 'End stream'")).allElementsBoundByIndex.first { $0.isHittable && $0.identifier != "studio-go-live" }
-            end?.tap()
+            tapWhenReady("studio-go-live")
+            // The confirmation is an action sheet: look in the sheet only (never over the whole tree), and wait for its button.
+            let end = app.sheets.buttons["End stream"]
+            if end.waitForExistence(timeout: 20) { end.tap() } else if let b = hittableButton(labelled: "End stream"), b.identifier != "studio-go-live" { b.tap() }
         }
     }
 
@@ -429,9 +475,10 @@ final class StudioPhonePanelTests: XCTestCase {
     /// Bring a control of the Scenes panel into reach the way a person does: scrolled until it lies whole in the panel's list and at
     /// least `PanelReach.bottomClear` above its bottom.
     @discardableResult
+    /// The drag starts in the panel's side margin (dx 0.02): a drag that starts on a source menu or a slider is taken by it, not by the list.
     func reachInScenes(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = element(id)
-        XCTAssertTrue(PanelReach.reach(app, e, listWith: id), "\(id) is in reach in the Scenes panel", file: file, line: line)
+        XCTAssertTrue(PanelReach.reach(app, e, listWith: id, inPanel: "scenes", dx: 0.02), "\(id) is in reach in the Scenes panel", file: file, line: line)
         return e
     }
 
@@ -480,13 +527,13 @@ final class StudioPhonePanelTests: XCTestCase {
         reachInScenes("studio-layout-side-by-side").tap()
         settle()
         XCTAssertFalse(app.staticTexts["studio-message"].waitForExistence(timeout: 2), "\(what): the layout is taken without a refusal")
-        XCTAssertTrue(reachInScenes("studio-layout-setup").exists, "\(what): the set-up card appears under the layouts")
+        XCTAssertTrue(element("studio-layout-setup").waitForExistence(timeout: 10), "\(what): the set-up card appears under the layouts")
         hittable(reachInScenes("studio-pane-source-content"), "\(what): the left picture's source")
         hittable(reachInScenes("studio-pane-source-cam1"), "\(what): the right picture's source")
         let swap = reachInScenes("studio-layout-swap"); swap.tap(); settle()
         XCTAssertFalse(app.staticTexts["studio-message"].exists, "\(what): swapping is not refused")
         let split = reachInScenes("studio-layout-split")
-        split.adjust(toNormalizedSliderPosition: 0.75); settle()
+        adjustSlider(split, to: 0.75, accepting: 60...80)
         let shown = Int((split.value as? String ?? "").filter(\.isNumber)) ?? 0
         XCTAssertTrue((60...80).contains(shown), "\(what): the split follows the slider (\(split.value ?? "")), kept within 20 to 80")
         XCTAssertFalse(app.staticTexts["studio-message"].exists, "\(what): the split is saved without a refusal")
@@ -540,8 +587,15 @@ final class StudioPhonePanelTests: XCTestCase {
             XCTAssertFalse(app.staticTexts["studio-message"].exists, "the \(corner) corner is not refused")
         }
         let size = reachInScenes("studio-pip-size")
-        size.adjust(toNormalizedSliderPosition: 1); settle()
-        XCTAssertTrue((40...50).contains(Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0), "the size follows the slider and stops at 50 (\(size.value ?? ""))")
+        adjustSlider(size, to: 1, accepting: 50...60)
+        XCTAssertTrue((50...60).contains(Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0), "the size follows the slider and stops at 60 (\(size.value ?? ""))")
+        // Drag the small picture across its preview to the top left: the Top left chip follows, and a pinch resizes it with the shape kept.
+        let preview = reachInScenes("studio-pip-preview")
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: preview.coordinate(withNormalizedOffset: CGVector(dx: -4, dy: -4))); settle()
+        XCTAssertTrue(reachInScenes("studio-pip-corner-tl").isSelected, "dragging to the top left selects the Top left chip")
+        hittable(reachInScenes("studio-pip-preview"), "the preview is still there after a drag (at least 44 pt)")
+        reachInScenes("studio-pip-preview").pinch(withScale: 0.6, velocity: -1); settle()
+        XCTAssertFalse(app.staticTexts["studio-message"].exists, "a drag and a pinch are saved without a refusal")
         XCTAssertFalse(app.staticTexts["studio-message"].exists, "the size is saved without a refusal")
         XCTAssertTrue(reachInScenes("studio-layout-swap").exists, "the two pictures can be swapped")
         shot("layout-pip")

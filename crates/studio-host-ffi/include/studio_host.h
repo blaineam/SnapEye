@@ -32,6 +32,10 @@ void snapeye_studio_string_free(char *s);
 // 0 when there is none yet or out_len is too small, -1 for bad arguments. preview != 0 asks for the preview picture
 // instead (produced only once asked for, so the first call returns 0).
 int snapeye_studio_frame(SnapEyeStudio *h, int preview, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
+// The size of the newest program (preview != 0: preview) picture without copying it: 1 and *width/*height set, 0 when there is none yet,
+// -1 for bad arguments. A host whose snapeye_studio_frame answered 0 asks this to tell "no picture yet" from "my buffer is too small"
+// (a picture above 1080p does not fit a 1080p buffer), then makes its buffer width * height * 4.
+int snapeye_studio_frame_size(SnapEyeStudio *h, int preview, unsigned *width, unsigned *height);
 // 1 while the autopilot is armed and wants the microphone.
 int snapeye_studio_pilot_listening(SnapEyeStudio *h);
 // Mono float samples for the autopilot at `rate` Hz.
@@ -55,6 +59,10 @@ int snapeye_studio_source_frame_bgra(SnapEyeStudio *h, const char *source_id, un
 // The same for a picture that arrives on its side: `rotation` is the degrees (0, 90, 180, 270) to turn it clockwise
 // to stand it upright (WebRTC's RTCVideoFrame.rotation, a camera's reported orientation). The engine turns it.
 int snapeye_studio_source_frame_bgra_rotated(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque, unsigned rotation);
+// As the rotated function, saying how long before this call the picture was captured (`age_us` microseconds: the camera
+// API's capture time against now). The engine places it in time by when it was captured and shows it when the sound of the
+// same moment is mixed, so a picture and the sound made with it stay together in the program and the recording.
+int snapeye_studio_source_frame_bgra_rotated_at(SnapEyeStudio *h, const char *source_id, unsigned width, unsigned height, unsigned long stride, const unsigned char *bgra, int opaque, unsigned rotation, unsigned long long age_us);
 // Register the app's own MP4 writer/reader (AVAssetWriter / AVAssetReader): recordings and ISO re-renders then go
 // through it ahead of GStreamer. Pass NULL for any function to clear. Contracts: see crates/studio-video/src/callbacks.rs.
 // writer: create -> handle (NULL fails); write: top-down BGRA + stride + time in microseconds, 0 ok; finish -> picture count.
@@ -65,6 +73,11 @@ void snapeye_studio_set_sink_callbacks(void *user,
     // optional (NULL = video only): interleaved float samples, `frames` sample frames of `channels` (1 or 2) at `rate`,
     // gap-free from the start of the file; at_us = position of the first sample. Encode AAC and mux with the video.
     int (*write_audio)(void *user, void *handle, const float *samples, unsigned frames, unsigned channels, unsigned rate, unsigned long long at_us));
+// Optional: the writer's own words for a failure. reason(user, handle, buf, cap) fills buf with at most cap bytes of UTF-8
+// and returns the byte count (0 = nothing to say); it may be asked after finish, so keep the words, not the object.
+// A write that returns 1 means "this picture was left out, the encoder is behind" (a gap in that file, counted and said at
+// the end); any other non-zero answer fails the file.
+void snapeye_studio_set_sink_reason_callback(void *user, unsigned long (*reason)(void *user, void *handle, char *buf, unsigned long cap));
 // reader: open -> handle + size; next copies the next picture as tightly packed top-down RGBA, returns 1 / 0 at end / <0 error.
 void snapeye_studio_set_reader_callbacks(void *user,
     void *(*open)(void *user, const char *path, unsigned *w, unsigned *h),
@@ -126,6 +139,10 @@ void snapeye_studio_set_clip_reader_callbacks(void *user,
     int (*info)(void *user, void *handle, SnapEyeClipInfo *out));
 // Sound for a mixer input such as "mic1": `count` mono float samples at 48 kHz. 1 accepted, 0 engine not running, -1 bad args.
 int snapeye_studio_feed_audio(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count);
+// As snapeye_studio_feed_audio, saying how long before this call the first of the samples was captured (`age_us`
+// microseconds: the hardware time of the buffer against now, plus the input's own latency). The host then keeps when the
+// waiting sound was captured and makes the program's pictures wait as long as the sound takes to be mixed.
+int snapeye_studio_feed_audio_at(SnapEyeStudio *h, const char *input, const float *mono48k, unsigned long count, unsigned long long age_us);
 // The newest thumbnail (RGBA, top row first) of a source or scene asked for with thumbnails_watch; 1 = pixels written,
 // 0 = none yet, -1 = bad arguments or the buffer is too small. The state item "thumbnails" says which versions changed.
 int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
@@ -135,6 +152,19 @@ int snapeye_studio_thumbnail(SnapEyeStudio *h, const char *id, unsigned *width, 
 int snapeye_studio_design_preview(const char *request, unsigned *width, unsigned *height, unsigned char *out, unsigned long out_len);
 // Program and preview pictures (snapeye_studio_frame) up to this size; the default is a small copy. Zero restores it.
 void snapeye_studio_set_view_size(unsigned width, unsigned height);
+// Non-zero: always draw the program at the canvas size ("Preview at full quality"). Zero (default): draw it at the screen's size
+// while nothing is recorded, streamed or sent. Never changes what is recorded or sent.
+void snapeye_studio_set_full_preview(int on);
+// "Mic delay" in milliseconds, -300 to 500 (clamped): the person's trim of where the microphones fall in the recording against the
+// camera pictures. 0 (default) is the computed alignment; positive puts the sound later, negative earlier. Applies from the next
+// buffer of sound.
+void snapeye_studio_set_mic_delay_ms(int ms);
+// The size the program is made at, and so what is recorded and streamed (3840 by 2160 is 4K); zero restores the project's
+// own canvas. Takes effect when the engine next starts.
+void snapeye_studio_set_output_size(unsigned width, unsigned height);
+// 60 makes the program, its recording and every stream run at 60 pictures a second (anything else: the usual 30). Never the default.
+// Takes effect when the engine next starts.
+void snapeye_studio_set_program_fps(unsigned fps);
 // For UI tests only: hosts made after this start on the engine's colour test rig (flat colour "cameras", three scenes,
 // two microphones bound to nothing) even with a key file. A host with no key file (a test, a tool) always starts on it;
 // a person's Studio (a key file, so its set-up is saved) starts blank: one empty scene and no channels.

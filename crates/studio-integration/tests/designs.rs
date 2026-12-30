@@ -469,6 +469,8 @@ fn a_title_is_cued_from_the_rundown_and_survives_save_and_load() {
     };
     assert!(p.problems().is_empty(), "{:?}", p.problems());
     let mut s = Studio::new(p);
+    // The title belongs to the scene it was added on: it shows once that scene is on air again.
+    s.switch(0, "wide", None, Origin::Manual).unwrap();
     s.go(secs(1)).unwrap();
     assert_eq!(s.overlay_layers(secs(2), OutputKind::Stream).len(), 1);
     // Save, load, and it is the same (and a project from before designs loads too).

@@ -83,6 +83,9 @@ struct PendingPrep {
 }
 
 pub struct TickOutput {
+    /// `live` and the drawn scenes are at a lighter size than the canvas (see [`Engine::set_lite_view`]): nothing was recording
+    /// or sending the program when the picture began.
+    pub lite: bool,
     /// The program as it is right now (what the monitor screens and the local recording get).
     pub live: Frame,
     /// What the stream gets: the program `delay` ago. `None` until the delay has passed, or when
@@ -92,6 +95,13 @@ pub struct TickOutput {
     /// or `live` when there is no delay) with the mark drawn in. `None` when no mark applies; the
     /// stream then gets `delayed` or `live` as they are (see [`TickOutput::for_stream`]).
     pub stream_bugged: Option<Frame>,
+    /// The program as the operator's own view should show it: made of the newest picture of each
+    /// camera, not of the pictures held to meet the sound ([`Engine::set_fresh_view`]). `None`
+    /// when `live` already is that: nothing is held and it is drawn at the view's size.
+    pub fresh: Option<Frame>,
+    /// How old, at the tick, the newest camera picture is since it arrived at the host (µs);
+    /// `None` with no camera pictures.
+    pub view_age_us: Option<Micros>,
     /// The operator's preview picture (the scene a take would put on air), drawn in the render
     /// phase when [`Engine::set_aux_renders`] asked for it.
     pub preview: Option<Frame>,
@@ -115,6 +125,12 @@ pub struct AuxRenders {
 }
 
 impl TickOutput {
+    /// The picture the operator's own view starts from: the program made of the newest camera
+    /// pictures when pictures are held for the recording, else the program itself.
+    pub fn operator_view(&self) -> &Frame {
+        self.fresh.as_ref().unwrap_or(&self.live)
+    }
+
     /// The picture to send to the stream.
     pub fn for_stream(&self) -> &Frame {
         self.stream_bugged
@@ -144,6 +160,20 @@ pub struct TickJob {
     delay: Option<std::time::Duration>,
     made_thumbs: Vec<String>,
     tiles: std::collections::HashMap<String, Vec<studio_core::layout::TileLayer>>,
+    /// Draw (and read back) the program at this size instead of the canvas for this one picture (see [`Engine::set_lite_view`]).
+    lite: Option<(u32, u32)>,
+    /// A second draw of the program at the operator's view size from the newest pictures.
+    fresh: Option<FreshPass>,
+    /// The size the operator's preview is drawn at (`None`: the program's).
+    preview_size: Option<(u32, u32)>,
+    view_age_us: Option<Micros>,
+}
+
+/// The operator's view when the program itself cannot be it: the program is drawn again at the view's size, from the newest
+/// pictures of the sources whose own are held for the recording.
+struct FreshPass {
+    size: (u32, u32),
+    newest: Vec<(String, Frame)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -161,6 +191,10 @@ pub struct RenderedTick {
     aux: Vec<(AuxKind, Frame)>,
     made_thumbs: Vec<String>,
     render_time: std::time::Duration,
+    /// `live` and the drawn scenes are at this lighter size, not the canvas's.
+    lite: Option<(u32, u32)>,
+    fresh: Option<Frame>,
+    view_age_us: Option<Micros>,
 }
 
 impl TickJob {
@@ -171,36 +205,75 @@ impl TickJob {
         if let Some(d) = self.delay {
             std::thread::sleep(d);
         }
-        for (id, f) in &self.uploads {
-            self.program.set_source_frame(id, f);
-        }
-        self.program
-            .set_scene_tiles(std::mem::take(&mut self.tiles));
-        let live = self.program.render(
-            &self.project,
-            &self.plan,
-            &self.fx,
-            self.stinger_frame.as_ref(),
-            self.now,
-        );
+        use crate::perf::STAGES;
+        let p = &mut self.program;
+        p.set_lite(self.lite);
+        let mut fresh = self.fresh.take();
+        STAGES.upload.time(|| {
+            for (id, f) in &self.uploads {
+                p.set_source_frame(id, f);
+            }
+            p.set_newest(fresh.as_ref().map_or(&[], |v| &v.newest));
+        });
+        p.set_scene_tiles(std::mem::take(&mut self.tiles));
+        // Every picture of this turn is asked for first and waited for once: the GPU works on the next while nobody waits.
+        let drawing = std::time::Instant::now();
+        let stinger = self.stinger_frame.as_ref();
+        let live = p.begin_render(&self.project, &self.plan, &self.fx, stinger, self.now);
         let mut aux = Vec::new();
         for (kind, scene) in &self.aux {
-            let f = self.program.render_scene(&self.project, scene, &self.fx).0;
-            aux.push((kind.clone(), f));
+            let size = match kind {
+                AuxKind::Preview => self.preview_size.or(self.lite),
+                _ => self.lite,
+            };
+            p.set_lite(size);
+            let read = p.begin_scene(&self.project, scene, &self.fx).0;
+            aux.push((kind.clone(), read));
         }
+        let fresh = fresh.take().map(|v| {
+            p.set_lite(Some(v.size));
+            p.begin_newest(&self.project, &self.plan, &self.fx, stinger, self.now)
+        });
+        p.set_lite(self.lite);
+        STAGES.draw.add(drawing.elapsed());
+        STAGES.gpu.time(|| p.compositor().wait());
+        let (live, aux, fresh) = STAGES.read_back.time(|| {
+            let c = p.compositor();
+            (
+                c.end_read(live),
+                aux.into_iter().map(|(k, r)| (k, c.end_read(r))).collect(),
+                fresh.map(|r| c.end_read(r)),
+            )
+        });
         RenderedTick {
+            fresh,
+            view_age_us: self.view_age_us,
             program: self.program,
             live,
             now: self.now,
             aux,
             made_thumbs: std::mem::take(&mut self.made_thumbs),
             render_time: started.elapsed(),
+            lite: self.lite,
         }
     }
 }
 
+/// What [`Engine::set_output`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutputChange {
+    /// The program is made at the new size and rate from the next picture.
+    Applied,
+    /// It cannot change now; the words say why ("a recording is running"). Ask again when that ends.
+    Busy(&'static str),
+}
+
 pub struct Engine {
     pub studio: Studio,
+    /// The canvas and rate the engine started with: what "Automatic" means for the output.
+    base_output: ((u32, u32), Fps),
+    /// The graphics device the program was made on, so a program lost to a failed draw can be made again.
+    gpu: Option<std::sync::Arc<crate::gpu::Gpu>>,
     /// The compositor. `None` while a [`TickJob`] has it out for rendering (see
     /// [`Engine::begin_tick`]); use [`Engine::program_mut`].
     program: Option<Program>,
@@ -237,16 +310,30 @@ pub struct Engine {
     formats: Vec<(studio_core::bug::OutputKind, crate::format::OutputFormat)>,
     follows: Vec<crate::format::Follow>,
     centers: Vec<(f32, f32)>,
+    /// A preview-only size the host allows (see [`Engine::set_lite_view`]).
+    lite_view: Option<(u32, u32)>,
     /// The last render took longer than the tick allows: skip optional work this time.
     behind: bool,
     /// The show time of the last tick begun.
     last_tick: Micros,
+    /// The size of the operator's own view, drawn from the newest pictures (see [`Engine::set_fresh_view`]).
+    fresh_view: Option<(u32, u32)>,
+    /// The size of the operator's preview (see [`Engine::set_preview_size`]).
+    preview_size: Option<(u32, u32)>,
 }
 
 impl Engine {
     pub fn new(studio: Studio, program: Program) -> Engine {
         let fps = studio.project().fps;
         Engine {
+            base_output: (
+                (
+                    studio.project().canvas.width,
+                    studio.project().canvas.height,
+                ),
+                fps,
+            ),
+            gpu: None,
             studio,
             program_size: program.size(),
             program: Some(program),
@@ -271,8 +358,11 @@ impl Engine {
             formats: Vec::new(),
             follows: Vec::new(),
             centers: Vec::new(),
+            lite_view: None,
             behind: false,
             last_tick: 0,
+            fresh_view: None,
+            preview_size: None,
             grades: BTreeMap::new(),
             stinger: None,
             monitor_scene: None,
@@ -314,7 +404,29 @@ impl Engine {
             let c = &studio.project().canvas;
             (c.width, c.height)
         };
-        Engine::new(studio, Program::new(gpu, w, h))
+        let mut e = Engine::new(studio, Program::new(gpu.clone(), w, h));
+        e.gpu = Some(gpu);
+        e
+    }
+
+    /// What "Automatic" means for the output (the size and rate the person's project has, not a chosen override).
+    pub fn set_base_output(&mut self, size: (u32, u32), fps: Fps) {
+        self.base_output = (size, fps);
+    }
+
+    /// A draw that failed (a panic in the graphics code) takes the program with it and every turn after says "still rendering".
+    /// Make the program again at the current size, from the same device. Pictures of the sources come back with their next frame.
+    /// False when it was not lost, or there is no device to make it from.
+    pub fn recover_program(&mut self) -> bool {
+        if self.program.is_some() {
+            return false;
+        }
+        let Some(gpu) = self.gpu.clone() else {
+            return false;
+        };
+        self.program = Some(Program::new(gpu, self.program_size.0, self.program_size.1));
+        self.queued.clear();
+        true
     }
 
     pub fn add_source(&mut self, id: &str, source: Box<dyn VideoSource>) {
@@ -350,6 +462,68 @@ impl Engine {
             }
             None => false,
         }
+    }
+
+    /// As [`Engine::set_source_frame`], for a picture captured at `captured` (show clock), earlier
+    /// than it arrived (`f.pts`): see [`Engine::set_picture_latency`].
+    pub fn set_source_frame_captured(&mut self, id: &str, f: Frame, captured: Micros) -> bool {
+        match self.pushers.get(id) {
+            Some(h) => {
+                h.set_frame_captured(f, captured);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Show every pushed picture that has a capture time `us` after it was captured instead of on
+    /// arrival (pictures arrive sooner than the sound that went with them; the program picture
+    /// waits for it). Within half a picture period either way, so a picture is shown at the tick
+    /// nearest its time. 0 (the default) shows each picture on arrival.
+    pub fn set_picture_latency(&mut self, us: Micros) {
+        let half = 500_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
+        for h in self.pushers.values() {
+            if h.hold_us() != us {
+                h.set_hold(us, half);
+            }
+        }
+    }
+
+    /// The operator's own view of the program. While pictures are held to meet the sound
+    /// ([`Engine::set_picture_latency`]), the recording and every output need the held pictures,
+    /// but a person watching themselves needs the newest: with a size here, each tick draws the
+    /// program a second time at that size from the newest picture of every camera
+    /// ([`TickOutput::fresh`]). The same second draw makes the view when nothing is held but the
+    /// program is made larger than it (a 4K recording): a GPU draw, where scaling the finished
+    /// picture on the processor took most of a tick. `None` (the default) draws nothing extra.
+    pub fn set_fresh_view(&mut self, size: Option<(u32, u32)>) {
+        self.fresh_view = size;
+    }
+
+    /// Draw the operator's preview ([`AuxRenders::preview`]) at this size instead of the program's:
+    /// it is only looked at. `None` (the default) is the program's size.
+    pub fn set_preview_size(&mut self, size: Option<(u32, u32)>) {
+        self.preview_size = size;
+    }
+
+    /// How old each picture waiting for its time is at `now`, per pushed source (for the diary).
+    pub fn held_picture_ages_us(&self, now: Micros) -> Vec<(String, Vec<Micros>)> {
+        let mut v: Vec<(String, Vec<Micros>)> = self
+            .pushers
+            .iter()
+            .map(|(id, h)| (id.clone(), h.held_ages_us(now)))
+            .collect();
+        v.sort();
+        v
+    }
+
+    /// The picture latency in force (see [`Engine::set_picture_latency`]).
+    pub fn picture_latency(&self) -> Micros {
+        self.pushers
+            .values()
+            .map(|h| h.hold_us())
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn remove_source(&mut self, id: &str) {
@@ -604,6 +778,52 @@ impl Engine {
         self.fx = fx;
     }
 
+    /// Change the size and rate of the program while the show runs (`None` for either goes back to what the engine started with).
+    /// Scenes, sources, cues, grades and sound are untouched. Files already open (a recording, a prepared recording) and a stream
+    /// delay hold pictures of the old size, so the change waits for them: [`OutputChange::Busy`].
+    pub fn set_output(&mut self, size: Option<(u32, u32)>, fps: Option<Fps>) -> OutputChange {
+        if self.iso.is_some() || self.pending.is_some() {
+            return OutputChange::Busy("a recording is running");
+        }
+        if self.delay.is_some() {
+            return OutputChange::Busy("the stream delay is on");
+        }
+        let size = size.unwrap_or(self.base_output.0);
+        let fps = fps.unwrap_or(self.base_output.1);
+        let Some(p) = self.program.as_mut() else {
+            return OutputChange::Busy("a picture is being drawn");
+        };
+        p.resize(size.0, size.1);
+        self.program_size = size;
+        self.fps = fps;
+        self.studio.set_output(size, fps);
+        OutputChange::Applied
+    }
+
+    /// Let the program be drawn at `size` (the pixels the screen shows) instead of the canvas while nothing needs the canvas-sized
+    /// picture. `None` (the default) always draws at the canvas. The host says `None` whenever a stream, a virtual camera, NDI or a
+    /// scene watcher is on; the engine itself never draws light while a recording is running or starting, or a stream delay is on
+    /// ([`Engine::lite_now`]), so a recording, a stream and every output are always made at the chosen size and rate. Asked for
+    /// every tick; the canvas-sized targets are kept, so going back is a swap.
+    pub fn set_lite_view(&mut self, size: Option<(u32, u32)>) {
+        self.lite_view = size;
+    }
+
+    /// The size the next picture is drawn at when the host allows a lighter one, or `None` for the canvas.
+    pub fn lite_now(&self) -> Option<(u32, u32)> {
+        if self.iso.is_some() || self.pending.is_some() || self.delay.is_some() {
+            return None;
+        }
+        self.lite_view.filter(|(w, h)| {
+            (*w, *h) != self.program_size && *w <= self.program_size.0 && *h <= self.program_size.1
+        })
+    }
+
+    /// The size and rate the program is made at now.
+    pub fn output(&self) -> ((u32, u32), Fps) {
+        (self.program_size, self.fps)
+    }
+
     pub fn set_delay(&mut self, delay: Option<DelayBuffer>) {
         self.delay = delay;
     }
@@ -793,10 +1013,21 @@ impl Engine {
         iso.begin(origin);
         // Every file starts with the picture its source is showing at this moment.
         for (id, f) in &self.last {
-            iso.source_frame(id, f)?;
+            iso.source_frame_fit(id, f, self.iso_fit(id))?;
         }
         self.iso = Some(iso);
         Ok(())
+    }
+
+    /// The size a source's own recording must fit inside: the canvas for a video file played in a
+    /// scene (its picture may be of any size, and is fitted on the recorder's own thread), none
+    /// for a camera or any other source (those are recorded as they are).
+    fn iso_fit(&self, id: &str) -> Option<(u32, u32)> {
+        let p = self.studio.project();
+        p.sources
+            .iter()
+            .any(|s| s.id == id && matches!(s.kind, studio_core::scene::SourceKind::Media { .. }))
+            .then_some((p.canvas.width, p.canvas.height))
     }
 
     /// The show-clock time the recording in progress started at.
@@ -896,6 +1127,14 @@ impl Engine {
             .collect();
         let mut uploads = Vec::new();
         let mut write_failed: Option<RecordError> = None;
+        let iso_fits: BTreeMap<String, (u32, u32)> = if self.iso.is_some() {
+            self.sources
+                .keys()
+                .filter_map(|id| self.iso_fit(id).map(|c| (id.clone(), c)))
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
         for (id, src) in self.sources.iter_mut() {
             if let Some(mut f) = src.poll(now) {
                 if external_sources.contains(id) {
@@ -907,10 +1146,11 @@ impl Engine {
                     }
                 }
                 if let Some(iso) = &mut self.iso {
-                    if let Err(e) = iso.source_frame(id, &f) {
+                    if let Err(e) = iso.source_frame_fit(id, &f, iso_fits.get(id).copied()) {
                         write_failed = Some(e);
                     }
                 }
+                // (the pictures are shared, not copied: three holders of one picture)
                 uploads.push((id.clone(), f.clone()));
                 self.last.insert(id.clone(), f);
             }
@@ -960,6 +1200,28 @@ impl Engine {
                 aux.push((AuxKind::Scene(key.clone()), sc.id.clone()));
             }
         }
+        // The operator's view: the newest pictures, when the program's are held back.
+        let fresh;
+        let mut view_age_us: Option<Micros> = None;
+        {
+            let holding = self.pushers.values().any(|h| h.holding());
+            let mut newest = Vec::new();
+            for (id, h) in &self.pushers {
+                if let Some(age) = h.age_us(now) {
+                    view_age_us = Some(view_age_us.map_or(age, |a| a.min(age)));
+                }
+                if holding && h.holding() {
+                    if let Some(f) = h.newest() {
+                        newest.push((id.clone(), f));
+                    }
+                }
+            }
+            // Every tick: the program may have moved on.
+            fresh = self
+                .fresh_view
+                .filter(|size| holding || self.lite_now().unwrap_or(self.program_size) != *size)
+                .map(|size| FreshPass { size, newest });
+        }
         let mut tiles = std::collections::HashMap::new();
         let drawn = plan.outgoing.iter().chain(plan.incoming.iter());
         for id in drawn.chain(aux.iter().map(|(_, id)| id)) {
@@ -979,6 +1241,10 @@ impl Engine {
             stinger_frame,
             uploads,
             tiles,
+            lite: self.lite_now(),
+            preview_size: self.preview_size,
+            fresh,
+            view_age_us,
         })
     }
 
@@ -992,12 +1258,23 @@ impl Engine {
             aux,
             made_thumbs,
             render_time,
+            lite,
+            fresh,
+            view_age_us,
         } = rendered;
         // Behind when drawing the picture took more than a frame and a half: skip the optional work.
         let period = 1_000_000 * u64::from(self.fps.den) / u64::from(self.fps.num.max(1));
         self.behind = render_time.as_micros() as u64 > period * 3 / 2;
         self.program = Some(program);
         self.apply_queued();
+        // A recording that began while this picture was drawn light (it cannot be: the host commits one between pictures) still gets a
+        // picture of the program's own size.
+        let live = match lite {
+            Some(_) if self.iso.is_some() || self.delay.is_some() => {
+                live.scaled(self.program_size.0, self.program_size.1)
+            }
+            _ => live,
+        };
         if self.iso.is_some() {
             // The recording carries the bug and the overlays only where their switches say so.
             let dressed = self.dress(&live, studio_core::bug::OutputKind::Recording, now);
@@ -1043,8 +1320,12 @@ impl Engine {
                 }
             }
         }
+        let lite = lite.is_some() && live.width != self.program_size.0;
         Ok(TickOutput {
+            lite,
             live,
+            fresh,
+            view_age_us,
             delayed,
             stream_bugged,
             preview,

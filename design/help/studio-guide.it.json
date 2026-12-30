@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Scegli [[Edit scene]] per aprire il pannello [[Scenes]] su quella scena, oppure [[Delete scene…]] per toglierla. Studio chiede conferma prima di eliminare."
+      "Scegli [[Edit scene]] per aprire il pannello [[Scenes]] su quella scena, oppure [[Delete scene…]] per toglierla. Studio chiede conferma prima di eliminare. Anche i suoi titoli e overlay vengono eliminati; i titoli mostrati in tutte le scene restano."
      ]
     },
     {
@@ -343,6 +343,19 @@
      ]
     },
     {
+     "title": "Scegliere la qualità della fotocamera",
+     "only": [
+      "touch"
+     ],
+     "steps": [
+      "Apri il pannello [[Settings]] e trova [[Camera quality]].",
+      "Sotto [[Picture size]], lascia [[Automatic]] attivo o scegli una dimensione. Sotto [[Frame rate]], fai lo stesso. Una dimensione o una frequenza che scegli non viene mai abbassata quando il dispositivo si scalda.",
+      "Una dimensione che le fotocamere non possono fare appare disattivata con il motivo. Una dimensione indicata come funzionante con una fotocamera alla volta prende il controllo delle fotocamere finché è attiva.",
+      "Sotto [[Picture on screen]], scegli quanto sono nitidi programma e anteprima su questo schermo. Sotto [[Recording and streaming size]], scegli la dimensione di ciò che viene registrato e trasmesso; vale subito o, se è in corso una registrazione, quando finisce. Attiva [[Preview at full quality]] solo se vuoi che l'anteprima sia disegnata alla dimensione piena di registrazione anche quando non si registra nulla; il dispositivo si scalda di più. Ciò che viene registrato e trasmesso non ne dipende mai.",
+      "Scegli di nuovo [[Automatic]] per tornare ad abbassare le fotocamere quando il dispositivo si scalda."
+     ]
+    },
+    {
      "title": "Usare una videocamera collegata via cavo o una scheda di acquisizione",
      "only": [
       "ipad",
@@ -441,7 +454,13 @@
       "web"
      ]
     },
-    "Un’immagine fissa o uno schermo dal vivo non si possono aggiungere come sorgente a sé. Usa una diapositiva per un’immagine fissa a tutto schermo, una sovrimpressione con immagine per un logo e una clip registrata per i contenuti dello schermo."
+    "Un’immagine fissa o uno schermo dal vivo non si possono aggiungere come sorgente a sé. Usa una diapositiva per un’immagine fissa a tutto schermo, una sovrimpressione con immagine per un logo e una clip registrata per i contenuti dello schermo.",
+    {
+     "text": "La qualità della fotocamera la decidi tu: SnapEye abbassa le fotocamere per il calore solo su Automatica. Una scelta fissa resta, e se il dispositivo diventa troppo caldo può essere il sistema stesso a fermare le fotocamere; Studio lo indica allora sulla fotocamera.",
+     "only": [
+      "touch"
+     ]
+    }
    ],
    "tryThis": [
     {
@@ -619,7 +638,7 @@
      "steps": [
       "Scegli [[Side by side]], [[Picture in picture]] o [[Four across]] nella scheda [[Layout]]. Sotto compare una scheda per impostarlo.",
       "Sotto ogni immagine scegli la sorgente che la riempie. [[Swap pictures]] scambia le due.",
-      "Affiancati: trascina [[Left picture width]] per cambiare la divisione. Immagine nell’immagine: scegli un angolo e trascina [[Small picture size]].",
+      "Affiancati: trascina [[Left picture width]] per cambiare la divisione. Immagine nell’immagine: scegli un angolo e trascina [[Small picture size]]. Puoi anche trascinare l’immagine piccola ovunque e pizzicarla per ridimensionarla.",
       "In [[Crop and position]] scegli un’immagine, poi usa [[Zoom]], [[Side to side]], [[Up and down]] e [[Trim edges]] per mostrare solo la parte che vuoi. [[Reset this picture]] la ripristina.",
       "Le modifiche valgono per la scena in onda e vengono salvate con il progetto. [[Back to the standard layout]] torna al layout integrato."
      ]
@@ -828,6 +847,15 @@
      ]
     },
     {
+     "title": "Tenere un titolo con la sua scena",
+     "steps": [
+      "Un titolo o una sovrapposizione appartiene alla scena in onda quando lo aggiungi. Appare solo finché quella scena è in onda, quindi non copre mai un’immagine d’angolo in un’altra scena.",
+      "Per usare lo stesso titolo in ogni scena, premi [[Edit]] su di esso, scegli [[Position]] e attiva [[Show on every stage]].",
+      "Disattivalo di nuovo per tenerlo con la scena in onda.",
+      "[[In this show]] elenca i titoli della scena in onda e quelli mostrati in ogni scena. Gli altri tornano quando la loro scena è in onda."
+     ]
+    },
+    {
      "title": "Farlo entrare e uscire da solo",
      "steps": [
       "Nell’editor scegli [[Timing]].",
@@ -901,6 +929,7 @@
     "[[Show]] manda una sovrimpressione in onda subito. Per le sovrimpressioni non c’è il passaggio della successiva, ed è per questo che l’editor ha una sua anteprima privata.",
     "Se modifichi un titolo che è già in onda, gli spettatori vedono ogni cambiamento mentre lo fai. Studio ti avverte con una nota rossa e un pulsante [[Hide]].",
     "Più sovrimpressioni possono essere in onda insieme.",
+    "In un passaggio tra scene, un titolo che appartiene a una scena compare o sfuma con quella scena, e uno mostrato in ogni scena resta. Rimuovere una scena rimuove i titoli che le appartengono. I titoli dei progetti creati prima continuano a comparire in ogni scena.",
     "I tipi sono: titoli grafici come sottopancia, sottopancia con il nome, cartelli di titolo, cartelli di chiusura e citazioni; e sovrimpressioni semplici: sottopancia, banner, testo scorrevole di notizie, conto alla rovescia, nome social, commento di uno spettatore e un’immagine.",
     "Il commento di uno spettatore si scrive a mano. Studio non recupera commenti da nessuna parte.",
     "Il logo deve essere un file PNG, SVG o WebP con sfondo trasparente.",
@@ -1333,6 +1362,12 @@
      ]
     },
     "L’ascolto in cuffia è in ritardo di una frazione di secondo. Va bene per controllare i livelli e seguire un ospite, non per chi canta e vuole sentire la propria voce.",
+    {
+     "text": "Se in una registrazione la voce si sente un po' prima o dopo il movimento delle labbra, sposta [[Mic delay]] sotto il selettore d'ingresso: più mette il microfono più tardi rispetto all'immagine, meno più presto. 0 è l'allineamento automatico e la tua scelta viene conservata.",
+     "only": [
+      "touch"
+     ]
+    },
     "La pulizia è fatta per i rumori costanti come fruscio, ventole e ronzio. Fa poco contro persone che parlano vicino, clic o musica di sottofondo.",
     "Un canale il cui dispositivo è stato scollegato lo segnala, e riprende il dispositivo quando torna.",
     "Un telefono abbinato e una clip con audio ricevono automaticamente canali propri. Hanno livello, muto, pan e solo, ma non la pulizia, e spariscono quando sparisce la loro sorgente.",
@@ -1541,6 +1576,44 @@
      ]
     },
     {
+     "title": "Rimuovere un video dallo show",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Apri il pannello [[Media]] e trova la scheda del video.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Premi [[Remove video…]] in fondo alla scheda.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Un altro modo: tieni premuta la scheda e scegli [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Un altro modo: fai clic con il tasto destro sulla scheda e scegli [[Remove video…]], oppure fai clic sulla scheda e premi il tasto Canc.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio chiede prima conferma. Premi [[Remove]] per togliere il video, oppure [[Cancel]] per tenerlo.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Riprodurla",
      "steps": [
       "Ogni clip nello show ha un proprio riquadro con un contrassegno del suo stato: pronta, in riproduzione, in pausa o terminata.",
@@ -1631,6 +1704,30 @@
      "text": "[[Remove…]] toglie una clip, e con lei la sua scena.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Rimuovendo un video si tolgono anche la sua scena e ogni passaggio che lo riproduceva. Una scena che lo mostrava insieme ad altre immagini resta, senza di esso.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "Viene eliminata anche la copia del video dentro SnapEye, così si libera spazio. Il tuo originale in Foto o File non viene mai toccato.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Viene tolto solo il posto del video nel progetto. Il file resta dov'è.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Un video in onda, scelto come scena successiva, in riproduzione o parte dello show che si sta registrando resta fino a quando non è finita. Studio dice quale caso è e cosa fare prima.",
+     "only": [
+      "apple"
      ]
     },
     "Un passaggio della scaletta può riprodurre, mettere in pausa, fermare o riavviare una clip, così una sola pressione può cambiare l’immagine e avviare il video.",
@@ -1807,6 +1904,12 @@
       "Dentro ci sono il programma come un unico video, un video per ogni videocamera e l’elenco dei cambi.",
       {
        "text": "Apri l’app File e guarda nella cartella di SnapEye, dentro la cartella SnapEye Studio.",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Oppure premi [[Studio recordings]] nel pannello [[Outputs]] per vederle tutte, con l'esito di ciascuna. Quando una registrazione finisce, compare anche una scheda con [[Watch]] e [[Show in Files]].",
        "only": [
         "touch"
        ]
@@ -4169,6 +4272,20 @@
     "Continua a gestire lo show dal telecomando."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "Una registrazione si è interrotta da sola",
+   "cause": "Uno dei file in scrittura non è riuscito a tenere il passo, oppure il suo scrittore è andato in errore. Il guasto del file proprio di una fotocamera non termina più la registrazione: viene escluso con una nota e il file del programma continua. Solo il guasto del file del programma la termina.",
+   "fix": [
+    "Apri [[Studio recordings]] nel pannello [[Outputs]]. La registrazione dice perché è finita, con le parole dello scrittore stesso, e quali file delle fotocamere sono stati esclusi.",
+    "In [[Size, frame rate and quality]] disattiva [[Record each source separately]] per salvare solo il file del programma. Pesa molto meno sul telefono.",
+    "Se il telefono è caldo, scegli una dimensione o una frequenza più bassa nello stesso posto. La scelta è tua e puoi sempre rialzarla."
+   ]
   },
   {
    "id": "recording-where",

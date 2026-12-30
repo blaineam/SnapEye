@@ -29,7 +29,7 @@ The card is in the Scenes panel, so it scrolls with it (`scrollingPanelBody`) an
 | A source for each picture (menu, "Nothing" empties it) | all three | `layout:<id>` with the whole `slots` list on the scene on air (one glide, recorded in the edit list) |
 | Swap pictures | Side by side, Picture in picture | the same press with the two slots exchanged |
 | Left picture width, 20 to 80 % | Side by side | `layout_save` of the project's own copy with the two tiles' rectangles changed |
-| Corner (four) and Small picture size, 15 to 50 % of the width | Picture in picture | `layout_save`, the small tile placed by the engine's own `Rect::pip` formula (16:9, 2 % margin) |
+| Corner (four), Small picture size (15 to 50 % of the width, 30 % by default) and Shape (Wide 16:9, Standard 4:3, Square) | Picture in picture | `layout_save`, the small tile placed by the engine's own `Rect::pip_on` formula: height = width x canvas aspect / shape, so a 16:9 picture is 30 % x 30 % of a 16:9 canvas, 2 % margin |
 | Picture to adjust, Zoom 1 to 3 x, Side to side, Up and down, Trim edges (four sides, 0 to 45 %, opposite sides leave 10 %) , Reset this picture | all three, for each picture | `layout_save`: the tile's style `zoom`, `zoom_at` and `crop` |
 | Back to the standard layout | all three | `layout:<built-in id>` |
 
@@ -61,3 +61,14 @@ narrow phone, at large text and in German. Both are now wrapping choices (`Studi
   save, a no-op change.
 - UI (`StudioPhonePanelTests`, CI only): names whole upright, at large text and in German; Side by side upright, landscape, German
   at large text; Picture in picture; Four across.
+
+## Corner picture shape (fixed 2026-12)
+
+The corner picture was 3.2:1 on screen (25 % x 14 % of a 16:9 canvas, 285x90 px in a 1141x643 picture). Cause: `Rect::pip` and
+`StudioLayoutMaths.pipRect` divided the width by the 16:9 aspect in canvas units (0 to 1 each way), which are not square on a 16:9 canvas.
+The height is `w * canvas_aspect / aspect`. The default is now 30 % wide and 30 % high (16:9 on screen). A cover crop that must trim the
+top and bottom (a portrait phone camera in a wide box) now takes a quarter of the trim from the top (`FACE_ANCHOR_Y`), keeping headroom.
+Project version 3 moves a saved layout whose `cam1` tile is exactly the old default (25 % x 14.0625 %, in a corner, 2 % margin) to the new
+picture in the same corner; any other geometry is the person's and stays. Other split layouts were checked: side by side, gallery grids and
+content with sidebar divide the canvas in whole fractions and are the shape they look; speaker and strip (strip tiles 8:1 with two cameras,
+4:1 with three) is by design a strip and is listed for the owner, not changed.

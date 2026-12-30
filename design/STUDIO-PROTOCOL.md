@@ -380,6 +380,27 @@ Wired by the host (`studio-host/src/extras.rs`), not the studio model:
   margin_pct, size_pct, opacity, anim_in, anim_out, hold_ms, outputs, countdown, ticker, on,
   alpha, lines}`. The edit list keeps `overlay_events` (set, show, hide, clear; ripple delete
   carries the state; `EditList::overlay_draws_at(t, safe_area)` gives a re-render the overlays on the recording output at program time `t`, in the animation phase they were in, bottom first), the EDL gets `* OVERLAY <id> UP|DOWN` comments and FCPXML markers.
+- **Which stage a title or overlay belongs to.** Every overlay (and so every designed title) has an
+  optional `scene`: the scene (stage) it belongs to. It is drawn only while that scene is on air, on
+  every output (stream, recording, virtual camera, network, preview) and in a re-render from the edit
+  list; one with no `scene` is shown on every stage. `overlay_add` and `design_add` give a new one the
+  scene on air (none, hence every stage, when nothing is on air yet); `{"global": true}` makes it
+  every stage's, `{"scene": "<id>"}` names a stage, `{"scene": null}` or `{"global": true}` frees it,
+  and `{"global": false}` on one that has a stage keeps it, on one that has none gives it the scene on
+  air. The same keys are taken by `overlay_edit` and `design_edit`. State items gain `scene` (id or
+  null), `global` (bool) and `on_stage` (whether it is on the picture's stage now); an old engine sends
+  none of them and a client reads that as every stage. Files and edit lists written before this have
+  no `scene` and read as every stage, so nothing that showed before is gone. Being on air is the
+  overlay's own state and stays when its stage goes away: it is back, with its animation clock as it
+  stood, when the stage returns (a hold that ran out meanwhile has taken it down). A transition
+  between two stages fades an overlay that belongs to the outgoing one out and one that belongs to the
+  incoming one in over the transition's length (whatever its style; a cut is instant); an overlay on
+  every stage does not move. `scene_duplicate {id, name?}` copies a scene with its layers, layout and
+  its own overlays (copied under new ids; the ones on every stage are not copied); `scene_delete {id}`
+  removes a scene that is not on air, in preview, in transition or the standby return together with
+  its own overlays (and cue actions that named them); removing a source's scene does the same.
+  Both are the computer's own presses (a paired phone is refused). `StageView` (`studio-core/src/overlay.rs`)
+  holds the rule; `EditList::stage_at(t)` is the same view for a re-render.
 - **Designed titles.** One place to make a title: a stack of layers (text, shapes, pictures) in a
   box, with named fields a design reuses by typing new words, and an entrance and an exit animation.
   A designed title is an overlay of kind `design`: it is saved with the project, switched per output
@@ -647,10 +668,20 @@ microseconds into the file; the state also carries milliseconds for the window.
   height?, thumbnail?, clip?}`: the host probes the file first (the engine cannot decode). The id
   is the file name made safe when absent. It puts the file in the pool (`project.media`) and, unless
   `clip: false`, makes a clip of the same id with the default rules and no scene. Refused: no path,
-  a length of zero, the same id or path twice. `media_remove id` takes out the file and the clip
-  made from it with its scenes; refused while the clip is on air, in a transition, shared with
-  another scene, or the file is played by another clip (nothing changes). `media_scene id` makes a
-  full-canvas scene over the clip (once; asking again is fine).
+  a length of zero, the same id or path twice. `media_scene id` makes a full-canvas scene over the
+  clip (once; asking again is fine).
+- **Remove.** `media_remove {id}` (the file's id, or the id of a clip that plays it) takes the file
+  out of the project with everything that plays it: every clip of the file, the scenes made only of
+  those clips, the steps' actions that took them or played them, and the clip's place in other
+  scenes (a layer among others, a layout slot), which is left empty; a clip that went to a removed
+  scene when it ended now holds. The engine closes nothing on disk: the host lets the decoders go
+  (`ClipHost::close_gone`, before the press returns) and the app deletes only its own copy. Refused,
+  with nothing changed, while a scene that shows the file is on air, moving on or off the program,
+  or picked as the next scene, while one of its clips plays or is preparing, or while a recording
+  runs and the file has a clip (the recording keeps a file for each source and an edit list that
+  names them). Each `clip` item says so beforehand: `media` (the file's id) and `remove_blocked`
+  (`media_on_air`, `media_in_preview`, `media_playing`, `media_recorded`, or null), so an app can
+  put the reason in the person's words instead of asking.
 - **Clips.** A source of kind `media`: `{"type":"media","path","loop","start_at_us","end_at_us",
   "volume" (0 to 1.5),"audio","on_end","play_on_take"}` (older `looped` still reads). `on_end` is
   `hold`, `black`, `previous`, `next_cue` (also `next`) or `scene:<id>`. `media_clip_add {id, media,

@@ -163,7 +163,7 @@ impl OverlayPainter {
             let img = Img {
                 w: r.frame.width,
                 h: r.frame.height,
-                rgba: r.frame.rgba,
+                rgba: r.frame.rgba.into(),
             };
             self.text.insert(k.clone(), premultiplied_linear(&img));
         }
@@ -191,7 +191,7 @@ impl OverlayPainter {
             let img = Img {
                 w: r.frame.width,
                 h: r.frame.height,
-                rgba: r.frame.rgba,
+                rgba: r.frame.rgba.into(),
             };
             self.strips.insert(k.clone(), premultiplied_linear(&img));
         }

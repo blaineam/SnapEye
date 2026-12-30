@@ -134,7 +134,7 @@
      "title": "Modificare o eliminare una scena dal suo riquadro",
      "steps": [
       "Fai clic con il tasto destro su un riquadro, oppure usa il pulsante con i tre puntini che compare quando ci passi sopra.",
-      "Scegli [[Modifica scena]] per aprire il pannello [[Scene]] su quella scena, oppure [[Elimina scena…]] per toglierla. Studio chiede conferma prima di eliminare."
+      "Scegli [[Modifica scena]] per aprire il pannello [[Scene]] su quella scena, oppure [[Elimina scena…]] per toglierla. Studio chiede conferma prima di eliminare. Anche i suoi titoli e overlay vengono eliminati; i titoli mostrati in tutte le scene restano."
      ]
     },
     {
@@ -422,6 +422,15 @@
      ]
     },
     {
+     "title": "Tenere un titolo con la sua scena",
+     "steps": [
+      "Un titolo o una sovrapposizione appartiene alla scena in onda quando lo aggiungi. Appare solo finché quella scena è in onda, quindi non copre mai un’immagine d’angolo in un’altra scena.",
+      "Per usare lo stesso titolo in ogni scena, premi [[Modifica]] su di esso, scegli [[Posizione]] e attiva [[Mostra in tutte le scene]].",
+      "Disattivalo di nuovo per tenerlo con la scena in onda.",
+      "[[In questa trasmissione]] elenca i titoli della scena in onda e quelli mostrati in ogni scena. Gli altri tornano quando la loro scena è in onda."
+     ]
+    },
+    {
      "title": "Farlo entrare e uscire da solo",
      "steps": [
       "Nell’editor scegli [[Tempi]].",
@@ -462,6 +471,7 @@
     "[[Mostra]] manda una sovrimpressione in onda subito. Per le sovrimpressioni non c’è il passaggio della successiva, ed è per questo che l’editor ha una sua anteprima privata.",
     "Se modifichi un titolo che è già in onda, gli spettatori vedono ogni cambiamento mentre lo fai. Studio ti avverte con una nota rossa e un pulsante [[Nascondi]].",
     "Più sovrimpressioni possono essere in onda insieme.",
+    "In un passaggio tra scene, un titolo che appartiene a una scena compare o sfuma con quella scena, e uno mostrato in ogni scena resta. Rimuovere una scena rimuove i titoli che le appartengono. I titoli dei progetti creati prima continuano a comparire in ogni scena.",
     "I tipi sono: titoli grafici come sottopancia, sottopancia con il nome, cartelli di titolo, cartelli di chiusura e citazioni; e sovrimpressioni semplici: sottopancia, banner, testo scorrevole di notizie, conto alla rovescia, nome social, commento di uno spettatore e un’immagine.",
     "Il commento di uno spettatore si scrive a mano. Studio non recupera commenti da nessuna parte.",
     "Il logo deve essere un file PNG, SVG o WebP con sfondo trasparente.",

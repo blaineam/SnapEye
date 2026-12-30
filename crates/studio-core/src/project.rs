@@ -8,12 +8,12 @@ use serde_json::{json, Value};
 
 use crate::layout::{Layout, LayoutUse};
 use crate::rundown::Rundown;
-use crate::scene::{Id, Scene, Source};
+use crate::scene::{Corner, Id, Rect, Scene, Source};
 use crate::time::Fps;
 use crate::title::{builtin_templates, TitleTemplate};
 use crate::transition::Transition;
 
-pub const PROJECT_VERSION: u32 = 2;
+pub const PROJECT_VERSION: u32 = 3;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Canvas {
@@ -401,7 +401,63 @@ pub fn migrate(mut v: Value) -> Result<Value, ProjectError> {
     if version == 1 {
         v = v1_to_v2(v);
     }
+    if version <= 2 {
+        v = v2_to_v3(v);
+    }
     Ok(v)
+}
+
+/// Version 2's corner picture was built 3.2:1 on screen (the aspect divided into canvas units): `h = w x 9/16` of a 16:9
+/// canvas, at 25 % wide by default and any width the size slider gave it. Nobody could choose that shape (there was no
+/// Shape row), so a saved layout's `cam1` tile that is exactly that shape, sitting in a corner with the 2 % margin, becomes
+/// the 16:9 picture of the same width in the same corner. Any other geometry is the person's own and is left alone.
+fn v2_to_v3(mut v: Value) -> Value {
+    let Some(o) = v.as_object_mut() else {
+        return v;
+    };
+    o.insert("version".into(), json!(3));
+    let near = |x: f64, want: f64| (x - want).abs() < 1e-4;
+    if let Some(Value::Array(layouts)) = o.get_mut("layouts") {
+        for l in layouts {
+            let Some(Value::Array(tiles)) = l.get_mut("tiles") else {
+                continue;
+            };
+            for t in tiles {
+                if t.get("slot").and_then(Value::as_str) != Some("cam1") {
+                    continue;
+                }
+                let Some(r) = t.get_mut("rect").and_then(Value::as_object_mut) else {
+                    continue;
+                };
+                let g =
+                    |k: &str, r: &serde_json::Map<String, Value>| r.get(k).and_then(Value::as_f64);
+                let (Some(x), Some(y), Some(w), Some(h)) =
+                    (g("x", r), g("y", r), g("w", r), g("h", r))
+                else {
+                    continue;
+                };
+                if !(0.05..=0.6).contains(&w) || !near(h, w * 9.0 / 16.0) {
+                    continue;
+                }
+                let (left, right) = (near(x, 0.02), near(x, 1.0 - 0.02 - w));
+                let (top, bottom) = (near(y, 0.02), near(y, 1.0 - 0.02 - h));
+                if (left || right) && (top || bottom) {
+                    let c = match (left, top) {
+                        (true, true) => Corner::TopLeft,
+                        (false, true) => Corner::TopRight,
+                        (true, false) => Corner::BottomLeft,
+                        (false, false) => Corner::BottomRight,
+                    };
+                    let n = Rect::pip(c, w as f32, 16.0 / 9.0, 0.02);
+                    r.insert("x".into(), json!(n.x));
+                    r.insert("y".into(), json!(n.y));
+                    r.insert("w".into(), json!(n.w));
+                    r.insert("h".into(), json!(n.h));
+                }
+            }
+        }
+    }
+    v
 }
 
 /// Version 1 kept scenes as flat lists of source ids, the frame rate as a number, the fade as
@@ -479,6 +535,73 @@ mod tests {
         });
         p.extensions.insert("director".into(), json!({"pace": 0.4}));
         p
+    }
+
+    fn v2_with_cam(x: f64, y: f64, w: f64, h: f64) -> String {
+        json!({"version": 2, "name": "Old", "canvas": {"width": 1920, "height": 1080},
+            "fps": {"num": 30, "den": 1},
+            "layouts": [{"id": "custom-1", "name": "Mine", "tiles": [
+                {"slot": "content", "rect": {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}},
+                {"slot": "cam1", "rect": {"x": x, "y": y, "w": w, "h": h}}]}]})
+        .to_string()
+    }
+
+    fn cam_rect(p: &Project) -> Rect {
+        p.layouts[0].tiles[1].rect
+    }
+
+    /// The old corner picture (a 3.2:1 strip), at the default and at any size the slider gave it, keeps its width and corner and
+    /// becomes 16:9.
+    #[test]
+    fn the_old_strip_at_any_size_migrates_to_16_9_in_the_same_corner() {
+        for w in [0.15f64, 0.25, 0.33, 0.5] {
+            let h = w * 9.0 / 16.0;
+            let corners = [
+                (1.0 - 0.02 - w, 1.0 - 0.02 - h, Corner::BottomRight),
+                (0.02, 1.0 - 0.02 - h, Corner::BottomLeft),
+                (1.0 - 0.02 - w, 0.02, Corner::TopRight),
+                (0.02, 0.02, Corner::TopLeft),
+            ];
+            for (x, y, c) in corners {
+                let p = Project::from_json(&v2_with_cam(x, y, w, h)).unwrap();
+                assert_eq!(p.version, PROJECT_VERSION);
+                let want = Rect::pip(c, w as f32, 16.0 / 9.0, 0.02);
+                let got = cam_rect(&p);
+                assert!(
+                    (got.x - want.x).abs() < 1e-6
+                        && (got.y - want.y).abs() < 1e-6
+                        && (got.w - want.w).abs() < 1e-6
+                        && (got.h - want.h).abs() < 1e-6,
+                    "{w} {c:?} {got:?} {want:?}"
+                );
+                assert!(((got.w * 16.0 / 9.0) / got.h - 16.0 / 9.0).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
+    fn a_picture_the_person_shaped_is_left_alone() {
+        for (x, y, w, h) in [
+            (0.73, 0.859375, 0.3, 0.168),
+            (0.4, 0.4, 0.25, 0.140625),
+            (0.73, 0.859375, 0.25, 0.2),
+            (0.73, 0.859375, 0.3, 0.3),
+            (0.4, 0.4, 0.3, 0.16875),
+            (0.72, 0.859375, 0.25, 0.140625),
+        ] {
+            let p = Project::from_json(&v2_with_cam(x, y, w, h)).unwrap();
+            let r = cam_rect(&p);
+            assert_eq!(
+                (r.x, r.y, r.w, r.h),
+                (x as f32, y as f32, w as f32, h as f32)
+            );
+        }
+        // Saved by this version, the old numbers are a choice and stay.
+        let mut doc: Value =
+            serde_json::from_str(&v2_with_cam(0.73, 0.859375, 0.25, 0.140625)).unwrap();
+        doc["version"] = json!(3);
+        let p = Project::from_json(&doc.to_string()).unwrap();
+        assert_eq!(cam_rect(&p).h, 0.140625);
     }
 
     #[test]

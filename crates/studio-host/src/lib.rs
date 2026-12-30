@@ -7,14 +7,14 @@
 //! it. This crate has no window toolkit and no settings folder of its own; the host app passes in
 //! a [`HostConfig`] (where the key map is kept, where recordings go, where messages are logged).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 pub mod capture;
 mod chat;
-mod clips;
+pub mod clips;
 mod cues;
 pub mod demo;
 pub mod entitlement;
@@ -27,6 +27,7 @@ mod phone;
 pub mod present;
 mod projects;
 pub mod stream;
+pub mod sync;
 
 use serde_json::Value;
 use studio_audio::mixer::{Bus, Channel};
@@ -188,8 +189,8 @@ pub struct Frame {
 /// The newest pictures, written by the tick thread and read by the host.
 #[derive(Default)]
 struct Outputs {
-    program: Mutex<Option<Frame>>,
-    preview: Mutex<Option<Frame>>,
+    program: Mutex<Option<Arc<Frame>>>,
+    preview: Mutex<Option<Arc<Frame>>>,
     /// Render the preview picture on each tick (set when a host asks for it).
     want_preview: AtomicBool,
     /// The newest thumbnails for the shells' strip.
@@ -198,8 +199,19 @@ struct Outputs {
     /// (no lock), finish_tick itself, and the whole locked part after the render. For the log line
     /// of a slow press.
     phase_us: [std::sync::atomic::AtomicU64; 4],
+    /// How old the newest camera picture in the operator's view was at the last tick, since it
+    /// reached the host (µs; `u64::MAX` when no camera has sent one). For the diary.
+    view_age_us: std::sync::atomic::AtomicU64,
     /// Pictures the tick thread has finished (the program picture is stored with it).
     ticks: std::sync::atomic::AtomicU64,
+    /// Tests only: how long each draw takes besides its own work (ms), the slow ticks of a runner
+    /// with no graphics card (a software renderer takes a second a picture).
+    #[cfg(test)]
+    render_stall_ms: std::sync::atomic::AtomicU64,
+    /// For tests (it is always built, so integration tests can use it): the tick thread is asked to stand still between ticks (`park`) and says it has
+    /// (`parked`), so a press can be answered with no tick running anywhere.
+    park: AtomicBool,
+    parked: AtomicBool,
     /// Mono samples the host's own capture has delivered to channels.
     captured: Arc<std::sync::atomic::AtomicU64>,
 }
@@ -740,6 +752,13 @@ pub fn starter_project() -> Project {
 /// and slower: for a test machine with no real graphics card (a simulator renders in software, and
 /// a full-size 30 fps canvas takes most of a core). Anything else in the variables is ignored.
 pub fn apply_env_overrides(p: &mut Project) {
+    if program_fps() == Some(60) {
+        p.fps = studio_core::time::Fps::F60;
+    }
+    if let Some((w, h)) = canvas_override() {
+        p.canvas.width = w;
+        p.canvas.height = h;
+    }
     if let Some((w, h)) = std::env::var("SNAPEYE_STUDIO_CANVAS")
         .ok()
         .and_then(|v| parse_canvas(&v))
@@ -753,6 +772,164 @@ pub fn apply_env_overrides(p: &mut Project) {
         .filter(|n| (1..=60).contains(n))
     {
         p.fps = studio_core::time::Fps { num: n, den: 1 };
+    }
+}
+
+/// The output size the person chose (Studio settings, "Output size"): packed width << 32 | height, 0 = none.
+static CANVAS_CHOICE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Choose the size the Studio's program is made at, and so what is recorded and streamed (zero for either goes back to the
+/// project's own canvas). It takes effect on the next engine turn, or when a running recording ends. Destinations
+/// that are streaming are sent at this size too, from the next time each starts. Sides are made even and kept within 7680 by
+/// 4320.
+pub fn set_canvas_override(width: u32, height: u32) {
+    let ok = (16..=7680).contains(&width) && (16..=4320).contains(&height);
+    let v = if ok {
+        (u64::from(width & !1) << 32) | u64::from(height & !1)
+    } else {
+        0
+    };
+    CANVAS_CHOICE.store(v, Ordering::Relaxed);
+    studio_io::broadcast::set_size_override((v >> 32) as u32, v as u32);
+    OUTPUT_DIRTY.store(true, Ordering::Relaxed);
+}
+
+/// The person's chosen program rate (Studio settings, camera quality 60 pictures a second): 60 or 0 for "as before". Only 60 changes
+/// anything: Automatic, 24 and 30 keep the 33 ms turn and the project's 30.
+static PROGRAM_FPS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Choose 60 pictures a second for the program, its recording and the streams (anything but 60 clears it). It takes effect when the
+/// engine next starts, like the output size. It is never the default and never set by the engine itself.
+pub fn set_program_fps(fps: u32) {
+    PROGRAM_FPS.store(if fps == 60 { 60 } else { 0 }, Ordering::Relaxed);
+    studio_io::broadcast::set_fps_override(if fps == 60 { 60 } else { 0 });
+    OUTPUT_DIRTY.store(true, Ordering::Relaxed);
+}
+
+/// The chosen program rate, if any.
+pub fn program_fps() -> Option<u32> {
+    match PROGRAM_FPS.load(Ordering::Relaxed) {
+        0 => None,
+        n => Some(n),
+    }
+}
+
+/// The length of one engine turn: 16.7 ms at the chosen 60, otherwise the 33 ms it has always been.
+pub fn tick_period_for(fps: Option<u32>) -> Duration {
+    match fps {
+        Some(60) => Duration::from_micros(16_667),
+        _ => FRAME,
+    }
+}
+
+/// When the next turn is due. A turn that ran far over (more than four turns late: a heavy picture size or rate on a device that
+/// cannot keep up) does not leave a debt that the engine then runs flat out to repay: the missed turns are dropped and the engine
+/// goes on from now, so it never works harder because it is behind.
+pub fn next_tick(due: Instant, now: Instant, period: Duration) -> Instant {
+    let next = due + period;
+    if now.saturating_duration_since(next) > period * 4 {
+        now + period
+    } else {
+        next
+    }
+}
+
+// ---- the program's size and rate, live -------------------------------------------------------------------------------------
+
+/// A size or rate was chosen and the engine has not taken it yet (it waits for a recording to end, or for the next turn).
+static OUTPUT_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The engine is making the program at 60 now (what the turn length follows; the choice may be waiting).
+static ACTIVE_60: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Why a chosen size or rate is waiting, in words ("a recording is running").
+static OUTPUT_WAIT: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
+static FALLBACK: std::sync::Mutex<Option<OutputFallback>> = std::sync::Mutex::new(None);
+
+/// What the watchdog did when the chosen size and rate gave no picture: the choice is kept (the app stores it), the engine runs at
+/// `to` and says why, and the person can try the choice again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputFallback {
+    pub from: ((u32, u32), u32),
+    pub to: ((u32, u32), u32),
+    pub reason: String,
+}
+
+/// For tests: act as if the program made no picture (the watchdog's input), without stopping the engine.
+static WITHHOLD_PICTURES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[doc(hidden)]
+pub fn test_withhold_pictures(on: bool) {
+    WITHHOLD_PICTURES.store(on, Ordering::Relaxed);
+}
+
+/// Why a chosen size or rate has not been applied yet, if it has not (shown as "Applies when this recording ends").
+pub fn output_waiting() -> Option<&'static str> {
+    OUTPUT_WAIT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .filter(|_| OUTPUT_DIRTY.load(Ordering::Relaxed))
+}
+
+/// The fall-back the watchdog made, until it is cleared.
+pub fn output_fallback() -> Option<OutputFallback> {
+    FALLBACK.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The app has shown the fall-back (or the person chose again): forget it.
+pub fn clear_output_fallback() {
+    *FALLBACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// How long the program may go without a first picture, after the engine starts or the size or rate changes, before the watchdog
+/// falls back.
+pub const FIRST_PICTURE_WITHIN: Duration = Duration::from_secs(3);
+
+/// Whether the program has been without a picture for too long. `since` is the later of the last picture and the last start or change.
+pub fn first_picture_overdue(since: Duration) -> bool {
+    since > FIRST_PICTURE_WITHIN
+}
+
+/// The next lighter combination below `(size, fps)`, or `None` at the lightest. Weight is pixels times rate. Steps go
+/// 2160p 60, 2160p 30, 1080p 60, 1080p 30, 720p 30, 540p 30: the rate is lowered before the size, because the picture the
+/// person sees at their chosen size matters more than the rate.
+pub fn next_lower_output(size: (u32, u32), fps: u32) -> Option<((u32, u32), u32)> {
+    const STEPS: [((u32, u32), u32); 6] = [
+        ((3840, 2160), 60),
+        ((3840, 2160), 30),
+        ((1920, 1080), 60),
+        ((1920, 1080), 30),
+        ((1280, 720), 30),
+        ((960, 540), 30),
+    ];
+    let weight = |(w, h): (u32, u32), f: u32| u64::from(w) * u64::from(h) * u64::from(f);
+    let here = weight(size, fps);
+    STEPS.iter().copied().find(|(s, f)| weight(*s, *f) < here)
+}
+
+/// What the mixer does on one engine turn: how many 1600-frame blocks to mix and how many frames of the show clock to give up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPlan {
+    pub run: u64,
+    pub skip: u64,
+}
+
+/// The mixer is counted off the show clock, one block per 1600 frames, and a late turn owes the blocks it missed. While a
+/// recording is running every owed block is mixed (up to two seconds' worth) and recorded in order: the sound is never answered
+/// with silence because the picture was slow. Otherwise (no recording) at most three blocks are mixed per turn and the rest are
+/// given up, as before, so live outputs never get a burst.
+pub fn audio_catch_up(done: u64, target: u64, recording: bool) -> AudioPlan {
+    let due = target.saturating_sub(done) / 1600;
+    let cap = if recording { 60 } else { 3 };
+    let run = due.min(cap);
+    AudioPlan {
+        run,
+        skip: (due - run) * 1600,
+    }
+}
+
+/// The chosen output size, if any.
+pub fn canvas_override() -> Option<(u32, u32)> {
+    match CANVAS_CHOICE.load(Ordering::Relaxed) {
+        0 => None,
+        v => Some(((v >> 32) as u32, v as u32)),
     }
 }
 
@@ -1282,6 +1459,9 @@ pub struct Rig {
     /// What the page should say about the last thing that finished (a saved recording).
     note: String,
     recording_dir: Option<std::path::PathBuf>,
+    /// What the last finished recording left, for the app's "Recording saved" card and Recordings list (state item `recording.last`).
+    last_recording: Option<Value>,
+    recording_seq: u64,
     /// The folder of a recording whose files are still being opened.
     pending: Option<std::path::PathBuf>,
     /// The editor of the recording that just ended.
@@ -1394,6 +1574,16 @@ impl Rig {
                 }
             }
         }
+        self.recording_seq += 1;
+        self.last_recording = Some(serde_json::json!({
+            "seq": self.recording_seq,
+            "folder": place,
+            "program": m.program,
+            "length_us": m.length_us,
+            "sources": m.sources.len(),
+            "problems": m.problems,
+            "notes": m.notes,
+        }));
         self.note.push_str(audio_note);
         // Things to know that are not problems (for example: the files are WebM because no
         // H.264 encoder is installed).
@@ -1427,6 +1617,9 @@ impl Rig {
             Ok(m) => {
                 self.finish_note(m, "");
                 self.note = format!("Recording stopped: {}. {}", failed.reason, self.note);
+                if let Some(l) = self.last_recording.as_mut() {
+                    l["stopped"] = failed.reason.clone().into();
+                }
             }
             Err(e) => {
                 let place = self
@@ -1438,6 +1631,14 @@ impl Rig {
                     "Recording stopped: {}. The files in {place} could not be finished: {e}",
                     failed.reason
                 );
+                self.recording_seq += 1;
+                self.last_recording = Some(serde_json::json!({
+                    "seq": self.recording_seq,
+                    "folder": place,
+                    "program": null,
+                    "stopped": failed.reason,
+                    "problems": [format!("the files could not be finished: {e}")],
+                }));
             }
         }
     }
@@ -1476,6 +1677,7 @@ impl Rig {
             *e = EditorPart::default();
         }
         self.recording_dir = Some(dir);
+        self.last_recording = None;
     }
 
     /// The engine cannot open files, so `media_import {path}` is turned into the engine's own
@@ -1531,6 +1733,21 @@ impl Rig {
     fn press_media(&mut self, now: Micros, import: &Value) -> Result<(), PressError> {
         let (pilot, studio) = self.parts();
         pilot.press(studio, now, "media_import", Some(import))
+    }
+
+    /// After a media file was removed from the show: close the clips that went, now and not at the
+    /// next tick, so their decoders let go of the file before the app deletes its copy.
+    fn release_clips(&mut self) {
+        let mut ch = std::mem::take(&mut self.clip_host);
+        if let (Some(v), Some(a)) = (&mut self.video, &self.audio) {
+            ch.close_gone(v, a);
+        }
+        self.clip_host = ch;
+    }
+
+    /// Whether the clip `id` is open here (its decoders hold the file).
+    fn clip_open(&self, id: &str) -> bool {
+        self.clip_host.is_open(id)
     }
 
     /// After the studio has added or dropped a source (`source_add`, `source_remove`: its own
@@ -1723,7 +1940,26 @@ impl Surface for RigSurface {
         if let Some(us) = elapsed {
             recording["elapsed_us"] = us.into();
         }
+        if let Some(last) = &g.last_recording {
+            recording["last"] = last.clone();
+        }
         s.items.push(recording);
+        // The size and rate the program is made at now, a choice still waiting (and why), and a fall-back the watchdog made.
+        if let Some(v) = g.video.as_ref() {
+            let ((w, h), fps) = v.output();
+            let mut o = serde_json::json!({"kind": "output", "id": "output", "width": w, "height": h, "fps": fps.num / fps.den.max(1)});
+            if let Some(why) = output_waiting() {
+                o["waiting"] = why.into();
+            }
+            if let Some(f) = output_fallback() {
+                o["fallback"] = serde_json::json!({
+                    "from": {"width": f.from.0 .0, "height": f.from.0 .1, "fps": f.from.1},
+                    "to": {"width": f.to.0 .0, "height": f.to.0 .1, "fps": f.to.1},
+                    "reason": f.reason,
+                });
+            }
+            s.items.push(o);
+        }
         let editing = g
             .editor
             .lock()
@@ -1820,6 +2056,9 @@ impl Surface for RigSurface {
         if r.is_ok() && (id == "source_add" || id == "source_remove") {
             g.sync_source(id, arg);
         }
+        if r.is_ok() && id == "media_remove" {
+            g.release_clips();
+        }
         r
     }
 
@@ -1833,9 +2072,15 @@ impl Surface for RigSurface {
     }
 }
 
+type InputClocks = Arc<Mutex<std::collections::HashMap<String, sync::InputClock>>>;
+
 /// Everything that runs while Studio is open. Dropping it stops the tick thread, then the engines.
 pub struct Running {
     input_audio: phone::PhoneAudio,
+    /// The capture time of the sound waiting in each fed input's queue (see [`sync`]).
+    input_clocks: InputClocks,
+    /// How old the cameras' pictures are on arrival (smoothed microseconds; 0 until one came with a capture time).
+    picture_age: Arc<std::sync::atomic::AtomicU64>,
     rig: Arc<Mutex<Rig>>,
     outputs: Arc<Outputs>,
     follow: Arc<Mutex<studio_pilot::host::PilotHost>>,
@@ -1982,8 +2227,59 @@ impl StudioState {
             .map_or(0, |r| r.outputs.ticks.load(Ordering::SeqCst))
     }
 
+    /// Tests only: make every draw take `ms` longer (the slow ticks of a runner with a software
+    /// renderer), from the next tick on.
+    #[cfg(test)]
+    fn stall_renders(&self, ms: u64) {
+        if let Some(r) = self.running.lock().unwrap().as_ref() {
+            r.outputs.render_stall_ms.store(ms, Ordering::SeqCst);
+        }
+    }
+
+    /// For tests: stand the tick thread still between two ticks (returns once it has stopped, so no tick is running
+    /// or can start) until [`StudioState::unpark_ticks`]. The presses are answered as ever.
+    #[doc(hidden)]
+    pub fn park_ticks(&self) {
+        let o = self
+            .running
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|r| r.outputs.clone());
+        let o = o.expect("the engine is running");
+        o.park.store(true, Ordering::SeqCst);
+        let until = Instant::now() + Duration::from_secs(30);
+        while !o.parked.load(Ordering::SeqCst) {
+            assert!(Instant::now() < until, "the tick thread never stood still");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn unpark_ticks(&self) {
+        if let Some(r) = self.running.lock().unwrap().as_ref() {
+            r.outputs.park.store(false, Ordering::SeqCst);
+        }
+    }
+
+    /// Whether the clip `id` is open (its decoders hold the file). For tests.
+    #[doc(hidden)]
+    pub fn clip_open(&self, id: &str) -> bool {
+        let rig = match self.running.lock().unwrap().as_ref() {
+            Some(r) => r.rig.clone(),
+            None => return false,
+        };
+        let g = rig.lock().unwrap();
+        g.clip_open(id)
+    }
+
     /// The newest program picture.
     pub fn program_frame(&self) -> Option<Frame> {
+        self.program_picture().map(|f| (*f).clone())
+    }
+
+    /// As `program_frame`, sharing the picture instead of copying it (18 MB for a phone's whole screen).
+    pub fn program_picture(&self) -> Option<Arc<Frame>> {
         let g = self.running.lock().unwrap();
         let o = g.as_ref()?.outputs.clone();
         drop(g);
@@ -2000,13 +2296,18 @@ impl StudioState {
         o.thumbs.get(id).map(|f| Frame {
             width: f.width,
             height: f.height,
-            rgba: f.rgba,
+            rgba: f.rgba.into(),
         })
     }
 
     /// The newest preview picture. The first call turns preview rendering on (it costs a render
     /// each tick), so the picture arrives from the next tick.
     pub fn preview_frame(&self) -> Option<Frame> {
+        self.preview_picture().map(|f| (*f).clone())
+    }
+
+    /// As `preview_frame`, sharing the picture instead of copying it.
+    pub fn preview_picture(&self) -> Option<Arc<Frame>> {
         let g = self.running.lock().unwrap();
         let o = g.as_ref()?.outputs.clone();
         drop(g);
@@ -2025,6 +2326,14 @@ impl StudioState {
     /// As `set_source_frame`, taking the picture itself: no copy of it is made (a 720p picture is 3.7 MB, three cameras
     /// thirty times a second).
     pub fn set_source_frame_owned(&self, id: &str, f: Frame) -> Option<bool> {
+        self.set_source_frame_aged(id, f, None)
+    }
+
+    /// As `set_source_frame_owned`, for a picture the shell captured `age_us` microseconds before
+    /// handing it over (the capture time AVFoundation gives it, against now). With the age the
+    /// picture is placed in time by when it was captured, and shown when the sound of the same
+    /// moment is mixed (see [`sync`]); without, it is stamped on arrival and shown at once.
+    pub fn set_source_frame_aged(&self, id: &str, f: Frame, age_us: Option<u64>) -> Option<bool> {
         let g = self.running.lock().unwrap();
         let r = g.as_ref()?;
         let now = r.start.elapsed().as_micros() as u64;
@@ -2033,22 +2342,44 @@ impl StudioState {
         }
         let frame = studio_video::frame::Frame::new(f.width, f.height, f.rgba, now);
         let rig = r.rig.clone();
+        if let Some(age) = age_us {
+            sync::fold_picture_age(&r.picture_age, age);
+        }
         drop(g);
-        let mut rig = rig.lock().ok()?;
-        Some(rig.video.as_mut()?.set_source_frame(id, frame))
+        let mut rig = studio_video::perf::STAGES
+            .hand_over
+            .time(|| rig.lock().ok())?;
+        let v = rig.video.as_mut()?;
+        Some(match age_us {
+            Some(age) => v.set_source_frame_captured(id, frame, now.saturating_sub(age)),
+            None => v.set_source_frame(id, frame),
+        })
     }
 
     /// Sound for a mixer input (mono, 48 kHz), such as a microphone the host captured. It reaches
     /// the mixer on the engine's next ticks, and the recording when one is running. Returns false
     /// when the engine isn't running.
     pub fn feed_audio(&self, input: &str, mono: &[f32]) -> bool {
+        self.feed_audio_aged(input, mono, None)
+    }
+
+    /// As `feed_audio`, for sound whose first sample the shell captured `age_us` microseconds
+    /// before handing it over (the hardware time of the buffer against now, and the input's own
+    /// latency). The host keeps when the sound waiting in the input was captured, measures how
+    /// old it is when the mixer takes it, and makes the picture wait as long (see [`sync`]).
+    pub fn feed_audio_aged(&self, input: &str, mono: &[f32], age_us: Option<u64>) -> bool {
         let g = self.running.lock().unwrap();
         let Some(r) = g.as_ref() else { return false };
+        let now = r.start.elapsed().as_micros() as i64;
         if let Ok(mut a) = r.input_audio.lock() {
             let q = a.entry(input.to_string()).or_default();
-            q.extend(mono.iter().copied());
-            while q.len() > 48_000 {
-                q.pop_front();
+            if let Ok(mut clocks) = r.input_clocks.lock() {
+                let c = clocks.entry(input.to_string()).or_default();
+                c.set_trim_ms(MIC_DELAY_MS.load(Ordering::Relaxed));
+                match age_us {
+                    Some(age) => c.feed(q, mono, now, age as i64),
+                    None => c.feed_untimed(q, mono),
+                }
             }
         }
         true
@@ -2115,6 +2446,28 @@ const THUMB_EVERY: u64 = 6;
 const SIZE: (u32, u32) = (640, 360);
 
 /// The size a native shell wants the program and preview pictures handed to its views (0 = the page's `SIZE`).
+/// "Preview at full quality": when set the program is always drawn at the canvas size and scaled down for the screen, as before the
+/// light preview existed. Off (the default): while nothing is recorded, streamed or sent the program is drawn at the size the screen
+/// shows (the same size the shell is handed anyway), which is the same picture for much less work on a phone.
+static FULL_PREVIEW: AtomicBool = AtomicBool::new(false);
+
+/// Turn "Preview at full quality" on or off (see `FULL_PREVIEW`). It never changes what is recorded or sent.
+pub fn set_full_preview(on: bool) {
+    FULL_PREVIEW.store(on, Ordering::Relaxed);
+}
+
+static MIC_DELAY_MS: AtomicI32 = AtomicI32::new(0);
+
+/// The person's "Mic delay" in milliseconds, -300 to 500 (0, the default, is the computed alignment of
+/// sound and picture; see [`sync`]): positive puts the microphones later in the recording against the
+/// pictures, negative earlier. Applies to every fed microphone from its next buffer.
+pub fn set_mic_delay_ms(ms: i32) {
+    MIC_DELAY_MS.store(
+        ms.clamp(sync::TRIM_MIN_MS, sync::TRIM_MAX_MS),
+        Ordering::Relaxed,
+    );
+}
+
 static VIEW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Ask for program and preview pictures this wide and high at most (a Retina window needs the
@@ -2188,6 +2541,15 @@ fn view_size(w: u32, h: u32) -> (u32, u32) {
     scale_within(view_bounds(shell, asked), w, h)
 }
 
+/// `f` at exactly `w` by `h`: itself when it already is (no copy), else scaled.
+fn fit_view(f: studio_video::Frame, w: u32, h: u32) -> studio_video::Frame {
+    if (f.width, f.height) == (w, h) {
+        f
+    } else {
+        f.scaled(w, h)
+    }
+}
+
 fn scale_within((mw, mh): (u32, u32), w: u32, h: u32) -> (u32, u32) {
     if w == 0 || h == 0 {
         return SIZE;
@@ -2242,6 +2604,12 @@ fn start(
                 // The program renders at the project's canvas size (what the recording is made
                 // at); the page and the previews get a smaller copy, see SIZE.
                 let mut engine = VideoEngine::at_canvas_size(studio, gpu);
+                // "Automatic" is the project's own size and rate, not the choice that was already applied at start.
+                if canvas_override().is_some() || program_fps().is_some() {
+                    engine.set_base_output((1920, 1080), studio_core::time::Fps::F30);
+                }
+                ACTIVE_60.store(program_fps() == Some(60), Ordering::Relaxed);
+                OUTPUT_DIRTY.store(false, Ordering::Relaxed);
                 let (cw, ch) = {
                     let c = &engine.studio.project().canvas;
                     (c.width, c.height)
@@ -2270,6 +2638,8 @@ fn start(
         captions: Captions::default(),
         note: String::new(),
         recording_dir: None,
+        last_recording: None,
+        recording_seq: 0,
         pending: None,
         editor: editor.clone(),
         pictures: Mutex::new(Default::default()),
@@ -2344,6 +2714,14 @@ fn start(
     let rig_keep = rig.clone();
     let phone_audio: phone::PhoneAudio = Arc::new(Mutex::new(Default::default()));
     let phone_audio_tick = phone_audio.clone();
+    let input_clocks: InputClocks = Arc::default();
+    let input_clocks_tick = input_clocks.clone();
+    let picture_age: Arc<std::sync::atomic::AtomicU64> = Arc::default();
+    let picture_age_tick = picture_age.clone();
+    // How long the program's pictures wait for the sound of their moment (see `sync`): worked
+    // out where the sound is mixed, applied where the pictures are polled.
+    let picture_latency = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let picture_latency_tick = picture_latency.clone();
     let captured: Arc<std::sync::atomic::AtomicU64> = Arc::default();
     let counted = captured.clone();
     let capture_thread = config
@@ -2444,8 +2822,18 @@ fn start(
     let thread = std::thread::Builder::new()
         .name("studio-tick".into())
         .spawn(move || {
+            studio_video::qos::live();
             let mut next = Instant::now();
+            // The program's first picture is waited for: from the engine's start, and again at every change of size or rate.
+            let mut last_picture = Instant::now();
+            let mut watch_from = Instant::now();
             let mut audio_done: u64 = 0;
+            // The sound's recording was running on the last turn (a start is when the sound/picture alignment is measured again).
+            let mut was_recording_audio = false;
+            // `-SNAPEYE_DIAG`: every 5 s the diary says what the sound/picture alignment is made of.
+            let diag_on = std::env::var_os("SNAPEYE_DIAG_FILE").is_some();
+            let mut diary_at = Instant::now();
+            let mut frames_at = Instant::now();
             // Ticks so far: the camera rig's thumbnails are made on every `THUMB_EVERY`th.
             let mut tick_no: u64 = 0;
             let mut chat_seq: u64 = 0;
@@ -2457,6 +2845,13 @@ fn start(
             // The microphone is open only while autopilot is armed.
             let mut mic: Option<Mic> = None;
             while !flag.load(Ordering::SeqCst) {
+                {
+                    while outputs_tick.park.load(Ordering::SeqCst) && !flag.load(Ordering::SeqCst) {
+                        outputs_tick.parked.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                    outputs_tick.parked.store(false, Ordering::SeqCst);
+                }
                 let now = start.elapsed().as_micros() as u64;
                 pres_tick.tick(now);
                 let listening = match follow_tick.lock() {
@@ -2492,13 +2887,28 @@ fn start(
                 // The show is live while any destination is on the air (marks that wait for it).
                 let streaming_live = broadcast_tick.try_lock().ok().map(|mut b| b.any_live());
                 let phase1 = Instant::now();
+                let diary_due = diag_on && diary_at.elapsed() >= Duration::from_secs(5);
+                let mut held_line = String::new();
+                let mut drawn_as = ((0, 0), false);
                 // Phase 1, under the lock: the show's clock, the clips and the plan for this picture.
                 // The engine hands out the slow part (drawing and reading the picture back) as a job.
                 let job = match rig.lock() {
                     Ok(mut g) => {
+                        let recording_busy = g.recording_started();
                         // Clips: open and close their decoders, make the picture and sound follow the show.
                         let mut ch = std::mem::take(&mut g.clip_host);
                         if let Some(v) = &mut g.video {
+                            if diary_due {
+                                held_line = v
+                                    .held_picture_ages_us(now)
+                                    .iter()
+                                    .map(|(id, ages)| {
+                                        let ms: Vec<String> = ages.iter().map(|a| (a / 1000).to_string()).collect();
+                                        format!("{id}[{}]", ms.join(","))
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join(" ");
+                            }
                             ch.sync(v, &audio, now, &*tick_log);
                             pres_tick.sync_sources(v);
                         }
@@ -2506,9 +2916,72 @@ fn start(
                         let mut ex = std::mem::take(&mut g.extras);
                         let job = match &mut g.video {
                             Some(v) => {
+                                // A size or rate the person chose (or the watchdog fell back to) is taken on this turn, if the
+                                // engine can: the scenes, sources and sound stay. A recording running makes it wait.
+                                let mut changed = false;
+                                if first_picture_overdue(last_picture.max(watch_from).elapsed()) {
+                                    let from = (v.output().0, if ACTIVE_60.load(Ordering::Relaxed) { 60 } else { 30 });
+                                    let lost = v.recover_program();
+                                    if let Some((size, fps)) = next_lower_output(from.0, from.1) {
+                                        tick_log(&format!("studio: no picture for {:?}; falling back from {:?} to {:?}{}", FIRST_PICTURE_WITHIN, from, (size, fps), if lost { " (the drawing was lost and is made again)" } else { "" }));
+                                        let fps_v = if fps == 60 { studio_core::time::Fps::F60 } else { studio_core::time::Fps::F30 };
+                                        if let studio_video::engine::OutputChange::Applied = v.set_output(Some(size), Some(fps_v)) {
+                                            ACTIVE_60.store(fps == 60, Ordering::Relaxed);
+                                            *FALLBACK.lock().unwrap_or_else(|e| e.into_inner()) = Some(OutputFallback {
+                                                from,
+                                                to: (size, fps),
+                                                reason: "No picture came from the chosen size and rate, so Studio went down to the next lighter one.".into(),
+                                            });
+                                            changed = true;
+                                        }
+                                    } else if lost {
+                                        changed = true;
+                                    }
+                                    watch_from = Instant::now();
+                                } else if OUTPUT_DIRTY.load(Ordering::Relaxed) {
+                                    let size = canvas_override();
+                                    let fps = program_fps().map(|_| studio_core::time::Fps::F60);
+                                    match v.set_output(size, fps) {
+                                        studio_video::engine::OutputChange::Applied => {
+                                            OUTPUT_DIRTY.store(false, Ordering::Relaxed);
+                                            *OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                                            ACTIVE_60.store(v.output().1 == studio_core::time::Fps::F60, Ordering::Relaxed);
+                                            clear_output_fallback();
+                                            changed = true;
+                                        }
+                                        studio_video::engine::OutputChange::Busy(why) => {
+                                            *OUTPUT_WAIT.lock().unwrap_or_else(|e| e.into_inner()) = Some(why);
+                                        }
+                                    }
+                                }
+                                if changed {
+                                    watch_from = Instant::now();
+                                }
                                 extras::before_tick(v, &mut ex, &outputs_tick.thumbs, now);
                                 // The pictures the outputs need besides the program are drawn in
                                 // the same render phase, with no lock held.
+                                // While nothing records, streams or sends the program, draw it at the size the shell is handed
+                                // anyway (the engine itself refuses while a recording is starting or running).
+                                let outside_needs_canvas = recording_busy
+                                    || streaming_live.unwrap_or(true)
+                                    || vcam_tick.try_lock().map_or(true, |h| h.sends_program())
+                                    || broadcast_tick.try_lock().map_or(true, |b| b.active())
+                                    || matches!(want, Some(CamWant::Scene(_)));
+                                let canvas = v.output().0;
+                                drawn_as = (canvas, recording_busy);
+                                v.set_lite_view(
+                                    (!outside_needs_canvas && !FULL_PREVIEW.load(Ordering::Relaxed))
+                                        .then(|| view_size(canvas.0, canvas.1)),
+                                );
+                                // Pictures wait for the sound only while something takes the program (a recording, a stream, the virtual
+                                // camera, NDI): nothing else needs them aligned. The operator's own view is never made of held pictures:
+                                // it is drawn again, small, from the newest ones (design/STUDIO-RECORDINGS.md, "The self-view").
+                                v.set_picture_latency(sync::program_hold_us(
+                                    picture_latency_tick.load(Ordering::Relaxed),
+                                    outside_needs_canvas,
+                                ));
+                                v.set_fresh_view(Some(view_size(canvas.0, canvas.1)));
+                                v.set_preview_size(Some(view_size(canvas.0, canvas.1)));
                                 v.set_aux_renders(studio_video::engine::AuxRenders {
                                     preview: matches!(want, Some(CamWant::Preview)),
                                     monitor: false,
@@ -2539,7 +3012,29 @@ fn start(
                 // is answered at once and shows in the next picture.
                 outputs_tick.phase_us[0].store(phase1.elapsed().as_micros() as u64, Ordering::Relaxed);
                 let phase2 = Instant::now();
-                let rendered = job.map(|j| j.render());
+                // A draw that panics (graphics memory, a driver) must not end the turns for good: the picture is skipped, the program is
+                // made again by the watchdog if it stays lost, and the log says what happened.
+                #[cfg(test)]
+                if job.is_some() {
+                    let ms = outputs_tick.render_stall_ms.load(Ordering::Relaxed);
+                    if ms > 0 {
+                        std::thread::sleep(Duration::from_millis(ms));
+                    }
+                }
+                let rendered = job.and_then(|j| {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || j.render())) {
+                        Ok(r) => Some(r),
+                        Err(p) => {
+                            let why = p
+                                .downcast_ref::<&str>()
+                                .map(|s| (*s).to_string())
+                                .or_else(|| p.downcast_ref::<String>().cloned())
+                                .unwrap_or_else(|| "an unknown error".into());
+                            tick_log(&format!("studio: drawing the picture failed: {why}"));
+                            None
+                        }
+                    }
+                });
                 outputs_tick.phase_us[1].store(phase2.elapsed().as_micros() as u64, Ordering::Relaxed);
                 let phase3 = Instant::now();
                 // Phase 3, under the lock again: take the picture, send it where it goes, and let
@@ -2555,22 +3050,27 @@ fn start(
                             Ordering::Relaxed,
                         );
                         match finished {
-                            Ok(out) => {
+                            Ok(mut out) => {
+                                if !WITHHOLD_PICTURES.load(Ordering::Relaxed) {
+                                    last_picture = Instant::now();
+                                }
                                 extras::after_tick(v, &out, &outputs_tick.thumbs);
                                 // What the operator sees has the brand marks that are on for the
                                 // preview drawn in.
+                                let view_src = out.fresh.take().unwrap_or_else(|| out.live.clone());
                                 let marked = v.frame_for(
                                     studio_core::bug::OutputKind::Preview,
-                                    &out.live,
+                                    &view_src,
                                     now,
                                 );
-                                let shown = marked.as_ref().unwrap_or(&out.live);
-                                let (vw, vh) = view_size(shown.width, shown.height);
-                                let f = shown.scaled(vw, vh);
+                                let shown = marked.as_ref().unwrap_or(&view_src);
+                                outputs_tick.view_age_us.store(out.view_age_us.unwrap_or(u64::MAX), Ordering::Relaxed);
+                                let shown_size = (shown.width, shown.height);
                                 // Destinations get the program at full size with the marks that are on
                                 // for the stream (each scales it to its own size); NDI its own.
                                 if let Ok(mut b) = broadcast_tick.try_lock() {
-                                    if b.active() {
+                                    // (A picture drawn light before this one's stream began is not sent: the next is at the canvas.)
+                                    if b.active() && !out.lite {
                                         // RTMP and WHIP get the stream's marks, SRT its own.
                                         let stream = Arc::new(out.for_stream().clone());
                                         let srt = v
@@ -2593,25 +3093,32 @@ fn start(
                                         }
                                     }
                                 }
-                                if vcam_tick.try_lock().is_ok_and(|h| h.sends_program()) {
+                                if !out.lite && vcam_tick.try_lock().is_ok_and(|h| h.sends_program()) {
                                     let dressed = v.frame_for(
                                         studio_core::bug::OutputKind::VirtualCamera,
                                         &out.live,
                                         now,
                                     );
                                     let vf = dressed.as_ref().unwrap_or(&out.live);
-                                    vcam_px = Some((vf.width, vf.height, vf.rgba.clone()));
+                                    vcam_px = Some((vf.width, vf.height, vf.rgba.to_vec()));
                                 }
-                                live = Some((f.width, f.height, f.rgba));
+                                let (vw, vh) = view_size(shown_size.0, shown_size.1);
+                                let f = match marked {
+                                    Some(m) => fit_view(m, vw, vh),
+                                    None => fit_view(view_src, vw, vh),
+                                };
+                                // (the program's own picture is let go first, so the bytes are handed on, not copied)
+                                out.live = studio_video::Frame::new(0, 0, Vec::new(), now);
+                                live = Some((f.width, f.height, f.rgba.into()));
                                 let aux = match &want {
-                                    Some(CamWant::Preview) => out.preview.clone(),
-                                    Some(CamWant::Scene(k)) => out.scene_frames.get(k.as_str()).cloned(),
+                                    Some(CamWant::Preview) => out.preview.take(),
+                                    Some(CamWant::Scene(k)) => out.scene_frames.remove(k.as_str()),
                                     None => None,
                                 };
                                 preview = aux.map(|f| {
                                     let (vw, vh) = view_size(f.width, f.height);
-                                    let f = f.scaled(vw, vh);
-                                    (f.width, f.height, f.rgba)
+                                    let f = fit_view(f, vw, vh);
+                                    (f.width, f.height, f.rgba.into())
                                 });
                             }
                             Err(e) => tick_log(&format!("studio tick: {e}")),
@@ -2699,20 +3206,70 @@ fn start(
                     // recording fills such a gap with silence itself, and a burst of catch-up blocks
                     // would be taken for real time. (Without microphones the blocks are silence, which keeps
                     // the meters and ramps moving.)
-                    let target = now * 48 / 1000;
+                    // From the clock as it is now, not as it was when this turn began: a slow picture (the draw ran for a second)
+                    // would make `now` that much stale, and the recording's time zero (taken fresh, below) would lie after
+                    // the blocks owed, so nothing was mixed until the clock caught up and the recording was silent.
+                    let target = (start.elapsed().as_micros() as u64) * 48 / 1000;
+                    let recording_audio = a.audio_recording();
+                    if recording_audio && !was_recording_audio {
+                        // The recording's time zero is now: its first block must begin at or after it (a block that began
+                        // before it would be put at zero and the sound would be late by what it lies before), so the blocks
+                        // owed from before it are given up (nothing before the start is recorded).
+                        let zero = (start.elapsed().as_micros() as u64) * 48 / 1000;
+                        if audio_done < zero {
+                            audio_done = zero.div_ceil(1600) * 1600;
+                        }
+                        // A recording starts: the alignment is measured afresh from what is here now (nothing is carried
+                        // over from the recording before, or from a stretch where the mixer's turns did not come).
+                        if let (Ok(mut q), Ok(mut clocks)) = (phone_audio_tick.lock(), input_clocks_tick.lock()) {
+                            let block_us = (audio_done * 1000 / 48) as i64;
+                            let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                            let wanted = sync::wanted_sound_age_us(picture_age_tick.swap(0, Ordering::Relaxed), mixer_us);
+                            for (id, buf) in q.iter_mut() {
+                                let Some(c) = clocks.get_mut(id) else { continue };
+                                let r = c.remeasure(buf, block_us, wanted);
+                                if diag_on {
+                                    tick_log(&format!(
+                                        "sync {id}: recording starts: sound waiting {} ms, its age {} ms before and {} ms after the measurement was made again ({} ms of stale sound let go)",
+                                        r.queue_ms,
+                                        r.age_before_us.map_or(-1, |a| (a / 1000) as i64),
+                                        r.age_after_us.map_or(-1, |a| (a / 1000) as i64),
+                                        r.shed_ms,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    was_recording_audio = recording_audio;
+                    let plan = audio_catch_up(audio_done, target, recording_audio);
                     let mut ran = 0;
-                    while audio_done + 1600 <= target && ran < 3 {
+                    while ran < plan.run {
                         // Sound from paired phones and fed inputs: a block for each with a mixer input.
                         let mut blocks: Vec<(String, Vec<f32>)> = vec![];
                         if let Ok(mut q) = phone_audio_tick.lock() {
+                            let mut clocks = input_clocks_tick.lock();
+                            let block_us = (audio_done * 1000 / 48) as i64;
+                            let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                            let pic_age = picture_age_tick.load(Ordering::Relaxed);
                             for (id, buf) in q.iter_mut() {
                                 if a.mixer_ref().channel_levels(id).is_none() {
                                     buf.clear(); // no mixer input for it (yet): don't let it pile up
                                     continue;
                                 }
-                                let n = buf.len().min(1600);
-                                let mut b: Vec<f32> = buf.drain(..n).collect();
-                                b.resize(1600, 0.0);
+                                let b = match clocks.as_mut().ok().and_then(|c| c.get_mut(id)) {
+                                    // a fed input: its age at the mix is noted
+                                    Some(c) => {
+                                        // a camera slower than this input: the sound waits for its picture
+                                        c.delay_to(buf, sync::wanted_sound_age_us(pic_age, mixer_us));
+                                        c.take_block(buf, 1600, block_us)
+                                    }
+                                    None => {
+                                        let n = buf.len().min(1600);
+                                        let mut b: Vec<f32> = buf.drain(..n).collect();
+                                        b.resize(1600, 0.0);
+                                        b
+                                    }
+                                };
                                 blocks.push((id.clone(), b));
                             }
                         }
@@ -2728,7 +3285,11 @@ fn start(
                             .iter()
                             .map(|(i, b)| (i.as_str(), b.as_slice()))
                             .collect();
-                        let out = a.process(&inputs, 1600);
+                        let out = if recording_audio {
+                            a.process_follow(&inputs, 1600, ((start.elapsed().as_micros() as u64) * 48 / 1000).saturating_sub(audio_done))
+                        } else {
+                            a.process(&inputs, 1600)
+                        };
                         if let Ok(mut b) = broadcast_audio.try_lock() {
                             b.push_audio(&out.program.l, &out.program.r);
                         }
@@ -2766,8 +3327,81 @@ fn start(
                         audio_done += 1600;
                         ran += 1;
                     }
-                    if ran == 3 {
-                        audio_done = target - target % 1600; // far behind: skip ahead, no burst
+                    if plan.skip > 0 {
+                        // Far behind: skip ahead, no burst. A recording is told, so its files carry the gap as a counted
+                        // span of the show clock and sound and picture stay together.
+                        audio_done += plan.skip;
+                        a.skip_audio_frames(plan.skip);
+                    }
+                    // Sound that has waited longer than the model explains (the mixer's turns stopped, or were given up)
+                    // is let go: it would stay that late for every recording after.
+                    if let (Ok(mut q), Ok(mut clocks)) = (phone_audio_tick.lock(), input_clocks_tick.lock()) {
+                        let block_us = (audio_done * 1000 / 48) as i64;
+                        let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                        let wanted = sync::wanted_sound_age_us(picture_age_tick.load(Ordering::Relaxed), mixer_us);
+                        for (id, buf) in q.iter_mut() {
+                            let Some(c) = clocks.get_mut(id) else { continue };
+                            let (before, shed) = (c.age_at(buf, block_us), c.heal(buf, block_us, wanted));
+                            if shed > 0 && diag_on {
+                                tick_log(&format!(
+                                    "sync {id}: {} ms of stale sound let go (it was {} ms old at the mix)",
+                                    shed * 1000 / 48_000,
+                                    before.map_or(-1, |a| (a / 1000) as i64),
+                                ));
+                            }
+                        }
+                    }
+                    // The pictures wait as long as the sound's age at the mix, and the mixer's own delay.
+                    // (the input queues are locked before the clocks, as everywhere else)
+                    let queue_lens: std::collections::HashMap<String, usize> = if diary_due {
+                        phone_audio_tick
+                            .lock()
+                            .map(|q| q.iter().map(|(k, v)| (k.clone(), v.len())).collect())
+                            .unwrap_or_default()
+                    } else {
+                        Default::default()
+                    };
+                    if let Ok(c) = input_clocks_tick.lock() {
+                        let mixer_us = u64::from(a.mix_latency_samples()) * 1_000_000 / 48_000;
+                        let latency = sync::picture_latency_us(c.values(), mixer_us);
+                        picture_latency_tick.store(latency, Ordering::Relaxed);
+                        if diary_due {
+                            diary_at = Instant::now();
+                            let va = outputs_tick.view_age_us.load(Ordering::Relaxed);
+                            tick_log(&format!(
+                                "preview: newest camera picture in the self-view is {} ms old at the tick (arrival to display; capture to host {} ms on top), program hold {} ms applies to recording/outputs only, view drawn from newest pictures: {}",
+                                if va == u64::MAX { -1 } else { (va / 1000) as i64 },
+                                picture_age_tick.load(Ordering::Relaxed) / 1000,
+                                latency / 1000,
+                                latency > 0,
+                            ));
+                            let pic = picture_age_tick.load(Ordering::Relaxed);
+                            for (id, clock) in c.iter() {
+                                let Some(d) = clock.diag(queue_lens.get(id).copied().unwrap_or(0)) else { continue };
+                                // What the model puts between this mic and the pictures: the sound is mixed
+                                // `age at mix + mixer` after it was captured, a picture shown `latency`
+                                // after; the difference is the trim (and, with no trim, rounding).
+                                let sound_us = d.age_at_mix_us.unwrap_or(0) + mixer_us;
+                                let offset_ms = (sound_us as i64 - latency as i64) / 1000;
+                                tick_log(&format!(
+                                    "sync {id}: shell age {} ms (used {}, buffer {}), age at mix {} ms, queue {} ms, mixer {} ms, picture age on arrival {} ms, pictures held {} ms [{}], trim {} ms (stamp +{} ms, line {} ms), stale sound let go so far {} ms, effective offset sound-picture {} ms",
+                                    d.said_age_us / 1000,
+                                    d.used_age_us / 1000,
+                                    d.buffer_ms,
+                                    d.age_at_mix_us.map_or(-1, |a| (a / 1000) as i64),
+                                    d.queue_ms,
+                                    mixer_us / 1000,
+                                    pic / 1000,
+                                    latency / 1000,
+                                    held_line,
+                                    clock.trim_ms(),
+                                    d.advance_ms,
+                                    d.delay_ms,
+                                    d.shed_ms,
+                                    offset_ms + clock.trim_ms().max(0) as i64,
+                                ));
+                            }
+                        }
                     }
                     levels = ["mic1", "mic2"]
                         .iter()
@@ -2782,6 +3416,15 @@ fn start(
                         .collect();
                 }
                 outputs_tick.phase_us[3].store(phase3.elapsed().as_micros() as u64, Ordering::Relaxed);
+                // `-SNAPEYE_DIAG`: every 5 s, what each stage of a picture took, the rate and what was missed (design/STUDIO-HEAT.md).
+                studio_video::perf::STAGES.tick.add(phase1.elapsed());
+                if diag_on && frames_at.elapsed() >= Duration::from_secs(5) {
+                    let secs = frames_at.elapsed().as_secs_f64();
+                    frames_at = Instant::now();
+                    let (size, recording) = drawn_as;
+                    let rate = if ACTIVE_60.load(Ordering::Relaxed) { 60.0 } else { 30.0 };
+                    tick_log(&studio_video::perf::STAGES.line(secs, size, rate, recording));
+                }
                 // A tick that took a long time says where, at most once a second (the cost of one
                 // picture is what a starved machine's frame rate is made of).
                 {
@@ -2789,7 +3432,7 @@ fn start(
                     static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
                     let ms = phase1.elapsed().as_millis() as u64;
                     let at = T0.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1;
-                    if ms > 250 && at.saturating_sub(LAST_SLOW.load(Ordering::Relaxed)) > 1000 {
+                    if ms > SLOW_TICK_LOG_MS && at.saturating_sub(LAST_SLOW.load(Ordering::Relaxed)) > 1000 {
                         LAST_SLOW.store(at, Ordering::Relaxed);
                         let ph: [u64; 4] = std::array::from_fn(|i| {
                             outputs_tick.phase_us[i].load(Ordering::Relaxed) / 1000
@@ -2816,7 +3459,7 @@ fn start(
                         f(now, Some(&frame));
                     }
                     if let Ok(mut p) = outputs_tick.program.lock() {
-                        *p = Some(frame);
+                        *p = Some(Arc::new(frame));
                     }
                     outputs_tick.ticks.fetch_add(1, Ordering::SeqCst);
                 } else if let Some(f) = &on_tick {
@@ -2824,11 +3467,11 @@ fn start(
                 }
                 if let Some((w, h, px)) = preview {
                     if let Ok(mut p) = outputs_tick.preview.lock() {
-                        *p = Some(Frame {
+                        *p = Some(Arc::new(Frame {
                             width: w,
                             height: h,
                             rgba: px,
-                        });
+                        }));
                     }
                 }
                 // Cameras: pictures in for matching, who is on air, the grade back out, shots recalled
@@ -2888,7 +3531,8 @@ fn start(
                     }
                 }
                 tick_no = tick_no.wrapping_add(1);
-                next += FRAME;
+                let period = tick_period_for(ACTIVE_60.load(Ordering::Relaxed).then_some(60));
+                next = next_tick(next, Instant::now(), period);
                 let wait = next.saturating_duration_since(Instant::now());
                 std::thread::sleep(wait);
             }
@@ -2896,6 +3540,8 @@ fn start(
         .ok();
     Running {
         input_audio: phone_audio.clone(),
+        input_clocks,
+        picture_age: picture_age.clone(),
         rig: rig_keep,
         outputs,
         follow: follow_keep,
@@ -3195,7 +3841,7 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
             let png = studio_video::sources::encode_png(&studio_video::frame::Frame {
                 width: f.width,
                 height: f.height,
-                rgba: f.rgba,
+                rgba: f.rgba.into(),
                 pts: 0,
             });
             format!("data:image/png;base64,{}", media::base64(&png))
@@ -3932,7 +4578,9 @@ mod tests {
         );
         eprintln!("preview test: first ask made");
         let mut got = None;
-        for _ in 0..100 {
+        // The deadline is a minute, not ten seconds: on a hosted Windows runner the software renderer shares the machine with the
+        // other engine tests running beside this one (the whole suite takes ten minutes there) and a picture can take that long.
+        for _ in 0..600 {
             std::thread::sleep(Duration::from_millis(100));
             if let Some(f) = s.preview_frame() {
                 got = Some(f);
@@ -4071,12 +4719,44 @@ mod tests {
             m["problems"].to_string().contains("recording stopped"),
             "the manifest keeps the reason: {m}"
         );
+        // The state tells the app what was left, so it can say so and show where the files are.
+        let r = handle(&s, &json!({"op": "state"}));
+        let rec = r["state"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["kind"] == "recording")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            rec["last"]["stopped"]
+                .as_str()
+                .is_some_and(|t| t.contains("gave up")),
+            "the state says why it stopped: {rec}"
+        );
+        assert!(
+            rec["last"]["folder"]
+                .as_str()
+                .is_some_and(|f| !f.is_empty()),
+            "{rec}"
+        );
         s.stop();
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_recording_carries_the_sound_that_was_fed_in() {
+        a_recording_carries_the_sound(0);
+    }
+
+    /// The same, on the ticks of a runner with no graphics card (a second a picture): the recording
+    /// opens, runs and stops through draws that each take a second.
+    #[test]
+    fn a_recording_through_ticks_of_a_second_carries_the_sound_that_was_fed_in() {
+        a_recording_carries_the_sound(1000);
+    }
+
+    fn a_recording_carries_the_sound(stall_ms: u64) {
         let _turn = heavy();
         let tools = |n: &str| {
             std::process::Command::new(n)
@@ -4123,12 +4803,19 @@ mod tests {
                     })
                     .collect();
                 n += 480;
-                s2.feed_audio("mic1", &block);
+                // The shells hand sound over with the time it was captured (an untimed hand-over keeps only the
+                // last quarter second, which a one-second tick would throw away three quarters of).
+                if stall_ms > 0 {
+                    s2.feed_audio_aged("mic1", &block, Some(10_000));
+                } else {
+                    s2.feed_audio("mic1", &block);
+                }
                 next += Duration::from_millis(10);
                 std::thread::sleep(next.saturating_duration_since(Instant::now()));
             }
         });
         std::thread::sleep(Duration::from_millis(300));
+        s.stall_renders(stall_ms);
         // The engine prewarms the encoder probe on a thread when it starts; wait for it, as the
         // few seconds between opening Studio and pressing Record do for a person.
         let _ = studio_video::default_sinks(true);
@@ -4175,6 +4862,22 @@ mod tests {
             .output()
             .unwrap();
         let text = String::from_utf8_lossy(&probe.stdout).to_string();
+        // Where each stream starts and how many packets it has, for a run that fails: a stream
+        // that is longer than the recording is either written long or starts early, and these say which.
+        let detail = std::process::Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,start_time,duration,nb_frames:format=start_time,duration",
+                "-of",
+                "compact",
+            ])
+            .arg(&program)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default();
+        eprintln!("ffprobe detail: {}", detail.replace('\n', " | "));
         let dur = |kind: &str| -> Option<f32> {
             text.lines()
                 .find(|l| l.starts_with(kind))
@@ -4409,6 +5112,34 @@ mod tests {
         };
         let uri = jpeg_uri(frame, 32).expect("a picture");
         assert!(uri.starts_with("data:image/jpeg;base64,/9j/"), "{uri}");
+    }
+
+    #[test]
+    fn the_engine_turn_is_33_ms_unless_60_was_chosen_and_never_runs_flat_out_to_catch_up() {
+        assert_eq!(tick_period_for(None), Duration::from_millis(33));
+        assert_eq!(
+            tick_period_for(Some(30)),
+            Duration::from_millis(33),
+            "24 and 30 keep today's turn"
+        );
+        assert_eq!(tick_period_for(Some(24)), Duration::from_millis(33));
+        assert_eq!(tick_period_for(Some(60)), Duration::from_micros(16_667));
+        let t0 = Instant::now();
+        let p = Duration::from_micros(16_667);
+        // On time or a little late: the next turn is one period after the last was due.
+        assert_eq!(next_tick(t0, t0, p), t0 + p);
+        assert_eq!(next_tick(t0, t0 + p * 3, p), t0 + p);
+        // Far behind (a turn that took ten periods): the missed turns are dropped, the next is one period from now, never in the past.
+        let late = t0 + p * 10;
+        assert_eq!(next_tick(t0, late, p), late + p);
+        // Over many such turns the engine never has a debt to repay.
+        let mut due = t0;
+        let mut now = t0;
+        for _ in 0..100 {
+            now += p * 7;
+            due = next_tick(due, now, p);
+            assert!(due > now);
+        }
     }
 
     #[test]
@@ -5038,9 +5769,24 @@ mod tests {
             &s,
             &json!({"op": "press", "id": format!("preview:{}", others[1])}),
         );
+        assert!(
+            s.clip_open(&id),
+            "the clip's decoders hold the file before the removal"
+        );
+        // With no tick running at all (the tick thread stands still), the press itself must close
+        // the decoders: a tick that came after it would hide a press that left them open.
+        s.park_ticks();
         let r = handle(&s, &json!({"op": "press", "id": "media_remove", "arg": id}));
         assert_eq!(r["ok"], true, "{r}");
         assert!(find(&r, "clip").is_empty());
+        // The decoders let go of the file at once (not at the next tick), so the app can delete
+        // its copy right after. The engine itself never deletes a file: that is the app's.
+        assert!(
+            !s.clip_open(&id),
+            "the decoders are released when the removal returns, with no tick having run"
+        );
+        s.unpark_ticks();
+        assert!(std::path::Path::new(&file).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -6557,3 +7303,66 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    #[test]
+    fn the_watchdog_steps_down_one_combination_at_a_time_and_stops_at_the_lightest() {
+        assert_eq!(
+            next_lower_output((3840, 2160), 60),
+            Some(((3840, 2160), 30))
+        );
+        assert_eq!(
+            next_lower_output((3840, 2160), 30),
+            Some(((1920, 1080), 60))
+        );
+        assert_eq!(
+            next_lower_output((1920, 1080), 60),
+            Some(((1920, 1080), 30))
+        );
+        assert_eq!(next_lower_output((1920, 1080), 30), Some(((1280, 720), 30)));
+        assert_eq!(next_lower_output((1280, 720), 30), Some(((960, 540), 30)));
+        assert_eq!(next_lower_output((960, 540), 30), None);
+        // a size that is not on the list still goes to something lighter
+        assert_eq!(
+            next_lower_output((2560, 1440), 30),
+            Some(((1920, 1080), 30))
+        );
+    }
+
+    #[test]
+    fn the_first_picture_is_overdue_after_three_seconds() {
+        assert!(!first_picture_overdue(Duration::from_millis(2900)));
+        assert!(first_picture_overdue(Duration::from_millis(3100)));
+    }
+}
+
+#[cfg(test)]
+mod lite_preview_tests {
+    use super::*;
+
+    #[test]
+    fn fit_view_hands_a_picture_of_the_right_size_back_without_a_copy() {
+        let f = studio_video::Frame::solid(8, 4, [1, 2, 3, 255], 7);
+        let p = f.rgba.as_ptr();
+        let same = fit_view(f, 8, 4);
+        assert_eq!(same.rgba.as_ptr(), p, "the same buffer, not a copy");
+        let smaller = fit_view(same, 4, 2);
+        assert_eq!((smaller.width, smaller.height), (4, 2));
+    }
+
+    #[test]
+    fn full_preview_is_off_by_default_and_a_plain_switch() {
+        assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
+        set_full_preview(true);
+        assert!(FULL_PREVIEW.load(Ordering::Relaxed));
+        set_full_preview(false);
+        assert!(!FULL_PREVIEW.load(Ordering::Relaxed));
+    }
+}
+
+/// A tick slower than this (two picture periods at 30 fps) is logged, at most once a second,
+/// with where its time went. It was 250 ms, which hid every tick that merely halved the rate.
+const SLOW_TICK_LOG_MS: u64 = 60;

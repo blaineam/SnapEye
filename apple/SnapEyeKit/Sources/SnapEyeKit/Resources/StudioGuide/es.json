@@ -148,7 +148,7 @@
         "mac"
        ]
       },
-      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar."
+      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar. Sus propios títulos y superposiciones se eliminan con ella; los títulos que se muestran en todas las escenas permanecen."
      ]
     },
     {
@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Elegir la calidad de la cámara",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Abre el panel [[Ajustes]] y busca [[Calidad de la cámara]].",
+      "En [[Tamaño de imagen]], deja [[Automático]] activado o elige un tamaño. En [[Frecuencia de imagen]], haz lo mismo. Un tamaño o una frecuencia que elijas nunca se baja cuando el dispositivo se calienta.",
+      "Un tamaño que las cámaras no pueden hacer aparece desactivado con el motivo. Un tamaño marcado como válido con una cámara a la vez toma las cámaras mientras está activo.",
+      "En [[Imagen en pantalla]], elige qué tan nítidos se ven el programa y la previsualización en esta pantalla. En [[Tamaño de grabación y transmisión]], elige el tamaño de lo que se graba y se transmite; se aplica al instante o, si hay una grabación en curso, cuando termina. Activa [[Previsualización en calidad completa]] solo si quieres que la previsualización se dibuje al tamaño completo de grabación aunque no se grabe nada; el dispositivo se calienta más. Lo que se graba y se transmite nunca depende de ello.",
+      "Elige [[Automático]] otra vez para volver a bajar las cámaras cuando el dispositivo se caliente."
+     ]
+    },
+    {
      "title": "Usar una cámara conectada por cable o una capturadora",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "La imagen se endereza por ti sea cual sea la posición del dispositivo. Si aun así se ve mal, consulta el tema sobre los efectos.",
-    "Una imagen fija o una pantalla en vivo no se pueden añadir como fuente propia. Usa una diapositiva para una imagen fija a pantalla completa, una superposición de imagen para un logotipo y un clip grabado para el contenido de pantalla."
+    "Una imagen fija o una pantalla en vivo no se pueden añadir como fuente propia. Usa una diapositiva para una imagen fija a pantalla completa, una superposición de imagen para un logotipo y un clip grabado para el contenido de pantalla.",
+    {
+     "text": "La calidad de la cámara la decides tú: SnapEye solo baja las cámaras por calor mientras está en Automático. Una elección fija se mantiene, y si el dispositivo se calienta demasiado el propio sistema puede detener las cámaras; Studio lo indica entonces en la cámara.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Enciende una cámara y luego toca por turnos su miniatura y la de una escena de ejemplo. Ya estás cambiando una imagen en vivo."
@@ -383,7 +404,7 @@
      "steps": [
       "Elige [[Lado a lado]], [[Imagen en imagen]] o [[Cuatro en fila]] en la tarjeta [[Disposición]]. Debajo aparece una tarjeta para configurarlo.",
       "Bajo cada imagen, elige la fuente que la llena. [[Intercambiar imágenes]] intercambia las dos.",
-      "Lado a lado: arrastra [[Ancho de la imagen izquierda]] para cambiar la división. Imagen en imagen: elige una esquina y arrastra [[Tamaño de la imagen pequeña]].",
+      "Lado a lado: arrastra [[Ancho de la imagen izquierda]] para cambiar la división. Imagen en imagen: elige una esquina y arrastra [[Tamaño de la imagen pequeña]]. También puedes arrastrar la imagen pequeña a cualquier lugar y pellizcarla para cambiar su tamaño.",
       "En [[Recorte y posición]], elige una imagen y usa [[Zoom]], [[De lado a lado]], [[Arriba y abajo]] y [[Recortar bordes]] para mostrar solo la parte que quieras. [[Restablecer esta imagen]] la deja como estaba.",
       "Tus cambios se aplican a la escena en el aire y se guardan con el proyecto. [[Volver al diseño estándar]] vuelve al diseño integrado."
      ]
@@ -466,6 +487,15 @@
      ]
     },
     {
+     "title": "Mantener un título con su escena",
+     "steps": [
+      "Un título o una superposición pertenece a la escena que está en el aire cuando lo añades. Solo se muestra mientras esa escena está en el aire, así que nunca tapa una imagen de esquina de otra escena.",
+      "Para usar el mismo título en todas las escenas, pulsa [[Edición]] en él, elige [[Posición]] y activa [[Mostrar en todas las escenas]].",
+      "Desactívalo de nuevo para mantenerlo con la escena que está en el aire.",
+      "[[En este programa]] enumera los títulos de la escena en el aire y los que se muestran en todas las escenas. Los demás vuelven cuando su escena está en el aire."
+     ]
+    },
+    {
      "title": "Hacer que entre y salga solo",
      "steps": [
       "En el editor, elige [[Tiempos]].",
@@ -506,6 +536,7 @@
     "[[Mostrar]] pone una superposición en el aire al instante. Para las superposiciones no existe el paso de siguiente, y por eso el editor tiene su propia vista previa privada.",
     "Si editas un título que ya está en el aire, los espectadores ven cada cambio mientras lo haces. Studio te avisa con una nota roja y un botón [[Ocultar]].",
     "Puede haber varias superposiciones en el aire a la vez.",
+    "En un cambio entre escenas, un título que pertenece a una escena aparece o desaparece gradualmente con esa escena, y uno que se muestra en todas las escenas se mantiene. Quitar una escena quita los títulos que le pertenecen. Los títulos de proyectos hechos antes siguen mostrándose en todas las escenas.",
     "Los tipos son: títulos diseñados, como tercios inferiores, rótulos de nombre, carteles de título, carteles de cierre y citas; y superposiciones sencillas: tercio inferior, rótulo, cinta de noticias, cuenta atrás, nombre en redes, comentario de un espectador y una imagen.",
     "El comentario de un espectador se escribe a mano. Studio no trae comentarios de ningún sitio.",
     "El logotipo debe ser un archivo PNG, SVG o WebP con fondo transparente.",
@@ -733,6 +764,13 @@
      ]
     },
     "La escucha por auriculares va una fracción de segundo por detrás. Sirve para comprobar niveles y seguir a un invitado, no para que alguien que canta oiga su propia voz.",
+    {
+     "text": "Si en una grabación la voz se oye un poco antes o después de que se muevan los labios, mueve [[Retardo del micrófono]] bajo el selector de entrada: más pone el micrófono más tarde respecto a la imagen, menos más pronto. 0 es la alineación automática y tu elección se conserva.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "La limpieza está hecha para ruido constante, como siseo, ventiladores y zumbido. Hace poco con gente hablando cerca, chasquidos o música de fondo.",
     "Un canal cuyo dispositivo se ha desconectado lo indica, y vuelve a usar el dispositivo cuando regresa.",
     "Un teléfono vinculado y un clip con sonido reciben canales propios automáticamente. Tienen nivel, silencio, panorama y solo, pero no limpieza, y desaparecen cuando desaparece su fuente.",
@@ -836,6 +874,27 @@
      ]
     },
     {
+     "title": "Quitar un vídeo del programa",
+     "steps": [
+      "Abre el panel [[Medios]] y busca la tarjeta del vídeo.",
+      "Pulsa [[Quitar vídeo…]] en la parte inferior de la tarjeta.",
+      {
+       "text": "Otra forma: mantén pulsada la tarjeta y elige [[Quitar vídeo…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Otra forma: haz clic con el botón derecho en la tarjeta y elige [[Quitar vídeo…]], o haz clic en la tarjeta y pulsa la tecla Suprimir.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio pregunta primero. Pulsa [[Quitar]] para quitar el vídeo o [[Cancelar]] para conservarlo."
+     ]
+    },
+    {
      "title": "Reproducirlo",
      "steps": [
       "Cada clip del programa tiene su propia tarjeta con una marca de su estado: listo, reproduciendo, en pausa o terminado.",
@@ -875,6 +934,21 @@
       "mac"
      ]
     },
+    "Al quitar un vídeo se quitan también su escena y cualquier paso que lo reproducía. Una escena que lo mostraba junto a otras imágenes se queda, sin él.",
+    {
+     "text": "También se borra la copia del vídeo dentro de SnapEye, así que se libera su espacio. Tu original en Fotos o Archivos no se toca nunca.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Solo se quita el lugar del vídeo en el proyecto. El archivo se queda donde está.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Un vídeo que está en el aire, elegido como escena siguiente, en reproducción o dentro del programa que se está grabando se queda hasta que eso termine. Studio dice de cuál se trata y qué hacer primero.",
     "Un paso de la escaleta puede reproducir, pausar, detener o reiniciar un clip, así que una pulsación puede cambiar la imagen e iniciar el vídeo.",
     "Una pantalla en vivo no puede ser una fuente. La manera de llevar contenido de pantalla a un programa es grabar antes la pantalla y añadir la grabación como clip."
    ],
@@ -993,6 +1067,13 @@
       "Dentro están el programa como un solo vídeo, un vídeo por cada cámara y la lista de cambios.",
       {
        "text": "Abre la app Archivos y mira en la carpeta propia de SnapEye, dentro de la carpeta SnapEye Studio.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "O pulsa [[Grabaciones del Studio]] en el panel [[Salidas]] para verlas todas, con cómo terminó cada una. Cuando termina una grabación, una tarjeta también ofrece [[Ver]] y [[Mostrar en Archivos]].",
        "only": [
         "iphone",
         "ipad"
@@ -2793,6 +2874,21 @@
     "Sigue llevando el programa desde el mando."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "Una grabación se detuvo sola",
+   "cause": "Uno de los archivos que se escribían no pudo seguir el ritmo o su escritor falló. Que falle el archivo propio de una cámara ya no termina la grabación: se descarta con una nota y el archivo del programa continúa. Solo termina si falla el archivo del programa.",
+   "fix": [
+    "Abre [[Grabaciones del Studio]] en el panel [[Salidas]]. La grabación dice por qué terminó, con las palabras del propio escritor, y qué archivos de cámara se descartaron.",
+    "En [[Tamaño, velocidad de imagen y calidad]], desactiva [[Grabar cada fuente por separado]] para guardar solo el archivo del programa. Carga mucho menos el teléfono.",
+    "Si el teléfono está caliente, elige un tamaño o una velocidad menores en el mismo sitio. Es tu decisión y siempre puedes volver a subirlos."
+   ]
   },
   {
    "id": "recording-where",

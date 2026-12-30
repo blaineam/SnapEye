@@ -97,7 +97,7 @@ impl SourceSink for GuestSink {
             {
                 let tw = 160.min(w);
                 let t = f.scaled(tw, (h * tw / w.max(1)).max(1));
-                *self.thumb.lock().unwrap() = Some((t.width, t.height, t.rgba));
+                *self.thumb.lock().unwrap() = Some((t.width, t.height, t.rgba.into()));
             }
         }
         self.register(id);

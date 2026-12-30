@@ -127,14 +127,17 @@ fn rig(saved: Option<&str>) -> Rig {
         path,
     }
 }
-fn random() -> u64 {
+/// A name no other rig in this process or an earlier one shares: the counter and the clock side by
+/// side. (Their sum is not unique: two rigs could add up to the same number, share one store file,
+/// and one would read the other's licence.)
+fn random() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
-    N.fetch_add(1, Ordering::SeqCst)
-        + std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .subsec_nanos() as u64
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    format!("{}-{nanos}", N.fetch_add(1, Ordering::SeqCst))
 }
 fn saved_with(token: &str) -> String {
     json!({"licence": token}).to_string()

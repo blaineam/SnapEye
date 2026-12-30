@@ -176,10 +176,11 @@ extension StudioView {
             if sc.program { await model.press("preview:" + other.itemID); await model.press("cut") }
             if sc.program || sc.preview { await model.press("preview:" + other.itemID) }
             await model.press("source_remove", arg: ["id": sc.itemID])
+            // The engine takes the scene's own titles, overlays and layout copies with it.
         }
     }
     var sceneDeleteNote: String {
         guard let sc = deletingScene else { return "" }
-        return sc.program ? tr("It is on air. Studio puts another scene on air first.") : sc.preview ? tr("It is picked next. Studio picks another scene first.") : ""
+        return StudioSceneRemoval.note(for: sc, in: s)
     }
 }

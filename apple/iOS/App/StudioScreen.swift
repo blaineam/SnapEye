@@ -5,6 +5,7 @@ import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
 import SnapEyeKit
+import VideoToolbox
 
 extension StudioHost: StudioTransport {
     func send(_ request: String) -> String? { dispatch(json: request) }
@@ -63,7 +64,12 @@ struct PickedVideo: Transferable {
     let url: URL
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { v in SentTransferredFile(v.url) } importing: { received in
-            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString)." + (received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension))
+            // The file keeps the name the picker gave it (the original's, when Photos knows it): it becomes the clip's name. A name no
+            // person chose (a bare UUID) is replaced by "Video" and the date when the clip is probed (`ClipNames`).
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let name = received.file.lastPathComponent.isEmpty ? "video" : received.file.lastPathComponent
+            let copy = folder.appendingPathComponent(received.file.pathExtension.isEmpty ? name + ".mov" : name)
             try FileManager.default.copyItem(at: received.file, to: copy)
             return PickedVideo(url: copy)
         }
@@ -95,6 +101,7 @@ final class StudioController: ObservableObject {
     }
     private lazy var cameraDirector: CameraDirector = {
         let d = CameraDirector(hardware: rig, log: { ReaderTrace.note($0) })
+        d.setQuality(qualityModel.quality)      // the person's own choice (already checked against this device), before any camera starts
         d.onChange = { [weak self] states in Task { @MainActor in self?.cameraStates = states; self?.publishCameras(); self?.reconcileDead(states) } }
         return d
     }()
@@ -123,7 +130,9 @@ final class StudioController: ObservableObject {
         }) { _ in }
     }
     lazy var audioInputs: IOSAudioInputs = {
-        let inputs = IOSAudioInputs { [host] id, samples in _ = host.feedAudio(input: id, mono48k: samples) }
+        let inputs = IOSAudioInputs { [host] id, samples, age in
+            if let age { _ = host.feedAudio(input: id, mono48k: samples, ageMicros: age) } else { _ = host.feedAudio(input: id, mono48k: samples) }
+        }
         inputs.reportDevices = { [host] list in
             _ = host.dispatch(["op": "press", "id": "input_devices", "arg": ["devices": list.map { ["id": $0.id, "name": $0.name, "channels": $0.channels] }]])
         }
@@ -145,18 +154,58 @@ final class StudioController: ObservableObject {
     func clearSamples() { demo.clear(); demoLoaded = false; Task { await model.refresh() } }
     /// The size of the program and preview pictures the engine hands the screen: what this device can show of a 16:9 picture (its
     /// long edge in pixels), at most 1920x1080, and 1280x720 on a device with under 4 GB of memory (battery and copies, not looks).
-    static func viewSize(longEdge: Int, memory: UInt64) -> (width: Int, height: Int) {
-        let cap = memory < 4_000_000_000 ? 1280 : 1920
-        let w = max(640, min(longEdge, cap)) / 2 * 2
-        return (w, w * 9 / 16 / 2 * 2)
+    static func viewSize(longEdge: Int, memory: UInt64, detail: PictureDetail = .automatic) -> (width: Int, height: Int) {
+        detail.viewSize(longEdge: longEdge, memory: memory)
+    }
+
+    /// The quality setting (Settings panel): camera size and rate, the detail of the pictures on screen, the recording and streaming size.
+    let qualityModel: CameraQualityModel
+
+    /// Whether the system's video encoder takes 4K here, asked of the system (a hardware fact, not a list of models).
+    nonisolated static func encoderTakes4K() -> Bool {
+        var props: CFDictionary?
+        return VTCopySupportedPropertyDictionaryForEncoder(width: 3840, height: 2160, codecType: kCMVideoCodecType_H264, encoderSpecification: nil,
+                                                           encoderIDOut: nil, supportedPropertiesOut: &props) == noErr
+    }
+
+    /// What this screen shows of a 16:9 picture, at the detail the person chose; told to the engine at once (it applies to the next picture).
+    private func applyViewSize(detail: PictureDetail? = nil) {
+        let px = UIScreen.main.nativeBounds.size
+        let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: detail ?? qualityModel.detail)
+        snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
     }
 
     init() {
+        // A UI test starts from Automatic (what an earlier test chose is not kept), unless it relaunches to see the choice kept.
+        if Self.uiTest, !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_KEEP_QUALITY") {
+            for key in [CameraQuality.key, PictureDetail.key, OutputSize.key, CameraQualityModel.eachSourceKey, CameraQualityModel.previewFullKey] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        qualityModel = CameraQualityModel(quality: CameraQuality.load(), detail: PictureDetail.load(), output: OutputSize.load())
         if !Self.uiTest || ProcessInfo.processInfo.arguments.contains("-SNAPEYE_CRISP") {   // UI tests keep the small copy; store captures do not
             let px = UIScreen.main.nativeBounds.size
-            let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory)
+            let size = Self.viewSize(longEdge: Int(max(px.width, px.height)), memory: ProcessInfo.processInfo.physicalMemory, detail: PictureDetail.load())
             snapeye_studio_set_view_size(UInt32(size.width), UInt32(size.height))
         }
+        // The size of the program, and so of what is recorded and streamed: the person's choice, read before the engine starts.
+        // A saved size this device cannot make now (less memory, no encoder) is not used; the setting falls back to Automatic.
+        var chosen = OutputSize.load()
+        let can4K = Self.encoderTakes4K()
+        if chosen.unavailable(memory: ProcessInfo.processInfo.physicalMemory, encoder4K: can4K) != nil { chosen = .automatic; OutputSize.automatic.save() }
+        if let d = chosen.dimensions { snapeye_studio_set_output_size(UInt32(d.width), UInt32(d.height)) }
+        qualityModel.encoder4K = can4K
+        qualityModel.output = chosen
+        // A saved quality this device cannot carry (60 pictures a second with too little memory, say) is Automatic for that part.
+        let memory = ProcessInfo.processInfo.physicalMemory
+        let safe = QualityGuard.safe(qualityModel.quality, output: chosen, memory: memory)
+        if safe != qualityModel.quality { qualityModel.quality = safe; safe.save() }
+        // 60 pictures a second only when the person chose it: the program, its recording and the streams follow at the next start.
+        snapeye_studio_set_program_fps(safe.fps == 60 ? 60 : 0)
+        qualityModel.markRunning(output: chosen, fps: safe.fps == 60 ? 60 : 30)
+        // Each source's own file beside the program: on unless the person turned it off (a lighter recording, one encoder).
+        snapeye_studio_set_light_recording(qualityModel.recordEachSource ? 0 : 1)
+        qualityModel.onRecordEachSource = { on in snapeye_studio_set_light_recording(on ? 0 : 1) }
+        snapeye_studio_set_full_preview(qualityModel.previewFull ? 1 : 0)
+        qualityModel.onPreviewFull = { on in snapeye_studio_set_full_preview(on ? 1 : 0) }
         let fm = FileManager.default
         let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SnapEye Studio", isDirectory: true)
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -173,6 +222,31 @@ final class StudioController: ObservableObject {
         snapeye_studio_set_test_rig(Self.uiTest && !args.contains("-SNAPEYE_FIRST_RUN") && !args.contains("-SNAPEYE_DEMO_STUDIO") ? 1 : 0)
         host = StudioHost(recordingsDirectory: docs, keysFile: keys, monitor: monitorPlayer)
         model = StudioModel(transport: host)
+        model.ownedMediaFolder = try? Self.mediaFolderURL()
+        qualityModel.onQuality = { [weak self] q in
+            q.save(); snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)      // the program follows at once (after a running recording ends)
+            self?.cameraDirector.setQuality(q)
+        }
+        // The system warns about memory. At a heavy choice (4K, 60 pictures a second, full screen detail) the cameras are stopped
+        // and say why instead of waiting to be closed, and the on-screen pictures go back to the usual size.
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let q = self.qualityModel.quality
+                if self.qualityModel.detail == .full { self.applyViewSize(detail: .automatic) }
+                self.cameraDirector.memoryWarning(heavy: q.height == 2160 || q.fps == 60 || self.qualityModel.output == .p2160)
+            }
+        }
+        qualityModel.onDetail = { [weak self] d in d.save(); self?.applyViewSize() }
+        // The output size and the program's rate apply while Studio runs: the engine takes them on its next turn, or when a running
+        // recording ends. A fall-back by the engine's first-picture watchdog keeps these choices; Try again sends them once more.
+        let sendOutput: (OutputSize, CameraQuality) -> Void = { o, q in
+            if let d = o.dimensions { snapeye_studio_set_output_size(UInt32(d.width), UInt32(d.height)) } else { snapeye_studio_set_output_size(0, 0) }
+            snapeye_studio_set_program_fps(q.fps == 60 ? 60 : 0)
+        }
+        qualityModel.onOutput = { [weak self] o in o.save(); if let q = self?.qualityModel.quality { sendOutput(o, q) } }
+        qualityModel.onRetry = { [weak self] in if let m = self?.qualityModel { sendOutput(m.output, m.quality) } }
+        if ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") { qualityModel.cameraFormats = Self.testFormats; qualityModel.multiCamDevice = true }
         plan.start { [host] grant in host.setEntitlement(grant) }
         reportOutputs()
         MonitorOutputs.watch { [weak self] in self?.monitorPlayer.routeChanged(); self?.reportOutputs() }
@@ -190,7 +264,12 @@ final class StudioController: ObservableObject {
     /// The cameras this device has, as switchable Studio sources (a test pattern where there is none).
     /// Copies a video into the app's own folder (security-scoped access to the original ends right after), probes it and
     /// adds it to the engine as a clip. The engine opens files by path, so the copy has to stay.
+    /// True from the moment a video is picked until it is in the studio, so the panel can show that something is happening
+    /// (a Photos pick spends seconds in the system's own copy before the app sees a file).
+    @Published var importing = false
     func importVideo(_ url: URL, scoped: Bool = true) async {
+        importing = true; importMessage = nil
+        defer { importing = false }
         let access = scoped && url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         do {
@@ -228,7 +307,10 @@ final class StudioController: ObservableObject {
         logoContinuation = nil
     }
 
-    private func mediaFolder() throws -> URL {
+    private func mediaFolder() throws -> URL { try Self.mediaFolderURL() }
+
+    /// Where the app keeps its own copies of the videos people add. Removing a video deletes its copy here and nothing outside it.
+    nonisolated static func mediaFolderURL() throws -> URL {
         let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let dir = base.appendingPathComponent("SnapEye Studio Media", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -268,12 +350,32 @@ final class StudioController: ObservableObject {
         cameraChoices = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         cameraOrder = list.map(\.id)
         rig.setChoices(list)
+        if !ProcessInfo.processInfo.arguments.contains("-SNAPEYE_TEST_QUALITY_FORMATS") {
+            // What each camera really offers, asked of the system off the main thread (the menus show only that).
+            let listed = list, multi = AVCaptureMultiCamSession.isMultiCamSupported && !ProcessInfo.processInfo.isiOSAppOnMac
+            Task.detached { [weak self] in
+                let formats: [[CameraFormatInfo]] = listed.compactMap { c in
+                    guard c.deviceType != nil else { return nil }
+                    let device: AVCaptureDevice? = c.deviceID.flatMap { AVCaptureDevice(uniqueID: $0) } ?? c.deviceType.flatMap { AVCaptureDevice.default($0, for: .video, position: c.position) }
+                    return device.map { StudioCameraRig.infos($0) }
+                }
+                await MainActor.run { self?.qualityModel.cameraFormats = formats; self?.qualityModel.multiCamDevice = multi }
+            }
+        }
         if !cameraOn.isEmpty { cameraDirector.camerasChanged() }
         publishCameras()
         // A camera that is on and has left the list (unplugged) has no switch to turn it off: it is released here.
         for id in cameraOn where cameraChoices[id] == nil { Task { @MainActor in await switchOff(id, note: nil) } }
     }
     private var cameraOrder: [String] = []
+    /// UI tests with `-SNAPEYE_TEST_QUALITY_FORMATS`: a back camera that does 4K only alone and 1080p/720p beside others, and a front
+    /// camera with no 4K, so the quality menus can be driven without a real camera.
+    nonisolated static let testFormats: [[CameraFormatInfo]] = [
+        [CameraFormatInfo(width: 3840, height: 2160, minFPS: 1, maxFPS: 30, binned: false, multiCam: false),
+         CameraFormatInfo(width: 1920, height: 1080, minFPS: 1, maxFPS: 60, binned: false, multiCam: true),
+         CameraFormatInfo(width: 1280, height: 720, minFPS: 1, maxFPS: 30, binned: true, multiCam: true)],
+        [CameraFormatInfo(width: 1920, height: 1080, minFPS: 1, maxFPS: 30, binned: false, multiCam: true),
+         CameraFormatInfo(width: 1280, height: 720, minFPS: 1, maxFPS: 30, binned: false, multiCam: true)]]
 
     /// The camera list as the Studio shows it: on or off, and in words why one gives no picture.
     private func publishCameras() {
@@ -418,8 +520,10 @@ final class StudioController: ObservableObject {
         // The cameras are lowered when the device warms up (the rig does that); the person is told once, in a few words.
         thermalWatch = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.cameraOn.isEmpty, let note = CameraThermal.note(step: StudioCameraRig.thermalStep) else { return }
-                Task { await self.model.showMessage(note, kind: .hint) }
+                guard let self else { return }
+                let note = self.cameraOn.isEmpty ? nil : CameraThermal.note(step: StudioCameraRig.thermalStep, quality: self.qualityModel.quality)
+                self.qualityModel.heatNote = note
+                if let note { Task { await self.model.showMessage(note, kind: .hint) } }
             }
         }
         // Offer the system recogniser without asking for permission yet: the prompt comes only when the operator arms the
@@ -471,7 +575,8 @@ final class StudioController: ObservableObject {
                     } else { try? self.mic.start() }
                 }
                 else if !wantsMic && self.mic.running { self.mic.stop(); self.speech.stop() }
-                try? await Task.sleep(for: .milliseconds(Self.uiTest ? 300 : 100))   // under UI tests the accessibility queries share the main thread: fewer pictures to draw
+                let rest = PicturePace.rest(afterMs: Date().timeIntervalSince(turnStarted) * 1000, hot: ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue)
+                try? await Task.sleep(for: .milliseconds(Self.uiTest ? 300 : rest))   // under UI tests the accessibility queries share the main thread: fewer pictures to draw
             }
         }
     }
@@ -512,7 +617,7 @@ struct StudioScreen: View {
                    slidesAccessory: AnyView(SlidesHostControls(model: env.presentation)),
                    settingsExtra: AnyView(Button { showAbout = true } label: { Label("About and support", systemImage: "info.circle") }
                        .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-about")),
-                   panelRequest: $env.studioPanelRequest)
+                   panelRequest: $env.studioPanelRequest, qualityCard: AnyView(CameraQualityCard(model: controller.qualityModel)), qualityModel: controller.qualityModel)
             // A phone on its side: the tab bar never floats over the Studio. It is back upright, on every other tab.
             .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
             .environment(\.studioPlan, controller.plan)
@@ -524,16 +629,17 @@ struct StudioScreen: View {
             }
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie]) { result in
-            if case .success(let url) = result { Task { await controller.importVideo(url) } }
+            if case .success(let url) = result { controller.importing = true; Task { await controller.importVideo(url) } }
             else if case .failure(let e) = result { controller.importMessage = e.localizedDescription }
         }
         .fileImporter(isPresented: Binding(get: { controller.pickingLogo }, set: { if !$0, controller.pickingLogo { controller.logoChosen(.failure(CocoaError(.userCancelled))) } }),
                       allowedContentTypes: [.png, .svg, .webP, .image]) { controller.logoChosen($0) }
         .onChange(of: photo) { _, item in
             guard let item else { return }
+            controller.importing = true; controller.importMessage = nil
             Task {
                 if let v = try? await item.loadTransferable(type: PickedVideo.self) { await controller.importVideo(v.url, scoped: false) }
-                else { controller.importMessage = tr("That video could not be loaded from Photos.") }
+                else { controller.importing = false; controller.importMessage = tr("That video could not be loaded from Photos.") }
                 photo = nil
             }
         }
@@ -568,7 +674,10 @@ extension StudioScreen {
                 HStack(spacing: StudioTheme.s1) { files; photos; Spacer(minLength: 0) }
                 VStack(alignment: .leading, spacing: StudioTheme.s1) { files; photos }
             }
-            if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
+            if controller.importing {
+                HStack(spacing: StudioTheme.s1) { ProgressView().controlSize(.small); Text("Adding your video…").font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText) }
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("studio-media-importing")
+            } else if let m = controller.importMessage { Text(m).font(StudioTheme.helper).foregroundStyle(StudioTheme.liveText).accessibilityIdentifier("studio-media-message") }
         }
     }
 }

@@ -51,7 +51,7 @@ function valuesOf(it) {
   const v = join({
     name: o.name, fields: { ...(o.fields ?? {}) }, anchor: o.anchor ?? "bottom_left", x: o.x ?? null, y: o.y ?? null, margin_pct: o.margin_pct ?? 3, size_pct: o.size_pct ?? 40,
     opacity: o.opacity ?? 1, text_color: o.text_color ?? null, bg_color: o.bg_color ?? null, text_scale: o.text_scale ?? 1, anim_in: anim("anim_in"), anim_out: anim("anim_out"),
-    hold_ms: o.hold_ms ?? 0, outputs: { ...(o.outputs ?? {}) }, countdown: o.countdown ? { ...o.countdown } : null, ticker: o.ticker ? { ...o.ticker } : null, image: o.image ?? null,
+    hold_ms: o.hold_ms ?? 0, global: o.global ?? true, outputs: { ...(o.outputs ?? {}) }, countdown: o.countdown ? { ...o.countdown } : null, ticker: o.ticker ? { ...o.ticker } : null, image: o.image ?? null,
   }, patch);
   if ("anchor" in patch && !("x" in patch)) { v.x = null; v.y = null; }
   v.layers = it.design ? o.design.layers.map((l) => (layers[l.id] ? { ...l, ...layers[l.id] } : l)) : [];
@@ -265,7 +265,7 @@ const showBtn = (it, testid) => `<button class="btn small ${it.on ? "onair" : ""
 function listHtml(all, s) {
   const d = s.designer, O = s.overlays;
   const rows = all.map((it) => `<div class="trow" data-trow="${esc(it.id)}" data-testid="title-row-${esc(it.id)}"><i class="tdot ${it.on ? "on" : ""}" aria-hidden="true"></i>
-      <span class="tname"><b data-no-i18n>${esc(it.name)}</b><span class="muted small">${KIND_LABEL[it.kind] ?? `<span data-no-i18n>${esc(it.kind)}</span>`}</span></span>
+      <span class="tname"><b data-no-i18n>${esc(it.name)}</b><span class="muted small">${KIND_LABEL[it.kind] ?? `<span data-no-i18n>${esc(it.kind)}</span>`}${it.o.global === false ? ` · <span data-no-i18n data-testid="title-stage-${esc(it.id)}">${esc((s.scenes ?? []).find((x) => x.id === it.o.scene)?.name ?? it.o.scene ?? "")}</span>` : ""}</span></span>
       <button class="btn small" data-tedit="${esc(it.id)}" data-testid="title-edit-${esc(it.id)}" title="Change the words, look and position">${icon("edit")}Edit</button>
       ${showBtn(it, `title-show-${esc(it.id)}`)}
       <button class="btn quiet icon" data-tmore="${esc(it.id)}" data-testid="title-more-${esc(it.id)}" aria-label="More" aria-haspopup="menu">${icon("more")}</button></div>`).join("");
@@ -307,6 +307,7 @@ function positionGroup(it, v) {
     <label class="f">Size <input type="range" min="${it.design ? 10 : 5}" max="100" step="1" value="${v.size_pct}" data-e="size_pct"></label>
     <label class="f">Distance from the edge <input type="range" min="0" max="20" step="0.5" value="${v.margin_pct}" data-e="margin_pct"></label>
     <label class="f">Opacity <input type="range" min="0.1" max="1" step="0.05" value="${v.opacity}" data-e="opacity"></label>
+    ${switchRow("Show on every stage", v.global !== false, 'data-e="global" data-testid="title-every-stage"', { hint: "Off keeps it with the scene it was added to." })}
     <fieldset class="outs" data-testid="title-outputs"><legend class="muted small">Shows on</legend><div class="outgrid">${OUTPUTS.map(([k, l]) => switchRow(l, v.outputs?.[k] !== false, `data-e="outputs.${k}"`)).join("")}</div></fieldset>`;
 }
 function timingGroup(it, v, s) {

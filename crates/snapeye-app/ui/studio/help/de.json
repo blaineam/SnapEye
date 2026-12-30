@@ -134,7 +134,7 @@
      "title": "Eine Szene über ihre Kachel bearbeiten oder löschen",
      "steps": [
       "Klicke mit der rechten Maustaste auf eine Kachel oder nimm die Drei-Punkte-Taste, die erscheint, wenn du darauf zeigst.",
-      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach."
+      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach. Ihre eigenen Titel und Einblendungen werden mit gelöscht; Titel, die in jeder Szene angezeigt werden, bleiben."
      ]
     },
     {
@@ -422,6 +422,15 @@
      ]
     },
     {
+     "title": "Einen Titel bei seiner Szene lassen",
+     "steps": [
+      "Ein Titel oder eine Einblendung gehört zu der Szene, die auf Sendung ist, wenn du ihn hinzufügst. Er erscheint nur, solange diese Szene auf Sendung ist, und verdeckt so nie ein Eckbild in einer anderen Szene.",
+      "Willst du denselben Titel in jeder Szene verwenden, tippe bei ihm auf [[Bearbeiten]], wähle [[Position]] und schalte [[In jeder Szene anzeigen]] ein.",
+      "Schalte es wieder aus, damit er bei der Szene bleibt, die auf Sendung ist.",
+      "[[In dieser Sendung]] listet die Titel der Szene auf Sendung und die, die in jeder Szene erscheinen. Die übrigen kommen zurück, sobald ihre Szene auf Sendung ist."
+     ]
+    },
+    {
      "title": "Ihn von selbst kommen und gehen lassen",
      "steps": [
       "Wähle im Editor [[Zeitablauf]].",
@@ -462,6 +471,7 @@
     "[[Einblenden]] bringt eine Einblendung sofort auf Sendung. Für Einblendungen gibt es keinen Schritt über das nächste Bild, und deshalb hat der Editor seine eigene, nur für dich sichtbare Vorschau.",
     "Bearbeitest du einen Titel, der schon auf Sendung ist, sehen die Zuschauer jede Änderung, während du sie machst. Studio warnt dich mit einem roten Hinweis und einer Taste [[Ausblenden]].",
     "Mehrere Einblendungen können gleichzeitig auf Sendung sein.",
+    "Bei einem Übergang zwischen Szenen blendet ein Titel, der zu einer Szene gehört, mit dieser Szene aus oder ein; einer, der in jeder Szene erscheint, bleibt stehen. Wird eine Szene entfernt, verschwinden auch die Titel, die zu ihr gehören. Titel aus Projekten, die vorher entstanden sind, erscheinen weiterhin in jeder Szene.",
     "Es gibt diese Arten: gestaltete Titel wie Bauchbinden, Namenseinblendungen, Titeltafeln, Schlusstafeln und Zitate; und einfache Einblendungen: Bauchbinde, Banner, Nachrichten-Laufband, Countdown, Social-Media-Name, Zuschauerkommentar und ein Bild.",
     "Ein Zuschauerkommentar wird von Hand eingetippt. Studio holt Kommentare nirgendwoher.",
     "Das Logo sollte eine PNG-, SVG- oder WebP-Datei mit transparentem Hintergrund sein.",

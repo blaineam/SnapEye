@@ -148,7 +148,7 @@
         "mac"
        ]
       },
-      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach."
+      "Wähle [[Szene bearbeiten]], um den Bereich [[Szenen]] mit dieser Szene zu öffnen, oder [[Szene löschen …]], um sie zu entfernen. Studio fragt vor dem Löschen nach. Ihre eigenen Titel und Einblendungen werden mit gelöscht; Titel, die in jeder Szene angezeigt werden, bleiben."
      ]
     },
     {
@@ -218,6 +218,20 @@
      ]
     },
     {
+     "title": "Die Kameraqualität wählen",
+     "only": [
+      "iphone",
+      "ipad"
+     ],
+     "steps": [
+      "Öffne den Bereich [[Einstellungen]] und suche [[Kameraqualität]].",
+      "Lass unter [[Bildgröße]] [[Automatisch]] eingeschaltet oder wähle eine Größe. Mache unter [[Bildrate]] dasselbe. Eine gewählte Größe oder Rate wird nie gesenkt, wenn das Gerät warm wird.",
+      "Eine Größe, die die Kameras nicht können, ist ausgegraut und nennt den Grund. Eine Größe mit dem Hinweis, dass sie nur mit einer Kamera gleichzeitig läuft, übernimmt die Kameras, solange sie läuft.",
+      "Wähle unter [[Bild auf dem Bildschirm]], wie scharf Programm und Vorschau auf diesem Bildschirm sind. Wähle unter [[Größe für Aufnahme und Stream]] die Größe von Aufnahme und Stream; sie gilt sofort oder, wenn gerade eine Aufnahme läuft, sobald diese endet. Schalte [[Vorschau in voller Qualität]] nur ein, wenn die Vorschau auch ohne Aufnahme in voller Aufnahmegröße gezeichnet werden soll; das macht das Gerät wärmer. Aufnahme und Stream hängen nie davon ab.",
+      "Wähle wieder [[Automatisch]], damit die Kameras bei einem warmen Gerät wieder gesenkt werden."
+     ]
+    },
+    {
      "title": "Eine angeschlossene Kamera oder Capture-Karte verwenden",
      "only": [
       "ipad",
@@ -254,7 +268,14 @@
      ]
     },
     "Das Bild wird für dich aufrecht gestellt, egal wie das Gerät gehalten wird. Sieht es trotzdem falsch aus, lies das Thema zu den Effekten.",
-    "Ein Standbild oder ein Live-Bildschirm lässt sich nicht als eigene Quelle hinzufügen. Nimm eine Folie für ein bildschirmfüllendes Standbild, eine Bildeinblendung für ein Logo und einen aufgenommenen Clip für Bildschirminhalte."
+    "Ein Standbild oder ein Live-Bildschirm lässt sich nicht als eigene Quelle hinzufügen. Nimm eine Folie für ein bildschirmfüllendes Standbild, eine Bildeinblendung für ein Logo und einen aufgenommenen Clip für Bildschirminhalte.",
+    {
+     "text": "Die Kameraqualität bestimmst du: SnapEye senkt die Kameras nur dann wegen Hitze, wenn sie auf Automatisch steht. Eine feste Wahl bleibt, und wird das Gerät zu heiß, kann das System selbst die Kameras stoppen; Studio sagt das dann an der Kamera.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    }
    ],
    "tryThis": [
     "Schalte eine Kamera ein und tippe dann abwechselnd auf ihre Kachel und auf die Kachel einer Beispielszene. Jetzt schaltest du ein Live-Bild um."
@@ -383,7 +404,7 @@
      "steps": [
       "Wähle in der Karte [[Layout]] [[Nebeneinander]], [[Bild im Bild]] oder [[Vier nebeneinander]]. Darunter erscheint eine Karte zum Einrichten.",
       "Wähle unter jedem Bild die Quelle, die es füllt. Mit [[Bilder tauschen]] tauschst du die beiden.",
-      "Nebeneinander: Ziehe [[Breite des linken Bilds]], um die Teilung zu ändern. Bild im Bild: Wähle eine Ecke und ziehe [[Größe des kleinen Bilds]].",
+      "Nebeneinander: Ziehe [[Breite des linken Bilds]], um die Teilung zu ändern. Bild im Bild: Wähle eine Ecke und ziehe [[Größe des kleinen Bilds]]. Du kannst das kleine Bild auch selbst überallhin ziehen und mit zwei Fingern vergrößern oder verkleinern.",
       "Wähle unter [[Zuschnitt und Position]] ein Bild und zeige mit [[Zoom]], [[Seitlich]], [[Hoch und runter]] und [[Ränder beschneiden]] nur den Teil, den du willst. [[Dieses Bild zurücksetzen]] stellt es wieder her.",
       "Deine Änderungen gelten für die Szene auf Sendung und werden mit dem Projekt gespeichert. [[Zurück zum Standardlayout]] kehrt zum eingebauten Layout zurück."
      ]
@@ -466,6 +487,15 @@
      ]
     },
     {
+     "title": "Einen Titel bei seiner Szene lassen",
+     "steps": [
+      "Ein Titel oder eine Einblendung gehört zu der Szene, die auf Sendung ist, wenn du ihn hinzufügst. Er erscheint nur, solange diese Szene auf Sendung ist, und verdeckt so nie ein Eckbild in einer anderen Szene.",
+      "Willst du denselben Titel in jeder Szene verwenden, tippe bei ihm auf [[Bearbeiten]], wähle [[Position]] und schalte [[In jeder Szene anzeigen]] ein.",
+      "Schalte es wieder aus, damit er bei der Szene bleibt, die auf Sendung ist.",
+      "[[In dieser Show]] listet die Titel der Szene auf Sendung und die, die in jeder Szene erscheinen. Die übrigen kommen zurück, sobald ihre Szene auf Sendung ist."
+     ]
+    },
+    {
      "title": "Ihn von selbst kommen und gehen lassen",
      "steps": [
       "Wähle im Editor [[Timing]].",
@@ -506,6 +536,7 @@
     "[[Einblenden]] bringt eine Einblendung sofort auf Sendung. Für Einblendungen gibt es keinen Schritt über das nächste Bild, und deshalb hat der Editor seine eigene, nur für dich sichtbare Vorschau.",
     "Bearbeitest du einen Titel, der schon auf Sendung ist, sehen die Zuschauer jede Änderung, während du sie machst. Studio warnt dich mit einem roten Hinweis und einer Taste [[Ausblenden]].",
     "Mehrere Einblendungen können gleichzeitig auf Sendung sein.",
+    "Bei einem Übergang zwischen Szenen blendet ein Titel, der zu einer Szene gehört, mit dieser Szene aus oder ein; einer, der in jeder Szene erscheint, bleibt stehen. Wird eine Szene entfernt, verschwinden auch die Titel, die zu ihr gehören. Titel aus Projekten, die vorher entstanden sind, erscheinen weiterhin in jeder Szene.",
     "Es gibt diese Arten: gestaltete Titel wie Bauchbinden, Namenseinblendungen, Titeltafeln, Schlusstafeln und Zitate; und einfache Einblendungen: Bauchbinde, Banner, Nachrichten-Laufband, Countdown, Social-Media-Name, Zuschauerkommentar und ein Bild.",
     "Ein Zuschauerkommentar wird von Hand eingetippt. Studio holt Kommentare nirgendwoher.",
     "Das Logo sollte eine PNG-, SVG- oder WebP-Datei mit transparentem Hintergrund sein.",
@@ -733,6 +764,13 @@
      ]
     },
     "Das Mithören im Kopfhörer liegt den Bruchteil einer Sekunde zurück. Zum Prüfen von Pegeln und zum Verfolgen eines Gastes passt das, nicht aber für jemanden, der beim Singen die eigene Stimme hören will.",
+    {
+     "text": "Wenn die Stimme in einer Aufnahme etwas vor oder nach den Lippenbewegungen zu hören ist, verschiebe [[Mikrofon-Verzögerung]] unter der Eingangsauswahl: Plus legt das Mikrofon gegenüber dem Bild später, Minus früher. 0 ist die automatische Abstimmung, und deine Wahl bleibt erhalten.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
     "Die Bereinigung ist für gleichmäßige Störgeräusche gebaut, etwa Rauschen, Lüfter und Brummen. Gegen Leute, die in der Nähe reden, Klicks oder Musik im Hintergrund richtet sie wenig aus.",
     "Ein Kanal, dessen Gerät abgezogen wurde, zeigt das an und übernimmt das Gerät wieder, wenn es zurückkommt.",
     "Ein gekoppeltes Telefon und ein Clip mit Ton bekommen automatisch eigene Kanäle. Sie haben Pegel, Stummschaltung, Panorama und Solo, aber keine Bereinigung, und sie verschwinden, wenn ihre Quelle verschwindet.",
@@ -836,6 +874,27 @@
      ]
     },
     {
+     "title": "Ein Video aus der Show entfernen",
+     "steps": [
+      "Öffne den Bereich [[Medien]] und suche die Karte des Videos.",
+      "Drücke unten auf der Karte auf [[Video entfernen…]].",
+      {
+       "text": "Alternativ: Halte die Karte gedrückt und wähle [[Video entfernen…]].",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Alternativ: Klicke die Karte mit der rechten Maustaste an und wähle [[Video entfernen…]], oder klicke die Karte an und drücke die Entf-Taste.",
+       "only": [
+        "mac"
+       ]
+      },
+      "Studio fragt zuerst nach. Drücke [[Entfernen]], um das Video zu entfernen, oder [[Abbrechen]], um es zu behalten."
+     ]
+    },
+    {
      "title": "Ihn abspielen",
      "steps": [
       "Jeder Clip in der Show hat eine eigene Karte mit einer Markierung für seinen Zustand: bereit, läuft, pausiert oder beendet.",
@@ -875,6 +934,21 @@
       "mac"
      ]
     },
+    "Beim Entfernen eines Videos verschwinden auch seine Szene und jeder Schritt, der es abgespielt hat. Eine Szene, die es zusammen mit anderen Bildern zeigte, bleibt ohne das Video bestehen.",
+    {
+     "text": "Auch die Kopie des Videos in SnapEye wird gelöscht, der Speicherplatz wird also frei. Dein Original in Fotos oder Dateien wird nie angetastet.",
+     "only": [
+      "iphone",
+      "ipad"
+     ]
+    },
+    {
+     "text": "Es wird nur der Platz des Videos im Projekt entfernt. Die Datei bleibt, wo sie ist.",
+     "only": [
+      "mac"
+     ]
+    },
+    "Ein Video, das auf Sendung ist, als nächste Szene gewählt ist, gerade abgespielt wird oder zur Show gehört, die aufgenommen wird, bleibt, bis das vorbei ist. Studio sagt, welcher Fall es ist und was du zuerst tun musst.",
     "Ein Schritt im Ablauf kann einen Clip abspielen, pausieren, stoppen oder neu starten, sodass ein Druck das Bild wechseln und das Video starten kann.",
     "Ein Live-Bildschirm kann keine Quelle sein. Bildschirminhalte bringst du in eine Show, indem du den Bildschirm zuerst aufnimmst und die Aufnahme als Clip hinzufügst."
    ],
@@ -993,6 +1067,13 @@
       "Darin liegen das Programm als ein Video, ein Video für jede Kamera und die Liste der Umschaltungen.",
       {
        "text": "Öffne die App „Dateien“ und sieh im eigenen Ordner von SnapEye nach, im Ordner SnapEye Studio.",
+       "only": [
+        "iphone",
+        "ipad"
+       ]
+      },
+      {
+       "text": "Oder drücke im Bereich [[Ausgänge]] auf [[Studio-Aufnahmen]], um alle zu sehen, mit dem Ergebnis jeder einzelnen. Wenn eine Aufnahme endet, bietet auch eine Karte [[Ansehen]] und [[In Dateien zeigen]] an.",
        "only": [
         "iphone",
         "ipad"
@@ -2793,6 +2874,21 @@
     "Fahre die Show weiter von der Fernbedienung aus."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "iphone",
+    "ipad"
+   ],
+   "topic": "recording",
+   "question": "Eine Aufnahme hat von selbst aufgehört",
+   "cause": "Eine der Dateien, die geschrieben werden, kam nicht mehr mit oder ihr Schreiber ist ausgefallen. Fällt die eigene Datei einer Kamera aus, endet die Aufnahme nicht mehr: sie wird mit einem Hinweis weggelassen und die Programmdatei läuft weiter. Nur wenn die Programmdatei ausfällt, endet sie.",
+   "fix": [
+    "Öffne im Bereich [[Ausgänge]] die [[Studio-Aufnahmen]]. Die Aufnahme nennt den Grund in den Worten des Schreibers und welche Kameradateien weggelassen wurden.",
+    "Schalte unter [[Größe, Bildrate und Qualität]] die Option [[Jede Quelle einzeln aufnehmen]] aus, um nur die Programmdatei zu speichern. Das entlastet das iPhone deutlich.",
+    "Ist das iPhone heiß, wähle dort eine kleinere Größe oder Bildrate. Das ist deine Entscheidung, und du kannst sie jederzeit wieder erhöhen."
+   ]
   },
   {
    "id": "recording-where",

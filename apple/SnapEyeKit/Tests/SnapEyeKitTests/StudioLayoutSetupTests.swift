@@ -57,14 +57,98 @@ final class StudioLayoutSetupTests: XCTestCase {
 
     // MARK: picture in picture
     func testPipRectIsTheEnginesCornerMapping() {
-        // Rect::pip(corner, 0.25, 16/9, 0.02): the engine's own preset for the bottom right is x 0.73, y 0.859375.
-        let br = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: 0.25)
-        XCTAssertEqual(br.x, 0.73, accuracy: 1e-9); XCTAssertEqual(br.w, 0.25, accuracy: 1e-9)
-        XCTAssertEqual(br.h, 0.140625, accuracy: 1e-9); XCTAssertEqual(br.y, 1 - 0.02 - 0.140625, accuracy: 1e-9)
+        // Rect::pip(corner, 0.3, 16/9, 0.02) on the 16:9 canvas: 30% wide and 30% high is 16:9 on screen, x 0.68, y 0.68.
+        let br = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: 0.3)
+        XCTAssertEqual(br.x, 0.68, accuracy: 1e-9); XCTAssertEqual(br.w, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(br.h, 0.3, accuracy: 1e-9); XCTAssertEqual(br.y, 0.68, accuracy: 1e-9)
         let tl = StudioLayoutMaths.pipRect(corner: .topLeft, fraction: 0.25)
         XCTAssertEqual(tl.x, 0.02, accuracy: 1e-9); XCTAssertEqual(tl.y, 0.02, accuracy: 1e-9)
         let tr = StudioLayoutMaths.pipRect(corner: .topRight, fraction: 0.4)
         XCTAssertEqual(tr.x, 1 - 0.02 - 0.4, accuracy: 1e-9); XCTAssertEqual(tr.y, 0.02, accuracy: 1e-9)
+    }
+    /// The owner's report: 285x90 in a 1141x643 picture. Whatever the size and shape, the picture looks the shape it says.
+    func testPipLooksTheShapeItIsAskedForOnTheCanvasItIsOn() {
+        for canvas in [16.0 / 9.0, 9.0 / 16.0, 1.0, 4.0 / 3.0] {
+            for shape in StudioLayoutMaths.pipShapes {
+                for f in [0.15, 0.3, 0.5] {
+                    let r = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: f, aspect: shape, canvasAspect: canvas)
+                    if r.h < 1 { XCTAssertEqual(r.w * canvas / r.h, shape, accuracy: 1e-9, "canvas \(canvas) shape \(shape) fraction \(f)") }
+                }
+            }
+        }
+        let r = StudioLayoutMaths.pipRect(corner: .bottomRight, fraction: StudioLayoutMaths.pipDefaultFraction)
+        let (w, h) = (r.w * 1141, r.h * 643)
+        XCTAssertEqual(w / h, 16.0 / 9.0, accuracy: 0.02); XCTAssertGreaterThan(h, 150)
+        XCTAssertEqual(StudioLayoutMaths.pipShape(of: StudioLayoutTile(slot: "cam1", x: 0.68, y: 0.68, w: 0.3, h: 0.3)), 16.0 / 9.0)
+    }
+    /// The square and 4:3 shapes are read back, and the old strip is recognised exactly (and nothing near it).
+    func testPipShapeIsReadBackAndTheOldStripIsRecognisedExactly() {
+        var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles
+        for a in StudioLayoutMaths.pipShapes {
+            tiles = StudioLayoutMaths.pip(tiles, corner: .topLeft, fraction: 0.3, aspect: a)
+            XCTAssertEqual(StudioLayoutMaths.pipShape(of: tiles.first { $0.slot == "cam1" }!), a)
+        }
+        var strip = tiles.first { $0.slot == "cam1" }!
+        strip.w = 0.25; strip.h = 0.140625
+        XCTAssertTrue(StudioLayoutMaths.isOldStripShape(strip))
+        strip.h = 0.15; XCTAssertFalse(StudioLayoutMaths.isOldStripShape(strip))
+    }
+    // MARK: drag, pinch, snap
+    func pipTiles(x: Double, y: Double, w: Double, aspect: Double = 16.0 / 9.0) -> [StudioLayoutTile] {
+        [StudioLayoutTile(slot: "content", x: 0, y: 0, w: 1, h: 1),
+         StudioLayoutTile(slot: "cam1", x: x, y: y, w: w, h: w * StudioLayoutMaths.studioCanvasAspect / aspect)]
+    }
+    func cam(_ t: [StudioLayoutTile]) -> StudioLayoutTile { t.first { $0.slot == "cam1" }! }
+
+    func testDragMovesAnywhereAndStaysInsideTheMargin() {
+        let t = pipTiles(x: 0.3, y: 0.3, w: 0.3)
+        let m = cam(StudioLayoutMaths.pipMoved(t, dx: 0.1, dy: 0.1, snap: 0))
+        XCTAssertEqual(m.x, 0.4, accuracy: 1e-9); XCTAssertEqual(m.y, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipMoved(t, dx: 0.1, dy: 0, snap: 0).first { $0.slot == "content" }!.x, 0, "the large picture is left")
+        for (dx, dy) in [(5.0, 5.0), (-5.0, -5.0), (5.0, -5.0), (-5.0, 5.0)] {
+            let c = cam(StudioLayoutMaths.pipMoved(t, dx: dx, dy: dy, snap: 0))
+            XCTAssertGreaterThanOrEqual(c.x, 0.02 - 1e-9); XCTAssertLessThanOrEqual(c.x + c.w, 0.98 + 1e-9)
+            XCTAssertGreaterThanOrEqual(c.y, 0.02 - 1e-9); XCTAssertLessThanOrEqual(c.y + c.h, 0.98 + 1e-9)
+        }
+    }
+    func testDragSnapsToTheCornersEdgesAndCentreWithinTheThresholdOnly() {
+        let t = pipTiles(x: 0.3, y: 0.3, w: 0.3)
+        // Near the bottom right corner: onto it, exactly the corner's own place.
+        let br = cam(StudioLayoutMaths.pipMoved(t, dx: 0.66 - 0.3, dy: 0.66 - 0.3))
+        XCTAssertEqual(br.x, 0.68, accuracy: 1e-9); XCTAssertEqual(br.y, 0.68, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipCorner(of: br), .bottomRight)
+        // Near the centre line one way only.
+        let c = cam(StudioLayoutMaths.pipMoved(t, dx: 0.36 - 0.3, dy: 0.1))
+        XCTAssertEqual(c.x, 0.35, accuracy: 1e-9, "the horizontal centre"); XCTAssertEqual(c.y, 0.4, accuracy: 1e-9, "no guide near: left where it is")
+        XCTAssertTrue(StudioLayoutMaths.pipGuides(of: c).x); XCTAssertFalse(StudioLayoutMaths.pipGuides(of: c).y)
+        // Outside the threshold nothing is pulled.
+        let far = cam(StudioLayoutMaths.pipMoved(t, dx: 0.1 - 0.0, dy: 0.1))
+        XCTAssertEqual(far.x, 0.4, accuracy: 1e-9)
+    }
+    func testPinchResizesKeepingTheShapeAndStaysWithinTheSizeRange() {
+        for shape in StudioLayoutMaths.pipShapes {
+            let t = pipTiles(x: 0.68, y: 0.5, w: 0.3, aspect: shape)
+            let up = cam(StudioLayoutMaths.pipPinched(t, scale: 1.5, aspect: shape))
+            XCTAssertEqual(up.w, 0.45, accuracy: 1e-9)
+            XCTAssertEqual(StudioLayoutMaths.pipAspectOnScreen(of: up), shape, accuracy: 1e-9, "the shape is kept")
+            XCTAssertEqual(up.x + up.w, 0.98, accuracy: 1e-9, "it grows away from the nearest edge")
+            XCTAssertEqual(cam(StudioLayoutMaths.pipPinched(t, scale: 10, aspect: shape)).w, min(0.6, 0.96 * shape / (16.0 / 9.0)), accuracy: 1e-9)
+            XCTAssertEqual(cam(StudioLayoutMaths.pipPinched(t, scale: 0.01, aspect: shape)).w, 0.15, accuracy: 1e-9)
+            let big = cam(StudioLayoutMaths.pipPinched(t, scale: 10, aspect: shape))
+            XCTAssertGreaterThanOrEqual(big.x, 0.02 - 1e-9); XCTAssertLessThanOrEqual(big.y + big.h, 0.98 + 1e-9)
+        }
+        XCTAssertEqual(StudioLayoutMaths.pipPinched(pipTiles(x: 0.5, y: 0.5, w: 0.3), scale: .nan, aspect: 16.0 / 9.0), pipTiles(x: 0.5, y: 0.5, w: 0.3))
+    }
+    func testSizeAndShapeChipsKeepWhereThePictureIs() {
+        // Dragged to the middle left, then the shape changed: it stays on the left, same top-left corner side.
+        let t = pipTiles(x: 0.02, y: 0.3, w: 0.3)
+        let sq = cam(StudioLayoutMaths.pipResized(t, fraction: 0.3, aspect: 1))
+        XCTAssertEqual(sq.x, 0.02, accuracy: 1e-9); XCTAssertEqual(sq.y, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(StudioLayoutMaths.pipShape(of: sq), 1)
+        // The same numbers the corner chips make.
+        let c = cam(StudioLayoutMaths.pip(t, corner: .topRight, fraction: 0.3))
+        XCTAssertEqual(StudioLayoutMaths.pipCorner(of: c), .topRight)
+        XCTAssertEqual(cam(StudioLayoutMaths.pipMoved(StudioLayoutMaths.pip(t, corner: .topRight, fraction: 0.3), dx: 0, dy: 0)), c, "a corner is already a snap point")
     }
     func testPipSizeIsClampedAndTheCornerIsReadBack() {
         var tiles = try! setup(Self.state(layouts: Self.standard, current: "pip-br")).tiles
@@ -133,7 +217,7 @@ final class StudioLayoutSetupTests: XCTestCase {
         XCTAssertNil(StudioLayoutSetup(try StudioClient(transport: FakeStudio([Self.state(layouts: Self.standard, current: "nope")])).state()))
     }
     func testTheProjectsOwnCopyIsFoundByItsName() throws {
-        let own = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName, true, Self.pipBR), ("custom-2", "My own", true, Self.pipBR)]
+        let own = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName(scene: "wide"), true, Self.pipBR), ("custom-2", "My own", true, Self.pipBR)]
         let on = try setup(Self.state(layouts: own, current: "custom-1"))
         XCTAssertEqual(on.kind, .pictureInPicture); XCTAssertTrue(on.isCustom); XCTAssertEqual(on.customID, "custom-1")
         XCTAssertEqual(try setup(Self.state(layouts: own, current: "pip-br")).customID, "custom-1")
@@ -157,8 +241,8 @@ final class StudioLayoutSetupTests: XCTestCase {
     func testASplitIsSavedAsTheProjectsOwnCopyAndPutOnAir() async throws {
         let before = Self.state(layouts: Self.standard, current: "side-by-side")
         let moved = "[" + Self.tile("content", 0, 0, 0.7, 1) + "," + Self.tile("cam1", 0.7, 0, 0.3, 1) + "]"
-        let saved = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "side-by-side")
-        let onAir = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let saved = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "side-by-side")
+        let onAir = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "custom-1")
         let t = FakeStudio([before, saved, onAir])
         let m = StudioModel(transport: t)
         await m.refresh()
@@ -166,17 +250,17 @@ final class StudioLayoutSetupTests: XCTestCase {
         XCTAssertEqual(t.requests.count, 3)
         let save = request(t.requests[1]); XCTAssertEqual(save["id"] as? String, "layout_save")
         let arg = try XCTUnwrap(save["arg"] as? [String: Any])
-        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.sideBySide.customName); XCTAssertNil(arg["id"])
+        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.sideBySide.customName(scene: "wide")); XCTAssertNil(arg["id"])
         let tiles = try XCTUnwrap(arg["tiles"] as? [[String: Any]])
         XCTAssertEqual((tiles[0]["rect"] as? [String: Double])?["w"], 0.7); XCTAssertEqual((tiles[1]["rect"] as? [String: Double])?["x"], 0.7)
         let go = request(t.requests[2]); XCTAssertEqual(go["id"] as? String, "layout:custom-1")
         XCTAssertEqual((go["arg"] as? [String: Any])?["scene"] as? String, "wide")
     }
     func testASecondChangeUpdatesTheSameCopy() async throws {
-        let own = Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, Self.sideBySide)]
+        let own = Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, Self.sideBySide)]
         let before = Self.state(layouts: own, current: "custom-1")
         let moved = "[" + Self.tile("content", 0, 0, 0.4, 1) + "," + Self.tile("cam1", 0.4, 0, 0.6, 1) + "]"
-        let after = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName, true, moved)], current: "custom-1")
+        let after = Self.state(layouts: Self.standard + [("custom-1", StudioLayoutKind.sideBySide.customName(scene: "wide"), true, moved)], current: "custom-1")
         let t = FakeStudio([before, after])
         let m = StudioModel(transport: t)
         await m.refresh()
@@ -200,5 +284,31 @@ final class StudioLayoutSetupTests: XCTestCase {
         await m.refresh()
         await m.editLayoutTiles { $0 }
         XCTAssertEqual(t.requests.count, 1)
+    }
+
+    // MARK: a scene's changes stay on that scene
+    /// The report: moving the small picture on one scene moved it on every scene that used picture in picture, because the project
+    /// kept one copy per kind. Each scene now has its own copy, named by the scene.
+    func testEachScenesCopyIsItsOwnAndAnotherScenesIsNeverFoundOrChanged() async throws {
+        let talkCopy = ("custom-7", StudioLayoutKind.pictureInPicture.customName(scene: "talk"), true, Self.pipBR)
+        let before = Self.state(layouts: Self.standard + [talkCopy], current: "pip-br")
+        // The scene on air (wide) has no copy of its own, though another scene (talk) does.
+        XCTAssertNil(try setup(before).customID)
+        let moved = "[" + Self.tile("content", 0, 0, 1, 1) + "," + Self.tile("cam1", 0.1, 0.1, 0.3, 0.3) + "]"
+        let saved = Self.state(layouts: Self.standard + [talkCopy, ("custom-8", StudioLayoutKind.pictureInPicture.customName(scene: "wide"), true, moved)], current: "pip-br")
+        let t = FakeStudio([before, saved, saved])
+        let m = StudioModel(transport: t)
+        await m.refresh()
+        await m.editLayoutTiles { tiles in tiles.map { var x = $0; if x.slot == "cam1" { x.x = 0.1; x.y = 0.1; x.w = 0.3; x.h = 0.3 }; return x } }
+        let save = request(t.requests[1])
+        let arg = try XCTUnwrap(save["arg"] as? [String: Any])
+        XCTAssertEqual(arg["name"] as? String, StudioLayoutKind.pictureInPicture.customName(scene: "wide"))
+        XCTAssertNil(arg["id"], "a new copy for this scene: the other scene's copy (custom-7) is not overwritten")
+    }
+    func testTheOlderCopyEveryScenePicturesSharedStillReadsAsPictureInPictureButIsNotOverwritten() throws {
+        let shared = Self.standard + [("custom-1", StudioLayoutKind.pictureInPicture.customName, true, Self.pipBR)]
+        let on = try setup(Self.state(layouts: shared, current: "custom-1"))
+        XCTAssertEqual(on.kind, .pictureInPicture)
+        XCTAssertNil(on.customID, "an edit makes this scene its own copy")
     }
 }

@@ -88,10 +88,25 @@ impl Rect {
         h: 1.0,
     };
 
-    /// A picture-in-picture box of `fraction` of the canvas width, `margin` from the edges.
+    /// A picture-in-picture box of `fraction` of the canvas width, `margin` from the edges, shown
+    /// with the on-screen aspect `aspect` (width over height) on a 16:9 canvas.
     pub fn pip(corner: Corner, fraction: f32, aspect: f32, margin: f32) -> Rect {
+        Rect::pip_on(corner, fraction, aspect, margin, 16.0 / 9.0)
+    }
+
+    /// As [`Rect::pip`] on a canvas whose width over height is `canvas_aspect`. Rectangles are in
+    /// canvas units (0 to 1 each way), so a box that looks `aspect` wide on screen is
+    /// `w * canvas_aspect / aspect` of the canvas height: dividing by `aspect` alone (the old
+    /// arithmetic) made a 16:9 box 3.2:1 on a 16:9 canvas.
+    pub fn pip_on(
+        corner: Corner,
+        fraction: f32,
+        aspect: f32,
+        margin: f32,
+        canvas_aspect: f32,
+    ) -> Rect {
         let w = fraction.clamp(0.05, 1.0);
-        let h = (w / aspect.max(0.1)).min(1.0);
+        let h = (w * canvas_aspect.max(0.1) / aspect.max(0.1)).min(1.0);
         let x = match corner {
             Corner::TopLeft | Corner::BottomLeft => margin,
             _ => 1.0 - margin - w,
@@ -261,6 +276,28 @@ mod tests {
         assert!((r.y + r.h - 0.98).abs() < 1e-6);
         let r = Rect::pip(Corner::TopLeft, 0.25, 16.0 / 9.0, 0.02);
         assert_eq!((r.x, r.y), (0.02, 0.02));
+    }
+
+    /// The owner's report: the corner picture was 25% x 14% of a 16:9 canvas, 3.2:1 on screen.
+    #[test]
+    fn pip_looks_the_aspect_it_asks_for_on_any_canvas() {
+        for canvas in [16.0f32 / 9.0, 9.0 / 16.0, 1.0, 4.0 / 3.0] {
+            for aspect in [16.0f32 / 9.0, 4.0 / 3.0] {
+                let r = Rect::pip_on(Corner::BottomRight, 0.3, aspect, 0.02, canvas);
+                if r.h < 1.0 {
+                    let on_screen = (r.w * canvas) / r.h;
+                    assert!(
+                        (on_screen - aspect).abs() < 1e-4,
+                        "{canvas} {aspect} {on_screen}"
+                    );
+                }
+            }
+        }
+        let r = Rect::pip(Corner::BottomRight, 0.3, 16.0 / 9.0, 0.02);
+        assert!(
+            (r.w - 0.3).abs() < 1e-6 && (r.h - 0.3).abs() < 1e-6,
+            "{r:?}"
+        );
     }
 
     #[test]

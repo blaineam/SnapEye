@@ -111,7 +111,7 @@ public enum DemoStudioPlan {
         }
         for g in m.graphics where g.kind == "lower_third" || g.kind == "name_strap" || g.kind == "logo_bug" {
             var a: [String: JSONFree] = ["preset": .string("image-corner"), "id": .string(g.id), "name": .string(g.name), "image": .string(path(g.image)),
-                                         "anchor": .string("top_left"), "margin_pct": .number(0), "size_pct": .number(100)]
+                                         "anchor": .string("top_left"), "margin_pct": .number(0), "size_pct": .number(100), "global": .bool(true)]
             if let f = g.fields { a["fields"] = .object(f.mapValues { .string($0) }) }
             out.append(.press("overlay_add", a))
         }

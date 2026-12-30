@@ -134,7 +134,7 @@
      "title": "Editar o eliminar una escena desde su miniatura",
      "steps": [
       "Haz clic derecho en una miniatura, o usa el botón de tres puntos que aparece al pasar el puntero por encima.",
-      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar."
+      "Elige [[Editar escena]] para abrir el panel [[Escenas]] en ella, o [[Eliminar escena…]] para quitarla. Studio pregunta antes de eliminar. Sus propios títulos y superposiciones se eliminan con ella; los títulos que se muestran en todas las escenas permanecen."
      ]
     },
     {
@@ -422,6 +422,15 @@
      ]
     },
     {
+     "title": "Mantener un título con su escena",
+     "steps": [
+      "Un título o una superposición pertenece a la escena que está en el aire cuando lo añades. Solo se muestra mientras esa escena está en el aire, así que nunca tapa una imagen de esquina de otra escena.",
+      "Para usar el mismo título en todas las escenas, pulsa [[Editar]] en él, elige [[Posición]] y activa [[Mostrar en todas las escenas]].",
+      "Desactívalo de nuevo para mantenerlo con la escena que está en el aire.",
+      "[[En este programa]] enumera los títulos de la escena en el aire y los que se muestran en todas las escenas. Los demás vuelven cuando su escena está en el aire."
+     ]
+    },
+    {
      "title": "Hacer que entre y salga solo",
      "steps": [
       "En el editor, elige [[Tiempos]].",
@@ -462,6 +471,7 @@
     "[[Mostrar]] pone una superposición en el aire al instante. Para las superposiciones no existe el paso de siguiente, y por eso el editor tiene su propia vista previa privada.",
     "Si editas un título que ya está en el aire, los espectadores ven cada cambio mientras lo haces. Studio te avisa con una nota roja y un botón [[Ocultar]].",
     "Puede haber varias superposiciones en el aire a la vez.",
+    "En un cambio entre escenas, un título que pertenece a una escena aparece o desaparece gradualmente con esa escena, y uno que se muestra en todas las escenas se mantiene. Quitar una escena quita los títulos que le pertenecen. Los títulos de proyectos hechos antes siguen mostrándose en todas las escenas.",
     "Los tipos son: títulos diseñados, como tercios inferiores, rótulos de nombre, carteles de título, carteles de cierre y citas; y superposiciones sencillas: tercio inferior, rótulo, cinta de noticias, cuenta atrás, nombre en redes, comentario de un espectador y una imagen.",
     "El comentario de un espectador se escribe a mano. Studio no trae comentarios de ningún sitio.",
     "El logotipo debe ser un archivo PNG, SVG o WebP con fondo transparente.",

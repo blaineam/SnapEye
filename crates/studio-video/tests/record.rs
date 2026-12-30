@@ -597,7 +597,13 @@ fn audio_that_a_writer_cannot_take_is_reported_not_silently_lost() {
 }
 
 /// Opening a file takes a long time, as it does when an encoder starts up.
-struct SlowFactory<F>(F, std::time::Duration);
+/// A file setup that takes `.1` of the test's own (virtual) time, not of the wall clock: the
+/// test says how long the setup took by moving the clock, so it holds on a machine of any speed.
+struct SlowFactory<F>(
+    F,
+    std::time::Duration,
+    std::sync::Arc<std::sync::atomic::AtomicU64>,
+);
 impl<F: studio_video::record::SinkFactory> studio_video::record::SinkFactory for SlowFactory<F> {
     fn create(
         &mut self,
@@ -606,7 +612,10 @@ impl<F: studio_video::record::SinkFactory> studio_video::record::SinkFactory for
         h: u32,
         fps: Fps,
     ) -> Result<Box<dyn studio_video::record::FrameSink>, studio_video::record::RecordError> {
-        std::thread::sleep(self.1);
+        self.2.fetch_add(
+            self.1.as_micros() as u64,
+            std::sync::atomic::Ordering::SeqCst,
+        );
         self.0.create(p, w, h, fps)
     }
 }
@@ -620,26 +629,32 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
     let mut eng = Engine::new(Studio::new(project()), Program::new(gpu, W, H));
     eng.add_source("cam1", Box::new(TestPattern::new(W, H, Fps::F25)));
     eng.studio.switch(0, "wide", None, Origin::Manual).unwrap();
-    let t0 = std::time::Instant::now();
-    let clock = |t0: &std::time::Instant| t0.elapsed().as_micros() as u64;
+    // A virtual clock: it moves only when the test moves it (a tick every 40 ms, and the setup's
+    // 1.5 s), so a slow runner cannot make the engine miss its slots and report skipped pictures.
+    let now = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let clock = || now.load(std::sync::atomic::Ordering::SeqCst);
+    let advance = |us: u64| {
+        now.fetch_add(us, std::sync::atomic::Ordering::SeqCst);
+    };
     // The show is running before Record is pressed.
     for _ in 0..5 {
-        eng.tick(clock(&t0)).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        eng.tick(clock()).unwrap();
+        advance(40_000);
     }
     // Record: the slow setup (1.5 s per file) happens first, then the origin is taken once.
-    let press = clock(&t0);
+    let press = clock();
     let prepared = eng
         .prepare_recording(
             dir.path(),
             Box::new(SlowFactory(
                 MemoryFactory(store.clone()),
                 std::time::Duration::from_millis(1500),
+                now.clone(),
             )),
             None,
         )
         .unwrap();
-    let origin = clock(&t0);
+    let origin = clock();
     eng.begin_recording(prepared, origin).unwrap();
     assert_eq!(eng.recording_origin(), Some(origin));
     let mut audio = eng.audio_sinks().unwrap();
@@ -648,8 +663,8 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
     let mut last_tick = origin;
     let mut first_tick = None;
     let mut ticks = 0usize;
-    while clock(&t0) - origin < 2_000_000 {
-        last_tick = clock(&t0);
+    while clock() - origin < 2_000_000 {
+        last_tick = clock();
         eng.tick(last_tick).unwrap();
         ticks += 1;
         first_tick.get_or_insert(last_tick);
@@ -666,13 +681,11 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
                 .unwrap();
             sent += 1;
         }
-        // Tick on the frame schedule, not 40 ms after the last tick finished.
+        // Tick on the frame schedule.
         let next = origin + (((last_tick - origin) / 40_000) + 1) * 40_000;
-        std::thread::sleep(std::time::Duration::from_micros(
-            next.saturating_sub(clock(&t0)),
-        ));
+        advance(next.saturating_sub(clock()));
     }
-    let end = clock(&t0);
+    let end = clock();
     let m = eng.stop_recording(end).unwrap();
     assert!(m.problems.is_empty(), "{:?}", m.problems);
     assert!(
@@ -682,11 +695,10 @@ fn slow_setup_happens_before_the_clock_starts_so_a_two_second_recording_is_two_s
         end - origin
     );
     // The setup (1.5 s per file, so well over 1.5 s in all) is not in the recording: the wall
-    // time since the press is the setup plus the length, and the length is only the latter. This
-    // holds however slow the machine is, unlike an absolute bound on seconds or picture counts.
+    // time since the press is the setup plus the length, and the length is only the latter.
     let since_press = end - press;
     assert!(
-        m.length_us + 1_500_000 < since_press,
+        m.length_us + 1_500_000 <= since_press,
         "the length {} still contains the setup (press to end {since_press})",
         m.length_us
     );

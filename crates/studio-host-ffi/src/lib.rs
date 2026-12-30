@@ -100,6 +100,27 @@ fn start_host(
         on_monitor,
         ..studio_host::HostConfig::default()
     };
+    // The engine's diary (the slow-tick lines with each phase's time, fallbacks, failures) goes to the console as
+    // before; with `SNAPEYE_DIAG_FILE` set (the app's `-SNAPEYE_DIAG` run sets it to `Documents/snapeye-diag.log`) the
+    // same lines are also appended to that file, so a run started without a console can be read afterwards.
+    if let Some(path) = std::env::var_os("SNAPEYE_DIAG_FILE").filter(|p| !p.is_empty()) {
+        let file = std::sync::Mutex::new(
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .ok(),
+        );
+        config.log = Arc::new(move |m| {
+            eprintln!("{m}");
+            if let Ok(mut f) = file.lock() {
+                if let Some(f) = f.as_mut() {
+                    use std::io::Write;
+                    let _ = writeln!(f, "APPDIAG {m}");
+                }
+            }
+        });
+    }
     if let Some(root) = opt_path(recordings_dir) {
         config.recordings = Arc::new(move || {
             let secs = std::time::SystemTime::now()
@@ -252,9 +273,9 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     // SAFETY: caller contract above.
     let host = unsafe { &*h };
     let frame = if preview != 0 {
-        host.0.preview_frame()
+        host.0.preview_picture()
     } else {
-        host.0.program_frame()
+        host.0.program_picture()
     };
     match frame {
         Some(f) if f.rgba.len() <= out_len => {
@@ -270,6 +291,42 @@ pub unsafe extern "C" fn snapeye_studio_frame(
     }
 }
 
+/// The size of the newest program (or preview) picture, without copying it: 1 and `*width`/`*height` set when there is one, 0 when
+/// there is none yet, -1 for bad arguments. A host whose `snapeye_studio_frame` answered 0 asks this to tell "no picture yet" from
+/// "my buffer is too small" (a picture above 1080p does not fit a 1080p buffer), and makes its buffer `width * height * 4`.
+///
+/// # Safety
+/// `h` must come from `snapeye_studio_new` and not be freed; `width` and `height` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_frame_size(
+    h: *mut StudioHost,
+    preview: i32,
+    width: *mut u32,
+    height: *mut u32,
+) -> i32 {
+    if h.is_null() || width.is_null() || height.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let host = unsafe { &*h };
+    let frame = if preview != 0 {
+        host.0.preview_picture()
+    } else {
+        host.0.program_picture()
+    };
+    match frame {
+        Some(f) => {
+            // SAFETY: width/height are writable.
+            unsafe {
+                *width = f.width;
+                *height = f.height;
+            }
+            1
+        }
+        None => 0,
+    }
+}
+
 static TEST_RIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// For UI tests only: hosts made after this start on the engine's colour test rig (two flat colour
@@ -280,11 +337,40 @@ pub extern "C" fn snapeye_studio_set_test_rig(on: i32) {
     TEST_RIG.store(on != 0, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// "Preview at full quality": non-zero always draws the program at the canvas size, as before the light preview. Zero (the default)
+/// draws it at the size the screen shows while nothing is recorded, streamed or sent. Never changes what is recorded or sent.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_full_preview(on: i32) {
+    studio_host::set_full_preview(on != 0);
+}
+
+/// "Mic delay" in milliseconds, -300 to 500 (clamped): the person's trim of where the microphones fall in the recording against
+/// the camera pictures. 0, the default, is the computed alignment; positive puts the sound later, negative earlier. Applies from the
+/// next buffer of sound.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_mic_delay_ms(ms: i32) {
+    studio_host::set_mic_delay_ms(ms);
+}
+
 /// Ask for program and preview pictures up to this size (a native view on a Retina display needs the canvas's own pixels;
 /// the default is a small copy). Zero restores the default.
 #[no_mangle]
 pub extern "C" fn snapeye_studio_set_view_size(width: u32, height: u32) {
     studio_host::set_view_size(width, height);
+}
+
+/// Choose the size the Studio's program is made at, and so what is recorded and streamed (3840 by 2160 is 4K). Zero for
+/// either restores the project's own canvas. Takes effect when the engine next starts.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_output_size(width: u32, height: u32) {
+    studio_host::set_canvas_override(width, height);
+}
+
+/// Choose 60 pictures a second for the program, its recording and every stream (anything but 60 restores the usual rate). Never the
+/// default: the app calls it only when the person chose 60. Takes effect when the engine next starts.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_program_fps(fps: u32) {
+    studio_host::set_program_fps(fps);
 }
 
 /// 1 when the autopilot is armed and wants the microphone, else 0.
@@ -598,6 +684,71 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
     opaque: i32,
     rotation: u32,
 ) -> i32 {
+    // SAFETY: caller contract above.
+    unsafe {
+        source_frame_bgra_at(
+            h, source_id, width, height, stride, bgra, opaque, rotation, None,
+        )
+    }
+}
+
+/// As `snapeye_studio_source_frame_bgra_rotated`, saying how long before this call the picture was
+/// captured: `age_us` microseconds (the capture time the camera API stamps the picture with, against now).
+/// With it the engine places the picture in time by when it was captured and shows it when the sound of the
+/// same moment is mixed, so picture and sound made together stay together in the program and the recording
+/// whatever each took to arrive. 0 is a picture captured just now; use the function without `_at` when the
+/// capture time is not known.
+///
+/// # Safety
+/// `h` is a live host; `source_id` is NUL-terminated; `bgra` has `stride * height` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated_at(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+    rotation: u32,
+    age_us: u64,
+) -> i32 {
+    // SAFETY: caller contract above.
+    unsafe {
+        source_frame_bgra_at(
+            h,
+            source_id,
+            width,
+            height,
+            stride,
+            bgra,
+            opaque,
+            rotation,
+            Some(age_us),
+        )
+    }
+}
+
+/// The age of a picture the shell read before the engine made it upright (`converted` ago): the picture
+/// was captured that much longer ago than the shell's age says.
+fn age_after_conversion(age_us: Option<u64>, converted: std::time::Duration) -> Option<u64> {
+    age_us.map(|a| a.saturating_add(converted.as_micros() as u64))
+}
+
+/// # Safety
+/// As the two functions that call it.
+#[allow(clippy::too_many_arguments)]
+unsafe fn source_frame_bgra_at(
+    h: *mut StudioHost,
+    source_id: *const c_char,
+    width: u32,
+    height: u32,
+    stride: usize,
+    bgra: *const u8,
+    opaque: i32,
+    rotation: u32,
+    age_us: Option<u64>,
+) -> i32 {
     let (w, hh) = (width as usize, height as usize);
     if h.is_null() || source_id.is_null() || bgra.is_null() || w == 0 || hh == 0 || stride < w * 4 {
         return -1;
@@ -616,13 +767,19 @@ pub unsafe extern "C" fn snapeye_studio_source_frame_bgra_rotated(
     } else {
         0
     };
+    // The age the shell read is of this moment; making the upright picture takes time (a 1080p or
+    // portrait picture some milliseconds, 4K more), and the picture was captured that much earlier
+    // than it is handed to the engine.
+    let entered = std::time::Instant::now();
     let (nw, nh, rgba) = bgra_to_upright_rgba(src, stride, w, hh, opaque != 0, deg);
     let frame = studio_host::Frame {
         width: nw as u32,
         height: nh as u32,
         rgba,
     };
-    i32::from(host.0.set_source_frame_owned(id, frame) == Some(true))
+    studio_video::perf::STAGES.convert.add(entered.elapsed());
+    let age_us = age_after_conversion(age_us, entered.elapsed());
+    i32::from(host.0.set_source_frame_aged(id, frame, age_us) == Some(true))
 }
 
 type SinkCreate = extern "C" fn(*mut c_void, *const c_char, u32, u32, u32, u32) -> *mut c_void;
@@ -633,6 +790,7 @@ type SinkWriteAudio =
 type ReaderOpen = extern "C" fn(*mut c_void, *const c_char, *mut u32, *mut u32) -> *mut c_void;
 type ReaderNext = extern "C" fn(*mut c_void, *mut c_void, *mut u8, usize, *mut u64) -> i32;
 type ReaderRewind = extern "C" fn(*mut c_void, *mut c_void) -> i32;
+type SinkReason = studio_video::callbacks::ReasonFn;
 type ReaderClose = extern "C" fn(*mut c_void, *mut c_void);
 type ReaderReadAudio = extern "C" fn(*mut c_void, *mut c_void, u64, u32, *mut f32) -> i32;
 
@@ -660,6 +818,20 @@ pub extern "C" fn snapeye_studio_set_sink_callbacks(
         }),
         _ => None,
     });
+}
+
+/// Register (NULL clears) the writer's reason callback: `reason(user, handle, buf, cap)` fills `buf` with at most `cap` bytes of
+/// UTF-8 saying why the writer's last call failed and returns the byte count (0: nothing to say). The engine puts it after
+/// the number it gets from `write`, `write_audio` or `finish`, so the recording's problem text carries the writer's own words.
+/// It is only ever given a handle `create` returned, and may be given it after `finish` (so keep the words, not the object).
+/// A `write` that returns 1 means "this picture was left out, the encoder is behind": a gap in that file, counted and said at
+/// the end; any other non-zero answer is a failure.
+#[no_mangle]
+pub extern "C" fn snapeye_studio_set_sink_reason_callback(
+    user: *mut c_void,
+    reason: Option<SinkReason>,
+) {
+    studio_video::callbacks::set_reason_callback(user, reason);
 }
 
 /// Register the app's own MP4 reader (AVAssetReader in Swift) for re-rendering ISO recordings. Pass NULL for any
@@ -821,6 +993,38 @@ pub unsafe extern "C" fn snapeye_studio_feed_audio(
     i32::from(host.0.feed_audio(name, samples))
 }
 
+/// As `snapeye_studio_feed_audio`, saying how long before this call the first of the `count` samples was
+/// captured: `age_us` microseconds (the hardware time of the buffer against now, plus the input's own
+/// latency where the system gives it). With it the host knows when the sound waiting in the input was
+/// captured and makes the program's pictures wait as long as the sound takes to be mixed, so a picture and
+/// the sound made with it stay together in the program and the recording. Use the function without `_at`
+/// when the capture time is not known.
+///
+/// # Safety
+/// `h` is a live host; `input` is NUL-terminated; `mono48k` has `count` readable floats.
+#[no_mangle]
+pub unsafe extern "C" fn snapeye_studio_feed_audio_at(
+    h: *mut StudioHost,
+    input: *const c_char,
+    mono48k: *const f32,
+    count: usize,
+    age_us: u64,
+) -> i32 {
+    if h.is_null() || input.is_null() || mono48k.is_null() {
+        return -1;
+    }
+    // SAFETY: caller contract above.
+    let (host, name, samples) = unsafe {
+        (
+            &*h,
+            CStr::from_ptr(input),
+            std::slice::from_raw_parts(mono48k, count),
+        )
+    };
+    let Ok(name) = name.to_str() else { return -1 };
+    i32::from(host.0.feed_audio_aged(name, samples, Some(age_us)))
+}
+
 /// The newest thumbnail (RGBA, top row first) of a source or scene the shells asked for with `thumbnails_watch`
 /// (see the state item `thumbnails` for which changed). Same shape as `snapeye_studio_frame`: returns 1 with the
 /// size and pixels, 0 when there is none yet, -1 for bad arguments or a buffer that is too small.
@@ -926,10 +1130,46 @@ pub extern "C" fn snapeye_studio_set_ndi_allowed(allowed: i32) {
 
 #[cfg(test)]
 mod tests {
+    /// The age the shell reads is from before the picture was made upright: the time that took is part of how long ago it was
+    /// captured (it was 5 to 30 ms the picture appeared too young, and so late against the sound).
+    #[test]
+    fn a_picture_is_as_old_as_the_shell_said_plus_the_time_to_make_it_upright() {
+        use std::time::Duration;
+        assert_eq!(
+            super::age_after_conversion(Some(60_000), Duration::from_millis(12)),
+            Some(72_000)
+        );
+        assert_eq!(
+            super::age_after_conversion(None, Duration::from_millis(12)),
+            None
+        );
+    }
+
+    /// The output size, the program's rate and the view size are process-wide: a test that sets them and one that reads the
+    /// default size ran at the same time and failed one run in a few (a 640x360 expectation met a 1920x1080 picture).
+    static SIZE_GLOBALS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    /// The app's "Record each source separately" switch reaches the engine's recording flag through this call (on = 0, off = 1).
+    #[test]
+    fn the_separate_files_switch_reaches_the_recorder() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(
+            !studio_video::record::light_recording(),
+            "each source is recorded unless turned off"
+        );
+        snapeye_studio_set_light_recording(1);
+        assert!(
+            studio_video::record::light_recording(),
+            "off: the program file only"
+        );
+        snapeye_studio_set_light_recording(0);
+        assert!(!studio_video::record::light_recording());
+    }
+
     /// The one-pass conversion gives exactly what swapping the channels and then `rotate_clockwise` gave, for every turn,
     /// with row padding, opaque or with the picture's own alpha.
     #[test]
     fn one_pass_conversion_matches_swap_then_rotate() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let (w, h, stride) = (7usize, 5usize, 7 * 4 + 12);
         let src: Vec<u8> = (0..stride * h).map(|i| (i * 13 % 251) as u8).collect();
         for opaque in [true, false] {
@@ -964,6 +1204,7 @@ mod tests {
 
     #[test]
     fn a_picture_that_arrives_on_its_side_is_stood_up() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use super::rotate_clockwise as turn;
         let up = upright();
         // The sensor's picture is the upright one turned counter-clockwise (270 clockwise)...
@@ -1003,6 +1244,7 @@ mod tests {
 
     #[test]
     fn program_frames_arrive_and_wrong_sizes_are_refused() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let (mut w, mut hh) = (0u32, 0u32);
         let mut buf = vec![0u8; 1920 * 1080 * 4];
@@ -1043,8 +1285,67 @@ mod tests {
         }
     }
 
+    /// A view of the program above 1080p (a phone's screen at full detail, an output of 2160p at 30 or 60) is bigger than the 1080p
+    /// buffer a host starts with: the copy is refused (0), the size says why, and a buffer of that size gets the picture.
+    #[test]
+    fn a_picture_above_1080p_is_told_by_its_size_and_fits_a_buffer_made_for_it() {
+        let _alone = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        let probe = |h: *mut StudioHost| {
+            let (mut w, mut hh) = (0u32, 0u32);
+            // SAFETY: h is live; w and hh are writable.
+            let r = unsafe { snapeye_studio_frame_size(h, 0, &mut w, &mut hh) };
+            (r, w, hh)
+        };
+        for (cw, ch, fps) in [
+            (3840, 2160, 30),
+            (3840, 2160, 60),
+            (2560, 1440, 30),
+            (2560, 1440, 60),
+        ] {
+            // The size is chosen before the host is made, and each case has a host of its own: the "output changed" flag is
+            // process-wide and any other host alive in this test run (the other tests' hosts) may take it before this one does,
+            // which left this host at 1080p for good in one run in four.
+            studio_host::set_canvas_override(cw, ch);
+            studio_host::set_program_fps(if fps == 60 { 60 } else { 0 });
+            snapeye_studio_set_view_size(cw, ch);
+            let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
+            let mut got = (0, 0, 0);
+            for _ in 0..200 {
+                got = probe(h);
+                if got.0 == 1 && got.1 == cw && got.2 == ch {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if got.0 != 1 {
+                eprintln!("skipped: no graphics adapter on this machine");
+                unsafe { snapeye_studio_free(h) };
+                break;
+            }
+            assert_eq!((got.1, got.2), (cw, ch), "{cw}x{ch} at {fps}");
+            let (mut w, mut hh) = (0u32, 0u32);
+            let mut small = vec![0u8; 1920 * 1080 * 4];
+            // SAFETY: h is live; the buffers and sizes are valid.
+            let refused = unsafe {
+                snapeye_studio_frame(h, 0, &mut w, &mut hh, small.as_mut_ptr(), small.len())
+            };
+            assert_eq!(refused, 0, "a 1080p buffer is too small for {cw}x{ch}");
+            let mut big = vec![0u8; (cw * ch * 4) as usize];
+            // SAFETY: as above.
+            let ok =
+                unsafe { snapeye_studio_frame(h, 0, &mut w, &mut hh, big.as_mut_ptr(), big.len()) };
+            assert_eq!((ok, w, hh), (1, cw, ch), "{cw}x{ch} at {fps}");
+            // SAFETY: h is live and freed once.
+            unsafe { snapeye_studio_free(h) };
+        }
+        studio_host::set_canvas_override(0, 0);
+        studio_host::set_program_fps(0);
+        snapeye_studio_set_view_size(0, 0);
+    }
+
     #[test]
     fn virtual_camera_ring_receives_the_program_picture_as_bgra() {
+        let _alone = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("snapeye-vcam-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("ring");
@@ -1099,6 +1400,7 @@ mod tests {
 
     #[test]
     fn the_macs_own_outputs_are_refused_without_the_plan_and_start_with_it() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("snapeye-vcam-gate-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ring = CString::new(dir.join("ring").to_str().unwrap()).unwrap();
@@ -1160,6 +1462,7 @@ mod tests {
 
     #[test]
     fn virtual_microphone_lists_devices_and_refuses_a_missing_one() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let p = snapeye_studio_mic_devices();
         assert!(!p.is_null());
         // SAFETY: p came from mic_devices.
@@ -1180,6 +1483,7 @@ mod tests {
 
     #[test]
     fn a_pushed_camera_frame_is_accepted_only_for_a_registered_source() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         if call(h, r#"{"op":"state"}"#)["state"]["preview"]["video"].is_null() {
             eprintln!(
@@ -1267,6 +1571,7 @@ mod tests {
     /// and trims it, and the program picture that results.
     #[test]
     fn source_orient_turns_and_crops_the_program_picture_through_the_host() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let added = call(
             h,
@@ -1429,6 +1734,7 @@ mod tests {
 
     #[test]
     fn writer_and_reader_callbacks_register_and_clear() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use studio_video::callbacks::{reader_callbacks, sink_callbacks};
         snapeye_studio_set_sink_callbacks(
             std::ptr::null_mut(),
@@ -1462,6 +1768,7 @@ mod tests {
 
     #[test]
     fn the_apps_monitor_output_gets_the_monitored_channels_and_only_then_is_there_a_switch() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use std::sync::atomic::{AtomicUsize, Ordering};
         static LOUD: AtomicUsize = AtomicUsize::new(0);
         unsafe extern "C" fn hear(user: *mut c_void, l: *const f32, r: *const f32, frames: usize) {
@@ -1535,6 +1842,7 @@ mod tests {
 
     #[test]
     fn audio_for_a_mixer_input_is_accepted() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let name = CString::new("mic1").unwrap();
         let tone: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.058).sin() * 0.5).collect();
@@ -1561,6 +1869,7 @@ mod tests {
     /// checked against what the engine really sends, not a hand-written guess. `UPDATE_GOLDEN=1` rewrites it.
     #[test]
     fn the_media_state_fixture_is_what_the_engine_sends() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         use studio_core::studio::Studio;
         use studio_core::ui::Surface;
         let mut s = Studio::new(studio_host::starter_project());
@@ -1620,6 +1929,7 @@ mod tests {
 
     #[test]
     fn state_press_and_errors_over_the_c_interface() {
+        let _globals = SIZE_GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         let h = snapeye_studio_new(std::ptr::null(), std::ptr::null());
         let s = call(h, r#"{"op":"state"}"#);
         assert_eq!(s["ok"], true);

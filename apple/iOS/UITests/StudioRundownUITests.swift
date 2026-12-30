@@ -67,7 +67,9 @@ final class StudioRundownUITests: XCTestCase {
     /// Bring a control of the panel into reach the way a person does, by scrolling the panel.
     func reach(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(e.waitForExistence(timeout: 15), "\(e) exists", file: file, line: line)
-        PanelReach.reach(app, e, listWith: "studio-rundown")
+        // Drags start in the panel's side margin (dx 0.02): at the middle a drag can begin on the open step's Name field, which takes it
+        // as a text gesture and scrolls nothing (the CI tree showed the list at offset 0 after two such drags).
+        PanelReach.reach(app, e, listWith: "studio-rundown", dx: 0.02)
         XCTAssertTrue(e.isHittable, "\(e) can be reached by scrolling the panel", file: file, line: line)
     }
     func press(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) { reach(e, file: file, line: line); e.tap() }

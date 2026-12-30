@@ -78,10 +78,13 @@ enum PanelReach {
     /// `marker`: the identifier of something inside the panel's list (default: the element itself). `dx`: where across the list the
     /// drag starts (a stage that takes drags is avoided with 0.02, the panel's side margin).
     @discardableResult
-    static func reach(_ app: XCUIApplication, _ e: XCUIElement, listWith marker: String? = nil, dx: CGFloat = 0.5, timeout: TimeInterval = 20) -> Bool {
+    static func reach(_ app: XCUIApplication, _ e: XCUIElement, listWith marker: String? = nil, inPanel panelID: String? = nil, dx: CGFloat = 0.5, timeout: TimeInterval = 20) -> Bool {
         let id = marker ?? e.identifier
         let anchor = marker.map { app.descendants(matching: .any)[$0] } ?? e
-        guard anchor.waitForExistence(timeout: timeout) else { return false }
+        // A control in a lazy grid below the fold is not in the accessibility tree until it is scrolled near (the Scenes layouts on a
+        // phone: the first version waited 20 s for it and failed). With the panel named, the panel's own list is scrolled to look for it.
+        let panelList = panelID.map { app.descendants(matching: .any)["studio-panel-" + $0].scrollViews.firstMatch }
+        guard anchor.waitForExistence(timeout: panelList == nil ? timeout : 3) || panelList?.waitForExistence(timeout: timeout) == true else { return false }
         expand(app)
         // The innermost scroll view holding the control: on a phone on its side the tools scroll in a list of their own inside the
         // panel, and a drag on the outer panel moves nothing (the first version of this loop spent 15 minutes on that).
@@ -92,6 +95,7 @@ enum PanelReach {
             let h = holders.element(boundBy: i), f = h.frame
             if !f.isEmpty, f.height < smallest { smallest = f.height; list = h }
         }
+        if !list.exists, let panelList, panelList.exists { list = panelList }
         guard list.exists else { return e.waitForExistence(timeout: 2) && e.isHittable }
         var stuck = 0, lastY = CGFloat.nan
         for i in 0..<24 {

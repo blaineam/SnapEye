@@ -1,0 +1,52 @@
+{
+  "Applies when this recording ends.": {
+    "de": "Gilt, sobald diese Aufnahme endet.",
+    "es": "Se aplica cuando termine esta grabación.",
+    "fr": "S'applique à la fin de cet enregistrement.",
+    "it": "Vale quando questa registrazione finisce.",
+    "ja": "この録画が終わったときに有効になります。",
+    "ko": "이 녹화가 끝나면 적용됩니다.",
+    "pt-BR": "Vale quando esta gravação terminar.",
+    "zh-Hans": "本次录制结束时生效。"
+  },
+  "Applies when the stream delay is turned off.": {
+    "de": "Gilt, sobald die Stream-Verzögerung ausgeschaltet ist.",
+    "es": "Se aplica cuando se desactive el retardo de la transmisión.",
+    "fr": "S'applique quand le décalage de diffusion est désactivé.",
+    "it": "Vale quando il ritardo dello stream viene disattivato.",
+    "ja": "配信の遅延をオフにしたときに有効になります。",
+    "ko": "스트림 지연을 끄면 적용됩니다.",
+    "pt-BR": "Vale quando o atraso da transmissão for desativado.",
+    "zh-Hans": "关闭推流延迟后生效。"
+  },
+  "No picture came from %@, so Studio is running at %@ for now. Your choice is kept: tap Try again.": {
+    "de": "Von %@ kam kein Bild, deshalb läuft Studio vorerst mit %@. Deine Wahl bleibt gespeichert: Tippe auf „Erneut versuchen“.",
+    "es": "No llegó ninguna imagen con %@, así que Studio funciona por ahora a %@. Tu elección se conserva: toca «Reintentar».",
+    "fr": "Aucune image n'est arrivée avec %@ ; Studio tourne donc pour l'instant à %@. Votre choix est conservé : touchez « Réessayer ».",
+    "it": "Con %@ non è arrivata alcuna immagine, quindi per ora Studio funziona a %@. La tua scelta resta salvata: tocca «Riprova».",
+    "ja": "%@では映像が届かなかったため、Studioは当面%@で動作しています。選択は保存されています。「もう一度試す」をタップしてください。",
+    "ko": "%@에서는 화면이 오지 않아 Studio는 당분간 %@로 실행됩니다. 선택은 그대로 저장되어 있으며 ‘다시 시도’를 누르세요.",
+    "pt-BR": "Nenhuma imagem chegou com %@, então o Studio está rodando em %@ por enquanto. Sua escolha foi mantida: toque em “Tentar de novo”.",
+    "zh-Hans": "%@没有画面，所以 Studio 暂时以 %@ 运行。你的选择已保留：点按“重试”。"
+  },
+  "Try again": {
+    "de": "Erneut versuchen",
+    "es": "Reintentar",
+    "fr": "Réessayer",
+    "it": "Riprova",
+    "ja": "もう一度試す",
+    "ko": "다시 시도",
+    "pt-BR": "Tentar de novo",
+    "zh-Hans": "重试"
+  },
+  "60 pictures a second is a choice, never the default: it runs hot. The program follows at once.": {
+    "de": "60 Bilder pro Sekunde sind eine Wahl, nie die Voreinstellung: Das Gerät wird warm. Das Programm folgt sofort.",
+    "es": "60 imágenes por segundo son una elección, nunca lo predeterminado: calienta el dispositivo. El programa lo sigue al instante.",
+    "fr": "60 images par seconde sont un choix, jamais le réglage par défaut : l'appareil chauffe. Le programme suit tout de suite.",
+    "it": "60 immagini al secondo sono una scelta, mai l'impostazione predefinita: il dispositivo si scalda. Il programma segue subito.",
+    "ja": "毎秒60枚は選択であり、初期設定ではありません。本体が熱くなります。プログラムはすぐに追従します。",
+    "ko": "초당 60장은 선택 사항이며 기본값이 아닙니다. 기기가 뜨거워집니다. 프로그램은 바로 따라갑니다.",
+    "pt-BR": "60 imagens por segundo são uma escolha, nunca o padrão: o aparelho esquenta. O programa acompanha na hora.",
+    "zh-Hans": "每秒60帧是一种选择，绝不是默认值：设备会发热。节目输出会立即跟随。"
+  }
+}

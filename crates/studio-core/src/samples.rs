@@ -274,6 +274,9 @@ pub fn strip_unchosen(p: &mut Project, mixer: &mut Vec<Value>) -> Stripped {
         }
     }
     p.scenes.retain(|s| !gone_scenes.contains(&s.id));
+    // a removed stage takes its own titles with it
+    p.overlays
+        .retain(|o| o.scene.as_ref().is_none_or(|s| !gone_scenes.contains(s)));
     // sources: what a remaining scene shows stays, and so does a renamed one
     let shown: BTreeSet<String> = p
         .scenes
@@ -424,6 +427,8 @@ pub fn strip_untouched_starter(p: &mut Project, mixer: &mut Vec<Value>) -> Strip
     }
     p.rundown.cues.retain(|c| !dead_cue(c));
     p.scenes.retain(|s| !scenes.contains(&s.id));
+    p.overlays
+        .retain(|o| o.scene.as_ref().is_none_or(|s| !scenes.contains(s)));
     p.sources.retain(|s| !sources.contains(&s.id));
     out.removed.extend(sources);
     out.removed.extend(scenes);

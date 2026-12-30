@@ -29,7 +29,7 @@ fn test_frame() -> Frame {
 }
 
 fn reference(g: &Grade, f: &Frame) -> Frame {
-    let mut v = f.rgba.clone();
+    let mut v = f.rgba.to_vec();
     g.apply_buffer(&mut v);
     Frame::new(f.width, f.height, v, f.pts)
 }

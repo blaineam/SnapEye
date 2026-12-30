@@ -10,6 +10,9 @@ use std::sync::{Arc, Mutex};
 
 pub use studio_core::audio_track::{AudioBlock, AudioSink};
 
+/// Block times this close to the end of the previous block (in frames) are rounding, not gaps.
+pub const JITTER_FRAMES: u64 = 2;
+
 /// Passes blocks to a sink with no gaps and no overlaps.
 pub struct TrackFeeder {
     sink: Box<dyn AudioSink>,
@@ -58,8 +61,15 @@ impl TrackFeeder {
     /// A block whose first sample is at `at_us` on the recording clock.
     pub fn push(&mut self, at_us: u64, interleaved: &[f32]) {
         let ch = self.channels as usize;
-        let start = (at_us as u128 * self.rate as u128 / 1_000_000) as u64;
+        let mut start = (at_us as u128 * self.rate as u128 / 1_000_000) as u64;
         let frames = (interleaved.len() / ch) as u64;
+        // Block times arrive in whole microseconds, and a 1600-frame block at 48 kHz is 33333.33
+        // of them, so back-to-back blocks can seem one frame early or late. That is rounding, not
+        // a stall: treated as a gap it wrote one zero frame (a click in the sound, once every
+        // 100 ms for some start times), as an overlap it cut one. A real stall is far longer.
+        if start.abs_diff(self.next) <= JITTER_FRAMES {
+            start = self.next;
+        }
         if start > self.next {
             // a gap: silence up to the block
             let gap = start - self.next;
@@ -146,6 +156,45 @@ mod tests {
     fn feeder(ch: u8) -> (TrackFeeder, MemoryAudio) {
         let m = MemoryAudio::default();
         (TrackFeeder::new(Box::new(m.clone()), 1000, ch), m)
+    }
+
+    /// Blocks timed the way the engine times them (a whole-microsecond floor of base + frames/rate)
+    /// must reach the sink as an unbroken ramp for every start time: no zero frame written where a
+    /// block seemed one frame late, no sample cut where one seemed early. A single zero frame is a
+    /// click once the sound is encoded, every 100 ms (3 blocks of 1600) for about 3 percent of start
+    /// times.
+    #[test]
+    fn engine_timed_blocks_are_sample_exact_for_every_start_phase() {
+        const RATE: u64 = 48_000;
+        for base in (0..30u64).chain(5_000_000..5_000_030) {
+            let m = MemoryAudio::default();
+            let mut f = TrackFeeder::new(Box::new(m.clone()), 48_000, 1);
+            let base_frames = base * RATE / 1_000_000;
+            let mut frames_done = 0u64;
+            for _ in 0..150 {
+                let block: Vec<f32> = (0..1600)
+                    .map(|i| (base_frames + frames_done + i) as f32)
+                    .collect();
+                let at_us = base + frames_done * 1_000_000 / RATE;
+                f.push(at_us, &block);
+                frames_done += 1600;
+            }
+            assert_eq!(
+                f.filled_frames - base_frames.min(f.filled_frames),
+                0,
+                "base {base}: zero frames written"
+            );
+            assert_eq!(f.trimmed_frames, 0, "base {base}: samples cut");
+            let s = m.samples();
+            let lead = s.len() - 150 * 1600;
+            for (i, v) in s[lead..].iter().enumerate() {
+                assert_eq!(
+                    *v,
+                    (base_frames + i as u64) as f32,
+                    "base {base}: sample {i}"
+                );
+            }
+        }
     }
 
     #[test]

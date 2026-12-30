@@ -47,7 +47,7 @@ impl H264Decoder {
         self.inner
             .latest()
             .map(|f| {
-                let mut bgra = f.rgba;
+                let mut bgra: Vec<u8> = f.rgba.into();
                 for p in bgra.as_chunks_mut::<4>().0 {
                     p.swap(0, 2);
                 }

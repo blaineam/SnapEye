@@ -1,36 +1,38 @@
-Answers to the Guideline 2.1 questions, in order. Capture, camera, remote and Studio are free; recording and going live need an optional in-app purchase (answer 7). No sign-in or demo account.
+These notes answer the seven questions in your Guideline 2.1 message of December 6, in order. No demo account is needed: the app has no sign-in.
 
 1. SCREEN RECORDING
-No recording is attached to this submission. Every step in answer 3 works on a physical iPhone from launch, through every tab. No accounts; no user-generated content is shared.
+Recording: https://photos.icloud.com/shared/album/0b257bWbRenNMeqlGZXVL-uEA
+Physical iPhone, from launch: the Camera tab, then Studio with the paid plan on: switching scenes, adding a title, making a recording (a paid feature), the plan's page with Restore Purchases, and the built-in guide. No accounts (so no registration, login or deletion); no user-generated content shared between people.
 
 2. PURPOSE, AUDIENCE, PROBLEM, VALUE
-A pocket production studio for people who present, teach, record or live-stream, which normally takes several apps and hardware. One app does it on the device, with no account or ads, and doubles as a wireless camera and remote for a computer.
+A pocket production studio for people who present, teach, record or live-stream. One app on the device, with no account or ads; it can also be a wireless camera and remote for the person's computer.
 
 3. SET-UP AND MAIN FEATURES (no login; samples are built in)
 On this device alone:
-- Studio tab > Studio: a sample studio. Tap a scene, then Take or Cut. Scenes: switch on a camera; Side by side, Picture in picture and Four across have a Set up card. Outputs: add a streaming destination. Record saves to the SnapEye folder in Files (needs the plan, answer 7).
-- Slides: the Slides button in Studio's side rail opens the Slides panel: a sample deck; Next steps through it, Present shows it on a second screen, Open slides... opens a deck; AirPlay and presenter view are there.
-- Capture tab: Record screen, choose SnapEye Broadcast, Start; use any app; stop. Then trim, save stills or save to Photos.
-- Camera and Remote tabs > Try without a computer: the device camera on screen, sent nowhere; a sample remote.
-With the free SnapEye companion app on a computer, same Wi-Fi:
-- Camera: on the computer choose Phone camera; on the phone tap Scan code; enter the answer code on the computer.
-- Remote: in the computer's Settings turn on Phone remote and choose Pair a phone; on the phone tap Scan code, allow Local Network; Allow on the computer.
+- Studio tab: choose Load the sample project. Turn on Preview first, tap a scene, then Take or Cut to put it on air. Scenes: switch on a camera. Outputs: add a streaming destination. Record saves to Files > SnapEye > SnapEye Studio (needs the plan, answer 7).
+- Slides: the Slides button in Studio's panel row opens a sample deck. Next steps through it; Present shows it full screen here. With a second screen connected, Next shows it there (needs the plan).
+- Capture tab: Record screen, choose SnapEye Broadcast, Start; use any app; stop and return. Open the recording to trim a copy, save stills, or save to Photos.
+- Camera and Remote tabs > Try without a computer: this device's camera on screen, sent nowhere; a sample remote.
+With the free SnapEye companion app on a computer, same Wi-Fi (https://wemiller.com/tools/snapeye/):
+- Camera: on the Mac, Connect a phone camera > Make a code; paste it in the phone's Camera tab; paste the phone's answer code on the Mac.
+- Remote: in the Mac's Settings turn on Phone remote and choose Pair a phone; on the phone tap Scan code, allow Local Network, and Allow on the Mac.
 
 4. EXTERNAL SERVICES
-None for core functionality: no authentication, AI or data service, analytics or server of ours. The plan is handled by Apple's App Store (StoreKit). Network use is only:
-- The person's own computer, on the local network.
-- Mac app: it listens for connections (com.apple.security.network.server) from the person's phone (Phone remote, a TLS 1.3 server; Phone camera link), only after the person turns it on (menu bar item > Phone remote) and allows that phone.
-- stun.l.google.com:19302, a public STUN server, only while pairing the phone camera. No media or personal data goes to it.
-- A streaming address and key the person types in (RTMP, RTMPS, SRT or WHIP), used only after Go Live (needs the plan).
-Permissions are asked when used: camera, microphone, Local Network (pairing), speech recognition (on-device). Nothing is downloaded as code or models.
+None for core functionality: no authentication service, no AI service, no analytics, no server of ours. The optional plan is handled by Apple's App Store (StoreKit). Network use is only:
+- The person's own computer on the local network.
+- Mac app only: it listens for connections (com.apple.security.network.server) from the person's phone: Phone remote (a TLS 1.3 server), only after they turn it on and allow that phone; the phone camera link, only after they make a code.
+- stun.l.google.com:19302, a public STUN server, only while pairing the phone camera with a computer that asks for it. Nothing personal is sent to it.
+- A streaming service the person chooses and types in (RTMP, RTMPS, SRT or WHIP address and key), only after they press Go Live (needs the plan).
+Speech recognition is on-device only. No code or models are downloaded.
 
 5. REGIONS
-Same in every region.
+The same in every region where it is available.
 
 6. REGULATED INDUSTRY, THIRD-PARTY MATERIAL
-Not a regulated industry. Third-party: nine fonts (Inter, Montserrat, Oswald, Bebas Neue, Playfair Display, Lora, JetBrains Mono, Pacifico, Noto Sans), OFL; four sample camera photos, Pexels (cottonbro studio), Pexels licence; code: WebRTC (BSD-3-Clause), MillerKit (MIT). Sample graphics, sound and slides are ours. Open source (AGPL-3.0): https://github.com/blaineam/SnapEye
+Not regulated. Third-party material: fonts (SIL OFL 1.1); four sample photos, Pexels (cottonbro studio); WebRTC (BSD-3-Clause); MillerKit (MIT). Sample graphics, sound and slides are ours. Open source: https://github.com/blaineam/SnapEye (AGPL-3.0).
 
 7. IN-APP PURCHASE
-One optional Studio plan unlocks recording the program (and each camera), going live, and sending the picture out: the Mac virtual camera and microphone, the program monitor window, a non-default monitor sound output, and the program or slides on another screen (each is labelled "Part of the Studio plan"). Everything else is free.
-Products: com.blainemiller.snapeye.studio.monthly, .studio.yearly (7-day free trial), .studio.lifetime, group "Miller Suite" (includes Studio): com.blainemiller.snapeye.suite.suite.monthly/.yearly and .suite.ultimate.monthly/.yearly.
-Paywall: Studio tab, press Record or Go live. Restore Purchases is on the paywall and in Settings. Test with a sandbox purchase.
+One optional SnapEye Studio plan unlocks, in Studio, recording the program (and each camera) and going live, and on a Mac the virtual camera and microphone, the program monitor window and outputs; each is marked as part of the plan. The rest works without it. Products: com.blainemiller.snapeye.studio.monthly, .yearly (7-day free trial) and .lifetime. The Miller Suite plans (com.blainemiller.snapeye.suite.suite.monthly/.yearly, com.blainemiller.snapeye.suite.ultimate.monthly/.yearly) also unlock it; they are not sold on this paywall.
+Paywall: Studio tab, press Record, or Go Live once a destination is added. Restore purchases is on it, also in Studio's Settings panel > Studio plan.
+
+Thank you, Blaine Miller

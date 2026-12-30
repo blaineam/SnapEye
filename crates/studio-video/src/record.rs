@@ -41,6 +41,14 @@ pub trait FrameSink: Send {
     fn carries_audio(&self) -> bool {
         false
     }
+    /// Something to tell the person about this file when the recording ends (pictures its writer left out), or `None`.
+    fn note(&self) -> Option<String> {
+        None
+    }
+    /// Wait until everything handed over so far is written (a sink that writes on a thread of its own), and say if that failed.
+    fn settle(&mut self) -> Result<(), RecordError> {
+        Ok(())
+    }
     /// Finish the file; returns how many pictures it holds.
     fn finish(self: Box<Self>) -> Result<u64, RecordError>;
 }
@@ -182,6 +190,10 @@ pub struct IsoFile {
     pub file: String,
     pub width: u32,
     pub height: u32,
+    /// Where on the recording's clock this file's first picture is, for a source whose file was restarted as a new part after its writer
+    /// failed (`iso-cam-back-2.mp4`). Absent for a source's first (usually only) file. A source's parts are in time order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_us: Option<Micros>,
 }
 
 /// `iso.json`: what is in a recording folder.
@@ -216,6 +228,12 @@ pub struct Manifest {
     /// the canvas the show was drawn at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program_format: Option<crate::format::OutputFormat>,
+    /// How many pictures the program drew, and how many its rate allows for the recording's length: the rate it really kept is
+    /// the first over the length, and the difference is what was skipped to keep up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_pictures: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_expected: Option<u64>,
 }
 
 pub const MANIFEST_NAME: &str = "iso.json";
@@ -339,6 +357,10 @@ struct Track {
     sink: Box<dyn FrameSink>,
     /// The newest picture written (on the recording clock), so the file can be held to the end.
     last: Option<Frame>,
+    /// Which file this is for its source (0 is the first), where it starts on the recording clock, and how many pictures it holds.
+    part: u32,
+    start_us: Micros,
+    written: u64,
 }
 
 // ---- audio into the files ---------------------------------------------------------------------
@@ -416,6 +438,15 @@ impl AudioLane {
             },
             Box::new(ChannelAudioSink { tx, frames: 0 }),
         )
+    }
+
+    /// Take everything waiting off the channel and let it go (the source's file was given up).
+    fn discard(&mut self) {
+        while let Ok(m) = self.rx.try_recv() {
+            if matches!(m, AudioMsg::End) {
+                self.ended = true;
+            }
+        }
     }
 
     /// Hand every waiting block to the file's sink; false when the sink cannot take audio yet.
@@ -519,6 +550,143 @@ impl AudioLane {
     }
 }
 
+/// The size a source's own file is made at when it must fit inside `canvas`: the picture's own
+/// size where that fits, otherwise the largest size with its proportions that does (even sides,
+/// as the encoders need).
+pub fn fit_size(picture: (u32, u32), canvas: (u32, u32)) -> (u32, u32) {
+    let (pw, ph) = (picture.0.max(2), picture.1.max(2));
+    let (cw, ch) = (canvas.0.max(2), canvas.1.max(2));
+    if pw <= cw && ph <= ch {
+        return (pw & !1, ph & !1);
+    }
+    let k = (cw as f64 / pw as f64).min(ch as f64 / ph as f64);
+    let w = ((pw as f64 * k).floor() as u32).max(2) & !1;
+    let h = ((ph as f64 * k).floor() as u32).max(2) & !1;
+    (w.min(cw & !1).max(2), h.min(ch & !1).max(2))
+}
+
+/// A file's sink that fits every picture to the file's size on a thread of its own, so the
+/// resize (and a slow encoder) never costs the render tick: `write` only hands the picture over
+/// (the pixels are shared, not copied). When the thread is behind, pictures are left out and
+/// counted (said in the file's note); a writer that failed fails the next `write`.
+struct FitSink {
+    tx: Option<std::sync::mpsc::SyncSender<Frame>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+    shared: Arc<Mutex<FitShared>>,
+}
+
+struct FitShared {
+    inner: Option<Box<dyn FrameSink>>,
+    error: Option<RecordError>,
+    left_out: u64,
+}
+
+/// Pictures waiting for the fitting thread before further ones are left out.
+const FIT_QUEUE: usize = 4;
+
+impl FitSink {
+    fn new(inner: Box<dyn FrameSink>, size: (u32, u32)) -> FitSink {
+        let shared = Arc::new(Mutex::new(FitShared {
+            inner: Some(inner),
+            error: None,
+            left_out: 0,
+        }));
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Frame>(FIT_QUEUE);
+        let s2 = shared.clone();
+        let worker = std::thread::Builder::new()
+            .name("studio-iso-fit".into())
+            .spawn(move || {
+                for f in rx {
+                    let g = if (f.width, f.height) == size {
+                        f
+                    } else {
+                        crate::clip::fit_into(&f, size.0, size.1)
+                    };
+                    let mut st = s2.lock().unwrap_or_else(|e| e.into_inner());
+                    if st.error.is_some() {
+                        continue;
+                    }
+                    if let Some(inner) = st.inner.as_mut() {
+                        if let Err(e) = inner.write(&g) {
+                            st.error = Some(e);
+                        }
+                    }
+                }
+            })
+            .ok();
+        FitSink {
+            tx: Some(tx),
+            worker,
+            shared,
+        }
+    }
+}
+
+impl FrameSink for FitSink {
+    fn write(&mut self, frame: &Frame) -> Result<(), RecordError> {
+        {
+            let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(e) = st.error.take() {
+                return Err(e);
+            }
+        }
+        match self.tx.as_ref().map(|t| t.try_send(frame.clone())) {
+            Some(Err(std::sync::mpsc::TrySendError::Full(_))) => {
+                self.shared
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .left_out += 1;
+                Ok(())
+            }
+            Some(Err(std::sync::mpsc::TrySendError::Disconnected(_))) => Err(RecordError::Sink(
+                "the thread fitting this file's pictures has ended".into(),
+            )),
+            _ => Ok(()),
+        }
+    }
+    fn write_audio(&mut self, block: &AudioBlock) -> Result<(), RecordError> {
+        let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        match st.inner.as_mut() {
+            Some(i) => i.write_audio(block),
+            None => Ok(()),
+        }
+    }
+    fn carries_audio(&self) -> bool {
+        self.shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .inner
+            .as_ref()
+            .is_some_and(|i| i.carries_audio())
+    }
+    fn note(&self) -> Option<String> {
+        let st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = st.inner.as_ref().and_then(|i| i.note());
+        match (inner, st.left_out) {
+            (n, 0) => n,
+            (None, k) => Some(format!("{k} pictures were left out to keep up")),
+            (Some(n), k) => Some(format!("{n}; {k} pictures were left out to keep up")),
+        }
+    }
+    fn finish(mut self: Box<Self>) -> Result<u64, RecordError> {
+        self.tx = None; // the thread writes what is waiting and ends
+        if let Some(w) = self.worker.take() {
+            let _ = w.join();
+        }
+        let mut st = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(e) = st.error.take() {
+            return Err(e);
+        }
+        match st.inner.take() {
+            Some(i) => i.finish(),
+            None => Ok(0),
+        }
+    }
+}
+
+/// A source's file gets a picture at least this often, even when nothing changed.
+const UNCHANGED_KEEPALIVE_US: Micros = 1_000_000;
+
 /// A recording in progress.
 pub struct IsoRecorder {
     /// Taken from [`light_recording`] when the recording starts: only the program file is written,
@@ -535,6 +703,12 @@ pub struct IsoRecorder {
     want_program: bool,
     program: Option<(String, Box<dyn FrameSink>)>,
     frames_written: BTreeMap<String, u64>,
+    /// Program pictures written, to say how many a slow engine skipped (see `finish`).
+    program_pictures: u64,
+    /// Where the program's first picture was (a late start is not a skip).
+    first_program_rel: Option<Micros>,
+    /// Pictures of a source that were not written because they were the same as the last one (see `source_frame`).
+    unchanged_skipped: BTreeMap<String, u64>,
     titles: TitleTrack,
     audio_format: Option<AudioFormat>,
     /// The recording-clock time of the last program picture, to notice a stall.
@@ -547,6 +721,41 @@ pub struct IsoRecorder {
     /// The program file is cut to this shape from the canvas (the manifest keeps the canvas).
     program_format: Option<crate::format::OutputFormat>,
     source_audio: BTreeMap<String, AudioLane>,
+    /// Per-source files whose writer failed. The program file keeps recording: a source's own file is an extra, and losing one
+    /// must not end the recording. Each is kept to be closed (and its note written) at the end.
+    abandoned: Vec<Abandoned>,
+    /// Sources whose file failed and will be started again as a new part: the number of that part and the earliest recording time.
+    restarts: BTreeMap<String, (u32, Micros)>,
+    /// Sources given up for good (every part failed).
+    gave_up: std::collections::BTreeSet<String>,
+    /// The part each source is on.
+    parts: BTreeMap<String, u32>,
+}
+
+/// A source's own file that stopped being written: why, when, and what is left of it.
+struct Abandoned {
+    source: String,
+    file: String,
+    sink: Option<Box<dyn FrameSink>>,
+    note: String,
+    width: u32,
+    height: u32,
+    part: u32,
+    start_us: Micros,
+}
+
+/// A source's file may be started again as a new part this many times after its writer fails (so up to four files for one source).
+const MAX_RESTARTS: u32 = 3;
+/// A restart waits this long (times the number of the part) after the failure, so a phone whose encoders are all busy is not asked again at once.
+const RESTART_AFTER_US: Micros = 1_000_000;
+
+fn part_file_name(source: &str, part: u32, ext: &str) -> String {
+    if part == 0 {
+        return file_name(source, ext);
+    }
+    let base = file_name(source, ext);
+    let stem = base.strip_suffix(&format!(".{ext}")).unwrap_or(&base);
+    format!("{stem}-{}.{ext}", part + 1)
 }
 
 fn file_name(source: &str, ext: &str) -> String {
@@ -585,6 +794,9 @@ impl IsoRecorder {
             want_program: record_program,
             program: None,
             frames_written: BTreeMap::new(),
+            unchanged_skipped: BTreeMap::new(),
+            program_pictures: 0,
+            first_program_rel: None,
             titles: TitleTrack::default(),
             audio_format: None,
             last_program_rel: None,
@@ -593,7 +805,64 @@ impl IsoRecorder {
             program_audio: None,
             program_format: None,
             source_audio: BTreeMap::new(),
+            abandoned: Vec::new(),
+            restarts: BTreeMap::new(),
+            gave_up: Default::default(),
+            parts: BTreeMap::new(),
         })
+    }
+
+    /// A source's own file failed (`why`, at `at_us` on the recording clock): stop writing it, keep what is there, and say so in
+    /// the manifest. The program file and the other sources carry on. Never silent: the note always lands in `problems`.
+    fn abandon(&mut self, source: &str, at_us: Micros, why: &RecordError) {
+        if self.gave_up.contains(source) || self.restarts.contains_key(source) {
+            return;
+        }
+        let part = self.parts.get(source).copied().unwrap_or(0);
+        let (file, sink, width, height, start_us) =
+            match self.tracks.iter().position(|t| t.source == source) {
+                Some(i) => {
+                    let t = self.tracks.remove(i);
+                    (t.file, Some(t.sink), t.width, t.height, t.start_us)
+                }
+                None => (
+                    part_file_name(source, part, self.factory.extension()),
+                    None,
+                    0,
+                    0,
+                    at_us,
+                ),
+            };
+        let mut note = format!(
+            "{source}: its own file stopped at {:.1} s ({why})",
+            at_us as f64 / 1e6
+        );
+        if part < MAX_RESTARTS {
+            let again = at_us + RESTART_AFTER_US * u64::from(part + 1);
+            self.restarts.insert(source.into(), (part + 1, again));
+            note.push_str(&format!(
+                "; a new file part for it starts at about {:.1} s",
+                again as f64 / 1e6
+            ));
+        } else {
+            self.gave_up.insert(source.into());
+        }
+        note.push_str("; the program recording carried on");
+        self.abandoned.push(Abandoned {
+            source: source.into(),
+            file,
+            sink,
+            note,
+            width,
+            height,
+            part,
+            start_us,
+        });
+    }
+
+    /// Whether a source's own file was given up (a failed writer).
+    pub fn is_abandoned(&self, source: &str) -> bool {
+        self.gave_up.contains(source)
     }
 
     /// Audio sinks for this recording: the program mix and one per named source. The audio
@@ -628,14 +897,20 @@ impl IsoRecorder {
                     sink.write(&hold)?;
                 }
             }
+            let mut failed: Vec<(String, RecordError)> = Vec::new();
             for t in &mut self.tracks {
                 if let Some(f) = &t.last {
                     if f.pts < at {
                         let mut hold = f.clone();
                         hold.pts = at;
-                        t.sink.write(&hold)?;
+                        if let Err(e) = t.sink.write(&hold) {
+                            failed.push((t.source.clone(), e));
+                        }
                     }
                 }
+            }
+            for (id, e) in failed {
+                self.abandon(&id, at, &e);
             }
         }
         let top_up = |lane: &mut AudioLane, sink: &mut dyn FrameSink| -> Result<(), RecordError> {
@@ -660,12 +935,34 @@ impl IsoRecorder {
         if let (Some(lane), Some((_, sink))) = (&mut self.program_audio, &mut self.program) {
             top_up(lane, sink.as_mut())?;
         }
+        let mut failed: Vec<(String, RecordError)> = Vec::new();
         for (id, lane) in &mut self.source_audio {
             if let Some(t) = self.tracks.iter_mut().find(|t| &t.source == id) {
-                top_up(lane, t.sink.as_mut())?;
+                if let Err(e) = top_up(lane, t.sink.as_mut()) {
+                    failed.push((id.clone(), e));
+                }
             }
         }
+        for (id, e) in failed {
+            self.abandon(&id, length_us, &e);
+        }
         Ok(())
+    }
+
+    fn settle(&mut self, at_us: Micros) -> Result<(), RecordError> {
+        let mut failed: Vec<(String, RecordError)> = Vec::new();
+        for t in &mut self.tracks {
+            if let Err(e) = t.sink.settle() {
+                failed.push((t.source.clone(), e));
+            }
+        }
+        for (id, e) in failed {
+            self.abandon(&id, at_us, &e);
+        }
+        match &mut self.program {
+            Some((_, sink)) => sink.settle(),
+            None => Ok(()),
+        }
     }
 
     /// Write the audio that has arrived into the files. Called on every engine tick.
@@ -684,10 +981,23 @@ impl IsoRecorder {
         if let (Some(lane), Some((_, sink))) = (&mut self.program_audio, &mut self.program) {
             lane.drain(sink.as_mut(), now_rel)?;
         }
+        let at = now_rel.unwrap_or(self.last_program_rel.unwrap_or(0));
+        let mut failed: Vec<(String, RecordError)> = Vec::new();
         for (id, lane) in &mut self.source_audio {
-            if let Some(t) = self.tracks.iter_mut().find(|t| &t.source == id) {
-                lane.drain(t.sink.as_mut(), now_rel)?;
+            match self.tracks.iter_mut().find(|t| &t.source == id) {
+                Some(t) => {
+                    if let Err(e) = lane.drain(t.sink.as_mut(), now_rel) {
+                        failed.push((id.clone(), e));
+                    }
+                }
+                // No file for this source (given up, or none made): its sound is taken off the channel and let go, so it does
+                // not pile up in memory.
+                None if self.light || self.gave_up.contains(id) => lane.discard(),
+                None => {}
             }
+        }
+        for (id, e) in failed {
+            self.abandon(&id, at, &e);
         }
         Ok(())
     }
@@ -724,22 +1034,34 @@ impl IsoRecorder {
             return Ok(());
         }
         if !self.tracks.iter().any(|t| t.source == source) {
+            if self.is_abandoned(source) {
+                return Ok(());
+            }
             let file = file_name(source, self.factory.extension());
-            let sink = self.factory.create_av(
+            match self.factory.create_av(
                 &self.dir.join(&file),
                 size.0,
                 size.1,
                 self.fps,
                 self.audio_format,
-            )?;
-            self.tracks.push(Track {
-                source: source.into(),
-                file,
-                width: size.0,
-                height: size.1,
-                sink,
-                last: None,
-            });
+            ) {
+                Ok(sink) => {
+                    self.parts.insert(source.into(), 0);
+                    self.tracks.push(Track {
+                        source: source.into(),
+                        file,
+                        width: size.0,
+                        height: size.1,
+                        sink,
+                        last: None,
+                        part: 0,
+                        start_us: 0,
+                        written: 0,
+                    })
+                }
+                // A source's own file that cannot be opened is not the recording's end.
+                Err(e) => self.abandon(source, 0, &e),
+            }
         }
         Ok(())
     }
@@ -771,35 +1093,99 @@ impl IsoRecorder {
     /// A new picture from a source. The file for a source is created at its first picture, at
     /// that picture's own size (never rescaled: the ISO is the original).
     pub fn source_frame(&mut self, source: &str, f: &Frame) -> Result<(), RecordError> {
-        if self.light {
+        self.source_frame_fit(source, f, None)
+    }
+
+    /// As [`IsoRecorder::source_frame`], for a source whose own file must not be larger than
+    /// `fit` (a video file played in a scene: its file is made at the picture's size where that
+    /// fits the canvas, otherwise at the size that does, and every picture is fitted to it on a
+    /// thread of its own, never on the render tick). `None`: the file is as large as the source.
+    pub fn source_frame_fit(
+        &mut self,
+        source: &str,
+        f: &Frame,
+        fit: Option<(u32, u32)>,
+    ) -> Result<(), RecordError> {
+        if self.light || self.is_abandoned(source) {
             return Ok(());
+        }
+        let rel = self.rel(f.pts);
+        // A source whose file failed is started again as a new part once its wait is over (until then its pictures are not written).
+        let mut part = 0;
+        if let Some(&(next, not_before)) = self.restarts.get(source) {
+            if rel < not_before {
+                return Ok(());
+            }
+            self.restarts.remove(source);
+            part = next;
         }
         let idx = match self.tracks.iter().position(|t| t.source == source) {
             Some(i) => i,
             None => {
-                let file = file_name(source, self.factory.extension());
-                let sink = self.factory.create_av(
+                let file = part_file_name(source, part, self.factory.extension());
+                let (tw, th) = match fit {
+                    Some(canvas) => fit_size((f.width, f.height), canvas),
+                    None => (f.width, f.height),
+                };
+                match self.factory.create_av(
                     &self.dir.join(&file),
-                    f.width,
-                    f.height,
+                    tw,
+                    th,
                     self.fps,
                     self.audio_format,
-                )?;
-                self.tracks.push(Track {
-                    source: source.into(),
-                    file,
-                    width: f.width,
-                    height: f.height,
-                    sink,
-                    last: None,
-                });
-                self.tracks.len() - 1
+                ) {
+                    Ok(sink) => {
+                        // A picture that is not the file's size is fitted by a thread of its own.
+                        let sink: Box<dyn FrameSink> = if fit.is_some() {
+                            Box::new(FitSink::new(sink, (tw, th)))
+                        } else {
+                            sink
+                        };
+                        self.parts.insert(source.into(), part);
+                        self.tracks.push(Track {
+                            source: source.into(),
+                            file,
+                            width: tw,
+                            height: th,
+                            sink,
+                            last: None,
+                            part,
+                            start_us: rel,
+                            written: 0,
+                        });
+                        self.tracks.len() - 1
+                    }
+                    Err(e) => {
+                        self.parts.insert(source.into(), part);
+                        self.abandon(source, rel, &e);
+                        return Ok(());
+                    }
+                }
             }
         };
+        // A picture identical to the last one written (a pause card, a still, a source that has not moved) is not encoded again: the
+        // file holds the last picture until the next, which is what a re-render and the end of the file already do (see
+        // `close_to`). One picture a second is still written, so the file never goes quiet. This is what stopped a still 4K source
+        // costing a whole 4K encoder session at the full rate.
+        if let Some(last) = &self.tracks[idx].last {
+            if rel.saturating_sub(last.pts) < UNCHANGED_KEEPALIVE_US
+                && last.width == f.width
+                && last.height == f.height
+                && last.rgba == f.rgba
+            {
+                *self.unchanged_skipped.entry(source.into()).or_default() += 1;
+                return Ok(());
+            }
+        }
         let mut out = f.clone();
-        out.pts = self.rel(f.pts);
-        self.tracks[idx].sink.write(&out)?;
+        out.pts = rel;
+        // The source's own file failing drops that file only (see `abandon`); the program is not touched.
+        if let Err(e) = self.tracks[idx].sink.write(&out) {
+            self.abandon(source, rel, &e);
+            return Ok(());
+        }
         self.tracks[idx].last = Some(out);
+        self.tracks[idx].written += 1;
         *self.frames_written.entry(source.into()).or_default() += 1;
         Ok(())
     }
@@ -818,6 +1204,7 @@ impl IsoRecorder {
             }
         }
         self.last_program_rel = Some(rel);
+        self.first_program_rel.get_or_insert(rel);
         if self.want_program && self.program.is_none() {
             let name = format!("program.{}", self.factory.extension());
             let sink = self.factory.create_av(
@@ -836,6 +1223,7 @@ impl IsoRecorder {
             let mut out = f.clone();
             out.pts = rel;
             sink.write(&out)?;
+            self.program_pictures += 1;
             self.last_program = Some(out);
         }
         Ok(())
@@ -852,6 +1240,11 @@ impl IsoRecorder {
         self.stalls.push(text);
     }
 
+    /// How many pictures of `source` were left out of its file because they matched the one before.
+    pub fn unchanged_skipped(&self, source: &str) -> u64 {
+        self.unchanged_skipped.get(source).copied().unwrap_or(0)
+    }
+
     pub fn frames_written(&self, source: &str) -> u64 {
         self.frames_written.get(source).copied().unwrap_or(0)
     }
@@ -865,9 +1258,39 @@ impl IsoRecorder {
         grades: &BTreeMap<String, studio_color::Grade>,
     ) -> Result<Manifest, RecordError> {
         let mut problems = std::mem::take(&mut self.stalls);
+        let program_counts = self.program.is_some().then(|| {
+            let from = self.first_program_rel.unwrap_or(0);
+            (
+                self.program_pictures,
+                self.fps
+                    .frame_at(length_us)
+                    .saturating_sub(self.fps.frame_at(from)),
+            )
+        });
+        // An engine that could not keep its rate made fewer pictures than the rate allows. The file's times are true (each picture
+        // carries the clock it was made at, and the last one is held), so nothing runs slow; but the person is told how many were left out.
+        if self.program.is_some() && problems.is_empty() {
+            let from = self.first_program_rel.unwrap_or(0);
+            let expected = self
+                .fps
+                .frame_at(length_us)
+                .saturating_sub(self.fps.frame_at(from));
+            let missing = expected.saturating_sub(self.program_pictures);
+            if expected >= 30 && missing * 100 > expected * 5 {
+                problems.push(format!(
+                    "program: {missing} pictures were skipped to keep up (the program drew {} of the {expected} its rate allows)",
+                    self.program_pictures
+                ));
+            }
+        }
         // Hold every file to the recording's real length: the last picture stays up to the stop
         // instant, and sound is cut at it (or topped up with silence if the audio side was behind).
         if let Err(e) = self.close_to(length_us) {
+            problems.push(format!("closing the files at the stop time: {e}"));
+        }
+        // What was handed to the writers' own threads is written before their notes are read, and a failure there is said as
+        // one here is.
+        if let Err(e) = self.settle(length_us) {
             problems.push(format!("closing the files at the stop time: {e}"));
         }
         // Audio the writers could not take is said out loud, never silently missing.
@@ -883,6 +1306,42 @@ impl IsoRecorder {
                 ));
             }
         }
+        // Source files given up while recording: the reason is always said; what the writer could still close is kept on disk
+        // (not listed as a source: it ends early).
+        let mut kept_parts: Vec<IsoFile> = Vec::new();
+        for a in std::mem::take(&mut self.abandoned) {
+            let mut note = a.note;
+            let path = self.dir.join(&a.file);
+            match a.sink.map(|s| s.finish()) {
+                Some(Ok(n)) if n > 0 => {
+                    note.push_str(&format!(". The part before it is kept in {}", a.file));
+                    // What the writer could close is a part of its source, in time order (a re-render holds each part's last picture).
+                    kept_parts.push(IsoFile {
+                        source: a.source.clone(),
+                        file: a.file.clone(),
+                        width: a.width,
+                        height: a.height,
+                        start_us: (a.part > 0).then_some(a.start_us),
+                    });
+                }
+                _ => {
+                    let _ = std::fs::remove_file(&path);
+                    note.push_str(". Nothing usable was kept of it");
+                }
+            }
+            problems.push(note);
+        }
+        // Pictures a writer left out of a file (its encoder was behind) are said, never silent.
+        for t in &self.tracks {
+            if let Some(n) = t.sink.note() {
+                problems.push(format!("{}: {n}", t.source));
+            }
+        }
+        if let Some((_, sink)) = &self.program {
+            if let Some(n) = sink.note() {
+                problems.push(format!("program: {n}"));
+            }
+        }
         let mut sources = Vec::new();
         // One file that cannot be finished (an encoder that failed, a camera that never sent a
         // picture) must not lose the others, the edit list or the manifest. The files are finished
@@ -890,7 +1349,7 @@ impl IsoRecorder {
         // costs the stop its own time, not the sum of every file's.
         let mut to_finish: Vec<(IsoFile, Box<dyn FrameSink>)> = Vec::new();
         for t in self.tracks {
-            let written = self.frames_written.get(&t.source).copied().unwrap_or(0);
+            let written = t.written;
             let path = self.dir.join(&t.file);
             if written == 0 {
                 drop(t.sink);
@@ -904,6 +1363,7 @@ impl IsoRecorder {
                     file: t.file,
                     width: t.width,
                     height: t.height,
+                    start_us: (t.part > 0).then_some(t.start_us),
                 },
                 t.sink,
             ));
@@ -958,6 +1418,10 @@ impl IsoRecorder {
                 None
             }
         };
+        sources.extend(kept_parts);
+        sources.sort_by(|a, b| {
+            (&a.source, a.start_us.unwrap_or(0)).cmp(&(&b.source, b.start_us.unwrap_or(0)))
+        });
         let manifest = Manifest {
             version: 1,
             fps: self.fps,
@@ -973,6 +1437,8 @@ impl IsoRecorder {
             problems,
             notes: self.factory.note().into_iter().collect(),
             program_format: self.program_format.clone(),
+            program_pictures: program_counts.map(|c| c.0),
+            program_expected: program_counts.map(|c| c.1),
         };
         let w = |name: &str, text: String| {
             std::fs::write(self.dir.join(name), text)

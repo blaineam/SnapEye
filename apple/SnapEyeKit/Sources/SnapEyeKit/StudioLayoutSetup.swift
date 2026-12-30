@@ -36,9 +36,39 @@ public enum StudioLayoutKind: String, CaseIterable, Sendable {
         }
     }
 
-    /// Which of the three a layout is: a built-in by its id, the project's own copy by its name.
+    /// The copy that carries one scene's changes. Each scene has its own: a picture in picture moved on one scene never moves on
+    /// another (before, one copy per kind was shared by every scene that used it, so a change on one scene changed them all).
+    public func customName(scene: String) -> String { customName + Self.sceneMark + scene }
+    static let sceneMark = " \u{00B7} "
+
+    /// The kind's name as a person reads it (the English key; `tr` it where it is shown).
+    var plainName: String {
+        switch self {
+        case .sideBySide: return "Side by side"
+        case .pictureInPicture: return "Picture in picture"
+        case .fourAcross: return "Four across"
+        }
+    }
+
+    /// What a person is shown for a layout the project owns. A scene's own copy is stored under `<kind> · <scene id>` (see
+    /// `customName(scene:)`); the id is a key, never words, so it is shown as the kind and the scene's own name (and as the kind alone
+    /// when the scene is gone). Any other layout keeps its name.
+    public static func shownName(_ name: String, scenes: [StudioItem]) -> String {
+        for kind in allCases {
+            if name == kind.customName { return tr(kind.plainName) }
+            if name.hasPrefix(kind.customName + sceneMark) {
+                let id = String(name.dropFirst((kind.customName + sceneMark).count))
+                guard let scene = scenes.first(where: { $0.itemID == id }) else { return tr(kind.plainName) }
+                return tr(kind.plainName) + sceneMark + scene.name
+            }
+        }
+        return name
+    }
+
+    /// Which of the three a layout is: a built-in by its id, the project's own copy by its name (a scene's own copy or the older
+    /// one shared by every scene).
     public static func of(id: String?, name: String? = nil, custom: Bool = false) -> StudioLayoutKind? {
-        if custom { return allCases.first { $0.customName == name } }
+        if custom { return allCases.first { name == $0.customName || (name?.hasPrefix($0.customName + sceneMark) ?? false) } }
         guard let id else { return nil }
         if id == "side-by-side" { return .sideBySide }
         if id.hasPrefix("pip-") { return .pictureInPicture }
@@ -114,12 +144,16 @@ public enum StudioLayoutMaths {
     /// How much of the width the left picture may take.
     public static let splitRange: ClosedRange<Double> = 0.2...0.8
     /// How wide the small picture may be, as a fraction of the picture's width.
-    public static let pipSizeRange: ClosedRange<Double> = 0.15...0.5
+    public static let pipSizeRange: ClosedRange<Double> = 0.15...0.6
     public static let zoomRange: ClosedRange<Double> = 1...3
     /// One trimmed side, and two opposite sides together, never take more than this of the picture.
     public static let cropSideMax = 0.45
     public static let pipMargin = 0.02
     public static let pipAspect = 16.0 / 9.0
+    /// The studio canvas the built-in layouts are drawn for.
+    public static let studioCanvasAspect = 16.0 / 9.0
+    /// The default width of the corner picture (the engine's `PIP_FRACTION`): a whole face with headroom.
+    public static let pipDefaultFraction = 0.3
 
     public static func clamp(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(r.upperBound, max(r.lowerBound, v.isFinite ? v : r.lowerBound)) }
     public static func clampSplit(_ v: Double) -> Double { clamp(v, splitRange) }
@@ -139,17 +173,20 @@ public enum StudioLayoutMaths {
         clampSplit(tiles.first { $0.slot == "content" }?.w ?? 0.5)
     }
 
-    /// The small picture's rectangle (the engine's `Rect::pip`): `fraction` of the width, 16:9, `pipMargin` from the edges.
-    public static func pipRect(corner: StudioPipCorner, fraction: Double) -> (x: Double, y: Double, w: Double, h: Double) {
+    /// The small picture's rectangle (the engine's `Rect::pip_on`): `fraction` of the width, `aspect` wide over high *on screen*,
+    /// `pipMargin` from the edges. Rectangles are in canvas units, so the height is `w * canvasAspect / aspect`: dividing by the
+    /// aspect alone made the 16:9 corner picture 3.2:1 (a 285x90 strip in a 1141x643 picture) and cut a face to the forehead.
+    public static func pipRect(corner: StudioPipCorner, fraction: Double, aspect: Double = pipAspect, canvasAspect: Double = studioCanvasAspect)
+        -> (x: Double, y: Double, w: Double, h: Double) {
         let w = clamp(fraction, pipSizeRange)
-        let h = min(1, w / pipAspect)
+        let h = min(1, w * max(0.1, canvasAspect) / max(0.1, aspect))
         let left = corner == .topLeft || corner == .bottomLeft
         let top = corner == .topLeft || corner == .topRight
         return (left ? pipMargin : 1 - pipMargin - w, top ? pipMargin : 1 - pipMargin - h, w, h)
     }
-    /// Put the `cam1` tile in a corner at a size; the `content` tile is left as it is.
-    public static func pip(_ tiles: [StudioLayoutTile], corner: StudioPipCorner, fraction: Double) -> [StudioLayoutTile] {
-        let r = pipRect(corner: corner, fraction: fraction)
+    /// Put the `cam1` tile in a corner at a size and shape; the `content` tile is left as it is.
+    public static func pip(_ tiles: [StudioLayoutTile], corner: StudioPipCorner, fraction: Double, aspect: Double = pipAspect) -> [StudioLayoutTile] {
+        let r = pipRect(corner: corner, fraction: fraction, aspect: aspect)
         return tiles.map { t in
             var t = t
             if t.slot == "cam1" { t.x = r.x; t.y = r.y; t.w = r.w; t.h = r.h }
@@ -167,6 +204,73 @@ public enum StudioLayoutMaths {
         }
     }
     public static func pipFraction(of tile: StudioLayoutTile) -> Double { clamp(tile.w, pipSizeRange) }
+    /// How wide over high the small picture looks on screen.
+    public static func pipAspectOnScreen(of tile: StudioLayoutTile) -> Double { tile.h > 0 ? tile.w * studioCanvasAspect / tile.h : pipAspect }
+    /// The shape a small picture is closest to, and the shapes offered.
+    public static let pipShapes: [Double] = [16.0 / 9.0, 4.0 / 3.0, 1.0]
+    public static func pipShape(of tile: StudioLayoutTile) -> Double {
+        let a = pipAspectOnScreen(of: tile)
+        return pipShapes.min { abs($0 - a) < abs($1 - a) } ?? pipAspect
+    }
+    /// The geometry the version 2 setup gave the corner picture: 25% wide and 3.2:1 on screen. The engine moves a saved one to the
+    /// 16:9 picture when it loads the project; this is for a picture the phone still holds.
+    public static func isOldStripShape(_ t: StudioLayoutTile) -> Bool {
+        abs(t.w - 0.25) < 1e-4 && abs(t.h - 0.25 * 9.0 / 16.0) < 1e-4
+    }
+
+    // MARK: free placement of the small picture (drag, pinch, snap)
+    /// How near (of the canvas, each way) an edge or the centre must be to a guide to be pulled onto it.
+    public static let pipSnapDistance = 0.03
+
+    /// `v` pulled onto the nearest of `guides` when within `distance`.
+    public static func snapped(_ v: Double, to guides: [Double], within distance: Double = pipSnapDistance) -> Double {
+        guard let g = guides.min(by: { abs($0 - v) < abs($1 - v) }), abs(g - v) <= distance else { return v }
+        return g
+    }
+    /// The small picture's lowest and highest top-left that keep `pipMargin` clear of every edge (a picture too big for the margins is centred).
+    static func pipBounds(size: Double) -> ClosedRange<Double> {
+        let lo = pipMargin, hi = 1 - pipMargin - size
+        return hi >= lo ? lo...hi : (0.5 - size / 2)...(0.5 - size / 2)
+    }
+    /// The small picture moved by (`dx`, `dy`) canvas units, kept inside the margins and pulled onto the four corners, the edges' margin lines and
+    /// the centre lines when it comes within `snap` of them.
+    public static func pipMoved(_ tiles: [StudioLayoutTile], dx: Double, dy: Double, snap: Double = pipSnapDistance) -> [StudioLayoutTile] {
+        tiles.map { t in
+            guard t.slot == "cam1" else { return t }
+            var t = t
+            let bx = pipBounds(size: t.w), by = pipBounds(size: t.h)
+            let x = clamp(t.x + dx, bx), y = clamp(t.y + dy, by)
+            t.x = snapped(x, to: [bx.lowerBound, 0.5 - t.w / 2, bx.upperBound], within: snap)
+            t.y = snapped(y, to: [by.lowerBound, 0.5 - t.h / 2, by.upperBound], within: snap)
+            return t
+        }
+    }
+    /// The small picture's guides it is on now: `x` and `y` are true when it sits on a margin line or the centre.
+    public static func pipGuides(of t: StudioLayoutTile) -> (x: Bool, y: Bool) {
+        let bx = pipBounds(size: t.w), by = pipBounds(size: t.h)
+        let on = { (v: Double, g: [Double]) in g.contains { abs($0 - v) < 1e-6 } }
+        return (on(t.x, [bx.lowerBound, 0.5 - t.w / 2, bx.upperBound]), on(t.y, [by.lowerBound, 0.5 - t.h / 2, by.upperBound]))
+    }
+    /// The small picture at a new width and shape, keeping the corner it is nearest to where it is (so the picture grows away from it), inside the margins.
+    public static func pipResized(_ tiles: [StudioLayoutTile], fraction: Double, aspect: Double) -> [StudioLayoutTile] {
+        tiles.map { t in
+            guard t.slot == "cam1" else { return t }
+            var t = t
+            let c = pipCorner(of: t)
+            // Never taller than the canvas less its margins (a square at 60 % of the width would be).
+            let w = min(clamp(fraction, pipSizeRange), (1 - 2 * pipMargin) * max(0.1, aspect) / studioCanvasAspect)
+            let h = w * studioCanvasAspect / max(0.1, aspect)
+            let left = c == .topLeft || c == .bottomLeft, top = c == .topLeft || c == .topRight
+            let x = left ? t.x : t.x + t.w - w, y = top ? t.y : t.y + t.h - h
+            t.x = clamp(x, pipBounds(size: w)); t.y = clamp(y, pipBounds(size: h)); t.w = w; t.h = h
+            return t
+        }
+    }
+    /// A pinch: the width times `scale`, the shape kept (`aspect` is the chosen Shape).
+    public static func pipPinched(_ tiles: [StudioLayoutTile], scale: Double, aspect: Double) -> [StudioLayoutTile] {
+        guard let t = tiles.first(where: { $0.slot == "cam1" }), scale.isFinite, scale > 0 else { return tiles }
+        return pipResized(tiles, fraction: t.w * scale, aspect: aspect)
+    }
 
     /// A crop with one side set. The side stays within `cropSideMax`, and with its opposite side leaves at least a tenth of the
     /// picture (the engine refuses nothing here, but a picture trimmed to nothing is a mistake the slider should not allow).
@@ -238,7 +342,7 @@ public struct StudioLayoutSetup: Equatable, Sendable {
         slots = (use?.raw["slots"]?.object ?? [:]).compactMapValues(\.string)
         let pictures = s.items("source_orient")
         sources = (pictures.isEmpty ? s.scenes : pictures).map { (id: $0.itemID, name: $0.name) }
-        customID = layouts.first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName }?.itemID
+        customID = layouts.first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName(scene: scene) }?.itemID
     }
 
     public func tile(_ slot: String) -> StudioLayoutTile? { tiles.first { $0.slot == slot } }
@@ -270,16 +374,17 @@ extension StudioModel {
     }
 
     /// Change the layout's tiles: the change is made on the tiles the layout has now and saved as the project's own copy for this
-    /// kind (one copy per kind, made the first time and updated after), which then goes on air. A refusal is shown as a message
+    /// kind and scene (one copy per kind on each scene, made the first time and updated after; another scene's is never touched), which then goes on air. A refusal is shown as a message
     /// and nothing else changes.
     public func editLayoutTiles(_ change: ([StudioLayoutTile]) -> [StudioLayoutTile]) async {
         guard let setup = StudioLayoutSetup(state) else { return }
         let tiles = StudioLayoutMaths.normalised(change(setup.tiles))
         guard tiles != setup.tiles else { return }
-        var arg: [String: Any] = ["name": setup.kind.customName, "tiles": tiles.map(\.wire)]
+        let name = setup.kind.customName(scene: setup.scene)
+        var arg: [String: Any] = ["name": name, "tiles": tiles.map(\.wire)]
         if let id = setup.customID { arg["id"] = id }
         await press("layout_save", arg: arg)
-        let copy = state.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == setup.kind.customName }
+        let copy = state.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == name }
         // A refused save leaves the copy as it was (or absent): then nothing goes on air.
         guard let copy, StudioLayoutSetup.tilesMatch(copy, tiles) else { return }
         let saved = copy.itemID

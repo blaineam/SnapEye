@@ -139,7 +139,9 @@ impl Pack {
                 _ => None,
             };
             if let Some(preset) = design {
-                let mut a = json!({"preset": preset, "id": g["id"], "name": g["name"]});
+                // The sample titles show on every stage, as they always did.
+                let mut a =
+                    json!({"preset": preset, "id": g["id"], "name": g["name"], "global": true});
                 if g["fields"].is_object() {
                     a["fields"] = g["fields"].clone();
                 }
@@ -148,7 +150,7 @@ impl Pack {
             }
             let mut a = json!({"preset": "image-corner", "id": g["id"], "name": g["name"],
                 "image": self.path(g["image"].as_str().unwrap_or_default()),
-                "anchor": "top_left", "margin_pct": 0, "size_pct": 100});
+                "anchor": "top_left", "margin_pct": 0, "size_pct": 100, "global": true});
             if g["fields"].is_object() {
                 a["fields"] = g["fields"].clone();
             }

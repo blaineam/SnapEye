@@ -1,0 +1,12 @@
+{
+ "Its own titles and overlays are deleted with it.": {
+  "de": "Ihre eigenen Titel und Einblendungen werden mit gelöscht.",
+  "es": "Sus propios títulos y superposiciones también se eliminan.",
+  "fr": "Ses propres titres et incrustations sont supprimés avec elle.",
+  "it": "Anche i suoi titoli e overlay vengono eliminati.",
+  "ja": "このシーン専用のタイトルとオーバーレイも一緒に削除されます。",
+  "ko": "이 장면에만 속한 타이틀과 오버레이도 함께 삭제됩니다.",
+  "pt-BR": "Os títulos e sobreposições exclusivos dela também são excluídos.",
+  "zh-Hans": "该场景专属的标题和叠加图文也会一并删除。"
+ }
+}

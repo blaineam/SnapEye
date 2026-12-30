@@ -137,12 +137,41 @@ extension StudioView {
             Button("Cancel", role: .cancel) { deletingScene = nil }
         } message: { Text((deletingScene?.name ?? "") + (sceneDeleteNote.isEmpty ? "" : "\n" + sceneDeleteNote)) }
         .background(Color.clear.accessibilityElement().accessibilityIdentifier("studio-root"))   // a background: an id on the container would override every child's id
+        .confirmationDialog(tr("This recording is heavy"), isPresented: Binding(get: { heavyNotice != nil }, set: { if !$0 { heavyNotice = nil } }), titleVisibility: .visible) {
+            Button(tr("Record anyway")) { heavyAcknowledged = heavyNotice; heavyNotice = nil; Task { await model.press("record") } }.accessibilityIdentifier("studio-heavy-record-anyway")
+            Button(tr("Turn off separate files and record")) { qualityModel?.chooseEachSource(false); heavyNotice = nil; Task { await model.press("record") } }.accessibilityIdentifier("studio-heavy-turn-off")
+            Button(tr("Cancel"), role: .cancel) { heavyNotice = nil }
+        } message: { Text(heavyNotice ?? "") }
         .confirmationDialog("End the show?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End stream", role: .destructive) { Task { await model.press("stream_stop") } }
             Button("Keep going", role: .cancel) {}
         } message: { Text("Every destination will stop. Recording is not affected.") }
         // A panel is never a sheet (it floats in the shell on every layout), so the root presents help, the plan and the paywall.
         .sheet(isPresented: $showHow) { howSheet.studioSheet() }
+        .sheet(isPresented: $showQuality) { if let qualityModel { StudioQualitySheet(model: qualityModel).studioSheet() } }
+        .sheet(isPresented: $showRecordings) { StudioRecordingsSheet() }
+        .sheet(item: $watching) { e in StudioRecordingPlayer(entry: e).studioSheet() }
+        // "Recording saved": floats over the picture the moment a recording ends (never takes room), until it is closed.
+        .overlay(alignment: .top) {
+            if let e = savedRecording {
+                StudioRecordingSavedCard(entry: e, open: { watching = e }, showInFiles: { StudioRecordings.showInFiles(e.folder) },
+                                         allRecordings: { showRecordings = true; savedRecording = nil }, dismiss: { savedRecording = nil })
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: s.items("output").first?.raw) { _, o in
+            guard let o, let m = qualityModel, let h = o["height"]?.double, let f = o["fps"]?.double else { return }
+            let fb = o["fallback"].flatMap { f -> (chosen: String, running: String, reason: String)? in
+                guard let fh = f["from"]?["height"]?.double, let ff = f["from"]?["fps"]?.double, let th = f["to"]?["height"]?.double, let tf = f["to"]?["fps"]?.double else { return nil }
+                return ("\(Int(fh))p \(Int(ff))", "\(Int(th))p \(Int(tf))", f["reason"]?.string ?? "")
+            }
+            m.applyEngine(lines: Int(h), fps: Int(f), waiting: o["waiting"]?.string, fallback: fb)
+        }
+        .onChange(of: s.items("recording").first?.raw["last"]?["seq"]?.double) { _, seq in
+            guard let seq, Int(seq) != lastRecordingSeq, let last = s.items("recording").first?.raw["last"] else { return }
+            lastRecordingSeq = Int(seq)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { savedRecording = StudioRecordings.entry(fromLast: last) }
+        }
         .onChange(of: s.recording) { _, on in recordingSince = on ? Date() : nil }
         .onChange(of: isLive) { _, on in liveSince = on ? Date() : nil }
         // The edit canvas belongs to the Titles panel: closing the panel or opening another one takes it away.
@@ -168,32 +197,41 @@ extension StudioView {
     /// The picture is the window. The top bar, the rail, the controls and the strip are the persistent bars around it; a panel
     /// floats over it.
     var wideShell: some View {
-        ZStack {
+        // The layers are overlays of an empty base that is exactly the window, not siblings in a ZStack. A ZStack is as big as its
+        // biggest child, so a bar that needed more than the room it was given (the controls beside an open panel on an iPad in
+        // portrait) made the whole stack wider than the window and re-centred every layer: the picture moved 52 pt to the left when
+        // a panel opened (CI, iPad). Now whatever a layer needs, no other layer can move.
+        Color.clear
             // The whole program between the persistent bars, and the same size whether a panel is open or not: a panel floats
             // over the picture's right side and takes no room from it. A strap or a logo at the picture's edge is never under a bar.
-            wideStage
-                .padding(.top, StudioStage.top).padding(.bottom, StudioStage.bottom).padding(.leading, StudioStage.leading)
-                .padding(.trailing, StudioStage.trailing)
-            VStack(spacing: StudioTheme.s1) {
-                topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
-                Spacer(minLength: 0)
-                // Record, Go Live, Take, Cut and the strip move beside an open panel: none of them is ever under it.
-                bottomArea.padding(.leading, StudioStage.leading).padding(.trailing, StudioStage.barsTrailing(panelOpen: panel != nil))
+            .overlay {
+                wideStage
+                    .padding(.top, StudioStage.top).padding(.bottom, StudioStage.bottom).padding(.leading, StudioStage.leading)
+                    .padding(.trailing, StudioStage.trailing)
+            }
+            .overlay {
+                VStack(spacing: StudioTheme.s1) {
+                    topBar.padding(.horizontal, StudioTheme.s1).padding(.top, StudioTheme.s1)
+                    Spacer(minLength: 0)
+                    // Record, Go Live, Take, Cut and the strip move beside an open panel: none of them is ever under it.
+                    bottomArea.padding(.leading, StudioStage.leading).padding(.trailing, StudioStage.barsTrailing(panelOpen: panel != nil))
+                }
             }
             // Only the panel's and the rail's own frames take clicks here (a Spacer takes none): the picture beside the panel,
             // and the edit canvas on it, stay live.
-            HStack(alignment: .top, spacing: StudioTheme.s1) {
-                Spacer(minLength: 0)
-                if let p = panel {
-                    // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
-                    // centred and cut off at both ends.
-                    panelView(p).frame(width: panelWidth).frame(maxHeight: .infinity, alignment: .top)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+            .overlay {
+                HStack(alignment: .top, spacing: StudioTheme.s1) {
+                    Spacer(minLength: 0)
+                    if let p = panel {
+                        // Always the height of the window (never the height of its content), so a tall panel scrolls from its top instead of being
+                        // centred and cut off at both ends.
+                        panelView(p).frame(width: panelWidth).frame(maxHeight: .infinity, alignment: .top)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                    rail
                 }
-                rail
+                .padding(.top, stageTop).padding(.bottom, StudioTheme.s1).padding(.trailing, StudioTheme.s1)
             }
-            .padding(.top, stageTop).padding(.bottom, StudioTheme.s1).padding(.trailing, StudioTheme.s1)
-        }
         .animation(.easeOut(duration: 0.2), value: panel)
         .overlay(alignment: .top) { if let m = model.message { messageBar(m) } }
     }
@@ -659,9 +697,16 @@ extension StudioView {
                     goLive(wide: true, minWidth: 0).frame(maxWidth: .infinity)
                 }
             }
-            if previewMode { HStack(spacing: StudioTheme.s1) { Spacer(minLength: 0); takeCut } }
+            if previewMode || qualityModel != nil { HStack(spacing: StudioTheme.s1) { qualityChip; Spacer(minLength: 0); takeCut } }
         }
         .padding(.horizontal, StudioTheme.s0)
+    }
+
+    /// "Output 1080p 30": the size and rate of what is recorded and streamed, and the way to the quality choices, beside Record and
+    /// Go Live where the owner looks first. Nothing where a host has no quality setting (the Mac).
+    @ViewBuilder var qualityChip: some View { qualityChip(compact: false) }
+    @ViewBuilder func qualityChip(compact: Bool) -> some View {
+        if let m = qualityModel { StudioQualityChip(model: m, compact: compact) { showQuality = true } }
     }
 
     var recordButton: some View { recordButton(iconOnly: false) }
@@ -676,6 +721,11 @@ extension StudioView {
                 stopping = true
                 // "Stopping…" never outlasts the engine: after 30 s the button shows what the engine says.
                 Task { try? await Task.sleep(for: .seconds(30)); stopping = false }
+            }
+            if !s.recording, !s.preparingRecording, let m = qualityModel,
+               let note = QualityGuard.recordingNotice(output: m.runningOutput, fps: m.runningFPS, separateFiles: m.recordEachSource, cameras: cameras.count), heavyAcknowledged != note {
+                heavyNotice = note
+                return
             }
             Task { await model.press("record") }
         } label: {
@@ -712,8 +762,19 @@ extension StudioView {
     /// The two sides take equal shares of the room, so Go Live is in the middle whenever both fit; in a narrow bar (an iPad in
     /// portrait with a panel open) it sits between them instead of lying over Record.
     var wideControls: some View {
+        // The bar beside an open panel on an iPad in portrait is about 340 pt wide: Record, the Output chip with its word, Go Live
+        // and Cut and Take do not fit in a row there. Each form is tried in turn and the first that fits the room is used, so the
+        // bar is never wider than its room (it used to push the whole shell sideways).
+        ViewThatFits(in: .horizontal) {
+            wideControlsRow(compactChip: false)
+            wideControlsRow(compactChip: true)
+            compactControls
+        }
+    }
+
+    func wideControlsRow(compactChip: Bool) -> some View {
         HStack(spacing: StudioTheme.s1) {
-            HStack(spacing: 0) { recordButton; Spacer(minLength: 0) }.frame(maxWidth: .infinity)
+            HStack(spacing: StudioTheme.s1) { recordButton; qualityChip(compact: compactChip); Spacer(minLength: 0) }.frame(maxWidth: .infinity)
             goLive(wide: false).layoutPriority(1)
             HStack(spacing: 0) { Spacer(minLength: 0); takeCut }.frame(maxWidth: .infinity)
         }
@@ -810,6 +871,14 @@ extension StudioView {
             StudioStatePill(tr(s.recording ? "Recording" : s.preparingRecording ? "Starting…" : "Not recording"), live: s.recording)
                 .accessibilityIdentifier("studio-recording-state")
             Text("Record and Go Live are under the picture.").studioHelper()
+            Button { showRecordings = true } label: { Label(tr("Studio recordings"), systemImage: "film.stack") }
+                .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-outputs-recordings")
+            if let qualityModel {
+                Text(trf("Recorded and streamed at %@.", qualityModel.outputSummary)).studioHelper().accessibilityIdentifier("studio-recording-output")
+                Button { showQuality = true } label: { Label(tr("Size, frame rate and quality"), systemImage: "slider.horizontal.3") }
+                    .buttonStyle(StudioButtonStyle(.secondary, wide: true)).accessibilityIdentifier("studio-outputs-quality")
+                StudioRecordingFilesToggle(model: qualityModel)
+            }
         }
         if let outputsExtra { outputsExtra }
         StudioCard(tr("Backup and network")) {
@@ -863,6 +932,7 @@ extension StudioView {
             Button { openGuide(.resume) } label: { Label("How Studio works", systemImage: "questionmark.circle") }
                 .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-settings-how")
         }
+        if let qualityCard { qualityCard }
         if let settingsExtra { StudioCard(tr("About")) { settingsExtra } }
         if plan != nil {
             StudioCard(tr("Studio plan")) {

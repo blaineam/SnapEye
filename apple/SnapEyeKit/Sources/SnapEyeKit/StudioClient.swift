@@ -81,6 +81,13 @@ public struct StudioItem: Equatable, Sendable, Decodable, Identifiable {
         itemID = v["id"]?.string ?? v["channel"]?.string ?? v["kind"]?.string ?? ""
         name = v["name"]?.string ?? itemID
     }
+    /// The same entry with a made-up name (a clip from an older build is called `picked-<UUID>`) shown as "Video" and its date.
+    func displayed(dates: [String: Date]) -> StudioItem {
+        guard name.hasPrefix("picked-"), ClipNames.isMachineName(name) else { return self }
+        var i = self
+        i.name = ClipNames.videoName(date: dates[itemID] ?? dates[name])
+        return i
+    }
     public var program: Bool { raw["program"]?.bool ?? false }
     public var preview: Bool { raw["preview"]?.bool ?? false }
     public var mute: Bool { raw["mute"]?.bool ?? false }
@@ -100,6 +107,18 @@ public struct StudioState: Equatable, Sendable, Decodable {
     public static let empty = StudioState(title: "", status: "", live: false, controls: [], options: [], items: [], preview: .null)
     public init(title: String, status: String, live: Bool, controls: [StudioControl], options: [StudioOption], items: [StudioItem], preview: JSONValue) {
         self.title = title; self.status = status; self.live = live; self.controls = controls; self.options = options; self.items = items; self.preview = preview
+    }
+
+    /// Clips an older build named `picked-<UUID>` are shown as "Video" and the day they were brought in (display only: ids stay).
+    func readableNames() -> StudioState {
+        guard items.contains(where: { $0.name.hasPrefix("picked-") }) else { return self }
+        var dates: [String: Date] = [:]
+        for i in items where i.kind == "clip" || i.kind == "media_item" {
+            if let path = i.raw["path"]?.string, let d = ClipNames.fileDate(path) { dates[i.itemID] = d }
+        }
+        var s = self
+        s.items = items.map { $0.displayed(dates: dates) }
+        return s
     }
 
     public func control(_ id: String) -> StudioControl? { controls.first { $0.id == id } }
@@ -151,6 +170,11 @@ public struct MediaClip: Equatable, Sendable, Identifiable {
     public var loop: Bool, audio: Bool, black: Bool
     public var playOnTake: Bool = true
     public var sceneId: String?
+    /// The pool file this clip plays (the id `media_remove` takes), the file's path, and why the engine would refuse to remove it
+    /// right now (`media_on_air`, `media_in_preview`, `media_playing`, `media_recorded`), nil when it can go.
+    public var mediaID: String?
+    public var path: String = ""
+    public var removeBlocked: String?
     /// Decoder health (design/STUDIO-PROTOCOL.md "Decoder health"): loading, or could not play, with the reason in words.
     public var preparing: Bool = false, failed: Bool = false
     public var reason: String?
@@ -179,6 +203,9 @@ extension StudioState {
                                audio: r["hasAudio"]?.bool ?? false, black: r["black"]?.bool ?? false)
             c.playOnTake = r["playOnTake"]?.bool ?? true
             c.sceneId = r["sceneId"]?.string
+            c.mediaID = r["media"]?.string
+            c.path = r["path"]?.string ?? ""
+            c.removeBlocked = r["remove_blocked"]?.string
             c.preparing = r["preparing"]?.bool ?? (c.state == "preparing")
             c.failed = r["failed"]?.bool ?? (c.state == "error")
             c.reason = r["reason"]?.string ?? r["error"]?.string
@@ -219,10 +246,26 @@ public struct StudioClient: Sendable {
         let data = try JSONSerialization.data(withJSONObject: slim)
         guard var reply = transport.send(String(decoding: data, as: UTF8.self)) else { throw StudioError(message: tr("Studio did not answer.")) }
         reply = catalogs.expand(reply: reply, using: transport)
-        struct Reply: Decodable { var ok: Bool; var error: String?; var code: String?; var feature: String?; var plan: String?; var state: StudioState? }
+        struct Reply: Decodable {
+            var ok: Bool; var error: String?; var code: String?; var feature: String?; var plan: String?; var state: StudioState?
+            private enum Keys: String, CodingKey { case ok, error, code, feature, plan, state }
+            // The words around a refusal are read one by one: an odd one of them never hides the answer.
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: Keys.self)
+                ok = try c.decode(Bool.self, forKey: .ok)
+                error = (try? c.decodeIfPresent(String.self, forKey: .error)) ?? nil
+                code = (try? c.decodeIfPresent(String.self, forKey: .code)) ?? nil
+                feature = (try? c.decodeIfPresent(String.self, forKey: .feature)) ?? nil
+                plan = (try? c.decodeIfPresent(String.self, forKey: .plan)) ?? nil
+                state = try c.decodeIfPresent(StudioState.self, forKey: .state)?.readableNames()
+            }
+        }
         let r: Reply
         do { r = try JSONDecoder().decode(Reply.self, from: Data(reply.utf8)) }
-        catch { throw StudioError(message: tr("Studio sent something this app does not understand.")) }
+        catch {
+            WireDiary.note(error, reply: reply, request: slim)
+            throw StudioError(message: tr("Studio sent something this app does not understand."))
+        }
         guard r.ok else { throw StudioError(message: StudioRefusal.words(code: r.code) ?? r.error.map { tr($0) } ?? tr("Studio refused that."), code: r.code, feature: r.feature, plan: r.plan) }
         guard let s = r.state else { throw StudioError(message: tr("Studio sent no state.")) }
         return s
@@ -339,4 +382,87 @@ public struct StudioEntitlementState: Equatable, Sendable {
     public var enforced: Bool
     public init(plan: String, locked: [String], enforced: Bool) { self.plan = plan; self.locked = locked; self.enforced = enforced }
     public func isLocked(_ feature: String) -> Bool { enforced && locked.contains(feature) }
+}
+
+/// An element of a list that may be unreadable: it comes back nil and the rest of the list is kept, so one bad control, option or
+/// item can never blank the whole Studio.
+struct Lossy<T: Decodable>: Decodable {
+    var value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+}
+
+extension StudioControl {
+    private enum Keys: String, CodingKey { case id, label, active, primary, disabled }
+    /// Only the id is needed; a control that leaves the rest out has the usual values (a slim state leaves them out).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        label = (try? c.decodeIfPresent(String.self, forKey: .label)) ?? id
+        active = (try? c.decodeIfPresent(Bool.self, forKey: .active)) ?? false
+        primary = (try? c.decodeIfPresent(Bool.self, forKey: .primary)) ?? false
+        disabled = (try? c.decodeIfPresent(Bool.self, forKey: .disabled)) ?? false
+    }
+}
+
+extension StudioOption {
+    private enum Keys: String, CodingKey { case id, label, type, value, min, max, choices, hint }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        label = (try? c.decodeIfPresent(String.self, forKey: .label)) ?? id
+        type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? "note"
+        value = try? c.decodeIfPresent(JSONValue.self, forKey: .value)
+        min = try? c.decodeIfPresent(Double.self, forKey: .min)
+        max = try? c.decodeIfPresent(Double.self, forKey: .max)
+        choices = try? c.decodeIfPresent([[String]].self, forKey: .choices)
+        hint = try? c.decodeIfPresent(String.self, forKey: .hint)
+    }
+}
+
+extension StudioState {
+    private enum Keys: String, CodingKey { case title, status, live, controls, options, items, preview }
+    /// Every part is read on its own: a part or an element that cannot be read is left out, the rest of the state is kept.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? ""
+        live = (try? c.decodeIfPresent(Bool.self, forKey: .live)) ?? false
+        controls = ((try? c.decodeIfPresent([Lossy<StudioControl>].self, forKey: .controls)) ?? nil)?.compactMap(\.value) ?? []
+        options = ((try? c.decodeIfPresent([Lossy<StudioOption>].self, forKey: .options)) ?? nil)?.compactMap(\.value) ?? []
+        items = ((try? c.decodeIfPresent([Lossy<StudioItem>].self, forKey: .items)) ?? nil)?.compactMap(\.value) ?? []
+        preview = ((try? c.decodeIfPresent(JSONValue.self, forKey: .preview)) ?? nil) ?? .null
+    }
+}
+
+/// What the app could not read from the engine, kept where it can be found afterwards: the reason, and the start of the reply.
+/// (The banner says it in plain words; this is the part for finding the cause.)
+public enum WireDiary {
+    public static let fileName = "studio-wire-errors.log"
+    nonisolated(unsafe) public static var directory: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("Studio projects")
+    private static let lock = NSLock()
+
+    public static func note(_ error: Error, reply: String, request: [String: Any]) {
+        let op = (request["op"] as? String ?? "?") + ((request["id"] as? String).map { " " + $0 } ?? "")
+        let why: String
+        if let e = error as? DecodingError {
+            switch e {
+            case .typeMismatch(let t, let c): why = "type mismatch \(t) at \(path(c))"
+            case .valueNotFound(let t, let c): why = "value not found \(t) at \(path(c))"
+            case .keyNotFound(let k, let c): why = "key not found \(k.stringValue) at \(path(c))"
+            case .dataCorrupted(let c): why = "data corrupted at \(path(c)): \(c.debugDescription)"
+            @unknown default: why = "\(e)"
+            }
+        } else { why = "\(error)" }
+        let line = "\(Date()) \(op): \(why) | \(reply.count) bytes | \(reply.prefix(240))\n"
+        NSLog("SnapEye wire: %@", line)
+        guard let dir = directory else { return }
+        lock.lock(); defer { lock.unlock() }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(fileName)
+        var text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        text += line
+        if text.count > 20_000 { text = String(text.suffix(10_000)) }
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+    }
+    private static func path(_ c: DecodingError.Context) -> String { c.codingPath.map(\.stringValue).joined(separator: ".") }
 }

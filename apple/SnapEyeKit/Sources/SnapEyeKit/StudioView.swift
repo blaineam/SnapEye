@@ -52,6 +52,19 @@ public struct StudioView: View {
     var slidesAccessory: AnyView?
     /// The host's About, in the Settings panel (the phone and iPad have no title bar to carry it).
     var settingsExtra: AnyView?
+    /// The quality setting's cards (the iPhone app), in the Settings panel.
+    var qualityCard: AnyView?
+    /// The quality setting's model (the iPhone app): the chip beside Record and Go Live and the sheet it opens.
+    var qualityModel: CameraQualityModel?
+    @State var showQuality = false
+    /// The recording that just ended ("Recording saved"), the list of all of them, and the one being watched.
+    @State var savedRecording: StudioRecordingEntry?
+    /// The "this is heavy" notice shown before a recording starts, and the notice already answered with "Record anyway" this session.
+    @State var heavyNotice: String?
+    @State var heavyAcknowledged: String?
+    @State var showRecordings = false
+    @State var watching: StudioRecordingEntry?
+    @State var lastRecordingSeq = 0
     /// A panel the host asks to open (the app's Present command); cleared once it is open.
     var panelRequest: Binding<StudioPanel?>?
     @State var projectName = ""
@@ -62,6 +75,8 @@ public struct StudioView: View {
     @State var showHow = false
     @State var deletingScene: StudioItem?
     @State var removingDestination: StudioDestinationRow?
+    /// The video the person asked to remove, waiting for their answer.
+    @State var removingMedia: MediaRemoveRequest?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -97,8 +112,8 @@ public struct StudioView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dynamicTypeSize) var typeSize
 
-    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil) {
-        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest
+    public init(model: StudioModel, pictures: StudioPictures = StudioPictures(), cameras: [StudioCamera] = [], onToggleCamera: ((StudioCamera) -> Void)? = nil, mediaImport: AnyView? = nil, chooseLogo: (() async -> URL?)? = nil, layout: StudioLayout? = nil, initialPanel: StudioPanel? = nil, outputsExtra: AnyView? = nil, audioInputs: (any StudioAudioInputHost)? = nil, clearSamples: (() -> Void)? = nil, previewMode: Bool = false, editingTitle: String? = nil, loadSamples: (() -> Void)? = nil, projectChanged: (() -> Void)? = nil, slides: PresentationModel? = nil, openSlides: (() -> Void)? = nil, hostMenu: [StudioMenuItem] = [], slidesAccessory: AnyView? = nil, settingsExtra: AnyView? = nil, panelRequest: Binding<StudioPanel?>? = nil, qualityCard: AnyView? = nil, qualityModel: CameraQualityModel? = nil) {
+        self.slidesAccessory = slidesAccessory; self.settingsExtra = settingsExtra; self.panelRequest = panelRequest; self.qualityCard = qualityCard; self.qualityModel = qualityModel
         self.slides = slides; self.openSlides = openSlides; self.hostMenu = hostMenu
         self.loadSamples = loadSamples; self.projectChanged = projectChanged
         self.editingTitle = editingTitle
@@ -138,9 +153,11 @@ public struct StudioView: View {
         let item = s.items("layout").first { $0.itemID == id }
         return StudioLayoutKind.of(id: id, name: item?.raw["name"]?.string, custom: item?.raw["custom"]?.bool ?? false)
     }
-    /// The project's own copy of a layout kind, once the person has changed it: tapping the layout again brings that back.
+    /// The scene on air's own copy of a layout kind, once the person has changed it there: tapping the layout again brings that
+    /// back. Another scene's copy is never used (its changes belong to that scene).
     func customLayoutID(_ kind: StudioLayoutKind) -> String? {
-        s.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName }?.itemID
+        guard let scene = s.programScene else { return nil }
+        return s.items("layout").first { ($0.raw["custom"]?.bool ?? false) && $0.raw["name"]?.string == kind.customName(scene: scene) }?.itemID
     }
 
     var scenes: some View {
@@ -224,13 +241,39 @@ public struct StudioView: View {
     // MARK: video clips
     @ViewBuilder var mediaCard: some View {
         if mediaImport != nil || !s.mediaPool.isEmpty || !s.clips.isEmpty {
-            StudioCard(tr("Video clips")) {
-                if let mediaImport { mediaImport }
-                if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
-                ForEach(s.mediaPool) { m in poolRow(m) }
+            Group {
+                StudioCard(tr("Video clips")) {
+                    if let mediaImport { mediaImport }
+                    if s.mediaPool.isEmpty { Text("Add a video from Files or Photos. It plays with its sound when its scene is taken or a step starts it.").studioHelper() }
+                    ForEach(s.mediaPool) { m in poolRow(m) }
+                }
+                // One dialog, on the one card: on the Group it would be applied to every child and every clip row would carry its own
+                // Remove/Cancel buttons (duplicate identifiers, several dialogs for one request).
+                .confirmationDialog(MediaRemovalWords.title(name: removingMedia?.name ?? ""), isPresented: Binding(get: { removingMedia != nil }, set: { if !$0 { removingMedia = nil } }), titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) { if let r = removingMedia { removeNow(r) }; removingMedia = nil }
+                        .accessibilityIdentifier("studio-media-remove-confirm")
+                    Button("Cancel", role: .cancel) { removingMedia = nil }
+                        .accessibilityIdentifier("studio-media-remove-cancel")
+                } message: { Text(MediaRemovalWords.note) }
+                ForEach(s.clips) { c in clipRow(c) }
             }
-            ForEach(s.clips) { c in clipRow(c) }
         }
+    }
+
+    /// Asks before taking a video out of the project, or says in plain words why it cannot go now (on air, in Preview, playing, recorded).
+    func askRemove(_ r: MediaRemoveRequest) {
+        if let b = r.blocked { Task { await model.showMessage(b.message(name: r.name), kind: .hint) }; return }
+        removingMedia = r
+    }
+    private func removeNow(_ r: MediaRemoveRequest) {
+        Task {
+            if let c = r.clip { await model.removeMedia(c, ownedFolder: model.ownedMediaFolder) }
+            else if let m = r.item { await model.removeMedia(m, ownedFolder: model.ownedMediaFolder) }
+        }
+    }
+    /// Right-click, long press and the Delete key all say the same thing as the Remove button.
+    @ViewBuilder private func removeMenu(_ r: MediaRemoveRequest) -> some View {
+        Button(role: .destructive) { askRemove(r) } label: { Label("Remove video…", systemImage: "trash") }
     }
 
     private func poolRow(_ m: MediaItem) -> some View {
@@ -249,9 +292,12 @@ public struct StudioView: View {
             else {
                 Button("Add to show") { Task { await model.press("media_clip_add", arg: ["id": m.id, "media": m.id, "name": m.name]) } }
                     .buttonStyle(StudioButtonStyle(.secondary)).accessibilityIdentifier("studio-media-clip-" + m.id)
+                Button("Remove") { askRemove(MediaRemoveRequest(item: m)) }
+                    .buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-media-remove-" + m.id)
             }
         }
-        .accessibilityElement(children: .combine)
+        .contextMenu { removeMenu(MediaRemoveRequest(item: m)) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("studio-media-item-" + m.id)
     }
 
@@ -319,7 +365,16 @@ public struct StudioView: View {
                         .accessibilityIdentifier("studio-clip-volume-" + c.id).accessibilityLabel("Volume")
                 }
             }
+            HStack {
+                Spacer(minLength: 0)
+                Button("Remove video…") { askRemove(MediaRemoveRequest(clip: c)) }
+                    .buttonStyle(StudioButtonStyle(.destructive)).accessibilityIdentifier("studio-clip-remove-" + c.id)
+            }
         }
+        .contextMenu { removeMenu(MediaRemoveRequest(clip: c)) }
+        #if os(macOS)
+        .focusable().focusEffectDisabled().onDeleteCommand { askRemove(MediaRemoveRequest(clip: c)) }
+        #endif
     }
 
     static func time(_ seconds: Double) -> String {
@@ -478,7 +533,7 @@ struct StudioLayoutChoice: Identifiable {
     static let all: [StudioLayoutChoice] = [
         .init(id: "full-content", name: "Full",   // the engine's id; "full" was refused as no such layout
                rects: [CGRect(x: 0, y: 0, width: 1, height: 1)]),
-        .init(id: "pip-br", name: "Picture in picture", rects: [CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 0.66, y: 0.62, width: 0.3, height: 0.32)]),
+        .init(id: "pip-br", name: "Picture in picture", rects: [CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 0.68, y: 0.68, width: 0.3, height: 0.3)]),
         .init(id: "side-by-side", name: "Side by side", rects: [CGRect(x: 0, y: 0.1, width: 0.49, height: 0.8), CGRect(x: 0.51, y: 0.1, width: 0.49, height: 0.8)]),
         .init(id: "gallery-4", name: "Four across", rects: [CGRect(x: 0, y: 0, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0, width: 0.49, height: 0.49), CGRect(x: 0, y: 0.51, width: 0.49, height: 0.49), CGRect(x: 0.51, y: 0.51, width: 0.49, height: 0.49)]),
     ]

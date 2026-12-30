@@ -30,6 +30,17 @@ public enum AudioInputState: String, Sendable { case ok, missing, denied }
     var state: AudioInputState { get }
     func select(deviceID: String?)
     var onChange: (() -> Void)? { get set }
+    /// The "Mic delay" trim in milliseconds (`MicDelay`), for a host whose sound reaches the engine with capture times. A host that
+    /// does not offer it shows no row.
+    var offersMicDelay: Bool { get }
+    var micDelayMs: Int { get }
+    func setMicDelay(ms: Int)
+}
+
+public extension StudioAudioInputHost {
+    var offersMicDelay: Bool { false }
+    var micDelayMs: Int { 0 }
+    func setMicDelay(ms: Int) {}
 }
 
 /// Pure channel routing: interleaved device samples in, one mono feed per mixer channel out.

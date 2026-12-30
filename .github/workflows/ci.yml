@@ -74,6 +74,14 @@ jobs:
         env:
           RUST_BACKTRACE: '1'
       - run: cargo test --no-fail-fast --workspace --locked
+        env:
+          # The Linux runners here have no graphics adapter (no software Vulkan is installed in
+          # this job: several wgpu devices at once on lavapipe crashed the process, and the
+          # studio-video workflow runs the compositor tests one at a time). The tests that need
+          # one (`a_portrait_video_on_air_costs_the_tick...`, `a_portrait_clip_on_air_is_shown_whole...`)
+          # print "NOT RUN" here on purpose and run for real in studio-video.yml on lavapipe, WARP
+          # and Metal. macOS and Windows have an adapter in this job and run them here too.
+          STUDIO_ALLOW_NO_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
       - run: cargo run --locked -p snapeye-cli -- doctor
 
   msrv:

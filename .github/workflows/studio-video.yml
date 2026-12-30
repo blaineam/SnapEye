@@ -62,6 +62,13 @@ jobs:
       - name: studio-video tests
         if: runner.os != 'macOS'
         run: cargo test --no-fail-fast --locked -p studio-video -- --test-threads=1 --nocapture
+      # The host's clip-on-air cost test (what a portrait video costs the render tick) needs the
+      # compositor on a real adapter: this job has one on every OS (lavapipe, Metal), the general
+      # `test` job in ci.yml has none on Linux and says so with STUDIO_ALLOW_NO_GPU=1. The test
+      # makes its own file and needs no ffmpeg or GStreamer, and is not built for Windows.
+      - name: studio-host clip on air (the tick's cost, on a graphics adapter)
+        if: runner.os != 'Windows'
+        run: cargo test --locked -p studio-host --test clip_on_air_work -- --test-threads=1 --nocapture
 
   studio-webm:
     # A machine with no H.264 encoder (a minimal Linux install, a Flatpak without its codec

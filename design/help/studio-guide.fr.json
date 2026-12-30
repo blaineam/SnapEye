@@ -231,7 +231,7 @@
         "web"
        ]
       },
-      "Choisissez [[Edit scene]] pour ouvrir le panneau [[Scenes]] sur cette scène, ou [[Delete scene…]] pour la retirer. Studio demande confirmation avant de supprimer."
+      "Choisissez [[Edit scene]] pour ouvrir le panneau [[Scenes]] sur cette scène, ou [[Delete scene…]] pour la retirer. Studio demande confirmation avant de supprimer. Ses propres titres et incrustations sont supprimés avec elle ; les titres affichés dans toutes les scènes restent."
      ]
     },
     {
@@ -343,6 +343,19 @@
      ]
     },
     {
+     "title": "Choisir la qualité de la caméra",
+     "only": [
+      "touch"
+     ],
+     "steps": [
+      "Ouvrez le panneau [[Settings]] et trouvez [[Camera quality]].",
+      "Sous [[Picture size]], laissez [[Automatic]] activé ou choisissez une taille. Sous [[Frame rate]], faites de même. Une taille ou une cadence choisie n'est jamais abaissée quand l'appareil chauffe.",
+      "Une taille que les caméras ne savent pas faire est grisée avec la raison. Une taille indiquée comme fonctionnant avec une caméra à la fois prend la main sur les caméras tant qu'elle est active.",
+      "Sous [[Picture on screen]], choisissez la netteté du programme et de la prévisualisation sur cet écran. Sous [[Recording and streaming size]], choisissez la taille de ce qui est enregistré et diffusé ; elle s'applique tout de suite ou, si un enregistrement est en cours, à sa fin. Activez [[Preview at full quality]] seulement si vous voulez que la prévisualisation soit dessinée à la taille d'enregistrement complète même quand rien n'est enregistré ; l'appareil chauffe davantage. Ce qui est enregistré et diffusé n'en dépend jamais.",
+      "Choisissez de nouveau [[Automatic]] pour que les caméras soient abaissées quand l'appareil chauffe."
+     ]
+    },
+    {
      "title": "Utiliser une caméra branchée ou une carte d’acquisition",
      "only": [
       "ipad",
@@ -441,7 +454,13 @@
       "web"
      ]
     },
-    "Une image fixe ou un écran en direct ne peuvent pas être ajoutés comme source à part entière. Utilisez une diapositive pour une image fixe plein écran, une incrustation d’image pour un logo et un clip enregistré pour un contenu d’écran."
+    "Une image fixe ou un écran en direct ne peuvent pas être ajoutés comme source à part entière. Utilisez une diapositive pour une image fixe plein écran, une incrustation d’image pour un logo et un clip enregistré pour un contenu d’écran.",
+    {
+     "text": "La qualité de la caméra, c'est vous qui la fixez : SnapEye n'abaisse les caméras à cause de la chaleur que sur Automatique. Un choix fixe reste en place, et si l'appareil devient trop chaud, le système peut lui-même arrêter les caméras ; Studio l'indique alors sur la caméra.",
+     "only": [
+      "touch"
+     ]
+    }
    ],
    "tryThis": [
     {
@@ -619,7 +638,7 @@
      "steps": [
       "Choisissez [[Side by side]], [[Picture in picture]] ou [[Four across]] dans la carte [[Layout]]. Une carte de réglage apparaît dessous.",
       "Sous chaque image, choisissez la source qui la remplit. [[Swap pictures]] échange les deux.",
-      "Côte à côte : faites glisser [[Left picture width]] pour changer la répartition. Image dans l’image : choisissez un coin et faites glisser [[Small picture size]].",
+      "Côte à côte : faites glisser [[Left picture width]] pour changer la répartition. Image dans l’image : choisissez un coin et faites glisser [[Small picture size]]. Vous pouvez aussi faire glisser la petite image n’importe où et la pincer pour la redimensionner.",
       "Sous [[Crop and position]], choisissez une image, puis servez-vous de [[Zoom]], [[Side to side]], [[Up and down]] et [[Trim edges]] pour n’en montrer que la partie voulue. [[Reset this picture]] la remet comme avant.",
       "Vos changements s’appliquent à la scène à l’antenne et sont conservés avec le projet. [[Back to the standard layout]] revient à la disposition intégrée."
      ]
@@ -828,6 +847,15 @@
      ]
     },
     {
+     "title": "Garder un titre avec sa scène",
+     "steps": [
+      "Un titre ou une incrustation appartient à la scène à l’antenne au moment où vous l’ajoutez. Il ne s’affiche que tant que cette scène est à l’antenne, et ne recouvre donc jamais une image en coin dans une autre scène.",
+      "Pour utiliser le même titre dans toutes les scènes, appuyez sur [[Edit]] sur ce titre, choisissez [[Position]] et activez [[Show on every stage]].",
+      "Désactivez-le de nouveau pour le garder avec la scène à l’antenne.",
+      "[[In this show]] liste les titres de la scène à l’antenne et ceux qui s’affichent dans toutes les scènes. Les autres reviennent quand leur scène est à l’antenne."
+     ]
+    },
+    {
      "title": "Le faire entrer et sortir tout seul",
      "steps": [
       "Dans l’éditeur, choisissez [[Timing]].",
@@ -901,6 +929,7 @@
     "[[Show]] met une incrustation à l’antenne immédiatement. Il n’y a pas d’étape « suivant » pour les incrustations, et c’est pourquoi l’éditeur a son propre aperçu privé.",
     "Si vous modifiez un titre déjà à l’antenne, les spectateurs voient chaque changement au moment où vous le faites. Studio vous prévient par une note rouge et un bouton [[Hide]].",
     "Plusieurs incrustations peuvent être à l’antenne en même temps.",
+    "Lors d’un changement de scène, un titre qui appartient à une scène apparaît ou disparaît en fondu avec cette scène, et un titre affiché dans toutes les scènes reste. Supprimer une scène supprime les titres qui lui appartiennent. Les titres des projets créés avant restent affichés dans toutes les scènes.",
     "Les types sont : les titres habillés, comme les bandeaux, les bandeaux de nom, les cartons de titre, les cartons de fin et les citations ; et les incrustations simples : bandeau, bannière, bandeau d’actualités défilant, compte à rebours, identifiant de réseau social, commentaire de spectateur et image.",
     "Un commentaire de spectateur est saisi à la main. Studio ne va chercher de commentaires nulle part.",
     "Le logo doit être un fichier PNG, SVG ou WebP à fond transparent.",
@@ -1333,6 +1362,12 @@
      ]
     },
     "L’écoute au casque a une fraction de seconde de retard. Elle convient pour vérifier des niveaux et suivre un invité, pas pour une personne qui chante et veut entendre sa propre voix.",
+    {
+     "text": "Si, dans un enregistrement, la voix s'entend un peu avant ou après le mouvement des lèvres, déplacez [[Mic delay]] sous le sélecteur d'entrée : plus place le micro plus tard par rapport à l'image, moins plus tôt. 0 est l'alignement automatique, et votre choix est conservé.",
+     "only": [
+      "touch"
+     ]
+    },
     "Le nettoyage est conçu pour les bruits constants comme le souffle, les ventilateurs et le ronflement. Il agit peu sur des gens qui parlent à proximité, des clics ou une musique de fond.",
     "Une voie dont le périphérique a été débranché le signale, et reprend le périphérique quand il revient.",
     "Un téléphone associé et un clip avec du son reçoivent automatiquement leurs propres voies. Elles ont un niveau, une coupure, un panoramique et un solo, mais pas de nettoyage, et elles disparaissent avec leur source.",
@@ -1541,6 +1576,44 @@
      ]
     },
     {
+     "title": "Retirer une vidéo de l'émission",
+     "only": [
+      "apple"
+     ],
+     "steps": [
+      {
+       "text": "Ouvrez le panneau [[Media]] et trouvez la carte de la vidéo.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Appuyez sur [[Remove video…]] en bas de la carte.",
+       "only": [
+        "apple"
+       ]
+      },
+      {
+       "text": "Autre possibilité : maintenez le doigt sur la carte et choisissez [[Remove video…]].",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Autre possibilité : faites un clic droit sur la carte et choisissez [[Remove video…]], ou cliquez sur la carte et appuyez sur la touche Suppr.",
+       "only": [
+        "mac"
+       ]
+      },
+      {
+       "text": "Studio demande d'abord confirmation. Appuyez sur [[Remove]] pour retirer la vidéo, ou sur [[Cancel]] pour la garder.",
+       "only": [
+        "apple"
+       ]
+      }
+     ]
+    },
+    {
      "title": "Le lire",
      "steps": [
       "Chaque clip de l’émission a sa propre carte avec une marque indiquant son état : prêt, en lecture, en pause ou terminé.",
@@ -1631,6 +1704,30 @@
      "text": "[[Remove…]] retire un clip, et sa scène avec lui.",
      "only": [
       "web"
+     ]
+    },
+    {
+     "text": "Retirer une vidéo retire aussi sa scène et chaque étape qui la lisait. Une scène qui la montrait avec d'autres images reste, sans elle.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "La copie de la vidéo dans SnapEye est supprimée aussi, ce qui libère son espace. Votre original dans Photos ou Fichiers n'est jamais modifié.",
+     "only": [
+      "touch"
+     ]
+    },
+    {
+     "text": "Seule la place de la vidéo dans le projet est retirée. Le fichier reste où il est.",
+     "only": [
+      "mac"
+     ]
+    },
+    {
+     "text": "Une vidéo à l'antenne, choisie comme scène suivante, en cours de lecture ou faisant partie de l'émission en cours d'enregistrement reste jusqu'à ce que cela soit terminé. Studio dit de quel cas il s'agit et ce qu'il faut faire d'abord.",
+     "only": [
+      "apple"
      ]
     },
     "Une étape du conducteur peut lire, mettre en pause, arrêter ou relancer un clip : un seul appui peut changer l’image et démarrer la vidéo.",
@@ -1807,6 +1904,12 @@
       "Il contient le programme en une seule vidéo, une vidéo par caméra et la liste des bascules.",
       {
        "text": "Ouvrez l’app Fichiers et regardez dans le dossier de SnapEye, à l’intérieur du dossier SnapEye Studio.",
+       "only": [
+        "touch"
+       ]
+      },
+      {
+       "text": "Ou appuyez sur [[Studio recordings]] dans le panneau [[Outputs]] pour toutes les voir, avec la façon dont chacun s'est terminé. Quand un enregistrement se termine, une carte propose aussi [[Watch]] et [[Show in Files]].",
        "only": [
         "touch"
        ]
@@ -4169,6 +4272,20 @@
     "Continuez à mener l’émission depuis la télécommande."
    ],
    "topic": "remote"
+  },
+  {
+   "id": "recording-stopped",
+   "only": [
+    "touch"
+   ],
+   "topic": "recording",
+   "question": "Un enregistrement s'est arrêté de lui-même",
+   "cause": "L'un des fichiers en cours d'écriture n'a pas pu suivre, ou son écriture a échoué. L'échec du fichier propre à une caméra ne met plus fin à l'enregistrement : il est abandonné avec une note et le fichier du programme continue. Seul l'échec du fichier du programme y met fin.",
+   "fix": [
+    "Ouvrez [[Studio recordings]] dans le panneau [[Outputs]]. L'enregistrement dit pourquoi il s'est terminé, avec les mots de l'écriture elle-même, et quels fichiers de caméra ont été abandonnés.",
+    "Dans [[Size, frame rate and quality]], désactivez [[Record each source separately]] pour n'enregistrer que le fichier du programme. C'est beaucoup plus léger pour le téléphone.",
+    "Si le téléphone chauffe, choisissez une taille ou une fréquence plus basse au même endroit. C'est votre choix et vous pouvez toujours la remonter."
+   ]
   },
   {
    "id": "recording-where",

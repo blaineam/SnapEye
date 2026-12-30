@@ -134,7 +134,7 @@
      "title": "Edit or delete a scene from its tile",
      "steps": [
       "Right-click a tile, or use the three-dot button that appears when you point at it.",
-      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting."
+      "Choose [[Edit scene]] to open the [[Scenes]] panel on it, or [[Delete scene…]] to remove it. Studio asks before deleting. Its own titles and overlays are deleted with it; titles shown on every stage stay."
      ]
     },
     {
@@ -422,6 +422,15 @@
      ]
     },
     {
+     "title": "Keep a title with its scene",
+     "steps": [
+      "A title or overlay belongs to the scene that is on air when you add it. It shows only while that scene is on air, so it never covers a corner picture in another scene.",
+      "To use the same title in every scene, press [[Edit]] on it, choose [[Position]] and switch on [[Show on every stage]].",
+      "Switch it off again to keep it with the scene that is on air.",
+      "[[In this show]] lists the titles of the scene on air and the ones shown in every scene. The others come back when their scene is on air."
+     ]
+    },
+    {
      "title": "Make it come and go by itself",
      "steps": [
       "In the editor choose [[Timing]].",
@@ -462,6 +471,7 @@
     "[[Show]] puts an overlay on air at once. There is no next step for overlays, which is why the editor has its own private preview.",
     "If you edit a title that is already on air, viewers see each change as you make it. Studio warns you with a red note and a [[Hide]] button.",
     "Several overlays can be on air together.",
+    "In a change between scenes, a title that belongs to one scene fades out or in with that scene, and one shown in every scene stays. Removing a scene removes the titles that belong to it. Titles from projects made before this keep showing in every scene.",
     "The kinds are: designed titles such as lower thirds, name straps, title cards, end cards and quotes; and simple overlays: lower third, banner, news ticker, countdown, social handle, viewer comment, and a picture.",
     "A viewer comment is typed by hand. Studio does not fetch comments from anywhere.",
     "The logo should be a PNG, SVG or WebP file with a transparent background.",

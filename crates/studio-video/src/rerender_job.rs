@@ -227,10 +227,23 @@ fn run(
         out
     };
     let mut readers: HashMap<String, Box<dyn IsoReader>> = HashMap::new();
+    // A source that has more than one file (a writer failed and the file was started again) is read as one source through its parts.
+    type Parts = Vec<(u64, Box<dyn IsoReader>)>;
+    let mut by_source: std::collections::BTreeMap<String, Parts> = Default::default();
     for s in &manifest.sources {
         let r = open(&req.dir.join(&s.file), s.width, s.height, manifest.fps)
             .map_err(|e| RecordError::Manifest(format!("{}: {e}", s.file)))?;
-        readers.insert(s.source.clone(), r);
+        by_source
+            .entry(s.source.clone())
+            .or_default()
+            .push((s.start_us.unwrap_or(0), r));
+    }
+    for (id, mut parts) in by_source {
+        if parts.len() == 1 {
+            readers.insert(id, parts.remove(0).1);
+        } else {
+            readers.insert(id, Box::new(crate::rerender::PartsIso::new(parts)));
+        }
     }
     let mut program = Program::new(gpu, manifest.canvas_width, manifest.canvas_height);
     // Titles may name pictures and fonts that sit beside the recording.

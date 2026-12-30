@@ -30,6 +30,8 @@ struct SharedVideo {
     sent_black: bool,
     black_polls: u32,
     size: (u32, u32),
+    /// The black picture, made once (pictures share their pixels, so each send costs nothing).
+    black_frame: Option<Frame>,
 }
 
 impl VideoSource for SharedVideo {
@@ -42,7 +44,13 @@ impl VideoSource for SharedVideo {
                 return None;
             }
             self.sent_black = true;
-            return Some(Frame::solid(self.size.0, self.size.1, [0, 0, 0, 255], now));
+            let size = self.size;
+            let mut f = self
+                .black_frame
+                .get_or_insert_with(|| Frame::solid(size.0, size.1, [0, 0, 0, 255], now))
+                .clone();
+            f.pts = now;
+            return Some(f);
         }
         self.sent_black = false;
         self.black_polls = 0;
@@ -112,6 +120,71 @@ impl ClipHost {
         v && a
     }
 
+    /// Blocks until a clip's decoders have its pictures up to `pos_us` and its sound ready (or
+    /// `ms` pass), for a test that steps a virtual clock; `true` for a clip that is not open here.
+    pub fn wait_decoded(&self, id: &str, pos_us: Micros, ms: u64) -> bool {
+        let Some(o) = self.open.get(id) else {
+            return true;
+        };
+        let v = o
+            .video
+            .as_ref()
+            .and_then(|v| v.lock().ok().map(|s| s.video().wait_decoded_to(pos_us, ms)))
+            .unwrap_or(true);
+        let a = o
+            .audio
+            .as_ref()
+            .and_then(|a| a.lock().ok().map(|a| a.wait_ready(4_800, ms)))
+            .unwrap_or(true);
+        v && a
+    }
+
+    /// How many times the render tick went to a clip's sound decoder lock so far (see
+    /// `ClipAudio::lock_stats`), if the clip is open and has sound.
+    pub fn audio_lock_takes(&self, id: &str) -> Option<u64> {
+        let a = self.open.get(id)?.audio.as_ref()?;
+        Some(a.lock().ok()?.lock_stats().0)
+    }
+
+    /// Whether a clip is open here (its decoders hold the file).
+    pub fn is_open(&self, id: &str) -> bool {
+        self.open.contains_key(id)
+    }
+
+    /// Close every clip the show no longer has: its decoders (and so the file) are let go, its
+    /// picture source and its sound input are taken away. A tick does this; a removal does it at
+    /// once, so the file can be deleted right after.
+    pub fn close_gone(&mut self, video: &mut VideoEngine, audio: &Mutex<AudioEngine>) {
+        let gone: Vec<String> = self
+            .open
+            .keys()
+            .filter(|id| {
+                !video
+                    .studio
+                    .project()
+                    .sources
+                    .iter()
+                    .any(|s| s.id == **id && matches!(s.kind, SourceKind::Media { .. }))
+            })
+            .cloned()
+            .collect();
+        for id in gone {
+            self.open.remove(&id);
+            video.remove_source(&id);
+            if let Ok(mut a) = audio.lock() {
+                a.remove_clip(&id);
+            }
+        }
+        self.failed.retain(|id, _| {
+            video
+                .studio
+                .project()
+                .sources
+                .iter()
+                .any(|s| s.id == *id && matches!(s.kind, SourceKind::Media { .. }))
+        });
+    }
+
     /// Why a clip could not be opened, if it could not.
     pub fn problem(&self, id: &str) -> Option<&str> {
         self.failed.get(id).map(String::as_str)
@@ -142,20 +215,7 @@ impl ClipHost {
                 _ => None,
             })
             .collect();
-        // Close what the show no longer has.
-        let gone: Vec<String> = self
-            .open
-            .keys()
-            .filter(|id| !wanted.iter().any(|(w, _, _)| w == *id))
-            .cloned()
-            .collect();
-        for id in gone {
-            self.open.remove(&id);
-            video.remove_source(&id);
-            if let Ok(mut a) = audio.lock() {
-                a.remove_clip(&id);
-            }
-        }
+        self.close_gone(video, audio);
         self.failed
             .retain(|id, _| wanted.iter().any(|(w, _, _)| w == id));
         // Open what it has gained.
@@ -163,7 +223,7 @@ impl ClipHost {
             if self.open.contains_key(id) || self.failed.contains_key(id) {
                 continue;
             }
-            match Clip::open(Path::new(path), Some(canvas)) {
+            match Clip::open(Path::new(path)) {
                 Ok(clip) => {
                     let mut open = Open {
                         video: None,
@@ -183,6 +243,7 @@ impl ClipHost {
                                 sent_black: false,
                                 black_polls: 0,
                                 size: canvas,
+                                black_frame: None,
                             }),
                         );
                         open.video = Some(shared);

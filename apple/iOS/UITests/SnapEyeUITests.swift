@@ -111,8 +111,8 @@ final class SnapEyeUITests: XCTestCase {
     /// Bring a control of a long panel into reach the way a person does: by scrolling the panel (the countdown and the banner
     /// are at the end of the "Add a title or overlay" grid, far below the fold).
     /// `marker` is the identifier of something inside the panel's list (the list itself has none).
-    @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, timeout: TimeInterval = 30) -> Bool {
-        PanelReach.reach(app, element, listWith: marker, timeout: timeout)
+    @discardableResult func scrollPanel(to element: XCUIElement, listWith marker: String, dx: CGFloat = 0.5, timeout: TimeInterval = 30) -> Bool {
+        PanelReach.reach(app, element, listWith: marker, dx: dx, timeout: timeout)
     }
     /// A Toggle's element spans its whole row and a tap at the middle lands on the label, which does not flip it: press the
     /// switch itself, at the trailing edge.
@@ -121,7 +121,10 @@ final class SnapEyeUITests: XCTestCase {
     }
     func closePanel() {
         let close = panelCloseButton
-        if close.exists { close.tap() }
+        guard close.exists else { return }
+        close.tap()
+        // The panel slides away; a tap on the strip while it still covers it lands on the panel, not the scene.
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)], timeout: 20), .completed, "the panel has closed")
     }
     /// The Record button: its value is the engine's recording phase (idle, preparing, recording, stopping).
     /// The app's own diary (dispatch timings, file writers, main-thread watchdog), line by line so the CI log filter keeps it.
@@ -473,7 +476,11 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("destinations")
         XCTAssertTrue(app.buttons["studio-preset-rtmp"].waitForExistence(timeout: 8), "the service picker offers Custom")
         XCTAssertFalse(app.switches["studio-stream-ndi"].exists, "no NDI toggle on iPhone or iPad")
-        let mentions = NSPredicate(format: "label CONTAINS[c] 'NDI' OR identifier CONTAINS[c] 'ndi' OR value CONTAINS[c] 'NDI'")
+        // NDI as a word (or an identifier segment such as `studio-stream-ndi`), never as letters inside another word: "pending",
+        // "standard" and "handing" all contain "ndi". The `bridge-trace` element is the app's diagnostic diary (a test-only text of
+        // every start step and "animations pending" line, not something a person sees), so it is not part of the panel.
+        let word = "(?is).*\\bNDI\\b.*"
+        let mentions = NSPredicate(format: "identifier != 'bridge-trace' AND (label MATCHES %@ OR identifier MATCHES %@ OR value MATCHES %@)", word, word, word)
         XCTAssertEqual(app.descendants(matching: .any).matching(mentions).count, 0, "nothing in the Destinations panel says NDI")
         app.buttons["studio-preset-rtmp"].tap()
         XCTAssertTrue(app.textFields["studio-dest-url"].waitForExistence(timeout: 5), "Custom is the address and key form")
@@ -673,6 +680,55 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertEqual(record.value as? String, "idle", "nothing was recorded")
     }
 
+    /// Owner report 2026-12-24: with Studio on, the plan sheet still offered "Keep trying everything else", was mostly empty and ended in a
+    /// hard-edged grey slab. With a plan the sheet says Done, shows the plan and offers Manage subscription; nothing offers to keep trying.
+    func testThePlanSheetWithStudioOnSaysDoneAndNeverOffersToKeepTrying() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        openPanel("settings")
+        let plan = app.buttons["studio-plan-open"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 20), "Settings has the plan row")
+        if !plan.isHittable { scrollPanel(to: plan, listWith: "studio-settings-how") }
+        plan.tap()
+        XCTAssertTrue(app.buttons["studio-manage"].waitForExistence(timeout: 10), "a held plan offers Manage subscription")
+        XCTAssertTrue(app.buttons["studio-paywall-done"].exists, "and a plain Done")
+        XCTAssertFalse(app.buttons["studio-paywall-close"].exists, "never Keep trying everything else while Studio is on")
+        XCTAssertFalse(app.buttons["studio-subscribe"].exists, "nothing to subscribe to")
+        XCTAssertTrue(app.otherElements["studio-plan-row"].exists || app.staticTexts["SnapEye Studio is on"].exists, "the plan is shown")
+        app.buttons["studio-paywall-done"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-manage"])], timeout: 10) == .completed, "Done closes the sheet")
+    }
+
+    /// Owner could not find capture size, frame rate or output size: a chip beside Record and Go Live says what the program is recorded at
+    /// and opens all the choices.
+    func testTheOutputChipBesideRecordShowsTheSizeAndRateAndOpensTheChoices() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        let chip = app.buttons["studio-quality-chip"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "the chip is beside Record and Go Live")
+        // The program's size and rate are what the engine reports (a runner without cameras is told 360p 15), so the test reads the shape
+        // "<lines>p <rate>", never one fixed value.
+        XCTAssertNotNil(chip.label.range(of: #"Output \d{3,4}p \d{2}"#, options: .regularExpression), "it says the size and rate: \(chip.label)")
+        chip.tap()
+        XCTAssertTrue(app.staticTexts["studio-quality-summary"].waitForExistence(timeout: 10), "the sheet states what is recorded now")
+        XCTAssertTrue(app.buttons["studio-quality-size-auto"].waitForExistence(timeout: 10), "capture size is there")
+        XCTAssertTrue(app.buttons["studio-quality-rate-auto"].exists, "and frame rate")
+        XCTAssertTrue(app.buttons["studio-quality-output-p720"].exists, "and the size of the recording and stream")
+        XCTAssertTrue(app.switches["studio-record-each-source"].exists, "and whether each source is recorded on its own")
+        app.buttons["studio-quality-done"].tap()
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["studio-quality-done"])], timeout: 10) == .completed)
+    }
+
+    /// Studio recordings are listed where the person looks: the Outputs panel and the Capture tab.
+    func testStudioRecordingsCanBeOpenedFromTheOutputsPanel() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        openPanel("destinations")
+        let open = app.buttons["studio-outputs-recordings"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "the Outputs panel has the list")
+        if !open.isHittable { scrollPanel(to: open, listWith: "studio-recording-state") }
+        open.tap()
+        XCTAssertTrue(app.buttons["studio-recordings-done"].waitForExistence(timeout: 10), "the list opens")
+        app.buttons["studio-recordings-done"].tap()
+    }
+
     /// Help and the plan open over an open panel (on iPhone they used to wait behind the panel's sheet).
     func testSettingsOpensHelpAndThePlanOverThePanel() {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
@@ -719,7 +775,7 @@ final class SnapEyeUITests: XCTestCase {
         openPanel("settings")
         let name = app.textFields["studio-project-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 30), "the projects card is in the Settings panel")
-        name.tap(); name.typeText("Friday show")
+        XCTAssertTrue(enterText("Friday show", in: name))
         app.buttons["studio-project-save"].tap()
         let row = app.buttons["studio-project-open-friday-show"]
         XCTAssertTrue(row.waitForExistence(timeout: 15), "the saved project is listed")
@@ -727,7 +783,7 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["studio-project-rename-friday-show"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText(" two")
+        XCTAssertTrue(enterText(" two", in: field))
         app.alerts.buttons["Rename"].tap()
         XCTAssertTrue(app.staticTexts["Friday show two"].waitForExistence(timeout: 10), "the new name shows")
         row.tap()
@@ -885,6 +941,67 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(show.waitForExistence(timeout: 15), "Done returns to the list")
         XCTAssertEqual(show.value as? String, "off", "the banner is still off air")
         XCTAssertFalse(app.descendants(matching: .any)["studio-title-preview"].exists, "the edit canvas is gone")
+    }
+
+    /// A title belongs to the scene that is on air when it is added, so it never lands on another scene's corner picture; "Show on every
+    /// stage" makes it one of the titles every scene shows. (The pictures are the engine's: crates/studio-integration/tests/stages.rs and
+    /// crates/studio-video/tests/stages.rs; this is what a person sees and can reach.)
+    func testATitleStaysWithItsSceneUntilItIsShownOnEveryStage() {
+        launchStudio(["-SNAPEYE_DEMO_STUDIO"])
+        let strip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-strip-demo-'"))
+        XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 60), "the sample scenes are in the strip")
+        XCTAssertGreaterThanOrEqual(strip.count, 2)
+        let first = strip.element(boundBy: 0), second = strip.element(boundBy: 1)
+        func onAir(_ scene: XCUIElement) {
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: scene)], timeout: 20), .completed, "the scene's tile is in reach")
+            scene.tap()
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == 'on air'"), evaluatedWith: scene)], timeout: 20), .completed, "tapping a scene puts it on air")
+        }
+        func editIDs() -> Set<String> {
+            Set(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).allElementsBoundByIndex.map(\.identifier))
+        }
+        onAir(first)
+        openPanel("titles")
+        let before = editIDs()
+        let add = app.buttons["studio-title-add-banner-top"]
+        XCTAssertTrue(scrollPanel(to: add, listWith: "studio-title-presets"), "a banner can be added")
+        add.tap()
+        XCTAssertTrue(app.buttons["studio-title-done"].waitForExistence(timeout: 20), "adding opens its editor")
+        app.buttons["studio-title-done"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'studio-title-edit-'")).firstMatch.waitForExistence(timeout: 15))
+        let mine = editIDs().subtracting(before)
+        XCTAssertEqual(mine.count, 1, "the new banner is listed on the scene it was added on")
+        let edit = mine.first ?? ""
+        closePanel()
+
+        // On the other scene the banner is not listed: it belongs to the first one, and the panel says so.
+        onAir(second)
+        openPanel("titles")
+        XCTAssertTrue(app.staticTexts["studio-title-elsewhere"].waitForExistence(timeout: 20), "the panel counts the titles that belong to other scenes")
+        XCTAssertFalse(app.buttons[edit].exists, "another scene's banner is not in this scene's list")
+        closePanel()
+
+        // Back on the first scene it is there, and its editor has the switch (off).
+        onAir(first)
+        openPanel("titles")
+        let row = app.buttons[edit]
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the banner is back with its scene")
+        row.tap()
+        app.buttons["studio-title-tab-position"].tap()
+        let every = app.switches["studio-title-every-stage"].exists ? app.switches["studio-title-every-stage"] : app.descendants(matching: .any)["studio-title-every-stage"]
+        // The drag starts in the panel's side margin (dx 0.02): from the middle of the list on a phone it begins on the Opacity slider (the tree
+        // at the failure shows it there), which takes the drag and moves nothing, so the list never brought the switch up out of the bottom.
+        XCTAssertTrue(scrollPanel(to: every, listWith: "studio-title-anchor", dx: 0.02), "Show on every stage is in the editor")
+        XCTAssertEqual(every.value as? String, "0", "a new title is kept with its scene")
+        flip(every)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: every)], timeout: 20), .completed, "the switch is on")
+        app.buttons["studio-title-done"].tap()
+        closePanel()
+
+        // Now the other scene lists it too.
+        onAir(second)
+        openPanel("titles")
+        XCTAssertTrue(app.buttons[edit].waitForExistence(timeout: 20), "a title shown on every stage is listed on every scene")
     }
 
     /// A title starts from a preset, takes a circle from the engine's list of parts, and the circle's shape can be changed.

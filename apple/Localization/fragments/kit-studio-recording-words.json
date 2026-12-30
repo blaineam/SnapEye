@@ -1,0 +1,192 @@
+{
+  "back camera": {
+    "de": "Rückkamera",
+    "es": "cámara trasera",
+    "fr": "caméra arrière",
+    "it": "fotocamera posteriore",
+    "ja": "背面カメラ",
+    "ko": "후면 카메라",
+    "pt-BR": "câmera traseira",
+    "zh-Hans": "后置摄像头"
+  },
+  "front camera": {
+    "de": "Frontkamera",
+    "es": "cámara frontal",
+    "fr": "caméra avant",
+    "it": "fotocamera anteriore",
+    "ja": "前面カメラ",
+    "ko": "전면 카메라",
+    "pt-BR": "câmera frontal",
+    "zh-Hans": "前置摄像头"
+  },
+  "telephoto camera": {
+    "de": "Teleobjektiv",
+    "es": "cámara teleobjetivo",
+    "fr": "caméra téléobjectif",
+    "it": "fotocamera teleobiettivo",
+    "ja": "望遠カメラ",
+    "ko": "망원 카메라",
+    "pt-BR": "câmera teleobjetiva",
+    "zh-Hans": "长焦摄像头"
+  },
+  "ultra wide camera": {
+    "de": "Ultraweitwinkelkamera",
+    "es": "cámara ultra gran angular",
+    "fr": "caméra ultra grand-angle",
+    "it": "fotocamera ultra grandangolare",
+    "ja": "超広角カメラ",
+    "ko": "초광각 카메라",
+    "pt-BR": "câmera ultra grande-angular",
+    "zh-Hans": "超广角摄像头"
+  },
+  "pause card": {
+    "de": "Pausenkarte",
+    "es": "tarjeta de pausa",
+    "fr": "carte de pause",
+    "it": "schermata di pausa",
+    "ja": "一時停止カード",
+    "ko": "일시정지 카드",
+    "pt-BR": "cartão de pausa",
+    "zh-Hans": "暂停卡"
+  },
+  "sound picture": {
+    "de": "Klangbild",
+    "es": "imagen del sonido",
+    "fr": "image du son",
+    "it": "immagine del suono",
+    "ja": "サウンド画像",
+    "ko": "사운드 화면",
+    "pt-BR": "imagem do som",
+    "zh-Hans": "声音画面"
+  },
+  "picked video": {
+    "de": "gewähltes Video",
+    "es": "vídeo elegido",
+    "fr": "vidéo choisie",
+    "it": "video scelto",
+    "ja": "選んだ動画",
+    "ko": "선택한 영상",
+    "pt-BR": "vídeo escolhido",
+    "zh-Hans": "所选视频"
+  },
+  "Details": {
+    "de": "Details",
+    "es": "Detalles",
+    "fr": "Détails",
+    "it": "Dettagli",
+    "ja": "詳細",
+    "ko": "자세히",
+    "pt-BR": "Detalhes",
+    "zh-Hans": "详情"
+  },
+  "Hide details": {
+    "de": "Details ausblenden",
+    "es": "Ocultar detalles",
+    "fr": "Masquer les détails",
+    "it": "Nascondi dettagli",
+    "ja": "詳細を隠す",
+    "ko": "자세히 숨기기",
+    "pt-BR": "Ocultar detalhes",
+    "zh-Hans": "隐藏详情"
+  },
+  "The %@'s own file stopped after %@ seconds because the phone ran out of video-encoding memory. The main recording was not affected.": {
+    "de": "Die eigene Datei von %@ endete nach %@ Sekunden, weil dem Telefon der Speicher für die Videokodierung ausging. Die Hauptaufnahme war nicht betroffen.",
+    "es": "El archivo propio de %@ se detuvo a los %@ segundos porque el teléfono se quedó sin memoria para codificar vídeo. La grabación principal no se vio afectada.",
+    "fr": "Le fichier propre de %@ s'est arrêté après %@ secondes, car le téléphone a manqué de mémoire pour l'encodage vidéo. L'enregistrement principal n'a pas été touché.",
+    "it": "Il file separato di %@ si è fermato dopo %@ secondi perché il telefono ha esaurito la memoria per la codifica video. La registrazione principale non è stata toccata.",
+    "ja": "%@の個別ファイルは、本体の動画エンコード用メモリが足りなくなったため、%@秒で止まりました。メインの録画には影響ありません。",
+    "ko": "%@의 개별 파일이 %@초 후에 멈췄습니다. 기기의 영상 인코딩 메모리가 부족했기 때문입니다. 메인 녹화는 영향을 받지 않았습니다.",
+    "pt-BR": "O arquivo próprio de %@ parou após %@ segundos porque o telefone ficou sem memória para codificar vídeo. A gravação principal não foi afetada.",
+    "zh-Hans": "%@的单独文件在%@秒后停止，因为手机的视频编码内存不足。主录制不受影响。"
+  },
+  "The %@'s own file stopped after %@ seconds because the phone's video encoder could not keep up. The main recording was not affected.": {
+    "de": "Die eigene Datei von %@ endete nach %@ Sekunden, weil der Videokodierer des Telefons nicht mithalten konnte. Die Hauptaufnahme war nicht betroffen.",
+    "es": "El archivo propio de %@ se detuvo a los %@ segundos porque el codificador de vídeo del teléfono no pudo seguir el ritmo. La grabación principal no se vio afectada.",
+    "fr": "Le fichier propre de %@ s'est arrêté après %@ secondes, car l'encodeur vidéo du téléphone n'a pas pu suivre. L'enregistrement principal n'a pas été touché.",
+    "it": "Il file separato di %@ si è fermato dopo %@ secondi perché il codificatore video del telefono non riusciva a stare al passo. La registrazione principale non è stata toccata.",
+    "ja": "%@の個別ファイルは、本体の動画エンコーダーが追いつかなかったため、%@秒で止まりました。メインの録画には影響ありません。",
+    "ko": "%@의 개별 파일이 %@초 후에 멈췄습니다. 기기의 영상 인코더가 따라가지 못했기 때문입니다. 메인 녹화는 영향을 받지 않았습니다.",
+    "pt-BR": "O arquivo próprio de %@ parou após %@ segundos porque o codificador de vídeo do telefone não acompanhou. A gravação principal não foi afetada.",
+    "zh-Hans": "%@的单独文件在%@秒后停止，因为手机的视频编码器跟不上。主录制不受影响。"
+  },
+  "The %@'s own file stopped after %@ seconds. The main recording was not affected.": {
+    "de": "Die eigene Datei von %@ endete nach %@ Sekunden. Die Hauptaufnahme war nicht betroffen.",
+    "es": "El archivo propio de %@ se detuvo a los %@ segundos. La grabación principal no se vio afectada.",
+    "fr": "Le fichier propre de %@ s'est arrêté après %@ secondes. L'enregistrement principal n'a pas été touché.",
+    "it": "Il file separato di %@ si è fermato dopo %@ secondi. La registrazione principale non è stata toccata.",
+    "ja": "%@の個別ファイルは%@秒で止まりました。メインの録画には影響ありません。",
+    "ko": "%@의 개별 파일이 %@초 후에 멈췄습니다. 메인 녹화는 영향을 받지 않았습니다.",
+    "pt-BR": "O arquivo próprio de %@ parou após %@ segundos. A gravação principal não foi afetada.",
+    "zh-Hans": "%@的单独文件在%@秒后停止。主录制不受影响。"
+  },
+  "The %@'s own file is missing %@ pictures because the phone's video encoder was behind. The main recording was not affected.": {
+    "de": "In der eigenen Datei von %@ fehlen %@ Bilder, weil der Videokodierer des Telefons im Rückstand war. Die Hauptaufnahme war nicht betroffen.",
+    "es": "Al archivo propio de %@ le faltan %@ imágenes porque el codificador de vídeo del teléfono iba retrasado. La grabación principal no se vio afectada.",
+    "fr": "Dans le fichier propre de %@, %@ images manquent parce que l'encodeur vidéo du téléphone était en retard. L'enregistrement principal n'a pas été touché.",
+    "it": "Nel file separato di %@ mancano %@ immagini perché il codificatore video del telefono era in ritardo. La registrazione principale non è stata toccata.",
+    "ja": "%@の個別ファイルは、本体の動画エンコーダーが遅れたため、%@枚の画像が抜けています。メインの録画には影響ありません。",
+    "ko": "%@의 개별 파일에서 기기의 영상 인코더가 늦어져 화면 %@장이 빠졌습니다. 메인 녹화는 영향을 받지 않았습니다.",
+    "pt-BR": "Ao arquivo próprio de %@ faltam %@ imagens porque o codificador de vídeo do telefone ficou atrasado. A gravação principal não foi afetada.",
+    "zh-Hans": "%@的单独文件缺少%@帧画面，因为手机的视频编码器落后了。主录制不受影响。"
+  },
+  "The picture froze for %@ seconds, %@ seconds in. The sound kept going.": {
+    "de": "Das Bild stand %@ Sekunden lang still, ab Sekunde %@. Der Ton lief weiter.",
+    "es": "La imagen se congeló %@ segundos, a los %@ segundos de empezar. El sonido siguió.",
+    "fr": "L'image s'est figée pendant %@ secondes, à %@ secondes du début. Le son a continué.",
+    "it": "L'immagine si è bloccata per %@ secondi, al secondo %@. L'audio è continuato.",
+    "ja": "映像が%@秒間止まりました（開始から%@秒の時点）。音声は途切れませんでした。",
+    "ko": "화면이 %@초 동안 멈췄습니다(시작 후 %@초 지점). 소리는 계속되었습니다.",
+    "pt-BR": "A imagem congelou por %@ segundos, aos %@ segundos de gravação. O som continuou.",
+    "zh-Hans": "画面静止了%@秒（在第%@秒）。声音没有中断。"
+  },
+  "The phone could not keep up with the picture rate you chose, so %@ pictures were skipped. The times in the file are true; the video just has fewer pictures a second.": {
+    "de": "Das Telefon konnte die gewählte Bildrate nicht halten, deshalb wurden %@ Bilder übersprungen. Die Zeiten in der Datei stimmen; das Video hat nur weniger Bilder pro Sekunde.",
+    "es": "El teléfono no pudo seguir la frecuencia de imagen elegida, así que se omitieron %@ imágenes. Los tiempos del archivo son correctos; el vídeo solo tiene menos imágenes por segundo.",
+    "fr": "Le téléphone n'a pas pu tenir la cadence d'images choisie : %@ images ont été sautées. Les durées du fichier sont exactes ; la vidéo a simplement moins d'images par seconde.",
+    "it": "Il telefono non è riuscito a mantenere la frequenza scelta, quindi %@ immagini sono state saltate. I tempi nel file sono corretti; il video ha solo meno immagini al secondo.",
+    "ja": "選んだフレームレートに本体が追いつかず、%@枚の画像をとばしました。ファイル内の時間は正確で、1秒あたりの画像が少なくなっているだけです。",
+    "ko": "선택한 프레임 속도를 기기가 따라가지 못해 화면 %@장을 건너뛰었습니다. 파일의 시간은 정확하며, 초당 화면 수만 적습니다.",
+    "pt-BR": "O telefone não acompanhou a taxa de quadros escolhida, então %@ imagens foram puladas. Os tempos no arquivo estão corretos; o vídeo só tem menos imagens por segundo.",
+    "zh-Hans": "手机跟不上你选择的帧率，因此跳过了%@帧画面。文件中的时间是准确的，只是每秒的画面更少。"
+  },
+  "The phone could not keep up with writing the video.": {
+    "de": "Das Telefon konnte das Video nicht schnell genug schreiben.",
+    "es": "El teléfono no pudo seguir el ritmo al escribir el vídeo.",
+    "fr": "Le téléphone n'a pas pu suivre l'écriture de la vidéo.",
+    "it": "Il telefono non è riuscito a stare al passo nella scrittura del video.",
+    "ja": "本体が動画の書き込みに追いつきませんでした。",
+    "ko": "기기가 영상을 쓰는 속도를 따라가지 못했습니다.",
+    "pt-BR": "O telefone não acompanhou a gravação do vídeo.",
+    "zh-Hans": "手机跟不上视频的写入速度。"
+  },
+  "No picture was recorded.": {
+    "de": "Es wurde kein Bild aufgenommen.",
+    "es": "No se grabó ninguna imagen.",
+    "fr": "Aucune image n'a été enregistrée.",
+    "it": "Non è stata registrata alcuna immagine.",
+    "ja": "画像は録画されませんでした。",
+    "ko": "녹화된 화면이 없습니다.",
+    "pt-BR": "Nenhuma imagem foi gravada.",
+    "zh-Hans": "没有录到任何画面。"
+  },
+  "The phone ran out of video-encoding memory.": {
+    "de": "Dem Telefon ging der Speicher für die Videokodierung aus.",
+    "es": "El teléfono se quedó sin memoria para codificar vídeo.",
+    "fr": "Le téléphone a manqué de mémoire pour l'encodage vidéo.",
+    "it": "Il telefono ha esaurito la memoria per la codifica video.",
+    "ja": "本体の動画エンコード用メモリが足りなくなりました。",
+    "ko": "기기의 영상 인코딩 메모리가 부족했습니다.",
+    "pt-BR": "O telefone ficou sem memória para codificar vídeo.",
+    "zh-Hans": "手机的视频编码内存不足。"
+  },
+  "Something went wrong while this was recording.": {
+    "de": "Beim Aufnehmen ist etwas schiefgegangen.",
+    "es": "Algo salió mal durante la grabación.",
+    "fr": "Un problème est survenu pendant l'enregistrement.",
+    "it": "Qualcosa è andato storto durante la registrazione.",
+    "ja": "録画中に問題が起きました。",
+    "ko": "녹화 중에 문제가 생겼습니다.",
+    "pt-BR": "Algo deu errado durante a gravação.",
+    "zh-Hans": "录制时出了问题。"
+  }
+}

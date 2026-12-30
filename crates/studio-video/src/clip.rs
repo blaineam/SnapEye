@@ -82,12 +82,33 @@ const VIDEO_REACH_US: Micros = 1_500_000;
 const LONG_GOP_REACH_US: Micros = 20_000_000;
 /// Pictures the spare decoder keeps ready at the head (loop start / cue point).
 const VIDEO_HEAD: usize = 8;
+/// What a clip's decoded pictures may hold in memory: the window ahead of the position, and the head (each picture
+/// is width x height x 4 bytes, 33 MB at 4K: twelve plus eight of those was 660 MB, on a phone that also runs the
+/// cameras, the program and the encoder, which is where the system's memory warning stops the cameras).
+const VIDEO_AHEAD_BYTES: usize = 200 << 20;
+const VIDEO_HEAD_BYTES: usize = 100 << 20;
+
+/// How many pictures of `width` x `height` the window keeps ready (12 up to 1080p, fewer above, never under 4).
+pub fn video_ahead_for(width: u32, height: u32) -> usize {
+    let one = (width as usize * height as usize * 4).max(1);
+    (VIDEO_AHEAD_BYTES / one).clamp(4, VIDEO_AHEAD)
+}
+
+/// How many pictures of `width` x `height` the head keeps ready (8 up to 1080p, fewer above, never under 3).
+pub fn video_head_for(width: u32, height: u32) -> usize {
+    let one = (width as usize * height as usize * 4).max(1);
+    (VIDEO_HEAD_BYTES / one).clamp(3, VIDEO_HEAD)
+}
 /// A jump this far past the newest head picture still counts as a hit.
 const VIDEO_HEAD_SLACK_US: Micros = 80_000;
 /// Sound the spare decoder keeps ready at the head: 0.5 s at 48 kHz.
 const AUDIO_HEAD: usize = 24_000;
 /// Sound kept ready ahead of the position: 1.5 s at 48 kHz.
 const AUDIO_AHEAD: usize = 72_000;
+/// The decoder is woken for room when this many frames fit in the window (a chunk of 50 ms).
+const AUDIO_WAKE_ROOM: usize = 2_400;
+/// How long the audio thread waits for the window's lock before it gives up and plays a short block.
+const AUDIO_LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(2);
 /// Sound kept behind the position, so a read that steps back a little does not seek.
 const AUDIO_BEHIND: usize = 4_800;
 
@@ -187,6 +208,9 @@ pub type SpareFactory<T> = Box<dyn FnOnce() -> Option<T> + Send>;
 // ---- pictures ---------------------------------------------------------------------------------
 
 struct VState {
+    /// How many pictures the window and the head keep ready for this clip's size.
+    ahead: usize,
+    head_cap: usize,
     /// Decoded pictures, in order of `pts`.
     frames: VecDeque<Frame>,
     /// Where the next decode will come from, when it must jump there first.
@@ -260,7 +284,7 @@ fn video_worker(
                 if st.stop {
                     return;
                 }
-                let producing = st.eof || st.frames.len() >= VIDEO_AHEAD;
+                let producing = st.eof || st.frames.len() >= st.ahead;
                 if st.main == me {
                     if st.seek_to.is_some() || !producing {
                         break (Job::Window(st.epoch), st.seek_to.take());
@@ -278,7 +302,7 @@ fn video_worker(
                     st.aborts
                         .extend(dec.as_ref().and_then(|s| s.abort_handle()));
                     continue;
-                } else if producing && !st.head_eof && st.head.len() < VIDEO_HEAD {
+                } else if producing && !st.head_eof && st.head.len() < st.head_cap {
                     let jump = st.head_seek.then_some(st.head_at);
                     st.head_seek = false;
                     break (Job::Head(st.head_epoch), jump);
@@ -367,6 +391,8 @@ impl ClipVideo {
     ) -> ClipVideo {
         let shared = Arc::new((
             Mutex::new(VState {
+                ahead: video_ahead_for(info.width, info.height),
+                head_cap: video_head_for(info.width, info.height),
                 frames: VecDeque::new(),
                 seek_to: None,
                 epoch: 0,
@@ -457,7 +483,8 @@ impl ClipVideo {
             40_000
         };
         let pos_us = pos_us.min(self.info.duration_us.saturating_sub(frame_us / 2));
-        if pos_us < self.last_pos {
+        let back = pos_us < self.last_pos;
+        if back {
             self.shown_max = None; // a jump back (a loop wrap, a cue): older pictures are right
         }
         self.last_pos = pos_us;
@@ -498,9 +525,12 @@ impl ClipVideo {
         };
         let outside = match (first, last) {
             (Some(a), Some(b)) => pos_us < a || (pos_us > b + reach && !st.eof),
-            _ => false,
+            // Nothing decoded and nothing coming: the last seek ended with no picture (its decoder failed, or there are none
+            // there). A jump back is decoded again; holding on to that empty window would freeze the clip for good.
+            _ => back && st.eof,
         };
-        let head_hit = outside
+        // An empty window (its seek is still being made, or gave nothing) is no reason to pass over a head that has the picture.
+        let head_hit = (outside || st.frames.is_empty())
             && match (st.head.front(), st.head.back()) {
                 (Some(a), Some(b)) => a.pts <= pos_us && pos_us <= b.pts + VIDEO_HEAD_SLACK_US,
                 _ => false,
@@ -510,6 +540,7 @@ impl ClipVideo {
             st.frames = std::mem::take(&mut st.head);
             st.eof = st.head_eof;
             st.seek_to = None;
+            st.landing = None;
             st.epoch += 1;
             st.carry = Some((st.head_epoch, st.epoch));
             st.main = 1 - st.main;
@@ -598,13 +629,13 @@ impl ClipVideo {
     /// read as "preparing" for good).
     pub fn ready_to_play(&self) -> bool {
         let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
-        st.head.len() >= VIDEO_HEAD || st.head_eof || st.had
+        st.head.len() >= st.head_cap || st.head_eof || st.had
     }
 
     /// Whether the head (the start of the clip, or the primed point) is decoded and waiting.
     pub fn head_ready(&self) -> bool {
         let st = self.shared.0.lock().unwrap_or_else(|e| e.into_inner());
-        st.head.len() >= VIDEO_HEAD || st.head_eof
+        st.head.len() >= st.head_cap || st.head_eof
     }
 
     /// Blocks until a picture is ready (for tests and for arming a cue), or `ms` pass.
@@ -623,6 +654,28 @@ impl ClipVideo {
                 .0;
         }
         !st.frames.is_empty()
+    }
+
+    /// Blocks until the decoder has pictures up to clip position `pos_us` (or the clip's end), or
+    /// `ms` pass: waits on the decoder's own signal, so a test that steps a virtual clock one
+    /// picture at a time sees every picture whatever the machine's speed.
+    pub fn wait_decoded_to(&self, pos_us: Micros, ms: u64) -> bool {
+        let (lock, cv) = &*self.shared;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if st.eof || st.frames.back().is_some_and(|f| f.pts >= pos_us) {
+                return true;
+            }
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            st = cv
+                .wait_timeout(st, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
     }
 
     /// Pictures decoded and waiting.
@@ -667,6 +720,7 @@ pub fn fit_into(f: &Frame, w: u32, h: u32) -> Frame {
     );
     let scaled = f.scaled(sw.min(w), sh.min(h));
     let mut out = vec![0u8; w as usize * h as usize * 4];
+    crate::frame::work::copied(out.len());
     let (ox, oy) = ((w - scaled.width) / 2, (h - scaled.height) / 2);
     for y in 0..scaled.height as usize {
         let src = y * scaled.width as usize * 4;
@@ -787,12 +841,44 @@ fn audio_worker(
     }
 }
 
+/// Take the window's lock, waiting a moment (a spin with yields) for a decoder that has it for an
+/// instant; `None` only if it stays held for [`AUDIO_LOCK_WAIT`].
+fn lock_briefly<T>(m: &Mutex<T>) -> Option<std::sync::MutexGuard<'_, T>> {
+    let give_up = std::time::Instant::now() + AUDIO_LOCK_WAIT;
+    loop {
+        match m.try_lock() {
+            Ok(g) => return Some(g),
+            Err(std::sync::TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if std::time::Instant::now() >= give_up {
+                    return None;
+                }
+                std::thread::yield_now();
+            }
+        }
+    }
+}
+
 /// A clip's sound, decoded ahead of the position on its own thread.
 pub struct ClipAudio {
     shared: Arc<(Mutex<AState>, Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
     head_thread: Option<std::thread::JoinHandle<()>>,
     duration_frames: u64,
+    /// A private copy of the sound just ahead of the playhead (stereo, from sample frame
+    /// `near_base`), taken from the decoder's window a block at a time: the audio thread reads
+    /// the 64-frame pieces it plays from this without any lock, and goes to the decoder's window
+    /// (and its lock) about once per block, and then without waiting while there is still sound
+    /// in hand. Reading the window piece by piece waited up to 2 ms for the lock 25 times in a
+    /// block of 1600 frames, on the engine's render tick.
+    near: Vec<f32>,
+    near_base: u64,
+    /// Where the last two reads that were not the playhead's ended, and which slot is next.
+    streams: [u64; 2],
+    streams_next: usize,
+    /// How many times a read went to the window's lock, and how long it waited there in all.
+    takes: u64,
+    waited: std::time::Duration,
 }
 
 impl ClipAudio {
@@ -873,7 +959,20 @@ impl ClipAudio {
             thread: Some(thread),
             head_thread,
             duration_frames,
+            near: Vec::new(),
+            near_base: 0,
+            streams: [u64::MAX; 2],
+            streams_next: 0,
+            takes: 0,
+            waited: std::time::Duration::ZERO,
         }
+    }
+
+    /// How many times the audio thread went to the decoder's window (its lock) and how long it
+    /// waited there in all: for tests, and for a diary that says whether the render tick waited
+    /// on a clip's sound.
+    pub fn lock_stats(&self) -> (u64, std::time::Duration) {
+        (self.takes, self.waited)
     }
 
     /// Where the decoding stands, in words, for a test that failed to find out why.
@@ -964,12 +1063,33 @@ impl ClipAudio {
     }
 }
 
-impl ClipAudioSource for ClipAudio {
-    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize {
+/// Sound taken into the private copy at a time (two blocks of 1600 frames).
+const NEAR_TAKE: usize = 3_200;
+/// A top-up is attempted while less than this is in hand beyond what is being read (one block).
+const NEAR_LOW: usize = 1_600;
+
+impl ClipAudio {
+    /// Read from the decoder's window (taking its lock). With `wait` the lock is waited for a
+    /// moment (a hole of silence is far worse than 2 ms); without it a busy lock is a refusal
+    /// (0), which the caller can bear when it still has sound in hand.
+    fn read_window(&mut self, start_frame: u64, out: &mut [f32], wait: bool) -> usize {
         let want = out.len() / 2;
-        let (lock, cv) = &*self.shared;
-        let Ok(mut st) = lock.try_lock() else {
-            return 0; // the decoder holds the lock for an instant: a short read, not a wait
+        let shared = self.shared.clone();
+        let (lock, cv) = &*shared;
+        self.takes += 1;
+        let t0 = std::time::Instant::now();
+        let taken = if wait {
+            lock_briefly(lock)
+        } else {
+            match lock.try_lock() {
+                Ok(g) => Some(g),
+                Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) => None,
+            }
+        };
+        self.waited += t0.elapsed();
+        let Some(mut st) = taken else {
+            return 0;
         };
         if st.seek_to.is_some() && st.asked.elapsed() >= TAKE_OVER && st.idle[1 - st.main] {
             // As for the pictures: a decoder stuck in a read must not hold up a seek.
@@ -991,16 +1111,19 @@ impl ClipAudioSource for ClipAudio {
         let have_from = st.base;
         let have_to = st.base + (st.samples.len() / 2) as u64;
         let head_to = st.head_at + (st.head.len() / 2) as u64;
-        if (start_frame < have_from || start_frame > have_to + 24_000)
+        // (An empty window, whose seek is still being made or gave nothing, does not cover its own start.)
+        if (start_frame < have_from || start_frame > have_to + 24_000 || st.samples.is_empty())
             && start_frame >= st.head_at
             && start_frame < head_to
         {
             // The spare decoder has this stretch ready: it becomes the window. The end of the old
             // window stays readable for a moment (a crossfade tail).
-            let keep_from = have_to.saturating_sub(AUDIO_BEHIND as u64).max(have_from);
-            let skip = ((keep_from - have_from) * 2) as usize;
-            st.prev = st.samples.iter().skip(skip).copied().collect();
-            st.prev_base = keep_from;
+            if !st.samples.is_empty() {
+                let keep_from = have_to.saturating_sub(AUDIO_BEHIND as u64).max(have_from);
+                let skip = ((keep_from - have_from) * 2) as usize;
+                st.prev = st.samples.iter().skip(skip).copied().collect();
+                st.prev_base = keep_from;
+            }
             st.samples = std::mem::take(&mut st.head);
             st.base = st.head_at;
             st.end = head_to;
@@ -1044,7 +1167,11 @@ impl ClipAudioSource for ClipAudio {
         if drop_frames > 0 {
             st.samples.drain(..drop_frames * 2);
             st.base += drop_frames as u64;
-            cv.notify_all(); // room for the decoder
+            // Room for the decoder: wake it once a whole chunk fits, not at every 64-frame read (each wake
+            // sent it straight for the lock the next read needed).
+            if st.samples.len() / 2 + AUDIO_WAKE_ROOM <= AUDIO_AHEAD {
+                cv.notify_all();
+            }
         }
         let skip = start_frame.saturating_sub(st.base) as usize;
         let avail = (st.samples.len() / 2).saturating_sub(skip);
@@ -1054,7 +1181,58 @@ impl ClipAudioSource for ClipAudio {
         }
         n
     }
+}
 
+impl ClipAudioSource for ClipAudio {
+    fn read(&mut self, start_frame: u64, out: &mut [f32]) -> usize {
+        let want = out.len() / 2;
+        if want == 0 {
+            return 0;
+        }
+        let near_end = self.near_base + (self.near.len() / 2) as u64;
+        let inside = start_frame >= self.near_base && start_frame <= near_end;
+        if !inside {
+            // Not where the playhead has been reading: a jump, or the tail of a crossfade, or the
+            // other end of a loop's blend. The window answers it directly, as it always did. A
+            // read that carries on from where one of the last two such reads ended is a stream
+            // that has settled (the playhead after a jump): the private copy moves there.
+            let continuing = self.streams.contains(&start_frame);
+            let n = self.read_window(start_frame, out, true);
+            let end = start_frame + n as u64;
+            match self.streams.iter().position(|e| *e == start_frame) {
+                Some(i) => self.streams[i] = end,
+                None => {
+                    self.streams[self.streams_next] = end;
+                    self.streams_next = 1 - self.streams_next;
+                }
+            }
+            if continuing && n > 0 {
+                self.near.clear();
+                self.near_base = start_frame;
+                self.near.extend_from_slice(&out[..n * 2]);
+            }
+            return n;
+        }
+        let mut have = (near_end - start_frame) as usize;
+        if have < want + NEAR_LOW && near_end < self.duration_frames {
+            // Top up with the sound after what is in hand: waiting for the lock only if what is in
+            // hand cannot fill this read.
+            let mut tmp = vec![0.0f32; NEAR_TAKE * 2];
+            let n = self.read_window(near_end, &mut tmp, have < want);
+            self.near.extend_from_slice(&tmp[..n * 2]);
+            have += n;
+        }
+        let n = have.min(want);
+        let from = ((start_frame - self.near_base) * 2) as usize;
+        out[..n * 2].copy_from_slice(&self.near[from..from + n * 2]);
+        // Let go of what is well behind the playhead.
+        let behind = (start_frame - self.near_base) as usize;
+        if behind > NEAR_TAKE * 2 {
+            self.near.drain(..(behind - NEAR_TAKE) * 2);
+            self.near_base += (behind - NEAR_TAKE) as u64;
+        }
+        n
+    }
     fn duration_frames(&self) -> u64 {
         self.duration_frames
     }
@@ -1322,7 +1500,12 @@ impl Clip {
 
     /// Open a file with the platform's decoder. A second set of decoders (for a seamless loop
     /// wrap) is opened later, once the first is producing, and shares nothing with it.
-    pub fn open(path: &Path, fit: Option<(u32, u32)>) -> Result<Clip, SourceError> {
+    ///
+    /// The pictures come at the file's own (upright) size. They are never resized on the CPU: the
+    /// compositor shows a video file whole and centred on the GPU (see `program::shown_whole`), so
+    /// a CPU fit to the canvas only cost the render tick (a scalar resize, an 8 MB canvas and two
+    /// copies per picture) for a picture the GPU draws the same way.
+    pub fn open(path: &Path) -> Result<Clip, SourceError> {
         let parts = open_parts(path)?;
         let lazy = Arc::new(LazySpare {
             path: path.to_path_buf(),
@@ -1336,7 +1519,7 @@ impl Clip {
                     d,
                     Some(Box::new(move || lv.video())),
                     parts.info.clone(),
-                    fit,
+                    None,
                 )
             }),
             audio: parts.audio.map(|d| {
