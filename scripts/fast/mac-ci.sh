@@ -36,6 +36,8 @@ g "mkdir -p $DD" && rsync -a --delete -e "ssh -o IdentitiesOnly=yes -o StrictHos
 # the tests read shared fixtures from the source tree (their #filePath): same absolute path in the guest
 src="$PWD"; g "sudo -n mkdir -p '$src' && sudo -n chown -R admin '$src'" && rsync -aR -e "ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i $KEY" --include='*/' --include='*.json' --include='*.pptx' --include='*.pdf' --include='*.mp4' --include='*.png' --include='*.jpg' --include='*.md' --include='*.txt' --exclude='*' design/demo-studio apple/macOS/AppTests apple/macOS/UITests crates/studio-slides/tests/decks admin@"$ip":"$src"/ 2>/dev/null
 
+# the hardened-runtime ad hoc runner cannot load the ad hoc test bundle in the guest (library validation: "different Team IDs"): sign the runner without it
+g "cd $DD/Build/Products/Debug && codesign --force --deep --sign - SnapEyeUITests-Runner.app" >/dev/null 2>&1 || true
 only=()
 case "$what" in unit) only=(-only-testing:SnapEyeAppTests);; ui) only=(-only-testing:SnapEyeUITests);; esac
 xr=$(g "ls $DD/Build/Products/SnapEye_*.xctestrun | head -1")

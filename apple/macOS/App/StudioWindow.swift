@@ -137,7 +137,7 @@ final class StudioController: ObservableObject {
         else if (a.contains("--fake-capture") || a.contains("--store-art")) && !a.contains("-SNAPEYE_FIRST_RUN") { firstRunDone(); loadSamples() }
         else { Task { @MainActor in await model.refresh(); if demo.resumeIfRestored() { demoLoaded = true } } }
         speech.clockStart = Date()
-        if !ProcessInfo.processInfo.arguments.contains("--store-art") {     // no permission prompts while taking pictures
+        if !ProcessInfo.processInfo.arguments.contains("--store-art") && !testing {     // no permission prompts while taking pictures or in UI tests (a prompt covers the window)
             Task { @MainActor in
                 if await speech.requestAccess(), await speech.availability() == .ready { externalSpeech = await model.useExternalSpeech(true) }
             }
