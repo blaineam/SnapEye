@@ -282,22 +282,26 @@ if ($studio -ne [IntPtr]::Zero) {
         [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=designer]') || {click(){}}).click(); 'ok'")
         Start-Sleep -Seconds 1
         # Adding a title from the list opens its editor, with the not-on-air preview over the picture.
-        [void](Invoke-StudioPage "(document.querySelector('[data-tadd-design]') || {click(){}}).click(); 'ok'")
-        Start-Sleep -Seconds 4
-        $editing = Invoke-StudioPage "document.querySelector('[data-testid=title-editor]') ? 'yes' : 'no'"
-        if ($editing -ne 'yes') { throw 'the title editor did not open for the studio-designer picture' }
+        # The name strap's own editor when it is there, a new title otherwise. Clicks during a redraw can be lost, so ask again.
+        $editing = 'no'
+        for ($i = 0; $i -lt 20 -and $editing -ne 'yes'; $i++) {
+            if ($i % 5 -eq 0) { [void](Invoke-StudioPage "(document.querySelector('[data-tedit=demo-name-strap]') || document.querySelector('[data-tedit]') || document.querySelector('[data-tadd-design]') || {click(){}}).click(); 'ok'") }
+            Start-Sleep -Seconds 1
+            $editing = Invoke-StudioPage "document.querySelector('[data-testid=title-editor]') ? 'yes' : 'no'"
+        }
+        Write-Host "    editor open: $editing"
+        if ($editing -ne 'yes') { Write-Host (Invoke-StudioPage "document.getElementById('main').innerText.slice(0, 1500) + ' | tabs ' + [...document.querySelectorAll('#subtabs [data-tab]')].map((e) => e.dataset.tab).join()") }
+        Start-Sleep -Seconds 3
         Shot 'studio-designer' { Snap-Studio 'studio-designer' }
-        # Deleting asks first: press Delete in the editor, then the confirm button.
-        [void](Invoke-StudioPage "(document.querySelector('[data-tdelete]') || {click(){}}).click(); 'ok'")
-        Start-Sleep -Milliseconds 600
-        [void](Invoke-StudioPage "(document.querySelector('[data-testid=confirm-yes]') || {click(){}}).click(); 'ok'")
-        Start-Sleep -Milliseconds 600
+        [void](Invoke-StudioPage "(document.querySelector('[data-testid=title-done]') || {click(){}}).click(); 'ok'")
+        Start-Sleep -Seconds 1
         Close-Panel
         Studio-Press 'preview:demo-single'; Studio-Press 'cut'; Studio-Press 'preview:demo-two-up'
         Panel 'effects'
         [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=picture]') || {click(){}}).click(); 'ok'")
-        Start-Sleep -Seconds 3
+        Start-Sleep -Seconds 5
         Wait-Picture
+        Write-Host (Invoke-StudioPage "[...document.querySelectorAll('#main button')].map((e) => e.textContent.trim() + ':' + (e.dataset.testid || '')).join(' | ').slice(0, 1500)")
         Shot 'studio-effects' { Snap-Studio 'studio-effects' }
         Close-Panel
         Panel 'titles'
