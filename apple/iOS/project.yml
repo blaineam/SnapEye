@@ -66,6 +66,9 @@ targets:
         buildPhase: resources
       - path: Resources/InfoPlist.xcstrings
         buildPhase: resources
+      # The paywall's pictures, and the app icons in its bundle pictures (shared with the Mac app).
+      - path: ../Paywall/SnapEye paywall.xcassets
+      - path: ../Paywall/Bundle icons.xcassets
     info:
       path: Resources/Info.plist
       properties:
@@ -100,6 +103,10 @@ targets:
       - name: Build the Studio engine host (Rust), once
         basedOnDependencyAnalysis: false
         script: '[ -d "$SRCROOT/../build/StudioHost.xcframework" ] || "$SRCROOT/../scripts/build-studio-xcframework.sh"'
+    postCompileScripts:
+      - name: Embed the Suite registry (private, optional)
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/../scripts/embed-suite-registry.sh"'
     dependencies:
       - package: SnapEyeKit
       - package: WebRTC

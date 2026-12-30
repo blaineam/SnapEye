@@ -32,10 +32,17 @@ targets:
       - { path: ../../design/demo-studio, type: folder, buildPhase: resources }
       # One catalog for the whole UI (SnapEyeKit's strings resolve against the main bundle) and the permission texts.
       - { path: ../Localization/Localizable.xcstrings, buildPhase: resources }
+      # The paywall's pictures, and the app icons in its bundle pictures (shared with the iPhone and iPad app).
+      - { path: "../Paywall/SnapEye paywall.xcassets" }
+      - { path: "../Paywall/Bundle icons.xcassets" }
     preBuildScripts:
       - name: Build the Studio engine host (Rust)
         basedOnDependencyAnalysis: false
         script: '"$SRCROOT/scripts/build-studio-lib.sh"'
+    postCompileScripts:
+      - name: Embed the Suite registry (private, optional)
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/../scripts/embed-suite-registry.sh"'
     dependencies:
       - package: SnapEyeMacCore
       - package: SnapEyeKit
