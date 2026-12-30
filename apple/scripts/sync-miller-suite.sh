@@ -14,11 +14,24 @@ FULL="$(git -C "$ARK" rev-parse "$REV^{commit}")"
 rm -rf "$DST"
 git -C "$ARK" archive "$FULL" MillerSuite/Sources MillerSuite/Package.swift | tar -x -C "$(dirname "$DST")"
 grep -v 'testTarget' "$DST/Package.swift" > "$DST/Package.swift.tmp" && mv "$DST/Package.swift.tmp" "$DST/Package.swift"
+# The one change to the copy: the package has a guard for another app, by name. SnapEye only ever asks about itself, and no name of
+# another app belongs in its sources (WordsLintTests), so here the guard answers no. Stops if the package's own lines have changed.
+python3 - "$DST/Sources/MillerSuite/Tier.swift" <<'PY'
+import re, sys
+path = sys.argv[1]; text = open(path, encoding="utf-8").read()
+text, a = re.subn(r"(/// Maps bundle ids to families\.)[^\n]*", r"\1", text)
+text, b = re.subn(r"(static func isForeverFree\(_ bundleID: String\) -> Bool \{\n)[^\n]*\n", r"\1        false // changed in this copy, see README.md\n", text)
+if (a, b) != (1, 1): sys.exit("Tier.swift has changed: look at isForeverFree again")
+open(path, "w", encoding="utf-8").write(text)
+PY
 cat > "$DST/README.md" <<TXT
 # MillerSuite (copy)
 
 Sources of the shared MillerSuite package from github.com/blaineam/ark at commit
 \`$FULL\`.
+
+One change, made by the script: \`SuiteCatalog.isForeverFree\` answers no. In ark it is a guard for another app, which SnapEye never
+asks about.
 
 Do not edit here: change it in ark, where its tests run, then refresh this copy with
 \`apple/scripts/sync-miller-suite.sh <ark commit>\`.

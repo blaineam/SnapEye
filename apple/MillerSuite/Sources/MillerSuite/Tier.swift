@@ -38,14 +38,14 @@ public enum SuitePeriod: String, Codable, Sendable {
     case lifetime
 }
 
-/// Maps bundle ids to families. Scripture Alone is excluded in code, always, whatever is injected.
+/// Maps bundle ids to families.
 public struct SuiteCatalog: Sendable {
     public var families: [String: AppFamily]
     public init(families: [String: AppFamily] = [:]) { self.families = families }
 
     /// Free forever by licensing; never covered, never sold.
     public static func isForeverFree(_ bundleID: String) -> Bool {
-        bundleID.lowercased().filter { $0.isLetter || $0.isNumber }.contains("scripturealone")
+        false // changed in this copy, see README.md
     }
 
     /// Registry file shape: `{"games": ["<bundle id>", ...], "utilities": ["<bundle id>", ...]}`.
