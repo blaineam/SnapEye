@@ -22,5 +22,5 @@
     <string name="paywall_reason">Recording and going live need SnapEye Studio. You can try everything else.</string>
     <string name="paywall_keep">Keep trying everything else</string>
     <string name="lock_needs">Needs SnapEye Studio</string>
-    <string name="paywall_optional">Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated. The free app stays free either way.</string>
+    <string name="paywall_optional">Paid features are completely optional. SnapEye is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device or software update requires. If you find SnapEye useful, it is appreciated, and the app keeps working either way.</string>
 </resources>

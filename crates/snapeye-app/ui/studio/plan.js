@@ -24,7 +24,7 @@ const SOURCES = { storekit: "App Store", licence: "Licence", suite: "Miller Suit
  *  `subscribe()`, `restore()`, `manage()` and an optional `price` (the store's own string). */
 const platform = () => (typeof window !== "undefined" && window.snapeyePlan) || null;
 
-export const optionalSupport = "Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. SnapEye is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated. The free app stays free either way.";
+export const optionalSupport = "Paid features are completely optional. SnapEye is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device or software update requires. If you find SnapEye useful, it is appreciated, and the app keeps working either way.";
 
 // What a platform's restore or purchase answers, in words (the host sends a code, never a sentence).
 const NOTES = {

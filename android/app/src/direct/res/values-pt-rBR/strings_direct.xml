@@ -22,5 +22,5 @@
     <string name="paywall_reason">Gravar e entrar ao vivo precisam do SnapEye Studio. Todo o resto você pode experimentar.</string>
     <string name="paywall_keep">Continuar experimentando o resto</string>
     <string name="lock_needs">Precisa do SnapEye Studio</string>
-    <string name="paywall_optional">Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa como hobby, não como emprego em tempo integral, junto com mais de vinte e quatro outros apps. Se você o acha útil, seu apoio é muito bem-vindo. O app gratuito continua gratuito de qualquer forma.</string>
+    <string name="paywall_optional">Os recursos pagos são totalmente opcionais. Seu apoio financia novos recursos e as correções que cada novo dispositivo ou atualização do sistema exige. SnapEye é feito e mantido por uma única pessoa como hobby, não como emprego em tempo integral, junto com mais de vinte e quatro outros apps. Se você o acha útil, seu apoio é muito bem-vindo, e o app continua funcionando de qualquer forma.</string>
 </resources>
