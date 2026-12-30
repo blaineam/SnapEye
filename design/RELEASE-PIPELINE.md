@@ -96,9 +96,12 @@ the camera extension matches its app); `MARKETING_VERSION` is always the plain `
 **The tag decides where a release goes** (there is no approval click; see the environments below). **Beta tags**
 `vX.Y.Z-beta.N` and **release-candidate tags** `vX.Y.Z-rc.N` build everything, publish a GitHub *pre-release* (never
 "latest"), and reach only the tester channels (TestFlight, the Play `SnapEye Beta` track). They never touch the site,
-Homebrew, the AUR, the Microsoft Store, Play production, App Review or Flathub. A final `vX.Y.Z` goes to production
+Homebrew, the AUR, the Microsoft Store, Play production, App Review or Flathub, nor the Play store page: its text and
+pictures are one page for every track, so only a final release sends them. A final `vX.Y.Z` goes to production
 everywhere. A candidate sorts below its final version in TestFlight and Play (see build numbers). Both environments accept
-any `v*` tag, so no rule change is needed for `-rc.N` tags.
+any `v*` tag, so no rule change is needed for `-rc.N` tags. The rule itself is shared by every app (`blaineam/ark/release`),
+and `release-rule.yml` plays both kinds of tag against these workflows, with every store replaced by a stand-in, on each
+change to them. Where each tag may go is listed in `.github/release-channels.yml`.
 
 ## Next version and the release PR
 

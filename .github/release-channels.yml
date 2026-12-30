@@ -1,0 +1,34 @@
+# Where each release tag of this repository may go. The rule: a plain tag is for everyone, an rc is for testers only.
+# .github/workflows/release-rule.yml plays both kinds against the real workflows and fails when a tester tag reaches
+# anything marked "everyone", when a plain tag misses one, or when something is sent to a place not listed here.
+repository: blaineam/SnapEye
+version: '99.0.0'   # a pretend one: the pipeline prepares site links only for a version that isn't out yet
+set_version: scripts/version.sh set {version}
+skip: [wave-jobs.yml, build-windows.yml, release-macos.yml, build-apple-stores.yml, build-android.yml, linux-packages.yml]
+files:
+  "release/candidate": [release/SnapEye.dmg, notes.md]
+  "release/downstream": ["rc/release/SnapEye-${{ needs.plan.outputs.version }}.dmg", tap/Casks/snapeye.rb]
+  "release/flathub": [fh/io.github.blaineam.SnapEye.yml]
+  "release/testflight": [apple-out/store-apple-ios/SnapEye.ipa, apple-out/store-apple-macos/SnapEye.pkg]
+  "release/play-beta": [parts/store-android/snapeye.aab]
+build_steps:
+  - "release/candidate: Assemble the files and the notes"
+tags:
+  - prefix: v
+    beta: true
+    variables: [{ SNAPEYE_TAP_REPO: blaineam/homebrew-tap, MSSTORE_COMMIT: 'true', PLAY_RELEASE_STATUS: completed }]
+    destinations:
+      - { name: draft release, who: testers, match: '^gh release create .*--draft|^gh release upload ' }
+      - { name: GitHub pre-release, who: testers, match: '^gh release edit .*--draft=false --prerelease$' }
+      - { name: GitHub release, who: everyone, match: '^gh release edit .*--draft=false --latest$' }
+      - { name: site link branch, who: everyone, match: '^git push .*release/site-links-' }
+      - { name: website, who: everyone, match: 'blaineam\.github\.io/dispatches|^git push .* HEAD:main' }
+      - { name: Homebrew, who: everyone, match: 'snapeye-|homebrew-tap', at: 'Homebrew cask bump' }
+      - { name: Arch packages, who: everyone, match: '^git push', at: ': AUR ' }
+      - { name: TestFlight, who: testers, match: 'altool --upload-app|asc\.py --apply testflight' }
+      - { name: Google Play store page, who: everyone, match: 'play\.py --apply beta .*--listings' }
+      - { name: Google Play closed test, who: testers, match: 'play\.py --apply beta ' , optional: true }
+      - { name: Google Play production, who: everyone, match: 'play\.py --apply promote' }
+      - { name: Microsoft Store, who: everyone, match: 'ms-store-submit .*commit=true' }
+      - { name: App Review, who: everyone, match: 'asc\.py --apply review' }
+      - { name: Flathub, who: everyone, match: 'flathub|update-v', at: '/flathub' }

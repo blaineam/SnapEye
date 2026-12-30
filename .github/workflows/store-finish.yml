@@ -53,9 +53,15 @@ jobs:
     name: plan (checks the inputs, prints every call, sends nothing)
     runs-on: ubuntu-24.04
     outputs:
+      production: ${{ steps.channel.outputs.production }}
       version: ${{ steps.v.outputs.version }}
       code: ${{ steps.v.outputs.code }}
     steps:
+      # Which kind of release this finishes: an rc or beta stays with testers here too.
+      - id: channel
+        uses: blaineam/ark/release@2928728f403962702b1f021f1ba82784c17119c5 # release-tags
+        with:
+          ref: refs/tags/${{ inputs.tag }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -150,14 +156,16 @@ jobs:
           TRACK: ${{ inputs.play_track }}
           CODE: ${{ needs.plan.outputs.code }}
           STEPS: ${{ inputs.steps }}
+          PRODUCTION: ${{ needs.plan.outputs.production }}
         run: |
           set -euo pipefail
+          listings=(); [ "$PRODUCTION" != true ] || listings=(--listings)   # one store page for every track: final releases only
           [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::no Play service account in environment release"; exit 1; }
           python3 -I scripts/release/play.py --apply tracks
           case ",$STEPS," in *,play,*) ;; *) exit 0 ;; esac
           python3 -I scripts/release/play.py --apply beta --aab parts/store-android/*.aab --version-code "$CODE" --track "$TRACK" \
-            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt --listings
-          echo "### Google Play: closed testing \`$TRACK\` (status \`${STATUS:-draft}\`), version code $CODE, listings in nine languages" >> "$GITHUB_STEP_SUMMARY"
+            --status "${STATUS:-draft}" --notes design/store-notes/play-whats-new.txt "${listings[@]}"
+          echo "### Google Play: closed testing \`$TRACK\` (status \`${STATUS:-draft}\`), version code $CODE$([ "$PRODUCTION" != true ] || echo ', listings in nine languages')" >> "$GITHUB_STEP_SUMMARY"
 
   testflight:
     name: TestFlight group, no upload (the builds are already in App Store Connect)
@@ -184,7 +192,7 @@ jobs:
   review:
     name: App Review submission (iOS resubmitted, Mac)
     needs: [plan, testflight]
-    if: ${{ !cancelled() && inputs.apply && contains(inputs.steps, 'review') && needs.plan.result == 'success' && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}
+    if: ${{ !cancelled() && inputs.apply && needs.plan.outputs.production == 'true' && contains(inputs.steps, 'review') && needs.plan.result == 'success' && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
@@ -207,7 +215,7 @@ jobs:
   msstore:
     name: Microsoft Store draft (filled, never sent to certification)
     needs: plan
-    if: ${{ inputs.apply && contains(inputs.steps, 'msstore') }}
+    if: ${{ inputs.apply && needs.plan.outputs.production == 'true' && contains(inputs.steps, 'msstore') }}
     runs-on: ubuntu-24.04
     environment: release-promote
     steps:
