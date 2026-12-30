@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run inside a container (or VM) after installing a package: the command-line tool can see a
-# screen and take a picture, and the tray app starts. Needs Xvfb and dbus-run-session.
+# screen and take a picture, and the tray app starts. Needs xvfb-run and dbus-run-session.
 # usage: smoke.sh [snapeye-cli command] [snapeye command]
 set -eu
 cli=${1:-snapeye-cli}
@@ -39,7 +39,7 @@ grep -qE "tray built|no tray on this desktop" "\$XDG_CONFIG_HOME/SnapEye/app.log
 kill \$pid
 echo SMOKE-OK
 INNER
-if ! command -v Xvfb > /dev/null; then
+if ! command -v xvfb-run > /dev/null; then
   # Rocky 10 and RHEL 10 dropped the X server: all the package can show there is that it
   # installs, its libraries resolve and the tool runs and reports honestly.
   $cli doctor
@@ -48,12 +48,10 @@ if ! command -v Xvfb > /dev/null; then
   echo "SMOKE-PARTIAL (no X server in this image: installed, linked, ran doctor)"
   exit 0
 fi
-# Xvfb itself, not xvfb-run: that wrapper is each distribution's own, and Arch's (26.1.0) started a
-# server of the default size (1280x1024) whatever it was asked for. The server picks a free display
-# and writes its number once it answers.
-mkfifo "$out/display"
-Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3> "$out/display" 2> "$out/xvfb.txt" &
-xvfb=$!
-trap 'kill $xvfb 2>/dev/null || true' EXIT
-read -r number < "$out/display" || { cat "$out/xvfb.txt"; echo "Xvfb did not start"; exit 1; }
-DISPLAY=:$number dbus-run-session -- sh "$out/inner.sh"
+# Xvfb 26 gives the screen a monitor of its own size (1280x1024) unless it is told, whatever the
+# screen's size is; SnapEye takes the monitor. Older servers have one monitor, the whole screen, and
+# don't know the option.
+size=1280x720
+monitor=
+if Xvfb -help 2>&1 | grep -q -e '^-crtcs'; then monitor="-crtcs 1@$size"; fi
+xvfb-run -a -s "-screen 0 ${size}x24 $monitor" dbus-run-session -- sh "$out/inner.sh"
