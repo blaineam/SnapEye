@@ -1,8 +1,10 @@
 name: Release
 # The SnapEye release pipeline (design/RELEASE-PIPELINE.md). A tag vX.Y.Z (or vX.Y.Z-beta.N) runs: plan -> gate
-# (the whole wave) -> build and sign every platform -> DRAFT GitHub release -> [approval: environment `release`]
-# publish, site links, Homebrew/AUR, TestFlight, Play beta -> [approval: environment `release-promote`] Microsoft
-# Store, Play production, App Review, Flathub. Nothing is published or submitted without an approval.
+# (the whole wave) -> build and sign every platform -> DRAFT GitHub release -> [environment `release`, no
+# reviewer] publish, site links, Homebrew/AUR, TestFlight, Play beta -> [environment `release-promote`, no reviewer] Microsoft
+# Store, Play production, App Review, Flathub. A pushed version tag is the go-ahead: after the green wave it publishes and
+# submits by itself, so push a tag only when that version is meant to go everywhere. Both environments keep their secrets
+# and accept only v* tags.
 #
 # Dry run (workflow_dispatch from a branch, the default; or the release PR calling this): every build runs, the
 # release candidate is assembled and uploaded as a workflow artifact, and every store script runs in its own
@@ -74,7 +76,7 @@ jobs:
           {
             echo "## Release plan"
             echo "- version **$version**, tag \`$tag\`, prerelease: $pre"
-            echo "- mode: **$([ "$live" = true ] && echo 'LIVE (draft release, then approvals)' || echo 'DRY RUN (nothing is published or submitted)')**"
+            echo "- mode: **$([ "$live" = true ] && echo 'LIVE (draft release, then publish and stores)' || echo 'DRY RUN (nothing is published or submitted)')**"
           } >> "$GITHUB_STEP_SUMMARY"
 
   gate:
@@ -243,7 +245,7 @@ jobs:
           git diff --stat
           echo "## Dry run complete: every build produced its files and every store script ran without sending anything." >> "$GITHUB_STEP_SUMMARY"
 
-  # ---- approval 1: environment `release` -------------------------------------------------------------------
+  # ---- stage 1: environment `release` (no reviewer; v* tags only) -------------------------------------------------------------------
   # Every job after the candidate names the results it needs and starts with !cancelled(): the default condition
   # (success()) looks at every ancestor, and `linux` is skipped in a live run (its files come from the gate), which
   # silently skipped publish, TestFlight, Play and everything after them in the first live run.
@@ -408,7 +410,7 @@ jobs:
             echo "A personal developer account needs a closed test with at least 12 opted-in testers for 14 days before production can be applied for."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # ---- approval 2: environment `release-promote` (anything that reaches the public stores) -------------------
+  # ---- stage 2: environment `release-promote` (no reviewer; anything that reaches the public stores) -------------------
   ms-store:
     name: Microsoft Store submission
     needs: [plan, publish]

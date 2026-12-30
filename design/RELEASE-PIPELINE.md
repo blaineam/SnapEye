@@ -2,8 +2,8 @@
 
 Goal: one automated pipeline, driven by GitHub Actions (and Xcode Cloud where it works), that turns a merge
 into a **semver-tagged release** for every platform, including the direct downloads (DMG, exe, APK), with
-**human approval gates** before anything is published or submitted to a store. Nothing is released until the
-full gate (design/RELEASE-GATE.md) is green on the release commit and the owner approves.
+a **tag as the go-ahead**: nothing is published or submitted to a store until the full gate (design/RELEASE-GATE.md) is
+green on the release commit, and a `v*` tag is the owner's approval (the per-release approval clicks were removed on 2026-12-30).
 
 ## Versioning
 - One source of truth: a `VERSION` file (semver) at the repository root. A script, `scripts/version.sh`, reads
@@ -30,13 +30,13 @@ full gate (design/RELEASE-GATE.md) is green on the release commit and the owner 
    - Linux: `.deb`, `.rpm`, AppImage, Flatpak bundle, AUR `PKGBUILD` bump, Nix flake lock, Homebrew cask bump.
 3. **Release candidate** (automatic): draft GitHub release with every asset, the changelog, checksums; the site
    download links prepared (`scripts/set-download-links.py` run on a branch, not yet merged); a summary comment.
-4. **Owner approval** (a protected GitHub Environment `release` with the owner as required reviewer).
-5. **Publish** (after approval, still automatic): publish the GitHub release, merge the site links (the portfolio
+4. **Go-ahead** (the pushed `v*` tag itself; the GitHub Environment `release` has no required reviewer, only the v* tag rule and the secrets).
+5. **Publish** (automatic once the gate and builds are green): publish the GitHub release, merge the site links (the portfolio
    mirror picks up `docs/` on its next run, and a `repository_dispatch` notify job triggers it immediately), push
    the cask/AUR/Flathub updates.
-6. **Store submission** (each behind the same approval): Microsoft Store (submission API with the reserved
+6. **Store submission** (automatic after publish, through `release-promote`): Microsoft Store (submission API with the reserved
    product `9NP76PPPCS87`), Google Play (API: upload the AAB to the SnapEye Beta closed-testing track first,
-   promote to production on a second approval), App Store Connect (TestFlight beta group first, then submit for
+   promote to production in the `release-promote` stage), App Store Connect (TestFlight beta group first, then submit for
    review with `rocket`), Mac App Store, Flathub.
 
 ## Secrets and variables the pipeline needs (owner sets them; never in the repo)
@@ -52,7 +52,7 @@ blocked for other apps in 2026: if it still is, build on GitHub macOS runners an
 Connect API). Either way the workflow is started by the `vX.Y.Z` tag and produces a TestFlight build and a DMG.
 
 ## Rules
-- Dry-run by default: every publish or submit step does nothing unless it runs in the approved `release`
+- Dry-run by default: every publish or submit step does nothing unless it runs in the live `release`
   environment on a tag.
 - Every step is idempotent and re-runnable; a failed store submission never blocks the GitHub release.
 - The pipeline never touches store listings text or screenshots without the owner's separate approval.
@@ -146,16 +146,16 @@ is off until the repository variable `SNAPEYE_RELEASE_AUTOTAG` is `true`.** The 
 4. **candidate**: assembles the files, fails if any platform is missing, writes `SHA256SUMS` and the notes from the changelog,
    uploads them as the `release-candidate` artifact, and (live) creates the **draft** GitHub release and pushes branch
    `release/site-links-vX.Y.Z` with the prepared site links (not merged).
-5. **Approval 1, environment `release`**: `publish` (publishes the draft, merges the site links into `main` with
+5. **Stage 1, environment `release`** (no reviewer): `publish` (publishes the draft, merges the site links into `main` with
    `[ci skip]`, dispatches the portfolio mirror), `downstream` (Homebrew cask pull request on the tap, AUR push),
    `testflight` (altool upload of both builds, then `asc.py testflight`), `play-beta` (AAB to the closed track named
    `SnapEye Beta`, as a **draft** release unless the variable `PLAY_RELEASE_STATUS` is `completed`). The Play API names a custom
    track by its name, not by the number in the Play Console address (that gave "Track not found" in the first live run);
    `play.py` checks the name against the edit's own track list before it uploads anything.
-6. **Approval 2, environment `release-promote`** (anything that reaches a public store): `ms-store`, `play-production`
+6. **Stage 2, environment `release-promote`** (no reviewer; anything that reaches a public store): `ms-store`, `play-production`
    (staged rollout, 20%), `app-store-review` (attach build, submit for review), `flathub` (pull request on the Flathub repo).
 
-Both environments have the owner as the required reviewer and accept deployments only from `v*` tags. A store job whose
+Neither environment has a required reviewer (removed on 2026-12-30: a pushed tag is the go-ahead) and both accept deployments only from `v*` tags, so push a version tag only when that version is meant to go to every store, and not while a version is in App Review or waiting on a reply to Apple, unless replacing it is the point. A store job whose
 credentials are missing runs in dry-run mode and says so; a failed store job never blocks the GitHub release.
 
 ## Dry run
