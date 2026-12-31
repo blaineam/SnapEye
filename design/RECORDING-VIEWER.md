@@ -408,7 +408,8 @@ is cached with the poster.
 - **The list**: each row shows the poster frame as a 48 x 48 thumbnail (radius 6, aspect fill) in place of
   the film icon; the icon is the placeholder until the picture is made (off the main thread). Android's
   row thumbnail uses the same moment instead of the first key frame.
-- **The viewer opens paused with the playhead at the poster moment**, the picture filling the screen. For
+- **The viewer opens on the poster moment and plays by itself from the start** (iPhone, iPad and Android; UI
+  tests open it paused, as follows), the picture filling the screen. For
   a normal recording that is the first second or so, past SnapEye's own screen; the playhead's place on
   the filmstrip shows it is not at the very start, and dragging to the left edge shows the true beginning.
   Play runs from the playhead. A recording that is dark throughout opens at 0, honestly dark, and the

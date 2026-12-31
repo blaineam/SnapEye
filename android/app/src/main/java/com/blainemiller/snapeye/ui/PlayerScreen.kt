@@ -256,6 +256,14 @@ private fun Viewing(recording: Recording, onDeleted: () -> Unit, onBack: () -> U
         playback.start()
         playing = true
     }
+    // Once, when it opens: a still first picture read as "nothing loaded". Not again after a turn of the phone.
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(clip != null) {
+        if (clip != null && !started) {
+            started = true
+            if (ViewerLook.playsOnOpen) play()
+        }
+    }
     fun scrub(ms: Long) {
         pause()
         untouched = false
