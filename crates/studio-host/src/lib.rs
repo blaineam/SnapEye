@@ -1516,6 +1516,9 @@ pub struct Rig {
     adapter: Option<(String, bool)>,
     /// What the subscription allows; recording is checked again where the files are opened.
     entitlements: Arc<entitlement::Entitlements>,
+    /// What the file of the `media_import` being answered was found to be, read before any lock was
+    /// taken (see `handle_inner`).
+    probed: Option<Result<Value, PressError>>,
 }
 
 impl Rig {
@@ -1719,6 +1722,13 @@ impl Rig {
     /// small picture of it. This reads the file and takes no lock (a probe and a thumbnail can
     /// take seconds on a slow machine, and the tick must not wait for them).
     fn probe_media(arg: Option<&Value>) -> Result<Value, PressError> {
+        let read = Self::read_media(arg);
+        #[cfg(test)]
+        PROBED.fetch_add(1, Ordering::SeqCst);
+        read
+    }
+
+    fn read_media(arg: Option<&Value>) -> Result<Value, PressError> {
         let refuse = |m: String| PressError::Refused(m);
         let path = arg
             .and_then(|a| a.get("path").unwrap_or(a).as_str())
@@ -1918,6 +1928,10 @@ impl Rig {
     }
 }
 
+/// How many media files were read, for a test.
+#[cfg(test)]
+static PROBED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The page's switcher surface: the studio and autopilot, plus the chroma controls when video is
 /// running.
 struct RigSurface(Arc<Mutex<Rig>>);
@@ -2021,9 +2035,11 @@ impl Surface for RigSurface {
 
     fn press(&mut self, now: Micros, id: &str, arg: Option<&Value>) -> Result<(), PressError> {
         // Reading a media file (probe, thumbnail) happens before the engine lock is taken: the
-        // tick waits for that lock, and a file can take seconds on a slow machine.
+        // tick waits for that lock, and a file can take seconds on a slow machine. `handle` has
+        // read it already.
         let probed = if id == "media_import" {
-            Some(Rig::probe_media(arg)?)
+            let read = self.0.lock().ok().and_then(|mut g| g.probed.take());
+            Some(read.unwrap_or_else(|| Rig::probe_media(arg))?)
         } else {
             None
         };
@@ -2684,6 +2700,7 @@ fn start(
         recordings: config.recordings.clone(),
         adapter,
         entitlements,
+        probed: None,
     }));
     // The mixer lives in the real-time audio engine; the page's faders are its mixer's controls.
     // A monitor bus only where something will play it: a switch that makes no sound is not offered.
@@ -3950,6 +3967,10 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
             let _ = projects::restart_with(state, None);
         }
     }
+    // Reading a video to add takes seconds when it is large: done before the lock every picture,
+    // every buffer of sound and every other request waits for.
+    let probed = (request["op"] == "press" && request["id"] == "media_import")
+        .then(|| Rig::probe_media(Some(&request["arg"])));
     let asked = Instant::now();
     let mut guard = state.running.lock().unwrap_or_else(|e| e.into_inner());
     let waited = asked.elapsed();
@@ -4008,6 +4029,11 @@ fn handle_inner(state: &StudioState, request: &Value) -> Value {
             .refuse("monitor_output", &request["value"], false)
         {
             return no;
+        }
+    }
+    if probed.is_some() {
+        if let Ok(mut rig) = running.rig.lock() {
+            rig.probed = probed;
         }
     }
     let now = running.start.elapsed().as_micros() as u64;
@@ -6162,6 +6188,34 @@ mod tests {
             .cloned()
             .expect("the state lists what is watched");
         assert!(item["versions"][&scene].as_u64().unwrap_or(0) > 0, "{item}");
+    }
+
+    #[test]
+    fn a_video_to_add_is_read_before_the_engine_is_locked() {
+        let _turn = heavy();
+        let s = StudioState::default();
+        handle(&s, &json!({"op": "state"}));
+        let file = std::env::temp_dir().join(format!("snapeye-probe-{}.txt", std::process::id()));
+        std::fs::write(&file, "not a video").unwrap();
+        let import = json!({"op": "press", "id": "media_import", "arg": {"path": file}});
+        // Something else (a picture, a buffer of sound) holds the engine: the file is read all the same.
+        let held = s.running.lock().unwrap();
+        let before = PROBED.load(Ordering::SeqCst);
+        std::thread::scope(|t| {
+            let answer = t.spawn(|| handle(&s, &import));
+            let until = Instant::now() + Duration::from_secs(60);
+            while PROBED.load(Ordering::SeqCst) == before && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let read = PROBED.load(Ordering::SeqCst) - before;
+            drop(held);
+            let answer = answer.join().unwrap();
+            assert_eq!(read, 1, "read while the engine was held");
+            assert_eq!(PROBED.load(Ordering::SeqCst) - before, 1, "and only once");
+            assert_eq!(answer["ok"], false, "{answer}");
+            assert_ne!(answer["error"], "", "refused in words as ever");
+        });
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

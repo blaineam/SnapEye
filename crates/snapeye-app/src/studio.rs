@@ -137,6 +137,13 @@ pub fn studio_dispatch(state: tauri::State<'_, StudioState>, request: Value) -> 
     handle(&state, &request)
 }
 
+/// As [`studio_dispatch`], on a thread of its own: for adding a video, which reads the file first (seconds for a large one)
+/// and would hold every window of the app still meanwhile.
+#[tauri::command(async)]
+pub fn studio_import(state: tauri::State<'_, StudioState>, request: Value) -> Value {
+    handle(&state, &request)
+}
+
 /// Whether Studio opens at sign-in; `None` where that is not supported.
 #[tauri::command]
 pub fn studio_login_get() -> Option<bool> {

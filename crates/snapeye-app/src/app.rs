@@ -251,6 +251,7 @@ pub fn run() {
             toolbar_resize,
             get_toast,
             crate::studio::studio_dispatch,
+            crate::studio::studio_import,
             crate::studio::studio_login_get,
             crate::studio::studio_login_set,
             crate::studio::studio_log,

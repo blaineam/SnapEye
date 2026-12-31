@@ -4,6 +4,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+**Fixes the iPhone, iPad and Mac apps had first**
+- Linux: a video filmed on a phone held upright no longer lies on its side in Studio.
+- Windows and Linux: adding a large video no longer freezes the window, and the Media panel says it is being added.
+- Windows and Linux: the voice of a paired phone, or of a guest, no longer stays behind the picture after a large video was opened.
+
 ## [1.0.1] - 2026-12-30
 
 ### What's new on Windows, Linux and Android
