@@ -299,7 +299,13 @@ if ($studio -ne [IntPtr]::Zero) {
         Studio-Press 'preview:demo-single'; Studio-Press 'cut'; Studio-Press 'preview:demo-two-up'
         Panel 'effects'
         [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=picture]') || {click(){}}).click(); 'ok'")
-        Start-Sleep -Seconds 5
+        # The sources' own pictures arrive one by one: wait for some, then frame one that has its picture.
+        $have = '0'
+        for ($i = 0; $i -lt 45 -and [int]$have -lt 3; $i++) { Start-Sleep -Seconds 1; $have = Invoke-StudioPage "String([...document.querySelectorAll('#main .fx-tile img')].filter((e) => e.getAttribute('src') && e.naturalWidth > 0).length)" }
+        Write-Host "    source pictures: $have after $i s"
+        Write-Host (Invoke-StudioPage "window.__TAURI__.core.invoke('studio_dispatch', { request: { op: 'state' } }).then((x) => JSON.stringify((x.state?.items || x.items || []).find((i) => i.kind === 'thumbnails') || Object.keys(x)).slice(0, 1200))")
+        [void](Invoke-StudioPage "(([...document.querySelectorAll('#main .fx-tile')].find((t) => t.querySelector('img')?.getAttribute('src') && /guest/i.test(t.textContent)) || [...document.querySelectorAll('#main .fx-tile')].find((t) => t.querySelector('img')?.getAttribute('src'))) || {click(){}}).click(); 'ok'")
+        Start-Sleep -Seconds 4
         Wait-Picture
         Write-Host (Invoke-StudioPage "[...document.querySelectorAll('#main button')].map((e) => e.textContent.trim() + ':' + (e.dataset.testid || '')).join(' | ').slice(0, 1500)")
         Shot 'studio-effects' { Snap-Studio 'studio-effects' }

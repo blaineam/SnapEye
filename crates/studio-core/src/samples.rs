@@ -77,7 +77,7 @@ const PACK_CUES: [&str; 7] = [
 /// The words the pack's two titles start with.
 const PACK_FIELDS: [(&str, &[(&str, &str)]); 2] = [
     ("demo-lower-third", &[("name", "Alex"), ("role", "Host")]),
-    ("demo-name-strap", &[("name", "Sam"), ("role", "Guest")]),
+    ("demo-name-strap", &[("name", "Guest"), ("role", "Open Desk")]),
 ];
 
 fn pack_name(id: &str) -> Option<&'static str> {
@@ -736,7 +736,7 @@ mod tests {
         p.overlays.push(title(
             "demo-name-strap",
             "Name strap",
-            [("name", "Sam"), ("role", "Guest"), ("text", "x")],
+            [("name", "Guest"), ("role", "Open Desk"), ("text", "x")],
         ));
         let done = strip_unchosen(&mut p, &mut mixer);
         assert_eq!(p.problems(), Vec::<String>::new());
