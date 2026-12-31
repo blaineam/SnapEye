@@ -1,10 +1,20 @@
 {
   "stages": {
-    "lint": [{ "inside": "release/gate" }],
-    "build": [{ "inside": "release/gate" }],
-    "unit": [{ "inside": "release/gate" }],
-    "qa": [{ "inside": "release/gate" }],
-    "e2e": [{ "inside": "release/gate" }],
-    "cross-device": [{ "inside": "release/gate" }]
+    "lint": [{"inside": "release/gate"}],
+    "build": [{"inside": "release/gate"}],
+    "unit": [{"inside": "release/gate"}],
+    "qa": [{"inside": "release/gate"}],
+    "e2e": [{"inside": "release/gate"}],
+    "cross-device": [{"inside": "release/gate"}]
+  },
+  "apple": {
+    "bundleId": "com.blainemiller.snapeye",
+    "platforms": ["IOS", "MAC_OS"],
+    "project": { "IOS": "apple/iOS/SnapEye.xcodeproj", "MAC_OS": "apple/macOS/SnapEye.xcodeproj" },
+    "scheme": "SnapEye",
+    "prepare": {
+      "IOS": "rustup target add aarch64-apple-ios aarch64-apple-ios-sim; apple/scripts/build-studio-xcframework.sh; cd apple/iOS; xcodegen generate --quiet",
+      "MAC_OS": "rustup target add aarch64-apple-darwin; apple/macOS/scripts/build-clean-lib.sh; cd apple/macOS; xcodegen generate --quiet"
+    }
   }
 }
