@@ -1,6 +1,8 @@
-# Contributing to SnapEye
+# Come and help
 
-Thanks for helping. SnapEye is AGPL-3.0-or-later, and by contributing you agree your
+Thanks for looking under the hood of SnapEye. Bug reports, ideas, translations and code are all welcome, and you don't need to be an expert. Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). The short version: be kind.
+
+SnapEye is AGPL-3.0-or-later, and by contributing you agree your
 work is released under that licence.
 
 **One more thing, so SnapEye can be on app stores.** Some stores (the Mac App Store
@@ -12,6 +14,9 @@ contribution under any licence, including a store's terms, while it stays availa
 to everyone under AGPL-3.0-or-later here. You keep your own copyright. Only
 contribute code you wrote or have the right to share, and don't add dependencies
 under copyleft licences (`cargo deny check` will refuse them).
+
+The [contributor agreement](CLA.md) says the same in full. Tick its box in your pull request.
+The name, icon and artwork are not licensed: see [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Set up
 
