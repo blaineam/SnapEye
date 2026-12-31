@@ -1070,18 +1070,29 @@ fn capture_feed(
 ) -> capture::Feed {
     Arc::new(move |channel, mono| {
         captured.fetch_add(mono.len() as u64, Ordering::SeqCst);
-        // (the input queues are locked before the clocks, as everywhere else)
-        let Ok(mut all) = queues.lock() else { return 0 };
-        let Ok(mut clocks) = clocks.lock() else {
-            return 0;
-        };
-        let q = all.entry(channel.to_string()).or_default();
-        clocks
-            .entry(channel.to_string())
-            .or_default()
-            .feed_untimed(q, mono);
-        q.len()
+        feed_untimed(&queues, &clocks, channel, mono)
     })
+}
+
+/// Put sound without capture times (mono, 48 kHz) into a mixer input's queue, through the input's
+/// clock; how much waits there now.
+fn feed_untimed(
+    queues: &phone::PhoneAudio,
+    clocks: &InputClocks,
+    input: &str,
+    mono: &[f32],
+) -> usize {
+    // (the input queues are locked before the clocks, as everywhere else)
+    let Ok(mut all) = queues.lock() else { return 0 };
+    let Ok(mut clocks) = clocks.lock() else {
+        return 0;
+    };
+    let q = all.entry(input.to_string()).or_default();
+    clocks
+        .entry(input.to_string())
+        .or_default()
+        .feed_untimed(q, mono);
+    q.len()
 }
 
 /// Capture the bound inputs into the mixer's input queues (the same ones `feed_audio` fills).
@@ -2801,6 +2812,7 @@ fn start(
         phone_start,
         config.phone_bind.clone(),
         phone_audio.clone(),
+        input_clocks.clone(),
         audio.clone(),
     );
     let guest_handle = guest_surface.handle();
@@ -2820,6 +2832,7 @@ fn start(
             phone_start,
             config.phone_bind.clone(),
             phone_audio.clone(),
+            input_clocks.clone(),
             audio.clone(),
         ))
         .with(guest_surface)
@@ -7298,6 +7311,37 @@ mod tests {
         let r = c.remeasure(q, 4_000_000, 0);
         assert_eq!(q.len(), sync::UNTIMED_START_FRAMES);
         assert_eq!(r.shed_ms, 150);
+    }
+
+    #[test]
+    fn a_paired_phones_sound_does_not_stay_late_after_a_stall() {
+        let _turn = heavy();
+        use studio_io::phone_source::SourceSink;
+        let s = StudioState::new(HostConfig::default());
+        handle(&s, &json!({"op": "state"}));
+        s.park_ticks(); // the mixer stands still while the phone (or a guest) goes on talking
+        let (sink, queues, clocks) = {
+            let g = s.running.lock().unwrap();
+            let r = g.as_ref().unwrap();
+            let mixer = r.rig.lock().unwrap().audio.clone().unwrap();
+            let (q, c) = (r.input_audio.clone(), r.input_clocks.clone());
+            (
+                phone::HostSink::new(r.rig.clone(), r.start, q.clone(), c.clone(), mixer),
+                q,
+                c,
+            )
+        };
+        for _ in 0..200 {
+            sink.audio(phone::PHONE_SOURCE, &[0.5; 960 * 2]);
+        }
+        let mut all = queues.lock().unwrap();
+        let q = all.get_mut(phone::PHONE_SOURCE).unwrap();
+        assert_eq!(q.len(), sync::UNTIMED_MAX_FRAMES, "only so much waits");
+        // A recording starts: what waited is let go down to what a start may carry.
+        let mut clocks = clocks.lock().unwrap();
+        let c = clocks.get_mut(phone::PHONE_SOURCE).unwrap();
+        c.remeasure(q, 4_000_000, 0);
+        assert_eq!(q.len(), sync::UNTIMED_START_FRAMES);
     }
 
     #[test]

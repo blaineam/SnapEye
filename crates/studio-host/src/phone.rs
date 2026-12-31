@@ -19,7 +19,7 @@ use studio_core::ui::{PressError, StateView, Surface};
 use studio_io::phone_source::{Options, PhoneSource, SourceSink, SourceState};
 use studio_video::frame::Frame;
 
-use crate::Rig;
+use crate::{InputClocks, Rig};
 
 /// The id of the source a paired phone becomes (its mixer input has the same id).
 pub const PHONE_SOURCE: &str = "phone";
@@ -32,6 +32,7 @@ pub(crate) struct HostSink {
     rig: Arc<Mutex<Rig>>,
     start: Instant,
     audio: PhoneAudio,
+    clocks: InputClocks,
     mixer: Arc<Mutex<AudioEngine>>,
     last_picture: AtomicU64,
     state: Mutex<Option<SourceState>>,
@@ -60,12 +61,14 @@ impl HostSink {
         rig: Arc<Mutex<Rig>>,
         start: Instant,
         audio: PhoneAudio,
+        clocks: InputClocks,
         mixer: Arc<Mutex<AudioEngine>>,
     ) -> Self {
         HostSink {
             rig,
             start,
             audio,
+            clocks,
             mixer,
             last_picture: AtomicU64::new(0),
             state: Mutex::new(None),
@@ -114,6 +117,9 @@ impl SourceSink for HostSink {
         if let Ok(mut a) = self.audio.lock() {
             a.remove(id);
         }
+        if let Ok(mut c) = self.clocks.lock() {
+            c.remove(id);
+        }
         if let Ok(mut m) = self.mixer.lock() {
             m.remove_channel(id);
         }
@@ -136,20 +142,15 @@ impl SourceSink for HostSink {
     }
 
     fn audio(&self, id: &str, stereo: &[f32]) {
-        if let Ok(mut a) = self.audio.lock() {
-            let q = a.entry(id.to_string()).or_default();
-            q.extend(
-                stereo
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|p| (p[0] + p[1]) * 0.5),
-            );
-            let cap = 48_000; // never more than a second behind
-            while q.len() > cap {
-                q.pop_front();
-            }
-        }
+        let mono: Vec<f32> = stereo
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|p| (p[0] + p[1]) * 0.5)
+            .collect();
+        // Through the input's clock, as the desktop's own capture: what a stalled mixer leaves
+        // waiting would otherwise keep the phone's voice up to a second late for good.
+        crate::feed_untimed(&self.audio, &self.clocks, id, &mono);
     }
 
     fn state(&self, _id: &str, s: &SourceState) {
@@ -172,6 +173,7 @@ impl PhoneSurface {
         start: Instant,
         bind: String,
         audio: PhoneAudio,
+        clocks: InputClocks,
         mixer: Arc<Mutex<AudioEngine>>,
     ) -> Self {
         PhoneSurface {
@@ -179,6 +181,7 @@ impl PhoneSurface {
                 rig,
                 start,
                 audio,
+                clocks,
                 mixer,
                 last_picture: AtomicU64::new(0),
                 state: Mutex::new(None),

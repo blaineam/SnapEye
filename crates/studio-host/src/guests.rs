@@ -23,7 +23,7 @@ use studio_core::ui::{PressError, StateView, Surface};
 use studio_io::phone_source::{Options, PhoneSource, SourceSink, SourceState};
 
 use crate::phone::{HostSink, PhoneAudio};
-use crate::Rig;
+use crate::{InputClocks, Rig};
 
 /// What a guest's link needs: holds the pictures in the green room, forwards to the show once the
 /// guest is on.
@@ -137,6 +137,7 @@ pub struct GuestSurface {
     start: Instant,
     bind: String,
     audio: PhoneAudio,
+    clocks: InputClocks,
     mixer: Arc<Mutex<AudioEngine>>,
     guests: Arc<Mutex<BTreeMap<String, Guest>>>,
     next: u32,
@@ -186,6 +187,7 @@ impl GuestSurface {
         start: Instant,
         bind: String,
         audio: PhoneAudio,
+        clocks: InputClocks,
         mixer: Arc<Mutex<AudioEngine>>,
     ) -> Self {
         Self {
@@ -193,6 +195,7 @@ impl GuestSurface {
             start,
             bind,
             audio,
+            clocks,
             mixer,
             guests: Arc::new(Mutex::new(BTreeMap::new())),
             next: 1,
@@ -209,6 +212,7 @@ impl GuestSurface {
                 self.rig.clone(),
                 self.start,
                 self.audio.clone(),
+                self.clocks.clone(),
                 self.mixer.clone(),
             ),
             registered: AtomicBool::new(false),
