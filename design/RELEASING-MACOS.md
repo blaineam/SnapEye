@@ -9,7 +9,7 @@ is green. The app lives in `apple/macOS` (Swift, SwiftUI, AppKit; project genera
 | | Direct (GitHub DMG, Homebrew cask) | Mac App Store |
 |---|---|---|
 | Configuration | `ReleaseDirect` | `Release` |
-| Entitlements | `SnapEye-Direct.entitlements` (camera, microphone) | `SnapEye.entitlements` (sandbox, camera, microphone, user-selected files, Pictures, network server + client) |
+| Entitlements | `SnapEye-Direct.entitlements` (camera, microphone) | `SnapEye.entitlements` (sandbox, camera, microphone, user-selected files, Pictures, network server + client, the shared keychain groups and iCloud container for Suite plans) |
 | Signing | Developer ID Application, hardened runtime | Apple Distribution + installer certificate |
 | Default save folder | the real Desktop | `~/Pictures/SnapEye` (the sandbox cannot reach the Desktop; the user can pick any folder in Settings, kept as a security-scoped bookmark) |
 | Updates | Homebrew cask, GitHub releases | the App Store |
@@ -23,6 +23,9 @@ AGPL-3.0-or-later; the owner holds the copyright and dual-distributes (see `CONT
 - `device.camera`, `device.audio-input`: webcam overlay and microphone.
 - `files.user-selected.read-write`: a folder the user chooses in Settings.
 - `assets.pictures.read-write`: the default `~/Pictures/SnapEye` folder.
+- `keychain-access-groups`, `icloud-container-identifiers`, `icloud-services` (App Store build only): a Suite or Ultimate plan shared
+  with the other apps (`design/studio-paid.md`). They need a provisioning profile, so an ad hoc signed Release build passes
+  `SNAPEYE_ENTITLEMENTS=SnapEye-AdHoc`, the same sandbox without them.
 - `network.server`: the phone remote (off by default) listens on the local network.
 - `network.client`: the phone camera receiver (WebRTC) and update-free local pairing.
 - Screen Recording has **no** entitlement: macOS asks through its own prompt (TCC). The app checks

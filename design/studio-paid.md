@@ -182,6 +182,15 @@ The Suite and Ultimate rows reuse the shared `MillerSuite` mechanism rather than
 StoreKit entitlements are per bundle id, so Suite coverage in SnapEye is carried by the Suite
 package and worker exactly as for the other apps.
 
+**Sharing between the apps** (iPhone, iPad, Mac App Store; `SharedPlans.swift`). A Suite or Ultimate plan bought in another app opens
+Studio here, and one bought here opens the others. The MillerSuite package keeps Apple's signed record of the purchase in the shared
+keychain group (`com.blainemiller.suite`) and in the person's private iCloud database (`iCloud.com.blainemiller.suite`), and checks
+the signature against Apple's root certificate on every read. `StudioPlanStore` asks the App Store and the keychain first, then
+passes purchases on and reads iCloud in the background; the better of the two plans becomes the grant (`source: "suite"` for a
+shared one). It looks again when the app comes to the front. Purchases count only from the apps in `SharedPlans.sellers`: an app
+that joins the bundles needs its icon in `apple/Paywall/Bundle icons.xcassets` and its bundle id there. A plan for games only does not
+open Studio. The three standalone Studio purchases are not shared: they are SnapEye's own.
+
 **The App Store paywall** (iPhone, iPad, Mac App Store) is the shared picture screen from the `MillerSuite` package, copied into
 `apple/MillerSuite` with `apple/scripts/sync-miller-suite.sh`. It sells all seven products above. `StudioPlanStore` does the buying
 and `StudioShowcaseStore` hands its products to the screen; pictures are in `apple/Paywall`, words in `PaywallContent.swift`. The

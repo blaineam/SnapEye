@@ -57,7 +57,7 @@ jobs:
         working-directory: apple/macOS
         run: |
           xcodebuild -project SnapEye.xcodeproj -scheme SnapEye -configuration Release -derivedDataPath build \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES build
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES SNAPEYE_ENTITLEMENTS=SnapEye-AdHoc build
           ent=$(codesign -d --entitlements - build/Build/Products/Release/SnapEye.app 2>&1)
           echo "$ent"
           for k in app-sandbox device.camera device.audio-input network.server; do

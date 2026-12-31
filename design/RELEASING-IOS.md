@@ -16,7 +16,8 @@ platform; see `RELEASE-GATE.md`). This file is how it will be done when that day
 
 - Data collection: **Data Not Collected**. SnapEye has no accounts, analytics, ads or servers. Camera,
   microphone and screen pictures go only to the user's own computer over the local network (WebRTC,
-  peer to peer) or into the user's Photos library.
+  peer to peer) or into the user's Photos library. A Suite or Ultimate purchase record is kept in the user's own keychain and
+  private iCloud database, which only their apps can read.
 - Tracking: none (`NSPrivacyTracking` false, no tracking domains).
 - Privacy manifest: `Resources/PrivacyInfo.xcprivacy` in the app and the extension. Required-reason
   APIs declared: UserDefaults (CA92.1), file timestamps (C617.1, listing the hand-over folder).
@@ -69,12 +70,15 @@ Register in the developer portal (owner step):
 
 | Item | Where | Capabilities |
 |---|---|---|
-| App ID `com.blainemiller.snapeye` | Identifiers | App Groups (`group.com.blainemiller.snapeye`) |
+| App ID `com.blainemiller.snapeye` (iOS and macOS) | Identifiers | App Groups (`group.com.blainemiller.snapeye`); iCloud with CloudKit, container `iCloud.com.blainemiller.suite` assigned (an existing container: choose it, do not make one) |
 | App ID `com.blainemiller.snapeye.broadcast` | Identifiers | App Groups (same group) |
 | App group `group.com.blainemiller.snapeye` | Identifiers, App Groups | none |
-| Provisioning | App Store profiles for both App IDs | include the group |
+| Provisioning | App Store profiles for both App IDs | include the group and, for the app, the iCloud container; changing the App ID makes the old profiles invalid, and the release archive's automatic signing makes new ones |
 
-Not needed: push, iCloud, associated domains, HealthKit, network extensions. Camera, microphone, Photos
+The container shares Suite and Ultimate plans between the apps (`design/studio-paid.md`). Its keychain groups need nothing in the
+portal. `scripts/ci/apple-archive.sh` stops before any upload when the signed app lacks one of these.
+
+Not needed: push, associated domains, HealthKit, network extensions. Camera, microphone, Photos
 (add only) and local network are Info.plist usage strings, not entitlements. Background audio is an
 Info.plist mode (`UIBackgroundModes`: `audio`), no portal capability. The ReplayKit broadcast extension
 needs no special entitlement beyond its App ID and the shared group.

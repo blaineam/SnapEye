@@ -89,10 +89,21 @@ targets:
         NSPhotoLibraryAddUsageDescription: "SnapEye saves your screen recordings, and the still pictures you take from them, to Photos."
         NSLocalNetworkUsageDescription: "SnapEye talks directly to SnapEye on your computer, on your own network, to send the camera and sound and to control the computer's buttons and Studio."
         NSBonjourServices: []
+        # Suite and Ultimate plans shared between the apps (design/studio-paid.md). The CloudKit flag goes with the iCloud entitlement
+        # below, never without it: opening the container in a build that lacks the entitlement stops the app.
+        MillerSuiteIdentifier: com.blainemiller.suite
+        MillerSuiteCloudKit: true
     entitlements:
       path: Resources/SnapEye.entitlements
       properties:
         com.apple.security.application-groups: [group.com.blainemiller.snapeye]
+        # The app's own keychain group first, so what it already keeps there stays in place; then the two the apps share.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.blainemiller.snapeye
+          - $(AppIdentifierPrefix)com.blainemiller.suite
+          - $(AppIdentifierPrefix)com.blainemiller.suite.entitlement
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.blainemiller.suite]
+        com.apple.developer.icloud-services: [CloudKit]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.snapeye

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import StoreKit
 import MillerSuite
@@ -44,7 +45,8 @@ public protocol StudioPlanProviding: ObservableObject {
 public extension StudioPlanProviding { var showcase: StudioShowcaseStore? { nil } }
 
 /// The paid Studio plan on Apple's stores: reads `Transaction.currentEntitlements`, listens to `Transaction.updates`, sells the
-/// seven products (`StudioProducts.all`) and hands every grant to the engine (`apply`). Opening Studio never needs the network or an account:
+/// seven products (`StudioProducts.all`) and hands every grant to the engine (`apply`). A Miller Suite or Ultimate plan is shared with
+/// the other apps it includes, both ways (`StudioPlanSharing`). Opening Studio never needs the network or an account:
 /// the last proven grant is applied at launch, then StoreKit's own answer replaces it.
 @MainActor
 public final class StudioPlanStore: StudioPlanProviding {
@@ -52,13 +54,27 @@ public final class StudioPlanStore: StudioPlanProviding {
     @Published public internal(set) var options: [StudioPlanOption] = []
     @Published public private(set) var busy = false
     @Published public private(set) var notice: String?
-    /// The products the store proved are held now. Empty until it was asked, or for a plan known only from the last run.
+    /// The products proved to be held now, with the one behind a plan bought in another app. Empty until the store was asked, or for a
+    /// plan known only from the last run.
     @Published var held: Set<String> = []
     public private(set) lazy var showcase: StudioShowcaseStore? = StudioShowcaseStore(plan: self)
     /// The end of the paid period, for the plan row; nil for none or for a lifetime purchase.
-    public var ends: Date? { grant.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
+    public var ends: Date? {
+        if grant.source == "suite", let plan = sharedPlan {
+            return plan.isLifetime ? nil : plan.expiresAt > Date() ? plan.expiresAt : plan.accessEndsAt
+        }
+        return grant.expiresAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+    }
 
-    private var apply: (String) -> Void = { _ in }
+    var apply: (String) -> Void = { _ in }
+    /// What the App Store said was bought in SnapEye when it was last asked.
+    var own: (records: [StudioEntitlementRecord], held: Set<String>) = ([], [])
+    /// The shared plan that covers SnapEye, from this app or another; nil for none.
+    private var sharedPlan: SuiteEntitlement?
+    private let sharing: (any StudioPlanSharing)?
+    private(set) var syncing: Task<Void, Never>?
+    private var syncAgain = false
+    private var returning: AnyCancellable?
     private var products: [String: Product] = [:]
     private var updates: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -68,8 +84,13 @@ public final class StudioPlanStore: StudioPlanProviding {
     /// `-SNAPEYE_STORE_PRODUCTS`: keep the fixed plan but still ask the store for the real products (review pictures show the store's prices).
     private let askStore: Bool
 
-    public init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
+    public convenience init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
+        self.init(defaults: defaults, arguments: arguments, sharing: AppPlanSharing.live)
+    }
+
+    init(defaults: UserDefaults, arguments: [String], sharing: (any StudioPlanSharing)?) {
         self.defaults = defaults
+        self.sharing = sharing
         self.askStore = arguments.contains("-SNAPEYE_STORE_PRODUCTS")
         let fixed = Self.fixedGrant(arguments: arguments)
         self.fixed = fixed
@@ -117,10 +138,20 @@ public final class StudioPlanStore: StudioPlanProviding {
                 await self?.refresh()
             }
         }
+        // A plan may have been bought in another app meanwhile.
+        #if os(iOS)
+        let back = UIApplication.willEnterForegroundNotification
+        #else
+        let back = NSApplication.didBecomeActiveNotification
+        #endif
+        returning = NotificationCenter.default.publisher(for: back).sink { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.refresh() }
+        }
         Task { await refresh(); await loadProducts() }
     }
 
-    /// Reads what the store proves right now and tells the engine.
+    /// Reads what the store proves right now, and the shared plan this device knows of, and tells the engine. Passing a purchase on to the
+    /// other apps and asking iCloud go on afterwards, because they wait for the network.
     public func refresh() async {
         guard fixed == nil else { return }
         var records: [StudioEntitlementRecord] = [], now: Set<String> = []
@@ -129,8 +160,35 @@ public final class StudioPlanStore: StudioPlanProviding {
             records.append(Self.record(t))
             if t.revocationDate == nil { now.insert(t.productID) }
         }
-        held = now
-        let next = StudioGrantMapper.grant(from: records)
+        own = (records, now)
+        if StudioGrantMapper.grant(from: records).isPaid { settle(shared: sharedPlan) }     // bought here: nothing to wait for
+        let known = await sharing?.known()
+        settle(shared: known ?? sharedPlan)     // only the full look below takes a shared plan away
+        syncShared()
+    }
+
+    /// Passes on what was bought here and looks everywhere for a shared plan. One pass at a time; a call during one adds another.
+    func syncShared() {
+        syncAgain = true
+        guard let sharing, syncing == nil else { return }
+        syncing = Task { [weak self] in
+            while let self, self.syncAgain {
+                self.syncAgain = false
+                let found = await sharing.sync()
+                self.settle(shared: found)
+            }
+            self?.syncing = nil
+        }
+    }
+
+    /// Puts SnapEye's own purchases and the shared plan together, and tells the paywall and the engine.
+    func settle(shared found: SuiteEntitlement?) {
+        let now = Date()
+        sharedPlan = found.flatMap { $0.covers(family: .utility, at: now) ? $0 : nil }
+        var all = own.held
+        if let sharedPlan { all.insert(sharedPlan.productID) }
+        held = all
+        let next = StudioGrantMapper.grant(from: own.records, shared: sharedPlan, now: now)
         grant = next
         if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Self.savedKey) }
         apply(next.isPaid ? next.json : "null")
@@ -193,7 +251,7 @@ public final class StudioPlanStore: StudioPlanProviding {
 
     public func restore() async {
         busy = true; notice = nil; defer { busy = false }
-        do { try await AppStore.sync(); await refresh() } catch { notice = error.localizedDescription }
+        do { try await AppStore.sync(); await refresh(); await syncing?.value } catch { notice = error.localizedDescription }
     }
 
     /// Opens the App Store's own subscription page, where a plan is changed or cancelled.

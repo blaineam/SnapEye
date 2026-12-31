@@ -75,6 +75,11 @@ PLIST
     case "$nested" in *.bundle) [ -n "$got" ] || continue ;; esac   # an unsigned resource-only bundle is covered by the app's seal
     if [ "$got" != "$want" ] || [ "$team" != "$APPLE_TEAM_ID" ]; then echo "::error::$nested is signed by '$got' (team $team), expected '$want' ($APPLE_TEAM_ID)"; bad=1; fi
   done < <(find "$root" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.systemextension' -o -name '*.xpc' -o -name '*.app' -o -name '*.dylib' \) -not -path "$root")
+  # Sharing plans between the apps needs these in the signed app, and automatic signing can leave out what the App ID lacks.
+  ent=$(codesign -d --entitlements - --xml "$root" 2>/dev/null | plutil -convert xml1 -o - -) || ent=""
+  for need in iCloud.com.blainemiller.suite CloudKit "$APPLE_TEAM_ID.com.blainemiller.suite" "$APPLE_TEAM_ID.com.blainemiller.suite.entitlement"; do
+    grep -qF "<string>$need</string>" <<<"$ent" || { echo "::error::the signed app lacks the entitlement $need (App ID com.blainemiller.snapeye: iCloud with that container)"; bad=1; }
+  done
   rm -rf "$check"
   [ "$bad" = 0 ] || exit 1
   cp "$src" "$out/SnapEye-$version-$platform-appstore.$ext"

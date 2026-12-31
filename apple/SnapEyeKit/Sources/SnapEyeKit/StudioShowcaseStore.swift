@@ -43,7 +43,7 @@ public final class StudioShowcaseStore: SuiteShowcaseStore {
     }
 
     /// What is not sold again. Any plan holds Studio, so all three Studio purchases are theirs (another period is chosen under Manage
-    /// subscription). Miller Suite adds both Suite plans, and Ultimate covers everything. `paid` is a plan known without its product:
+    /// subscription). A bundle counts whichever app sold it. Miller Suite adds both Suite plans, and Ultimate covers everything. `paid` is a plan known without its product:
     /// from the last run, before the store has answered.
     nonisolated static func owned(held: Set<String>, paid: Bool) -> Set<String> {
         let tiers = Set(held.compactMap { SuiteProductID.parse($0)?.tier })

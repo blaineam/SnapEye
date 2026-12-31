@@ -64,6 +64,31 @@ final class AppStoreBasicsTests: XCTestCase {
         XCTAssertEqual(yml.components(separatedBy: "CFBundleVersion: $(CURRENT_PROJECT_VERSION)").count - 1, 2)
     }
 
+    /// Plans are shared only if every app names the same places, and iCloud may be opened only in a build that has its entitlement.
+    func testBothAppStoreBuildsCanShareAPlan() throws {
+        let mac = "apple/macOS/App/Resources/", groups = "keychain-access-groups"
+        let container = "com.apple.developer.icloud-container-identifiers", services = "com.apple.developer.icloud-services"
+        for path in ["apple/iOS/Resources/SnapEye.entitlements", mac + "SnapEye.entitlements"] {
+            let e = try plist(path)
+            XCTAssertEqual(e[groups] as? [String], ["snapeye", "suite", "suite.entitlement"].map { "$(AppIdentifierPrefix)com.blainemiller.\($0)" }, "\(path): the app's own group first")
+            XCTAssertEqual(e[container] as? [String], ["iCloud.com.blainemiller.suite"], path)
+            XCTAssertEqual(e[services] as? [String], ["CloudKit"], path)
+        }
+        for path in ["apple/iOS/Resources/Info.plist", mac + "Info.plist"] {
+            XCTAssertEqual(try plist(path)["MillerSuiteIdentifier"] as? String, "com.blainemiller.suite", path)
+        }
+        XCTAssertEqual(try plist("apple/iOS/Resources/Info.plist")["MillerSuiteCloudKit"] as? Bool, true)
+        // The ad hoc check build is the store build without what needs a profile; the download build shares nothing this way.
+        var store = try plist(mac + "SnapEye.entitlements")
+        for key in [groups, container, services] { store[key] = nil }
+        XCTAssertEqual(store as NSDictionary, try plist(mac + "SnapEye-AdHoc.entitlements") as NSDictionary)
+        XCTAssertNil(try plist(mac + "SnapEye-Direct.entitlements")[groups])
+        // The project files that write these plists say the same.
+        for yml in [try text("apple/iOS/project.yml"), try text("apple/macOS/project.yml")] { XCTAssertTrue(yml.contains("MillerSuiteIdentifier: com.blainemiller.suite\n")) }
+        XCTAssertTrue(try text("apple/iOS/project.yml").contains("com.apple.developer.icloud-container-identifiers: [iCloud.com.blainemiller.suite]"))
+        XCTAssertTrue(try text("apple/macOS/project.yml").contains("SNAPEYE_ENTITLEMENTS: SnapEye\n"))
+    }
+
     func testReleaseDocAndIconExist() throws {
         let doc = try text("design/RELEASING-IOS.md")
         for needle in ["App Privacy", "com.blainemiller.snapeye.broadcast", "group.com.blainemiller.snapeye"] {

@@ -24,6 +24,10 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>MillerSuiteCloudKit</key>
+	<true/>
+	<key>MillerSuiteIdentifier</key>
+	<string>com.blainemiller.suite</string>
 	<key>NSBonjourServices</key>
 	<array/>
 	<key>NSCameraUsageDescription</key>

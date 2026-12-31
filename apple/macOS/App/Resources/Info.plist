@@ -26,6 +26,8 @@
 	<string>public.app-category.graphics-design</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>MillerSuiteIdentifier</key>
+	<string>com.blainemiller.suite</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SnapEye shows your webcam in recordings, and saves it on its own when you ask.</string>
 	<key>NSHumanReadableCopyright</key>
