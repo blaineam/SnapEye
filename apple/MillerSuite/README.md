@@ -1,7 +1,7 @@
 # MillerSuite (copy)
 
 Sources of the shared MillerSuite package from github.com/blaineam/ark at commit
-`1ec8b2b64bc011b49c717d56cf093174d15bc583`.
+`5d426d79653c21cfe52cf46d2134ff34ffe3e562`.
 
 One change, made by the script: `SuiteCatalog.isForeverFree` answers no. In ark it is a guard for another app, which SnapEye never
 asks about.
