@@ -296,7 +296,8 @@ extension StudioView {
             .overlay(alignment: .topTrailing) {
                 if isLive || s.recording || freePreview || showsPlansButton {
                     HStack(spacing: StudioTheme.s0) {
-                        plansMark(iconOnly: true, height: 32)
+                        // The gem's 44 for a finger reaches past the chip, which stays as thin as its 32 pt tile.
+                        plansMark(iconOnly: true).padding((StudioGemMark.tile - StudioTheme.iconButton) / 2)
                         pills(idle: false)
                     }
                     .padding(.horizontal, StudioTheme.s0).padding(.vertical, 2)

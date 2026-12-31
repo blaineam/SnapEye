@@ -2753,13 +2753,13 @@
      "steps": [
       "Cherchez le cadenas. Il signale les commandes qui demandent un forfait.",
       {
-       "text": "Touchez [[Plans]] dans la barre supérieure (sur un écran étroit, il n’y a que le symbole), ou ouvrez le panneau [[Settings]] et, dans la carte [[Studio plan]], touchez [[Free preview]].",
+       "text": "Touchez la gemme dans la barre supérieure ([[Plans]]), ou ouvrez le panneau [[Settings]] et, dans la carte [[Studio plan]], touchez [[Free preview]].",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "Dans la version téléchargée depuis le site web, la barre supérieure affiche [[Free preview]] au lieu de [[Plans]].",
+       "text": "Dans la version téléchargée depuis le site web, la barre supérieure affiche [[Free preview]] au lieu de la gemme.",
        "only": [
         "mac"
        ]

@@ -30,19 +30,71 @@ import XCTest
         }
     }
 
-    func testOnlyTheOfferHasAWordAndOnlyWhereThereIsRoom() {
-        XCTAssertTrue(StudioPlansLook.offer.showsTitle(iconOnly: false))
-        XCTAssertFalse(StudioPlansLook.offer.showsTitle(iconOnly: true))
-        XCTAssertFalse(StudioPlansLook.held.showsTitle(iconOnly: false))
-        XCTAssertFalse(StudioPlansLook.held.showsTitle(iconOnly: true))
+    func testVoiceOverIsToldWhatThePressDoes() {
         XCTAssertNotEqual(StudioPlansLook.offer.hint, StudioPlansLook.held.hint)
     }
 
-    func testItPulsesAtMostOnceAndNeverForAHeldPlanOrWithReduceMotion() {
-        XCTAssertTrue(StudioPlansLook.offer.pulses(reduceMotion: false, alreadyPulsed: false))
-        XCTAssertFalse(StudioPlansLook.offer.pulses(reduceMotion: false, alreadyPulsed: true))
-        XCTAssertFalse(StudioPlansLook.offer.pulses(reduceMotion: true, alreadyPulsed: false))
-        XCTAssertFalse(StudioPlansLook.held.pulses(reduceMotion: false, alreadyPulsed: false))
+    // MARK: the wiggle
+
+    func testItWigglesOnlyWhileNothingIsHeldAndNoShowIsUnderWay() {
+        XCTAssertTrue(StudioPlansWiggle.runs(look: .offer, reduceMotion: false, onAir: false))
+        XCTAssertFalse(StudioPlansWiggle.runs(look: .offer, reduceMotion: true, onAir: false), "never with Reduce Motion")
+        XCTAssertFalse(StudioPlansWiggle.runs(look: .offer, reduceMotion: false, onAir: true), "never while live or recording")
+        for reduceMotion in [false, true] {
+            for onAir in [false, true] { XCTAssertFalse(StudioPlansWiggle.runs(look: .held, reduceMotion: reduceMotion, onAir: onAir), "never once paid") }
+        }
+        let shared = StudioGrant(plan: "active", expiresAt: nil, source: "suite")
+        XCTAssertFalse(StudioPlansWiggle.runs(look: StudioPlansLook(grant: shared), reduceMotion: false, onAir: false), "a plan from another app counts")
+    }
+
+    func testTheWiggleIsShortAndTheWaitIsLong() {
+        XCTAssertEqual(StudioPlansWiggle.wait(sinceLast: nil), .seconds(4), "the first soon after the Studio appears")
+        XCTAssertEqual(StudioPlansWiggle.wait(sinceLast: .zero), .seconds(40))
+        XCTAssertEqual(StudioPlansWiggle.wait(sinceLast: .seconds(10)), .seconds(30), "opening the Studio again does not bring it sooner")
+        XCTAssertEqual(StudioPlansWiggle.wait(sinceLast: .seconds(600)), .seconds(4))
+        XCTAssertLessThanOrEqual(StudioPlansWiggle.step * StudioPlansWiggle.turns.count, .seconds(1))
+        XCTAssertEqual(StudioPlansWiggle.turns.last, 0, "it ends upright")
+    }
+
+    // MARK: the drawing
+
+    /// Twice the area inside `points`.
+    private func area(_ points: [CGPoint]) -> CGFloat {
+        var sum: CGFloat = 0
+        for (i, a) in points.enumerated() {
+            let b = points[(i + 1) % points.count]
+            sum += a.x * b.y - b.x * a.y
+        }
+        return abs(sum)
+    }
+
+    func testTheFacetsFillTheGemAndNothingLeavesTheTile() {
+        let facets = StudioGem.facets.map { area($0.points) }.reduce(0, +)
+        XCTAssertEqual(facets, area(StudioGem.outline), accuracy: 0.001, "no gap and no overlap")
+        let tile = CGRect(x: 10, y: 20, width: 24, height: 24)
+        let gem = StudioGem.path(StudioGem.outline, closed: true, in: tile).boundingRect
+        XCTAssertEqual(gem.minX, 13, accuracy: 0.001); XCTAssertEqual(gem.minY, 27.5, accuracy: 0.001)
+        XCTAssertEqual(gem.width, 18, accuracy: 0.001); XCTAssertEqual(gem.height, 13, accuracy: 0.001)
+        let sparkle = StudioGem.sparkle(in: tile).boundingRect
+        XCTAssertTrue(tile.contains(sparkle)); XCTAssertEqual(sparkle.width, 6, accuracy: 0.001, "12 of the 48 units")
+    }
+
+    /// The tile is the bar's own surface with the soft accent over it; even the faintest facet stands out from it.
+    func testEveryFacetStandsOutFromTheTile() throws {
+        func channels(_ role: String) throws -> [Double] {
+            let v = try XCTUnwrap(StudioTheme.palette[role])
+            return [Double((v >> 16) & 255), Double((v >> 8) & 255), Double(v & 255)].map { $0 / 255 }
+        }
+        func over(_ top: [Double], _ opacity: Double, _ under: [Double]) -> [Double] { zip(top, under).map { $0 * opacity + $1 * (1 - opacity) } }
+        func luminance(_ c: [Double]) -> Double {
+            let l = c.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+        }
+        let tile = over(try channels("accent"), StudioTheme.accentSoftOpacity, try channels("surface2"))
+        for facet in StudioGem.facets {
+            let contrast = (luminance(over([1, 1, 1], facet.opacity, tile)) + 0.05) / (luminance(tile) + 0.05)
+            XCTAssertGreaterThanOrEqual(contrast, 3, "white at \(facet.opacity)")
+        }
     }
 
     func testOnlyAnAppThatSellsThroughTheAppStoreShowsIt() throws {

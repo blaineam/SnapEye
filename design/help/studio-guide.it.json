@@ -2753,13 +2753,13 @@
      "steps": [
       "Cerca il lucchetto. Segna i comandi che richiedono un piano.",
       {
-       "text": "Tocca [[Plans]] nella barra superiore (su uno schermo stretto c’è solo il simbolo), oppure apri il pannello [[Settings]] e, nel riquadro [[Studio plan]], tocca [[Free preview]].",
+       "text": "Tocca la gemma nella barra superiore ([[Plans]]), oppure apri il pannello [[Settings]] e, nel riquadro [[Studio plan]], tocca [[Free preview]].",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "Nella versione scaricata dal sito web, la barra superiore mostra [[Free preview]] al posto di [[Plans]].",
+       "text": "Nella versione scaricata dal sito web, la barra superiore mostra [[Free preview]] al posto della gemma.",
        "only": [
         "mac"
        ]

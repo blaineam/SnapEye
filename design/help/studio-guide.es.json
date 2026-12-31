@@ -2753,13 +2753,13 @@
      "steps": [
       "Busca el candado. Marca los controles que necesitan un plan.",
       {
-       "text": "Toca [[Plans]] en la barra superior (en una pantalla estrecha es solo el símbolo), o abre el panel [[Settings]] y, en la tarjeta [[Studio plan]], toca [[Free preview]].",
+       "text": "Toca la gema en la barra superior ([[Plans]]), o abre el panel [[Settings]] y, en la tarjeta [[Studio plan]], toca [[Free preview]].",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "En la versión descargada del sitio web, la barra superior muestra [[Free preview]] en lugar de [[Plans]].",
+       "text": "En la versión descargada del sitio web, la barra superior muestra [[Free preview]] en lugar de la gema.",
        "only": [
         "mac"
        ]

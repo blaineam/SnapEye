@@ -2753,13 +2753,13 @@
      "steps": [
       "Achte auf das Schloss. Es markiert die Bedienelemente, die einen Tarif brauchen.",
       {
-       "text": "Tippe in der oberen Leiste auf [[Plans]] (auf einem schmalen Bildschirm ist es nur das Symbol), oder öffne den Bereich [[Settings]] und tippe in der Karte [[Studio plan]] auf [[Free preview]].",
+       "text": "Tippe in der oberen Leiste auf den Edelstein ([[Plans]]), oder öffne den Bereich [[Settings]] und tippe in der Karte [[Studio plan]] auf [[Free preview]].",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "In der von der Website geladenen Version steht in der oberen Leiste [[Free preview]] statt [[Plans]].",
+       "text": "In der von der Website geladenen Version steht in der oberen Leiste [[Free preview]] statt des Edelsteins.",
        "only": [
         "mac"
        ]

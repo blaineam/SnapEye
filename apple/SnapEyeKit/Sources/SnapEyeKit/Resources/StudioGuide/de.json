@@ -1665,9 +1665,9 @@
      "title": "Sehen, was ein Tarif freischalten würde",
      "steps": [
       "Achte auf das Schloss. Es markiert die Bedienelemente, die einen Tarif brauchen.",
-      "Tippe in der oberen Leiste auf [[Tarife]] (auf einem schmalen Bildschirm ist es nur das Symbol), oder öffne den Bereich [[Einstellungen]] und tippe in der Karte [[Studio-Tarif]] auf [[Gratis-Vorschau]].",
+      "Tippe in der oberen Leiste auf den Edelstein ([[Tarife]]), oder öffne den Bereich [[Einstellungen]] und tippe in der Karte [[Studio-Tarif]] auf [[Gratis-Vorschau]].",
       {
-       "text": "In der von der Website geladenen Version steht in der oberen Leiste [[Gratis-Vorschau]] statt [[Tarife]].",
+       "text": "In der von der Website geladenen Version steht in der oberen Leiste [[Gratis-Vorschau]] statt des Edelsteins.",
        "only": [
         "mac"
        ]

@@ -120,6 +120,8 @@ extension StudioView {
     var freePreview: Bool { plan != nil && s.entitlement?.locked.isEmpty == false }
     /// This app sells through the App Store: the Plans button is in the top bar (StudioPlansButton.swift).
     var showsPlansButton: Bool { StudioPlansLook.isShown(for: plan) }
+    /// Live or recording, or about to be: the Plans button holds still.
+    var showUnderWay: Bool { isLive || streamBusy != nil || s.recording || s.preparingRecording }
     static var lockedHelp: String { tr("Recording and going live need the Studio plan. You can try everything else.") }
 
     /// The whole Studio: the picture fills the window; everything else floats over it, quiet and thin.
@@ -381,7 +383,7 @@ extension StudioView {
 
     // MARK: top bar
     /// Left: Preview first. Right: the way to the plans, the states, Help. One glass bar, inset 8. Where room is short the idle states
-    /// go first, then the word beside the plans symbol; on air or recording the plans symbol itself makes way for the states.
+    /// go first, then the words of the "Free preview" mark; on air or recording the plans mark itself makes way for the states.
     var topBar: some View {
         ViewThatFits(in: .horizontal) {
             topBarRow(idle: isWide, iconOnly: false)
@@ -397,17 +399,18 @@ extension StudioView {
         HStack(spacing: isWide ? StudioTheme.s2 : StudioTheme.s1) {
             previewFirstSwitch
             Spacer(minLength: StudioTheme.s1)
-            if plans { plansMark(iconOnly: iconOnly, height: StudioTheme.iconButton) }
+            if plans { plansMark(iconOnly: iconOnly) }
             pills(idle: idle)
             helpButton
         }
     }
 
     /// The Plans button where the App Store sells, whether a plan is held or not; the "Free preview" mark, while something is locked,
-    /// where the licence does (the download Mac build). Never both: they open the same sheet.
-    @ViewBuilder func plansMark(iconOnly: Bool, height: CGFloat) -> some View {
+    /// where the licence does (the download Mac build). Never both: they open the same sheet. `iconOnly` is for the mark: the Plans
+    /// button never has a word.
+    @ViewBuilder func plansMark(iconOnly: Bool) -> some View {
         if let plan, showsPlansButton {
-            studioPlansButton(plan, iconOnly: iconOnly, height: height) { showPlan = true }
+            studioPlansButton(plan, onAir: showUnderWay) { showPlan = true }
         } else if freePreview {
             StudioFreePreviewMark(iconOnly: iconOnly) { showPlan = true }
         }

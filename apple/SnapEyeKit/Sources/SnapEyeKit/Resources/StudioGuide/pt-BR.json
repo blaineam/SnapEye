@@ -1665,9 +1665,9 @@
      "title": "Ver o que um plano liberaria",
      "steps": [
       "Procure o cadeado. Ele marca os controles que precisam de um plano.",
-      "Toque em [[Planos]] na barra superior (em uma tela estreita é só o símbolo), ou abra o painel [[Ajustes]] e, no cartão [[Plano Studio]], toque em [[Prévia gratuita]].",
+      "Toque na gema na barra superior ([[Planos]]), ou abra o painel [[Ajustes]] e, no cartão [[Plano Studio]], toque em [[Prévia gratuita]].",
       {
-       "text": "Na versão baixada do site, a barra superior mostra [[Prévia gratuita]] em vez de [[Planos]].",
+       "text": "Na versão baixada do site, a barra superior mostra [[Prévia gratuita]] em vez da gema.",
        "only": [
         "mac"
        ]

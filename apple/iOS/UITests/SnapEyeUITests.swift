@@ -717,7 +717,8 @@ final class SnapEyeUITests: XCTestCase {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
         let plans = app.buttons["StudioPlansButton"]
         XCTAssertTrue(plans.waitForExistence(timeout: 30), "the Plans button is on the Studio screen")
-        XCTAssertTrue(plans.isHittable); XCTAssertEqual(plans.label, "Plans")
+        XCTAssertTrue(plans.isHittable); XCTAssertEqual(plans.label, "Plans", "a gem to look at, a word to hear")
+        XCTAssertGreaterThanOrEqual(min(plans.frame.width, plans.frame.height), 43.5, "large enough for a finger")
         XCTAssertFalse(app.buttons["studio-free-preview"].exists, "one way to the plans in the bar, not two")
         plans.tap()
         XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].waitForExistence(timeout: 20), "one tap opens the paywall")

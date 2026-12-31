@@ -1665,9 +1665,9 @@
      "title": "See what a plan would unlock",
      "steps": [
       "Look for the lock. It marks the controls that need a plan.",
-      "Tap [[Plans]] in the top bar (on a narrow screen it is just the symbol), or open the [[Settings]] panel and, in the card [[Studio plan]], tap [[Free preview]].",
+      "Tap the gem in the top bar ([[Plans]]), or open the [[Settings]] panel and, in the card [[Studio plan]], tap [[Free preview]].",
       {
-       "text": "In the version downloaded from the website, the top bar shows [[Free preview]] instead of [[Plans]].",
+       "text": "In the version downloaded from the website, the top bar shows [[Free preview]] instead of the gem.",
        "only": [
         "mac"
        ]

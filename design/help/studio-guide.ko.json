@@ -2753,13 +2753,13 @@
      "steps": [
       "자물쇠를 찾으세요. 플랜이 필요한 컨트롤을 표시합니다.",
       {
-       "text": "상단 막대의 [[Plans]]를 탭하거나(좁은 화면에서는 기호만 보입니다), [[Settings]] 패널을 열고 [[Studio plan]] 카드에서 [[Free preview]]를 탭합니다.",
+       "text": "상단 막대의 보석 아이콘([[Plans]])을 탭하거나, [[Settings]] 패널을 열고 [[Studio plan]] 카드에서 [[Free preview]]를 탭합니다.",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "웹사이트에서 다운로드한 버전에서는 상단 막대에 [[Plans]] 대신 [[Free preview]]가 표시됩니다.",
+       "text": "웹사이트에서 다운로드한 버전에서는 상단 막대에 보석 아이콘 대신 [[Free preview]]가 표시됩니다.",
        "only": [
         "mac"
        ]

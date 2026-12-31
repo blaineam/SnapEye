@@ -1665,9 +1665,9 @@
      "title": "Voir ce qu’un forfait débloquerait",
      "steps": [
       "Cherchez le cadenas. Il signale les commandes qui demandent un forfait.",
-      "Touchez [[Forfaits]] dans la barre supérieure (sur un écran étroit, il n’y a que le symbole), ou ouvrez le panneau [[Réglages]] et, dans la carte [[Forfait Studio]], touchez [[Aperçu gratuit]].",
+      "Touchez la gemme dans la barre supérieure ([[Forfaits]]), ou ouvrez le panneau [[Réglages]] et, dans la carte [[Forfait Studio]], touchez [[Aperçu gratuit]].",
       {
-       "text": "Dans la version téléchargée depuis le site web, la barre supérieure affiche [[Aperçu gratuit]] au lieu de [[Forfaits]].",
+       "text": "Dans la version téléchargée depuis le site web, la barre supérieure affiche [[Aperçu gratuit]] au lieu de la gemme.",
        "only": [
         "mac"
        ]

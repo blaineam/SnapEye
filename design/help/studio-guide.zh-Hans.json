@@ -2753,13 +2753,13 @@
      "steps": [
       "找那把锁。它标出了需要方案的控制项。",
       {
-       "text": "轻点顶栏里的“[[Plans]]”（在窄屏上只有那个符号），或者打开“[[Settings]]”面板，在“[[Studio plan]]”卡片里轻点“[[Free preview]]”。",
+       "text": "轻点顶栏里的宝石图标（“[[Plans]]”），或者打开“[[Settings]]”面板，在“[[Studio plan]]”卡片里轻点“[[Free preview]]”。",
        "only": [
         "apple"
        ]
       },
       {
-       "text": "在从网站下载的版本中，顶栏显示的是“[[Free preview]]”，而不是“[[Plans]]”。",
+       "text": "在从网站下载的版本中，顶栏显示的是“[[Free preview]]”，而不是宝石图标。",
        "only": [
         "mac"
        ]

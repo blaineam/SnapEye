@@ -87,12 +87,15 @@ sentence is the refusal's `error` / `entitlement::REASON`, not in the item; the 
 ### The UI states (every platform, the same)
 
 - **Plans button (Apple, App Store builds).** In the Studio top bar left of the states and Help (on a
-  phone on its side, in the glass chip in the picture's corner), id `StudioPlansButton`. No plan held: an
-  indigo to teal pill, a sparkles symbol and "Plans" (the symbol alone where the bar is short of room),
-  with at most one soft pulse per launch and none with Reduce Motion. A plan held: the muted symbol
-  alone, same place, opening the plan sheet; on a narrow bar it makes way for the Live and Recording
-  states. It never counts, never counts down and never repeats its
-  motion. It takes the place of the "Free preview" mark below, because both open the same sheet.
+  phone on its side, in the glass chip in the picture's corner), id `StudioPlansButton`. A gem with
+  no word (VoiceOver: "Plans"), drawn in code on a 48 by 48 grid (`StudioGem`). No plan held: a white
+  cut gem with a sparkle on a tile in the bar's own colours (the secondary button's surface and line
+  with the soft accent over it). The gem wiggles for under a second about 4 s after the Studio appears
+  and then every 40 s (`StudioPlansWiggle`), never with Reduce Motion and never while live, recording or
+  about to be. Any plan held (a trial or one shared by another app too): no more wiggle, and the same
+  gem as a small grey outline, same place, opening the plan sheet. On a narrow bar it makes way for
+  the Live and Recording states. It never counts and never counts down. The press area is 44 pt for a
+  finger. It takes the place of the "Free preview" mark below, because both open the same sheet.
 - **Free preview (everywhere else).** A small, always visible "Free preview" mark in the Studio header. The Record
   and Go Live buttons are drawn **enabled and labelled with a lock**, never hidden or greyed
   without a reason; pressing one opens the paywall (not an error banner). Virtual camera,

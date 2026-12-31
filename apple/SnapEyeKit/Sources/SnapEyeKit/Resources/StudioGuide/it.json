@@ -1665,9 +1665,9 @@
      "title": "Vedere che cosa sbloccherebbe un piano",
      "steps": [
       "Cerca il lucchetto. Segna i comandi che richiedono un piano.",
-      "Tocca [[Piani]] nella barra superiore (su uno schermo stretto c’è solo il simbolo), oppure apri il pannello [[Impostazioni]] e, nel riquadro [[Piano Studio]], tocca [[Anteprima gratuita]].",
+      "Tocca la gemma nella barra superiore ([[Piani]]), oppure apri il pannello [[Impostazioni]] e, nel riquadro [[Piano Studio]], tocca [[Anteprima gratuita]].",
       {
-       "text": "Nella versione scaricata dal sito web, la barra superiore mostra [[Anteprima gratuita]] al posto di [[Piani]].",
+       "text": "Nella versione scaricata dal sito web, la barra superiore mostra [[Anteprima gratuita]] al posto della gemma.",
        "only": [
         "mac"
        ]

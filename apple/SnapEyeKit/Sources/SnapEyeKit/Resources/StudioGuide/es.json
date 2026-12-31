@@ -1665,9 +1665,9 @@
      "title": "Ver qué desbloquearía un plan",
      "steps": [
       "Busca el candado. Marca los controles que necesitan un plan.",
-      "Toca [[Planes]] en la barra superior (en una pantalla estrecha es solo el símbolo), o abre el panel [[Ajustes]] y, en la tarjeta [[Plan Studio]], toca [[Vista previa gratuita]].",
+      "Toca la gema en la barra superior ([[Planes]]), o abre el panel [[Ajustes]] y, en la tarjeta [[Plan Studio]], toca [[Vista previa gratuita]].",
       {
-       "text": "En la versión descargada del sitio web, la barra superior muestra [[Vista previa gratuita]] en lugar de [[Planes]].",
+       "text": "En la versión descargada del sitio web, la barra superior muestra [[Vista previa gratuita]] en lugar de la gema.",
        "only": [
         "mac"
        ]
