@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SnapEye Features</title>
-<meta name="description" content="What SnapEye is being built to do: screen, window and region capture, video with system audio and mic, webcam overlay and game capture.">
+<meta name="description" content="What SnapEye does: screen, window and region capture, video with system audio and mic, webcam overlay and game capture.">
 <meta name="theme-color" content="#4f46e5">
 <link rel="canonical" href="https://wemiller.com/tools/snapeye/features/">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
@@ -38,7 +38,7 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Features</h1>
-      <p class="lead">What SnapEye does and how far along each part is. Nothing is released yet. On Windows, screenshots, video with sound, the webcam overlay, the tray app and the phone remote already work, and are tested automatically on every change.</p>
+      <p class="lead">What SnapEye does and how far along each part is. SnapEye 1.0.1, an early build, is out for Windows, Linux and Android: <a href="../download/">get it here</a>.</p>
     </div>
   </section>
 
@@ -46,12 +46,12 @@
     <div class="wrap">
       <h2>Capture</h2>
       <div class="grid">
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Full screen</h3><p>One monitor, or every monitor at once.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Window</h3><p>Click any window to capture it.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Region</h3><p>Drag a rectangle across any monitor. A live size readout shows the exact pixels.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Full screen</h3><p>One monitor, or every monitor at once.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Window</h3><p>Click any window to capture it.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Region</h3><p>Drag a rectangle across any monitor. A live size readout shows the exact pixels.</p></div>
         <div class="card"><span class="tag done">Works on Windows</span><h3>Where it goes</h3><p>Desktop, a folder you choose, or straight to the clipboard. PNG, JPEG or WebP.</p></div>
         <div class="card"><span class="tag done">Works on Windows</span><h3>Familiar names</h3><p>Files are named like Apple's: <code>SnapEye 2026-12-02 at 14.03.09.png</code>, never overwriting an existing file.</p></div>
-        <div class="card"><span class="tag building">Preview done, markup planned</span><h3>Preview and markup</h3><p>A thumbnail appears after each capture. Simple annotation and trimming for video are still to come.</p></div>
+        <div class="card"><span class="tag done">Works on Windows</span><h3>Preview and markup</h3><p>A thumbnail appears after each capture. Mark up a screenshot with arrows, boxes, text and blur, or trim a recording.</p></div>
       </div>
     </div>
   </section>
@@ -60,8 +60,8 @@
     <div class="wrap">
       <h2>Shortcuts</h2>
       <div class="grid">
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Global hotkeys</h3><p>Defaults of <code>Ctrl+Shift+3</code>, <code>4</code>, <code>5</code> and <code>6</code>. Every one is rebindable, with conflicts caught.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Wayland-aware</h3><p>Uses the desktop's shortcut portal where it exists. Where it doesn't, SnapEye shows the exact command to bind in your compositor.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Global hotkeys</h3><p>Defaults of <code>Ctrl+Shift+3</code>, <code>4</code>, <code>5</code> and <code>6</code>. Every one is rebindable, with conflicts caught.</p></div>
+        <div class="card"><span class="tag done">Works on Linux</span><h3>Wayland-aware</h3><p>Uses the desktop's shortcut portal where it exists. Where it doesn't, SnapEye shows the exact command to bind in your compositor.</p></div>
       </div>
     </div>
   </section>
@@ -70,10 +70,10 @@
     <div class="wrap">
       <h2>Video</h2>
       <div class="grid">
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Screen recording</h3><p>Screen, window or region to MP4 at 60 fps, with the cursor shown or hidden. Checked frame by frame on every change.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>System audio</h3><p>Everything you hear, kept in step with the picture. Sound from a single app is planned.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Microphone</h3><p>Narrate over your recording. Mic and system audio stay on separate tracks.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Webcam overlay</h3><p>Put your camera in any corner at the size you like.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Screen recording</h3><p>Screen, window or region to MP4 at 60 fps, with the cursor shown or hidden. Checked frame by frame on every change.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>System audio</h3><p>Everything you hear, kept in step with the picture. On Windows you can also record the sound of a single app.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Microphone</h3><p>Narrate over your recording. Mic and system audio stay on separate tracks.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Webcam overlay</h3><p>Put your camera in any corner at the size you like.</p></div>
         <div class="card"><span class="tag done">Works on Windows</span><h3>Separate webcam file</h3><p>Save the untouched full-resolution camera video alongside, so the overlay never costs you quality.</p></div>
         <div class="card"><span class="tag building">Early on Windows</span><h3>Hardware encoding</h3><p>Uses the graphics card's encoder when there is one, with software as a fallback. Tested with the software encoder so far; real graphics cards are next.</p></div>
       </div>
@@ -86,8 +86,8 @@
       <div class="grid">
         <div class="card"><span class="tag building">Early on Windows</span><h3>GPU-to-encoder path</h3><p>Frames never visit the CPU on their way to the encoder, so recording stays out of the way of your frame rate.</p></div>
         <div class="card"><span class="tag done">Works on Windows</span><h3>No hooks, no injection</h3><p>SnapEye uses the operating system's own capture. Anti-cheat has nothing to flag, and Microsoft Store rules are met.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>VR, one eye at a time</h3><p>Capture or record exactly what your left or right eye sees in SteamVR, already corrected for the lenses. No OBS needed.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Replay buffer</h3><p>Keep the last 30 seconds in memory and save it when something great happens.</p></div>
+        <div class="card"><span class="tag building">Early on Windows</span><h3>VR, one eye at a time</h3><p>Capture or record exactly what your left or right eye sees in SteamVR, already corrected for the lenses. No OBS needed.</p></div>
+        <div class="card"><span class="tag done">Works on Windows</span><h3>Replay buffer</h3><p>Keep the last 5 seconds to 10 minutes in memory and save it when something great happens.</p></div>
       </div>
     </div>
   </section>
@@ -97,7 +97,7 @@
       <h2>The app</h2>
       <div class="grid">
         <div class="card"><span class="tag done">Works on Windows</span><h3>Invisible until you need it</h3><p>SnapEye lives in the tray with no window. A shortcut opens an Apple-style toolbar, or it takes the shot straight away.</p></div>
-        <div class="card"><span class="tag done">Works on Windows</span><h3>Easy to install</h3><p>A portable zip, or <code>SnapEye.exe --install</code> for your user with no administrator prompt. It shows up in Settings &gt; Apps and removes cleanly.</p></div>
+        <div class="card"><span class="tag done">Works on Windows</span><h3>Easy to install</h3><p>An installer, a portable zip, or <code>SnapEye.exe --install</code> for your user with no administrator prompt. It shows up in Settings &gt; Apps and removes cleanly.</p></div>
         <div class="card"><span class="tag done">Works on Windows</span><h3>Phone remote</h3><p>Switch it on, scan the code with the SnapEye app on your iPhone, iPad or Android phone, and it gets buttons for a screenshot and for starting and stopping a recording. Off by default, local network only.</p></div>
       </div>
     </div>
@@ -109,7 +109,7 @@
       <p class="lead" style="text-align:left">The SnapEye apps are native on every system. For any device without one, there is also a version that runs in the browser with nothing to install: <a href="../app/">try it here</a>. It offers whatever your browser allows, and says why when it can't do something.</p>
       <div class="grid">
         <div class="card"><span class="tag done">Works in browsers</span><h3>Capture and record</h3><p>Screenshots with a drag-to-crop, and recordings of a screen, window or tab with microphone, a webcam overlay and a separate camera file. The browser asks you to pick what to share each time.</p></div>
-        <div class="card"><span class="tag done">Works in browsers</span><h3>Phone as a camera</h3><p>Open a link on a phone and it becomes a camera and microphone for SnapEye on your computer, straight over your network. Native iPhone and Android apps are planned for better quality and background use.</p></div>
+        <div class="card"><span class="tag done">Works in browsers</span><h3>Phone as a camera</h3><p>Open a link on a phone and it becomes a camera and microphone for SnapEye on your computer, straight over your network. The Android app does the same, with a choice of lens and microphone.</p></div>
         <div class="card"><span class="tag planned">Planned</span><h3>Studio in a browser</h3><p>Mixing cameras, titles, sound and recording in a tab, for lighter setups.</p></div>
       </div>
       <p class="caption" style="text-align:left">What a browser cannot do, so the app still matters: shortcuts that work while another program is in front, sound from the whole computer on every system, plugins such as VST3, NDI, direct control of the graphics encoder, and anything that needs to be invisible. Nothing is uploaded; it all runs on your device.</p>
@@ -121,14 +121,14 @@
       <h2>Studio</h2>
       <p class="lead" style="text-align:left">A second mode inside SnapEye for broadcast and recording setups, not a separate app. Quick mode stays the default and Studio is opened when you want it. Nothing in Studio runs until then.</p>
       <div class="grid">
-        <div class="card"><span class="tag planned">Planned</span><h3>Several cameras</h3><p>Cameras, capture cards, screens and network cameras (NDI, on computers), switched and mixed on screen, with titles and transitions.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Cleaner sound</h3><p>Run the sound plugins you already own (VST3) on each microphone and on the final mix.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Cues for a live service</h3><p>A list of cues advanced with a key or from a phone, a luma key to make black slides transparent, and a standby screen.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>An auto-director</h3><p>Cuts to the camera on whoever is speaking, smoothly, with an optional delay so it can choose better.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Record first, edit after</h3><p>Every camera is saved separately with a log of each switch, so you can change the mix afterwards.</p></div>
-        <div class="card"><span class="tag planned">Planned</span><h3>Stream or record</h3><p>Send to YouTube, and keep a local copy at the same time.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Several cameras</h3><p>Cameras, capture cards, screens and network cameras (NDI, on computers), switched and mixed on screen, with titles and transitions.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Cleaner sound</h3><p>Run the sound plugins you already own (VST3) on each microphone and on the final mix.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Cues for a live service</h3><p>A list of cues advanced with a key or from a phone, a luma key to make black slides transparent, and a standby screen.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>An auto-director</h3><p>Cuts to the camera on whoever is speaking, smoothly, with an optional delay so it can choose better.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Record first, edit after</h3><p>Every camera is saved separately with a log of each switch, so you can change the mix afterwards.</p></div>
+        <div class="card"><span class="tag done">Windows and Linux</span><h3>Stream or record</h3><p>Send to YouTube, and keep a local copy at the same time.</p></div>
       </div>
-      <p class="caption" style="text-align:left">Details: <a href="https://github.com/blaineam/SnapEye/blob/main/design/STUDIO.md">the Studio design</a>.</p>
+      <p class="caption" style="text-align:left">Trying Studio is free. Recording from it and going live need the optional SnapEye Studio plan. Details: <a href="https://github.com/blaineam/SnapEye/blob/main/design/STUDIO.md">the Studio design</a>.</p>
     </div>
   </section>
 
@@ -137,19 +137,19 @@
       <h2>Where it runs</h2>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>System</th><th>How it will ship</th><th>Notes</th></tr></thead>
+          <thead><tr><th>System</th><th>How to get it</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>Any modern browser</td><td><a href="../app/">A web page</a></td><td>Screenshots and recording work now; the phone camera and Studio come next. Features appear only where the browser supports them.</td></tr>
-            <tr><td>Windows 10 / 11 (x64, ARM64)</td><td>Microsoft Store, GitHub</td><td>First target. Working and tested; release pending.</td></tr>
+            <tr><td>Any modern browser</td><td><a href="../app/">A web page</a></td><td>Screenshots, recording and the phone camera work now; Studio comes next. Features appear only where the browser supports them.</td></tr>
+            <tr><td>Windows 10 / 11 (x64, ARM64)</td><td>Installer or portable zip from GitHub</td><td>Out now. The Microsoft Store version comes later.</td></tr>
             <tr><td>SteamOS / Steam Deck</td><td>Flatpak</td><td>Desktop mode and game mode.</td></tr>
             <tr><td>Ubuntu, Linux Mint, Pop!_OS</td><td>Flatpak, .deb</td><td>Wayland and X11.</td></tr>
             <tr><td>Debian</td><td>Flatpak, .deb</td><td></td></tr>
             <tr><td>Raspberry Pi OS</td><td>Flatpak, .deb (arm64)</td><td>Lower default frame rate on Pi 5, which has no hardware video encoder.</td></tr>
             <tr><td>Fedora</td><td>Flatpak, .rpm</td><td></td></tr>
             <tr><td>Rocky, AlmaLinux, RHEL 9+</td><td>Flatpak, .rpm</td><td></td></tr>
-            <tr><td>Arch, Manjaro, Bazzite, openSUSE, NixOS</td><td>AUR, Flatpak, Nix</td><td></td></tr>
-            <tr><td>macOS</td><td>Later</td><td>The code is structured so it's one added backend.</td></tr>
-            <tr><td>iPhone, iPad, Android</td><td>Later</td><td>Native apps (SwiftUI on Apple devices, Kotlin on Android), first as a camera and remote control, later Studio on a tablet. The browser works on phones today.</td></tr>
+            <tr><td>Arch, Manjaro, Bazzite, openSUSE, NixOS</td><td>Flatpak, AppImage</td><td>AUR and Nix packages come later.</td></tr>
+            <tr><td>Android</td><td>APK, F-Droid</td><td>Out now. Your phone as a camera, microphone and remote for SnapEye on your computer, plus screen recording.</td></tr>
+            <tr><td>Mac, iPhone, iPad</td><td><a href="../download/">See the download page</a></td><td>The App Store versions aren't out yet. The browser version works today.</td></tr>
           </tbody>
         </table>
       </div>
@@ -168,12 +168,12 @@
             <tr><td>0.2</td><td>Windows screenshots: screen, window, region, scaling, several monitors, HDR</td><td><span class="tag done">Done</span></td></tr>
             <tr><td>0.3</td><td>Windows video, sound and webcam overlay</td><td><span class="tag done">Done</span></td></tr>
             <tr><td>0.4</td><td>Tray app, toolbar, settings, installer, phone remote</td><td><span class="tag done">Done</span></td></tr>
-            <tr><td>0.5</td><td>Release: portable zips and the Microsoft Store</td><td><span class="tag building">Ready, awaiting the Store name</span></td></tr>
+            <tr><td>0.5</td><td>Release: installer and portable zips</td><td><span class="tag done">Done</span></td></tr>
             <tr><td>0.6</td><td>The browser version: capture, recording and the phone camera</td><td><span class="tag done">Done</span></td></tr>
-            <tr><td>0.7</td><td>Linux: screenshots and recording over PipeWire, Flatpak</td><td><span class="tag planned">Planned</span></td></tr>
-            <tr><td>0.8</td><td>Game mode, replay buffer, VR eyes</td><td><span class="tag planned">Planned</span></td></tr>
-            <tr><td>1.0</td><td>First public release</td><td><span class="tag planned">Planned</span></td></tr>
-            <tr><td>Then</td><td>Studio mode, macOS, phone apps</td><td><span class="tag planned">Planned</span></td></tr>
+            <tr><td>0.7</td><td>Linux: screenshots and recording over PipeWire, Flatpak</td><td><span class="tag done">Done</span></td></tr>
+            <tr><td>0.8</td><td>Game mode, replay buffer, VR eyes</td><td><span class="tag done">Done</span></td></tr>
+            <tr><td>1.0</td><td>First public release, with Studio and the Android app</td><td><span class="tag done">Done</span></td></tr>
+            <tr><td>Next</td><td>The Microsoft Store, App Store and Google Play versions</td><td><span class="tag planned">Planned</span></td></tr>
           </tbody>
         </table>
       </div>

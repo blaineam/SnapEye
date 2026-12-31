@@ -38,31 +38,31 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Questions</h1>
-      <p class="lead">Straight answers, including the parts that aren't finished yet.</p>
+      <p class="lead">Straight answers, including the parts that aren't finished yet. SnapEye 1.0.1 is an early build.</p>
     </div>
   </section>
 
   <section class="section faq">
     <div class="wrap prose" style="margin-inline:auto">
       <details open><summary>Can I use SnapEye today?</summary><div>
-        <p>Not as a download yet; the first release is being prepared. On Windows the whole thing works: screenshots of the screen, a window or a region, video with system sound and microphone, a webcam overlay, the tray app with its toolbar and settings, and a phone remote. All of it is tested automatically on every change. You can build it from source today. Linux and the browser version come next. The <a href="../features/">roadmap</a> shows the order.</p></div></details>
+        <p>Yes. SnapEye 1.0.1, an early build, is out for Windows, Linux and Android: <a href="../download/">get it here</a>. On a computer you get screenshots of the screen, a window or a region, video with system sound and microphone, a webcam overlay, the tray app with its toolbar and settings, a phone remote, and Studio. There is also a <a href="../app/">browser version</a>, and you can build it from source. The <a href="../features/">roadmap</a> shows what comes next.</p></div></details>
       <details><summary>Can it run in a web browser?</summary><div>
-        <p>Yes, as a companion. SnapEye is built as native apps first; the browser version reaches any device that has no app, and does what a browser is allowed to. A browser can capture a screen, window or tab, record the microphone and webcam, overlay the camera, and save the result, all on your device. A phone can open a link and act as a camera for SnapEye on your computer. Remote control of your computer is in the SnapEye apps for iPhone, iPad and Android, not in the browser. Screenshots and recording are built: <a href="../app/">try it in your browser</a>. A phone can already act as your camera and microphone through a link. Studio is next.</p>
+        <p>Yes, as a companion. SnapEye is built as native apps first; the browser version reaches any device that has no app, and does what a browser is allowed to. A browser can capture a screen, window or tab, record the microphone and webcam, overlay the camera, and save the result, all on your device. A phone can open a link and act as a camera for SnapEye on your computer. Remote control of your computer is in the SnapEye apps for iPhone, iPad and Android, not in the browser. Screenshots and recording are built: <a href="../app/">try it in your browser</a>. A phone can already act as your camera and microphone through a link. Studio in a browser is still to come.</p>
         <p>What a browser can't do: shortcuts that work while another program is in front, sound from the whole computer on every system, plugins such as VST3, NDI, or being invisible. That's what the installed app is for.</p></div></details>
       <details><summary>Is it only for quick screenshots?</summary><div>
-        <p>No. SnapEye has two modes in one app. Quick mode is the invisible tray app for screenshots and recordings. Studio mode is planned for broadcast and recording setups: several cameras, titles, cleaner sound with your own plugins, cues for a live service, and streaming. Studio stays out of the way until you open it.</p></div></details>
+        <p>No. SnapEye has two modes in one app. Quick mode is the invisible tray app for screenshots and recordings. Studio mode is for broadcast and recording setups: several cameras, titles, cleaner sound with your own plugins, cues for a live service, and streaming. Studio stays out of the way until you open it.</p></div></details>
       <details><summary>Why another screenshot tool?</summary><div>
         <p>Apple's Screenshot app does the basics so well that people miss it everywhere else: one shortcut for region, window or screen, a thumbnail, and the same tool for video. SnapEye aims for that feel on Windows and Linux, with webcam overlay and game capture added, and with the source open.</p></div></details>
-      <details><summary>Which systems will it support?</summary><div>
-        <p>Windows 10 and 11 first. On Linux: SteamOS, Ubuntu, Linux Mint, Pop!_OS, Debian, Raspberry Pi OS, Fedora, Rocky, AlmaLinux, Arch-based systems, openSUSE and NixOS, on x86-64 and arm64. macOS comes later. The full list and how each ships is on the <a href="../features/">features page</a>.</p></div></details>
+      <details><summary>Which systems does it support?</summary><div>
+        <p>Windows 10 and 11, Linux and Android. On Linux: SteamOS, Ubuntu, Linux Mint, Pop!_OS, Debian, Raspberry Pi OS, Fedora, Rocky, AlmaLinux, Arch-based systems, openSUSE and NixOS, on x86-64 and arm64. The full list and how to get each one is on the <a href="../features/">features page</a>.</p></div></details>
       <details><summary>Does it work on Wayland?</summary><div>
         <p>Yes, by design. On Linux SnapEye captures through the desktop portal and PipeWire, the standard route on GNOME and KDE Wayland that also works on X11. The portal shows its own picker the first time, then remembers your choice.</p>
         <p>Global shortcuts are the one rough edge. Wayland only allows them through a portal, which newer GNOME and KDE provide. On desktops that don't, SnapEye shows the command to bind in your system settings.</p></div></details>
-      <details><summary>Will it work with games? What about anti-cheat?</summary><div>
+      <details><summary>Does it work with games? What about anti-cheat?</summary><div>
         <p>That's a core goal. SnapEye uses the operating system's own capture and sends frames straight from the GPU to a hardware encoder, so the cost to your frame rate stays small. It never injects code or hooks a game's graphics calls, which is what anti-cheat looks for.</p>
         <p>One limit: some older games running in true exclusive fullscreen can't be captured by any system capture. Borderless windowed mode fixes that.</p></div></details>
       <details><summary>Can it record system audio and my microphone together?</summary><div>
-        <p>Yes. They're stored on separate tracks, so you can adjust or remove either later. On Windows you'll also be able to capture the sound of a single app.</p></div></details>
+        <p>Yes. They're stored on separate tracks, so you can adjust or remove either later. On Windows you can also capture the sound of a single app.</p></div></details>
       <details><summary>How does the webcam overlay work?</summary><div>
         <p>Choose a corner and a size, and your camera is drawn into the recording. If you also turn on the separate-file option, SnapEye saves the untouched full-resolution camera video next to it. The overlay is then just one use of the footage, and nothing is lost.</p></div></details>
       <details><summary>Does SnapEye collect or send any data?</summary><div>
@@ -76,13 +76,13 @@
       <details><summary>What licence is it under?</summary><div>
         <p>AGPL-3.0-or-later. Anyone can use, study, change and share it, and shared changes stay open. It is also fine for the Microsoft Store.</p></div></details>
       <details><summary>Will it be in the Microsoft Store?</summary><div>
-        <p>That's the plan for 1.0, alongside signed downloads on GitHub. SnapEye uses Windows' own video encoders rather than bundling codecs, which keeps Store requirements simple.</p></div></details>
-      <details><summary>What about macOS?</summary><div>
-        <p>Mac already has Apple's Screenshot, so Windows and Linux come first. The code keeps OS-specific work in separate backends, so a Mac one can be added later with ScreenCaptureKit.</p></div></details>
+        <p>That's the plan. For now, get the installer or the portable zip from the <a href="../download/">download page</a>. SnapEye uses Windows' own video encoders rather than bundling codecs, which keeps Store requirements simple.</p></div></details>
+      <details><summary>What about Mac, iPhone and iPad?</summary><div>
+        <p>The App Store versions aren't out yet. The <a href="../download/">download page</a> shows what's available for each device.</p></div></details>
       <details><summary>How do I report a bug or a security problem?</summary><div>
         <p>Bugs and ideas go in <a href="https://github.com/blaineam/SnapEye/issues/new/choose">GitHub issues</a>. Security problems should be reported privately through the <a href="https://github.com/blaineam/SnapEye/security/advisories/new">security advisory form</a>; see the <a href="https://github.com/blaineam/SnapEye/blob/main/SECURITY.md">security policy</a>.</p></div></details>
       <details><summary>Can I contribute?</summary><div>
-        <p>Yes. Start with <a href="https://github.com/blaineam/SnapEye/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Testers on unusual setups (SteamOS, Raspberry Pi, Rocky, multi-monitor, high-DPI) will be especially welcome once the first builds exist.</p></div></details>
+        <p>Yes. Start with <a href="https://github.com/blaineam/SnapEye/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Testers on unusual setups (SteamOS, Raspberry Pi, Rocky, multi-monitor, high-DPI) are especially welcome.</p></div></details>
     </div>
   </section>
 
