@@ -5,7 +5,8 @@
 //!
 //! The picture is made a constant rate (`videorate`) at the clip's nominal rate, so a clip of
 //! variable frame rate plays at the right speed, and keeps its alpha channel (VP9 with alpha,
-//! ProRes 4444). Rotation metadata is not applied on this path.
+//! ProRes 4444). A picture stored on its side (a phone's upright video) is stood up as the file's
+//! orientation tag says.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,13 +18,23 @@ use crate::clip::{AudioDecoder, ClipInfo, ClipParts, VideoDecoder};
 use crate::frame::Frame;
 use crate::sources::SourceError;
 
-/// Parse the text `gst-discoverer-1.0` prints.
+/// The quarter turns `gst-discoverer-1.0 -v` names for a picture that is stored turned (the value of the "image orientation"
+/// tag, whose name is printed in the person's language), clockwise; mirrored ones turn like their plain ones.
+fn orientation(line: &str) -> Option<u16> {
+    let value = line.rsplit(':').next()?.trim();
+    let turn = value.strip_prefix("flip-").unwrap_or(value);
+    let degrees = turn.strip_prefix("rotate-")?.parse().ok()?;
+    matches!(degrees, 0 | 90 | 180 | 270).then_some(degrees)
+}
+
+/// Parse the text `gst-discoverer-1.0 -v` prints. The size is the picture's as it is shown (stood up).
 pub fn parse_discoverer(text: &str) -> Option<(ClipInfo, (u32, u32))> {
     let mut duration_us = None;
     let (mut w, mut h) = (0u32, 0u32);
     let mut fps = 0.0f64;
     let mut fps_frac = (30u32, 1u32);
     let (mut has_video, mut has_audio) = (false, false);
+    let mut rotation = 0;
     for line in text.lines() {
         let l = line.trim();
         if let Some(d) = l.strip_prefix("Duration:") {
@@ -53,7 +64,12 @@ pub fn parse_discoverer(text: &str) -> Option<(ClipInfo, (u32, u32))> {
                     }
                 }
             }
+        } else if let Some(degrees) = orientation(l) {
+            rotation = degrees;
         }
+    }
+    if rotation == 90 || rotation == 270 {
+        (w, h) = (h, w);
     }
     let info = ClipInfo {
         duration_us: duration_us?,
@@ -62,7 +78,7 @@ pub fn parse_discoverer(text: &str) -> Option<(ClipInfo, (u32, u32))> {
         fps: if fps > 0.0 { fps } else { 30.0 },
         has_video,
         has_audio,
-        rotation: 0,
+        rotation,
     };
     Some((info, fps_frac))
 }
@@ -118,7 +134,7 @@ pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
     }
     let uri = format!("file://{}", path.display());
     let out = Command::new("gst-discoverer-1.0")
-        .arg(&uri)
+        .args(["-v", &uri])
         .stdin(Stdio::null())
         .output()
         .map_err(|e| {
@@ -143,7 +159,8 @@ pub fn probe(path: &Path) -> Result<(ClipInfo, (u32, u32)), SourceError> {
         .ok_or_else(|| SourceError::Open(format!("{}: no duration found", path.display())))
 }
 
-/// The arguments of the pipeline that writes raw RGBA pictures at a constant rate.
+/// The arguments of the pipeline that writes raw RGBA pictures at a constant rate, upright as the
+/// file's orientation tag says.
 pub fn video_pipeline(path: &Path, fps: (u32, u32)) -> Vec<String> {
     let mut a = vec![
         "-q".to_string(),
@@ -152,7 +169,7 @@ pub fn video_pipeline(path: &Path, fps: (u32, u32)) -> Vec<String> {
     ];
     a.extend(
         format!(
-            "! decodebin ! videoconvert ! videorate ! video/x-raw,format=RGBA,framerate={}/{} ! fdsink fd=1 sync=false",
+            "! decodebin ! videoconvert ! videoflip video-direction=auto ! videorate ! video/x-raw,format=RGBA,framerate={}/{} ! fdsink fd=1 sync=false",
             fps.0, fps.1
         )
         .split_whitespace()
