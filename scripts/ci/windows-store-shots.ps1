@@ -301,7 +301,7 @@ if ($studio -ne [IntPtr]::Zero) {
         [void](Invoke-StudioPage "(document.querySelector('#subtabs [data-tab=picture]') || {click(){}}).click(); 'ok'")
         # The sources' own pictures arrive one by one: wait for some, then frame one that has its picture.
         $have = '0'
-        for ($i = 0; $i -lt 45 -and [int]$have -lt 3; $i++) { Start-Sleep -Seconds 1; $have = Invoke-StudioPage "String([...document.querySelectorAll('#main .fx-tile img')].filter((e) => e.getAttribute('src') && e.naturalWidth > 0).length)" }
+        for ($i = 0; $i -lt 45 -and [int]$have -lt 3; $i++) { Start-Sleep -Seconds 1; $have = @(Invoke-StudioPage "String([...document.querySelectorAll('#main .fx-tile img')].filter((e) => e.getAttribute('src') && e.naturalWidth > 0).length)")[-1] }
         Write-Host "    source pictures: $have after $i s"
         Write-Host (Invoke-StudioPage "window.__TAURI__.core.invoke('studio_dispatch', { request: { op: 'state' } }).then((x) => JSON.stringify((x.state?.items || x.items || []).find((i) => i.kind === 'thumbnails') || Object.keys(x)).slice(0, 1200))")
         [void](Invoke-StudioPage "(([...document.querySelectorAll('#main .fx-tile')].find((t) => t.querySelector('img')?.getAttribute('src') && /guest/i.test(t.textContent)) || [...document.querySelectorAll('#main .fx-tile')].find((t) => t.querySelector('img')?.getAttribute('src'))) || {click(){}}).click(); 'ok'")
