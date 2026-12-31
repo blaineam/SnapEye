@@ -1658,14 +1658,20 @@
    ],
    "why": [
     "Du solltest wissen, dass ein Werkzeug zu dir passt, bevor du dafür bezahlst. Deshalb ist alles kostenlos, was zum Bauen und Proben einer Show nötig ist, ohne Verstecktes und ohne Ausgegrautes: Kameras, Szenen und Layouts, Titel, Folien, der Ablauf, das Mischpult, Projekte, sogar das Einrichten deiner Streamingziele.",
-    "Der Tarif deckt den Moment ab, in dem die Show das Studio verlässt: eine Aufnahme starten und live gehen. Bedienelemente, die ihn brauchen, tragen ein kleines Schloss, und in der oberen Leiste steht [[Gratis-Vorschau]], bis du einen hast."
+    "Der Tarif deckt den Moment ab, in dem die Show das Studio verlässt: eine Aufnahme starten und live gehen. Bedienelemente, die ihn brauchen, tragen ein kleines Schloss."
    ],
    "how": [
     {
      "title": "Sehen, was ein Tarif freischalten würde",
      "steps": [
       "Achte auf das Schloss. Es markiert die Bedienelemente, die einen Tarif brauchen.",
-      "Tippe in der oberen Leiste auf [[Gratis-Vorschau]] (auf einem schmalen Bildschirm ist es nur das Schloss), oder öffne den Bereich [[Einstellungen]] und tippe in der Karte [[Studio-Tarif]] auf [[Gratis-Vorschau]]."
+      "Tippe in der oberen Leiste auf [[Tarife]] (auf einem schmalen Bildschirm ist es nur das Symbol), oder öffne den Bereich [[Einstellungen]] und tippe in der Karte [[Studio-Tarif]] auf [[Gratis-Vorschau]].",
+      {
+       "text": "In der von der Website geladenen Version steht in der oberen Leiste [[Gratis-Vorschau]] statt [[Tarife]].",
+       "only": [
+        "mac"
+       ]
+      }
      ]
     },
     {

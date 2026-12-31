@@ -712,6 +712,26 @@ final class SnapEyeUITests: XCTestCase {
         app.buttons["SuiteShowcaseClose"].tap()
     }
 
+    /// Owner request: the plans are one tap from the Studio itself, not only in a panel. The same button leads to managing a held plan.
+    func testThePlansButtonOpensThePlansFromTheStudio() {
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "free"])
+        let plans = app.buttons["StudioPlansButton"]
+        XCTAssertTrue(plans.waitForExistence(timeout: 30), "the Plans button is on the Studio screen")
+        XCTAssertTrue(plans.isHittable); XCTAssertEqual(plans.label, "Plans")
+        XCTAssertFalse(app.buttons["studio-free-preview"].exists, "one way to the plans in the bar, not two")
+        plans.tap()
+        XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].waitForExistence(timeout: 20), "one tap opens the paywall")
+        XCTAssertFalse(app.staticTexts["SuiteShowcaseMessage"].exists, "nothing was refused, so it says nothing of the kind")
+        app.buttons["SuiteShowcaseClose"].tap()
+
+        launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
+        let held = app.buttons["StudioPlansButton"]
+        XCTAssertTrue(held.waitForExistence(timeout: 30), "it stays in its place with a plan")
+        XCTAssertEqual(held.label, "Plans")
+        held.tap()
+        XCTAssertTrue(app.buttons["studio-manage"].waitForExistence(timeout: 20), "and leads to managing the plan")
+    }
+
     /// A picture for the gallery the CI run uploads (`SNAPEYE_GALLERY`); nothing is written in an ordinary run.
     private func paywallPicture(_ name: String) throws {
         guard let folder = ProcessInfo.processInfo.environment["SNAPEYE_GALLERY"], !folder.isEmpty else { return }

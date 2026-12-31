@@ -57,6 +57,8 @@ final class SnapEyeUITests: XCTestCase {
             return s
         }
         let free = studio("free")
+        XCTAssertTrue(free.descendants(matching: .any)["studio-free-preview"].waitForExistence(timeout: 20), "the download build keeps its Free preview mark")
+        XCTAssertFalse(free.descendants(matching: .any)["StudioPlansButton"].exists, "the Plans button belongs to the App Store build")
         XCTAssertTrue(free.descendants(matching: .any)["studio-outputs-paid-note"].waitForExistence(timeout: 20), "labelled as part of the plan")
         for id in ["studio-mic-toggle", "studio-vcam-toggle", "program-monitor-toggle"] {
             let toggle = free.descendants(matching: .any)[id]
@@ -92,6 +94,12 @@ final class SnapEyeUITests: XCTestCase {
         let picture = XCTAttachment(screenshot: s.screenshot()); picture.name = "paywall-mac"; picture.lifetime = .keepAlways; add(picture)
         item("SuiteShowcaseClose").click()
         XCTAssertTrue(item("SuiteShowcaseMessage").waitForNonExistence(timeout: 10), "the paywall closes")
+        // The same screen from the top bar, with nothing refused.
+        XCTAssertFalse(item("studio-free-preview").exists, "one way to the plans in the bar, not two")
+        XCTAssertTrue(item("StudioPlansButton").waitForExistence(timeout: 10), "the Plans button is in the top bar"); item("StudioPlansButton").click()
+        XCTAssertTrue(item("SuiteShowcaseRestore").waitForExistence(timeout: 15), "one click opens the paywall")
+        XCTAssertFalse(item("SuiteShowcaseMessage").exists)
+        item("SuiteShowcaseClose").click()
     }
 
     /// Studio mode: the native SwiftUI Studio (SnapEyeKit.StudioView) over the engine host. The launch is separate

@@ -33,7 +33,8 @@ public struct StudioPaidLabel: View {
     public static var note: String { tr("Part of the Studio plan.") }
 }
 
-/// "Free preview" in the top bar while something is locked: a quiet mark with a lock. Its help says what is locked; pressing it
+/// "Free preview" in the top bar while something is locked, in the download Mac build (the App Store builds have `StudioPlansButton`
+/// there): a quiet mark with a lock. Its help says what is locked; pressing it
 /// opens the plan sheet.
 struct StudioFreePreviewMark: View {
     var iconOnly = false

@@ -116,8 +116,10 @@ extension StudioView {
             }
         }
     }
-    /// Something is locked and this app sells the plan: the "Free preview" mark shows in the top bar.
+    /// Something is locked and this app sells the plan: the "Free preview" mark shows in the top bar, unless the Plans button does.
     var freePreview: Bool { plan != nil && s.entitlement?.locked.isEmpty == false }
+    /// This app sells through the App Store: the Plans button is in the top bar (StudioPlansButton.swift).
+    var showsPlansButton: Bool { StudioPlansLook.isShown(for: plan) }
     static var lockedHelp: String { tr("Recording and going live need the Studio plan. You can try everything else.") }
 
     /// The whole Studio: the picture fills the window; everything else floats over it, quiet and thin.
@@ -378,23 +380,36 @@ extension StudioView {
     }
 
     // MARK: top bar
-    /// Left: Preview first. Right: the free-preview mark while something is locked, the states, Help. One glass bar, inset 8.
+    /// Left: Preview first. Right: the way to the plans, the states, Help. One glass bar, inset 8. Where room is short the idle states
+    /// go first, then the word beside the plans symbol; on air or recording the plans symbol itself makes way for the states.
     var topBar: some View {
         ViewThatFits(in: .horizontal) {
-            topBarRow(tight: false)
-            topBarRow(tight: true)
+            topBarRow(idle: isWide, iconOnly: false)
+            topBarRow(idle: false, iconOnly: false)
+            topBarRow(idle: false, iconOnly: true)
+            if isLive || s.recording { topBarRow(idle: false, iconOnly: true, plans: false) }
         }
         .padding(.horizontal, isWide ? StudioTheme.s2 : StudioTheme.s15).frame(minHeight: 44)
         .studioGlass()
     }
 
-    func topBarRow(tight: Bool) -> some View {
+    func topBarRow(idle: Bool, iconOnly: Bool, plans: Bool = true) -> some View {
         HStack(spacing: isWide ? StudioTheme.s2 : StudioTheme.s1) {
             previewFirstSwitch
             Spacer(minLength: StudioTheme.s1)
-            if freePreview { StudioFreePreviewMark(iconOnly: tight) { showPlan = true } }
-            pills(idle: isWide && !tight)
+            if plans { plansMark(iconOnly: iconOnly, height: StudioTheme.iconButton) }
+            pills(idle: idle)
             helpButton
+        }
+    }
+
+    /// The Plans button where the App Store sells, whether a plan is held or not; the "Free preview" mark, while something is locked,
+    /// where the licence does (the download Mac build). Never both: they open the same sheet.
+    @ViewBuilder func plansMark(iconOnly: Bool, height: CGFloat) -> some View {
+        if let plan, showsPlansButton {
+            studioPlansButton(plan, iconOnly: iconOnly, height: height) { showPlan = true }
+        } else if freePreview {
+            StudioFreePreviewMark(iconOnly: iconOnly) { showPlan = true }
         }
     }
 

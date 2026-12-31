@@ -1,0 +1,32 @@
+{
+ "Plans": {
+  "de": "Tarife",
+  "es": "Planes",
+  "fr": "Forfaits",
+  "it": "Piani",
+  "ja": "プラン",
+  "ko": "플랜",
+  "pt-BR": "Planos",
+  "zh-Hans": "方案"
+ },
+ "Shows what the optional paid plans include.": {
+  "de": "Zeigt, was die optionalen kostenpflichtigen Tarife enthalten.",
+  "es": "Muestra qué incluyen los planes de pago opcionales.",
+  "fr": "Affiche ce que comprennent les forfaits payants facultatifs.",
+  "it": "Mostra cosa includono i piani a pagamento facoltativi.",
+  "ja": "任意の有料プランに含まれる内容を表示します。",
+  "ko": "선택 사항인 유료 플랜에 무엇이 포함되는지 보여 줍니다.",
+  "pt-BR": "Mostra o que os planos pagos opcionais incluem.",
+  "zh-Hans": "显示可选付费方案包含的内容。"
+ },
+ "Shows your plan and lets you manage it.": {
+  "de": "Zeigt deinen Tarif und lässt dich ihn verwalten.",
+  "es": "Muestra tu plan y te permite gestionarlo.",
+  "fr": "Affiche votre forfait et vous permet de le gérer.",
+  "it": "Mostra il tuo piano e ti permette di gestirlo.",
+  "ja": "現在のプランを表示し、管理できます。",
+  "ko": "내 플랜을 보여 주고 관리할 수 있게 합니다.",
+  "pt-BR": "Mostra seu plano e permite gerenciá-lo.",
+  "zh-Hans": "显示你的方案并可进行管理。"
+ }
+}

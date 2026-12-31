@@ -289,14 +289,14 @@ extension StudioView {
         v.frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
     }
 
-    /// The program picture; the Live and Recording pills (only while active) and the free-preview mark sit in its top trailing
+    /// The program picture; the Live and Recording pills (only while active) and the Plans button sit in its top trailing
     /// corner as glass chips. There is no top bar in landscape.
     var landscapePicture: some View {
         onAirPicture(labelled: previewMode)
             .overlay(alignment: .topTrailing) {
-                if isLive || s.recording || freePreview {
+                if isLive || s.recording || freePreview || showsPlansButton {
                     HStack(spacing: StudioTheme.s0) {
-                        if freePreview { StudioFreePreviewMark(iconOnly: true) { showPlan = true } }
+                        plansMark(iconOnly: true, height: 32)
                         pills(idle: false)
                     }
                     .padding(.horizontal, StudioTheme.s0).padding(.vertical, 2)

@@ -1658,14 +1658,20 @@
    ],
    "why": [
     "You should know a tool suits you before you pay for it. So everything it takes to build and rehearse a show is free, with nothing hidden and nothing grayed out: cameras, scenes and layouts, titles, slides, the rundown, the mixer, projects, even setting up your streaming destinations.",
-    "The plan covers the moment the show leaves the studio: starting a recording and going live. Controls that need it carry a small lock, and the top bar reads [[Free preview]] until you have one."
+    "The plan covers the moment the show leaves the studio: starting a recording and going live. Controls that need it carry a small lock."
    ],
    "how": [
     {
      "title": "See what a plan would unlock",
      "steps": [
       "Look for the lock. It marks the controls that need a plan.",
-      "Tap [[Free preview]] in the top bar (on a narrow screen it is just the lock), or open the [[Settings]] panel and, in the card [[Studio plan]], tap [[Free preview]]."
+      "Tap [[Plans]] in the top bar (on a narrow screen it is just the symbol), or open the [[Settings]] panel and, in the card [[Studio plan]], tap [[Free preview]].",
+      {
+       "text": "In the version downloaded from the website, the top bar shows [[Free preview]] instead of [[Plans]].",
+       "only": [
+        "mac"
+       ]
+      }
      ]
     },
     {

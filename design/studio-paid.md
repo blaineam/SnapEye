@@ -86,7 +86,14 @@ sentence is the refusal's `error` / `entitlement::REASON`, not in the item; the 
 
 ### The UI states (every platform, the same)
 
-- **Free preview.** A small, always visible "Free preview" mark in the Studio header. The Record
+- **Plans button (Apple, App Store builds).** In the Studio top bar left of the states and Help (on a
+  phone on its side, in the glass chip in the picture's corner), id `StudioPlansButton`. No plan held: an
+  indigo to teal pill, a sparkles symbol and "Plans" (the symbol alone where the bar is short of room),
+  with at most one soft pulse per launch and none with Reduce Motion. A plan held: the muted symbol
+  alone, same place, opening the plan sheet; on a narrow bar it makes way for the Live and Recording
+  states. It never counts, never counts down and never repeats its
+  motion. It takes the place of the "Free preview" mark below, because both open the same sheet.
+- **Free preview (everywhere else).** A small, always visible "Free preview" mark in the Studio header. The Record
   and Go Live buttons are drawn **enabled and labelled with a lock**, never hidden or greyed
   without a reason; pressing one opens the paywall (not an error banner). Virtual camera,
   virtual microphone, NDI and "send slides to a screen" show the same lock and the same paywall,

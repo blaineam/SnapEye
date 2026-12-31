@@ -2734,7 +2734,18 @@
    ],
    "why": [
     "Vous devez savoir qu’un outil vous convient avant de le payer. Tout ce qu’il faut pour construire et répéter une émission est donc gratuit, sans rien de caché ni de grisé : caméras, scènes et dispositions, titres, diapositives, conducteur, table de mixage, projets, et même la configuration de vos destinations de diffusion.",
-    "Le forfait couvre le moment où l’émission quitte le studio : démarrer un enregistrement et passer en direct. Les commandes qui en ont besoin portent un petit cadenas, et la barre supérieure indique [[Free preview]] tant que vous n’en avez pas."
+    {
+     "text": "Le forfait couvre le moment où l’émission quitte le studio : démarrer un enregistrement et passer en direct. Les commandes qui en ont besoin portent un petit cadenas.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "Le forfait couvre le moment où l’émission quitte le studio : démarrer un enregistrement et passer en direct. Les commandes qui en ont besoin portent un petit cadenas, et la barre supérieure indique [[Free preview]] tant que vous n’en avez pas.",
+     "only": [
+      "web"
+     ]
+    }
    ],
    "how": [
     {
@@ -2742,9 +2753,15 @@
      "steps": [
       "Cherchez le cadenas. Il signale les commandes qui demandent un forfait.",
       {
-       "text": "Touchez [[Free preview]] dans la barre supérieure (sur un écran étroit, il n’y a que le cadenas), ou ouvrez le panneau [[Settings]] et, dans la carte [[Studio plan]], touchez [[Free preview]].",
+       "text": "Touchez [[Plans]] dans la barre supérieure (sur un écran étroit, il n’y a que le symbole), ou ouvrez le panneau [[Settings]] et, dans la carte [[Studio plan]], touchez [[Free preview]].",
        "only": [
         "apple"
+       ]
+      },
+      {
+       "text": "Dans la version téléchargée depuis le site web, la barre supérieure affiche [[Free preview]] au lieu de [[Plans]].",
+       "only": [
+        "mac"
        ]
       },
       {

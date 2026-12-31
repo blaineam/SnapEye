@@ -1658,14 +1658,20 @@
    ],
    "why": [
     "Dovresti sapere che uno strumento fa per te prima di pagarlo. Perciò tutto ciò che serve per costruire e provare uno show è gratis, senza nulla di nascosto e nulla in grigio: videocamere, scene e layout, titoli, diapositive, la scaletta, il mixer, i progetti, perfino la configurazione delle tue destinazioni di streaming.",
-    "Il piano copre il momento in cui lo show esce dallo studio: avviare una registrazione e andare in diretta. I comandi che lo richiedono portano un piccolo lucchetto, e la barra superiore indica [[Anteprima gratuita]] finché non ne hai uno."
+    "Il piano copre il momento in cui lo show esce dallo studio: avviare una registrazione e andare in diretta. I comandi che lo richiedono portano un piccolo lucchetto."
    ],
    "how": [
     {
      "title": "Vedere che cosa sbloccherebbe un piano",
      "steps": [
       "Cerca il lucchetto. Segna i comandi che richiedono un piano.",
-      "Tocca [[Anteprima gratuita]] nella barra superiore (su uno schermo stretto c’è solo il lucchetto), oppure apri il pannello [[Impostazioni]] e, nel riquadro [[Piano Studio]], tocca [[Anteprima gratuita]]."
+      "Tocca [[Piani]] nella barra superiore (su uno schermo stretto c’è solo il simbolo), oppure apri il pannello [[Impostazioni]] e, nel riquadro [[Piano Studio]], tocca [[Anteprima gratuita]].",
+      {
+       "text": "Nella versione scaricata dal sito web, la barra superiore mostra [[Anteprima gratuita]] al posto di [[Piani]].",
+       "only": [
+        "mac"
+       ]
+      }
      ]
     },
     {

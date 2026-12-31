@@ -2734,7 +2734,18 @@
    ],
    "why": [
     "Deberías saber que una herramienta te sirve antes de pagar por ella. Por eso todo lo necesario para montar y ensayar un programa es gratis, sin nada escondido ni atenuado: cámaras, escenas y disposiciones, títulos, diapositivas, la escaleta, el mezclador, los proyectos, incluso la configuración de tus destinos de emisión.",
-    "El plan cubre el momento en que el programa sale del estudio: empezar una grabación y salir en directo. Los controles que lo necesitan llevan un pequeño candado, y la barra superior dice [[Free preview]] hasta que tengas uno."
+    {
+     "text": "El plan cubre el momento en que el programa sale del estudio: empezar una grabación y salir en directo. Los controles que lo necesitan llevan un pequeño candado.",
+     "only": [
+      "apple"
+     ]
+    },
+    {
+     "text": "El plan cubre el momento en que el programa sale del estudio: empezar una grabación y salir en directo. Los controles que lo necesitan llevan un pequeño candado, y la barra superior dice [[Free preview]] hasta que tengas uno.",
+     "only": [
+      "web"
+     ]
+    }
    ],
    "how": [
     {
@@ -2742,9 +2753,15 @@
      "steps": [
       "Busca el candado. Marca los controles que necesitan un plan.",
       {
-       "text": "Toca [[Free preview]] en la barra superior (en una pantalla estrecha es solo el candado), o abre el panel [[Settings]] y, en la tarjeta [[Studio plan]], toca [[Free preview]].",
+       "text": "Toca [[Plans]] en la barra superior (en una pantalla estrecha es solo el símbolo), o abre el panel [[Settings]] y, en la tarjeta [[Studio plan]], toca [[Free preview]].",
        "only": [
         "apple"
+       ]
+      },
+      {
+       "text": "En la versión descargada del sitio web, la barra superior muestra [[Free preview]] en lugar de [[Plans]].",
+       "only": [
+        "mac"
        ]
       },
       {

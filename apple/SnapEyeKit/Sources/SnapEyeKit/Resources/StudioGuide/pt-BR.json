@@ -1658,14 +1658,20 @@
    ],
    "why": [
     "Você deve saber que uma ferramenta serve para você antes de pagar por ela. Por isso, tudo o que é preciso para montar e ensaiar um programa é gratuito, sem nada escondido e nada esmaecido: câmeras, cenas e layouts, títulos, slides, o roteiro, o mixer, os projetos, até a configuração dos seus destinos de transmissão.",
-    "O plano cobre o momento em que o programa sai do estúdio: iniciar uma gravação e entrar ao vivo. Os controles que precisam dele levam um pequeno cadeado, e a barra superior mostra [[Prévia gratuita]] até você ter um."
+    "O plano cobre o momento em que o programa sai do estúdio: iniciar uma gravação e entrar ao vivo. Os controles que precisam dele levam um pequeno cadeado."
    ],
    "how": [
     {
      "title": "Ver o que um plano liberaria",
      "steps": [
       "Procure o cadeado. Ele marca os controles que precisam de um plano.",
-      "Toque em [[Prévia gratuita]] na barra superior (em uma tela estreita é só o cadeado), ou abra o painel [[Ajustes]] e, no cartão [[Plano Studio]], toque em [[Prévia gratuita]]."
+      "Toque em [[Planos]] na barra superior (em uma tela estreita é só o símbolo), ou abra o painel [[Ajustes]] e, no cartão [[Plano Studio]], toque em [[Prévia gratuita]].",
+      {
+       "text": "Na versão baixada do site, a barra superior mostra [[Prévia gratuita]] em vez de [[Planos]].",
+       "only": [
+        "mac"
+       ]
+      }
      ]
     },
     {

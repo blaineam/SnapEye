@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 **iPhone, iPad and Mac App Store**
 - The SnapEye Studio screen is redrawn: it shows each paid feature as a picture, and offers every plan in one place, Studio's monthly, yearly and lifetime purchases as well as the Miller Suite and Ultimate plans that include Studio. Paid features stay optional, and what was free stays free.
 - When you already have a plan, the plan sheet leads to the larger ones and never offers what you own.
+- A Plans button now sits in Studio's top bar, so the plans are one tap away. Once you have a plan it becomes a small, quiet symbol in the same place that opens your plan.
 
 ## [1.0.1] - 2026-12-30
 
