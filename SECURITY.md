@@ -28,7 +28,7 @@ Only the latest release gets security fixes. Fixes land on `main` first.
 
 ## Design commitments
 
-- No accounts or telemetry, and nothing is sent to us. Picture and sound are sent only to a computer
+- No accounts or telemetry, and captures are never sent to us. Picture and sound are sent only to a computer
   or phone the user pairs, a guest they invite or a streaming destination they add.
 - The optional phone remote is off by default and speaks only TLS 1.3, with a key made on the computer. A phone learns
   that key's fingerprint from the pairing code and talks to no other computer.
