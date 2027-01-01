@@ -193,6 +193,9 @@ passes purchases on and reads iCloud in the background; the better of the two pl
 shared one). It looks again when the app comes to the front. Purchases count only from the apps in `SharedPlans.sellers`: an app
 that joins the bundles needs its icon in `apple/Paywall/Bundle icons.xcassets` and its bundle id there. A plan for games only does not
 open Studio. The three standalone Studio purchases are not shared: they are SnapEye's own.
+The record has to carry Apple's App Store certificate marks and is checked at the date Apple signed it, so it outlives the
+certificate. When Apple refunds a plan, the app that sold it passes Apple's signed word on the next time it is opened, and the other
+apps let go of that one paid period (or of the lifetime purchase). No answer from the App Store changes nothing.
 
 **The App Store paywall** (iPhone, iPad, Mac App Store) is the shared picture screen from the `MillerSuite` package, copied into
 `apple/MillerSuite` with `apple/scripts/sync-miller-suite.sh`. It sells all seven products above. `StudioPlanStore` does the buying

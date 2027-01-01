@@ -11,6 +11,9 @@ if [ -z "$ARK" ]; then
   git clone -q https://github.com/blaineam/ark.git "$ARK"
 fi
 FULL="$(git -C "$ARK" rev-parse "$REV^{commit}")"
+# The copy carries checks on purchases that were added to it before ark had them (README.md). Never go back to a commit without them.
+git -C "$ARK" cat-file -e "$FULL:MillerSuite/Sources/MillerSuite/CertificateMarker.swift" 2>/dev/null || {
+  echo "ark $FULL does not have the purchase checks this copy has (CertificateMarker.swift): use a later commit" >&2; exit 1; }
 rm -rf "$DST"
 git -C "$ARK" archive "$FULL" MillerSuite/Sources MillerSuite/Package.swift | tar -x -C "$(dirname "$DST")"
 grep -v 'testTarget' "$DST/Package.swift" > "$DST/Package.swift.tmp" && mv "$DST/Package.swift.tmp" "$DST/Package.swift"

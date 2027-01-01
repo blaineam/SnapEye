@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - A Miller Suite or Ultimate plan bought in another of its apps now opens Studio here too, and one bought in SnapEye opens the other apps. The purchase is passed on through your own keychain and your private iCloud storage.
 - When you already have a plan, the plan sheet leads to the larger ones and never offers what you own.
 - A gem now sits in Studio's top bar and opens the plans in one tap. It wiggles now and then, never while you record or are live and never with Reduce Motion on. Once you have a plan it holds still and becomes a small, quiet outline that opens your plan.
+- Purchase checks tightened (refunds, signing date, Apple certificate marks).
 
 ## [1.0.1] - 2026-12-30
 
