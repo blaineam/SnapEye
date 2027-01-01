@@ -39,6 +39,16 @@ final class StudioPurchaseTests: XCTestCase {
         return s
     }
 
+    /// The test session applies a refund, a lapse or a clear a moment after it is asked: ask the store again until `done`, or fail after 10 s.
+    private func waitForStore(_ what: String, file: StaticString = #filePath, line: UInt = #line, until done: () -> Bool) async {
+        for _ in 0..<40 {
+            await store.refresh()
+            if done() { return }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        XCTFail("StoreKit never showed: \(what)", file: file, line: line)
+    }
+
     private func option(_ id: String) throws -> StudioPlanOption { try XCTUnwrap(store.options.first { $0.id == id }, "\(id) is sold") }
 
     func testTheStoreSellsAllSevenProducts() {
@@ -52,6 +62,7 @@ final class StudioPurchaseTests: XCTestCase {
         for id in StudioProducts.all {
             session.clearTransactions()
             store = try await freshStore()
+            await waitForStore("\(id): nothing bought") { !self.store.grant.isPaid }
             XCTAssertFalse(store.grant.isPaid, "\(id): locked before the purchase")
             await store.purchase(try option(id))
             XCTAssertNil(store.notice, "\(id): no error shown")
@@ -81,7 +92,7 @@ final class StudioPurchaseTests: XCTestCase {
         XCTAssertTrue(store.grant.isPaid)
         let t = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == StudioProducts.lifetime }, "the lifetime transaction")
         try session.refundTransaction(identifier: UInt(t.identifier))
-        await store.refresh()
+        await waitForStore("the refund") { !self.store.grant.isPaid }
         XCTAssertFalse(store.grant.isPaid, "a refunded purchase no longer unlocks")
         XCTAssertEqual(applied.last, "null")
     }
@@ -90,7 +101,7 @@ final class StudioPurchaseTests: XCTestCase {
         await store.purchase(try option(StudioProducts.monthly))
         XCTAssertTrue(store.grant.isPaid)
         try session.expireSubscription(productIdentifier: StudioProducts.monthly)
-        await store.refresh()
+        await waitForStore("the lapse") { !self.store.held.contains(StudioProducts.monthly) }
         // The engine adds its own 7-day grace to the end date; the store's side is that the period ended and is not held.
         XCTAssertFalse(store.held.contains(StudioProducts.monthly), "an expired subscription is not held")
     }
