@@ -11,7 +11,9 @@ Components
 ==============================================================================
 
 Android Jetpack libraries, The Android Open Source Project (androidx)  [Apache-2.0]
+Error Prone annotations, Google (com.google.errorprone)  [Apache-2.0]
 Guava, Google (com.google.guava)  [Apache-2.0]
+J2ObjC annotations, Google (com.google.j2objc)  [Apache-2.0]
 ZXing, ZXing authors (com.google.zxing)  [Apache-2.0]
 WebRTC for Android, The WebRTC project authors (io.github.webrtc-sdk)  [BSD-3-Clause]
 Kotlin standard library, coroutines, serialization and annotations, JetBrains (org.jetbrains)  [Apache-2.0]
@@ -22,7 +24,7 @@ License texts
 ==============================================================================
 
 ------------------------------------------------------------------------------
-Applies to: Android Jetpack libraries, The Android Open Source Project, Guava, Google, JSpecify annotations, The JSpecify Authors, Kotlin standard library, coroutines, serialization and annotations, JetBrains, ZXing, ZXing authors
+Applies to: Android Jetpack libraries, The Android Open Source Project, Error Prone annotations, Google, Guava, Google, J2ObjC annotations, Google, JSpecify annotations, The JSpecify Authors, Kotlin standard library, coroutines, serialization and annotations, JetBrains, ZXing, ZXing authors
 ------------------------------------------------------------------------------
 
                               Apache License
