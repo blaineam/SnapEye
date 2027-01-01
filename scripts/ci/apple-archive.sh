@@ -46,6 +46,22 @@ if [ -n "${ASC_KEY_FILE:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_
   <key>destination</key><string>export</string>
 </dict></plist>
 PLIST
+  # When Xcode may not renew its managed profiles (the key lacks cloud signing access), export with profiles made in the
+  # portal: EXPORT_PROFILES_IOS / EXPORT_PROFILES_MACOS="bundle.id=Profile name;bundle.id=Profile name", installed in ~/Library/MobileDevice/Provisioning Profiles.
+  profiles_var="EXPORT_PROFILES_$(echo "$platform" | tr a-z A-Z)"
+  if [ -n "${!profiles_var:-}" ]; then
+    python3 -I - "$plist" "${!profiles_var}" "$platform" <<'PY'
+import plistlib, sys
+path, spec, platform = sys.argv[1:4]
+d = plistlib.load(open(path, "rb"))
+d["signingStyle"] = "manual"
+d["signingCertificate"] = "Apple Distribution"
+d["provisioningProfiles"] = dict(item.split("=", 1) for item in spec.split(";") if item)
+if platform == "macos":
+    d["installerSigningCertificate"] = "3rd Party Mac Developer Installer"
+plistlib.dump(d, open(path, "wb"))
+PY
+  fi
   # Swift package resource bundles (MillerKit_MillerKit.bundle) come out of the archive signed with the
   # development identity and the export leaves them alone, which App Store Connect rejects (ITMS-90284:
   # "must be signed with the certificate that is contained in the provisioning profile"). Sign every

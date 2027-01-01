@@ -78,6 +78,7 @@ Register in the developer portal (owner step):
 
 The container shares Suite and Ultimate plans between the apps (`design/studio-paid.md`). Its keychain groups need nothing in the
 portal. `scripts/ci/apple-archive.sh` stops before any upload when the signed app lacks one of these.
+When the App Store Connect key cannot renew Xcode's managed profiles ("Cloud signing permission error": a capability was added to the App ID), make App Store profiles in the portal (or with the API) for the app and the broadcast extension, install them, and set `EXPORT_PROFILES_IOS` / `EXPORT_PROFILES_MACOS` to `bundle.id=Profile name;...` so the export signs with them by hand.
 
 Not needed: push, associated domains, HealthKit, network extensions. Camera, microphone, Photos
 (add only) and local network are Info.plist usage strings, not entitlements. Background audio is an
