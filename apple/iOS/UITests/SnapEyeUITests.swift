@@ -702,6 +702,10 @@ final class SnapEyeUITests: XCTestCase {
             let card = app.buttons["SuiteBundle." + tier]
             XCTAssertTrue(card.waitForExistence(timeout: 10), tier)
             for _ in 0..<8 where !card.isHittable { app.swipeUp() }
+            // A tap while the scroll is still coasting only stops the scroll and selects nothing: wait until the card stands still.
+            var last = card.frame, still = 0
+            for _ in 0..<40 where still < 3 { Thread.sleep(forTimeInterval: 0.25); let now = card.frame; still = now == last ? still + 1 : 0; last = now }
+            XCTAssertTrue(card.isHittable, "\(tier) card is in reach once the scroll has settled")
             card.tap()
             XCTAssertTrue(offer(suite + tier + ".yearly").waitForExistence(timeout: 10), "\(tier) yearly")
             XCTAssertTrue(offer(suite + tier + ".monthly").exists, "\(tier) monthly")
