@@ -28,6 +28,7 @@ Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $stage | Out-Null
 $programs | ForEach-Object { Copy-Item (Join-Path $bin $_) $stage }
 Copy-Item (Join-Path $root 'LICENSE') $stage
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $stage
 @"
 SnapEye $version (portable)
 
@@ -59,6 +60,7 @@ Remove-Item $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "$pkg/Assets" | Out-Null
 $programs | ForEach-Object { Copy-Item (Join-Path $bin $_) $pkg }
 Copy-Item (Join-Path $root 'LICENSE') $pkg
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $pkg
 Copy-Item (Join-Path $root 'packaging/windows/assets/*.png') "$pkg/Assets"
 $xml = Get-Content (Join-Path $root 'packaging/windows/AppxManifest.xml.in') -Raw
 $xml = $xml.Replace('@IDENTITY_NAME@', $identity).Replace('@PUBLISHER@', [Security.SecurityElement]::Escape($publisher)).Replace('@PUBLISHER_DISPLAY@', [Security.SecurityElement]::Escape($display)).Replace('@VERSION@', $msixVersion).Replace('@ARCH@', $Arch)

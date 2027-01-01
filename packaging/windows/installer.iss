@@ -41,6 +41,8 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Files]
+Source: "..\..\LICENSE"; DestDir: "{tmp}\snapeye"; Flags: ignoreversion deleteafterinstall
+Source: "..\..\THIRD-PARTY-NOTICES.txt"; DestDir: "{tmp}\snapeye"; Flags: ignoreversion deleteafterinstall
 Source: "{#X64Dir}\SnapEye.exe"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall
 Source: "{#X64Dir}\snapeye-cli.exe"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall
 Source: "{#X64Dir}\studio_vcam_mf.dll"; DestDir: "{tmp}\snapeye"; Check: not IsArm64; Flags: ignoreversion deleteafterinstall

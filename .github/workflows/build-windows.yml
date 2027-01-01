@@ -74,7 +74,7 @@ jobs:
         run: |
           $z = Get-ChildItem dist/*-x64.zip | Select-Object -First 1
           Expand-Archive $z.FullName -DestinationPath unzipped
-          foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe', 'studio_vcam_mf.dll', 'LICENSE', 'README.txt', 'portable.txt') { if (-not (Test-Path "unzipped/$f")) { throw "the zip is missing $f" } }
+          foreach ($f in 'SnapEye.exe', 'snapeye-cli.exe', 'studio_vcam_mf.dll', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'README.txt', 'portable.txt') { if (-not (Test-Path "unzipped/$f")) { throw "the zip is missing $f" } }
           & unzipped/snapeye-cli.exe --version
           if ($LASTEXITCODE -ne 0) { throw 'the command-line tool did not run' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
