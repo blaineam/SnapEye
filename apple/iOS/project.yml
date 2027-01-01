@@ -157,7 +157,11 @@ targets:
   SnapEyeTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    # The store file is also a resource of the tests: StoreKit's test session buys from it without any dialog.
+    sources:
+      - Tests
+      - path: ../SnapEye.storekit
+        buildPhase: resources
     dependencies:
       - target: SnapEye
       - package: WebRTC
