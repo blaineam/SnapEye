@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.2] - 2027-01-01
+
 **iPhone, iPad and Mac App Store**
 - The SnapEye Studio screen is redrawn: it shows each paid feature as a picture, and offers every plan in one place, Studio's monthly, yearly and lifetime purchases as well as the Miller Suite and Ultimate plans that include Studio. Paid features stay optional, and what was free stays free.
 - A Miller Suite or Ultimate plan bought in another of its apps now opens Studio here too, and one bought in SnapEye opens the other apps. The purchase is passed on through your own keychain and your private iCloud storage.
@@ -15,6 +17,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 **Android**
 - The build checks the published fingerprint of the build tool it downloads.
+
+### Commits in this release
+### Changed
+- Bump the all group with 16 updates (#13)
+- Bump playwright-core from 1.65.2 to 1.66.0 in /web-tests in the all group (#12)
+- Archive script: export with portal-made profiles when Xcode cannot renew its own [skip ci]
+- Plans button UI test saves a picture of the gem's unpaid look; ios-ci.sh can pass a gallery folder to the guest run
+- Paywall UI test scrolls the bundle card above the floating buy panel before tapping it
+- Paywall UI test waits for the scroll to settle before tapping a bundle card
+- iPhone and iPad: the privacy manifest declares system boot time (the age of a microphone buffer)
+- Android: the Gradle download is checked against its published SHA-256
+- Released Apple builds take the Studio plan only from the store or the licence, and the archive and DMG checks prove it
+- Purchase checks tightened (refunds, signing date, Apple certificate marks)
+- Paywall pictures: the new cards, wider than any card so only background is trimmed
+- Studio: the Plans button is a gem that wiggles until something is bought
+- Miller Suite and Ultimate plans are shared with the other apps, both ways (iPhone, iPad, Mac App Store)
+- MillerSuite copy at ark 5d426d7: the best active plan for this app's family, kept per family in the shared places
+- Studio: a Plans button in the top bar, loud until a plan is held and quiet after
+- MillerSuite copy: no other app's name in it (the words lint), done by the refresh script
+- Changelog and design note: the App Store paywall
+- Apple Studio paywall tests: the seven purchases, what is held, every purchase unlocks Studio; UI tests for the new screen
+- Apple Studio: the App Store paywall is the shared picture screen and sells all seven purchases
+- Apple: the paywall's words in nine languages
+- Apple: the paywall's pictures in both apps, and the optional Suite registry build step
+- Apple: a copy of the shared MillerSuite package (ark 1ec8b2b), with the script that refreshes it
+- Website and security page: say what the app connects to [skip ci]
+- Give SnapEye a friendly readme [ci skip]
+- Site: SnapEye 1.0.1 is out for Windows, Linux and Android
+- Site: SnapEye 1.0.1 downloads, a row for the direct Android app, and the Flatpak link's real file name
 
 ## [1.0.1] - 2026-12-30
 
