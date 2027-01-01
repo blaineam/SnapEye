@@ -23,7 +23,7 @@ fontdue = { version = "0.9", default-features = false }
 studio-sysfont = { path = "../studio-sysfont" }
 # Pictures and fonts HTML titles can name: JPEG and WebP, SVG, WOFF and WOFF2.
 image = { version = "0.25", default-features = false, features = ["jpeg", "webp", "gif"] }
-resvg = { version = "0.50", default-features = false }
+resvg = { version = "0.51", default-features = false }
 woff2 = { package = "woff2-patched", version = "0.4" }
 miniz_oxide = "0.9"
 sha2 = "0.11"

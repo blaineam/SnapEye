@@ -720,13 +720,19 @@ mod tests {
         let mut v = video(dir.path(), "exec sleep 60");
         let cut = v.abort_handle().unwrap();
         let d = dir.path().to_path_buf();
+        // The script can leave its mark before the decoder is registered with the handle, so cut until the read returns.
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let returned = done.clone();
         let t = std::thread::spawn(move || {
-            while starts(&d) == 0 {
+            while !returned.load(std::sync::atomic::Ordering::SeqCst) {
+                if starts(&d) > 0 {
+                    cut();
+                }
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
-            cut();
         });
         assert!(v.next().is_none());
+        done.store(true, std::sync::atomic::Ordering::SeqCst);
         t.join().unwrap();
         assert_eq!(starts(dir.path()), 1);
     }
