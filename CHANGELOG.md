@@ -12,6 +12,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Purchase checks tightened (refunds, signing date, Apple certificate marks).
 - Released builds take the Studio plan only from the App Store or the licence, never from a test option.
 
+**Android**
+- The build checks the published fingerprint of the build tool it downloads.
+
 ## [1.0.1] - 2026-12-30
 
 ### What's new on Windows, Linux and Android
