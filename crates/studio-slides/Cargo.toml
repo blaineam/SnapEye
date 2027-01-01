@@ -20,7 +20,7 @@ roxmltree = "0.21"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 # Pure-Rust PDF renderer (Apache-2.0 OR MIT): PDF import and the LibreOffice-flattened fallback.
-hayro = { version = "0.9", features = ["embed-fonts"] }
+hayro = { version = "0.10", features = ["embed-fonts"] }
 
 [dev-dependencies]
 
