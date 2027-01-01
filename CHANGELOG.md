@@ -10,6 +10,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Windows and Linux: the voice of a paired phone, or of a guest, no longer stays behind the picture after a large video was opened.
 - Android: a recording plays by itself when you open it.
 
+**The Studio plan (Windows and Linux)**
+- A purchase is picked up even if you open the app weeks after paying.
+
 ## [1.0.1] - 2026-12-30
 
 ### What's new on Windows, Linux and Android

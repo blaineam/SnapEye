@@ -281,7 +281,7 @@ file beside the settings: licence, newest revocation list, install id, a checkou
   failed call changes nothing.
 - **Buying:** `POST /v1/checkout` for `snapeye` and the chosen plan, open the returned Stripe page
   (the address must be on `checkout.stripe.com`), remember the session, poll `POST /v1/claim`
-  until the payment lands (a Checkout session is good for 7 days). Prices and the trial come from
+  until the payment lands or the service no longer knows it. Prices and the trial come from
   `GET /v1/plans/snapeye`; only the yearly plan carries `free_trial_days`.
 - **Restoring:** a pasted `SNP1.` key is verified offline and kept; any other text is sent as a
   sign-in code (`/v1/claim {code, app, install_id}`); `cs_...` is a Checkout session; empty re-checks
