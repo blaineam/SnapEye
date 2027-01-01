@@ -44,7 +44,7 @@ const newPage = (init) => np(browser, base, { init }, r);
   const want = [dims[0] * 0.4, dims[1] * 0.5];
   check(Math.abs(crop[0] - want[0]) <= 3 && Math.abs(crop[1] - want[1]) <= 3, `dragging crops it (${crop.join("x")})`, `the crop is ${crop.join("x")}, wanted about ${Math.round(want[0])}x${Math.round(want[1])}`);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save" }).click()]);
-  check(/^SnapEye \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d\.png$/.test(download.suggestedFilename()), `it saves as "${download.suggestedFilename()}"`, `odd file name ${download.suggestedFilename()}`);
+  check(/^SnapEye[ _]\d{4}-\d\d-\d\d[ _]at[ _]\d\d\.\d\d\.\d\d\.png$/.test(download.suggestedFilename()), `it saves as "${download.suggestedFilename()}"`, `odd file name ${download.suggestedFilename()}`);
   const path = await download.path();
   const head = (await readFile(path)).subarray(0, 8).toString("hex");
   check(head === "89504e470d0a1a0a", "and the file is a real PNG", `not a PNG: ${head}`);

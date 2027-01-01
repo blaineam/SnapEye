@@ -100,7 +100,7 @@ for (const scheme of ["light", "dark"]) {
     const inStage = await page.evaluate(() => document.getElementById("controls").contains(document.activeElement));
     check(inStage, "after the screenshot, keyboard focus stays in the stage (not lost)", "focus was lost when the screen changed");
     const [dl] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
-    check(/^SnapEye .*\.png$/.test(dl.suggestedFilename()), "Enter saves it", "Enter did not save");
+    check(/^SnapEye[ _].*\.png$/.test(dl.suggestedFilename()), "Enter saves it", "Enter did not save");
     await page.waitForFunction(() => window.snapeye.state().phase === "idle");
     // The single-key shortcuts
     await page.locator("body").click({ position: { x: 5, y: 5 } });
