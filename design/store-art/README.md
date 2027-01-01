@@ -12,7 +12,8 @@ The captions are in `scripts/store-art/captions.json`.
 ## Where the pictures inside come from
 
 - iPhone and iPad: `design/screens/store-capture/<lang>/{iphone,ipad}-<scene>.jpg`, the app in each language with the sample studio.
-- Mac: `design/screens/store-capture/<lang>/mac-<n>-<scene>.jpg`, the macOS app's `--store-art` mode (real views in real
+- Mac: `design/screens/store-capture/<lang>/mac-<n>-<scene>.jpg`, the macOS app's `--store-art` mode in a Debug build (a shipped
+  build shows the plan the Mac really has; real views in real
   windows over a drawn backdrop, not OS screen captures). The renderer cuts the window out and puts the caption above it; the
   window rectangle (`MAC_WINDOW` in `render.py`) must follow `apple/macOS/App/StoreArt.swift`.
 - Google Play: the Android emulator captures in `design/screens/android/store`.

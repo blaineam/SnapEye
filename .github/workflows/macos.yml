@@ -64,7 +64,9 @@ jobs:
             echo "$ent" | grep -q "com.apple.security.$k" || { echo "missing entitlement $k"; exit 1; }
           done
       - name: Mac App Store static checks (entitlements, Info.plist, privacy manifest, arm64, signature)
-        run: apple/macOS/scripts/check-mas.sh apple/macOS/build/Build/Products/Release/SnapEye.app
+        run: |
+          apple/macOS/scripts/check-mas.sh apple/macOS/build/Build/Products/Release/SnapEye.app
+          scripts/ci/no-test-plan.sh apple/macOS/build/Build/Products/Release/SnapEye.app/Contents/MacOS/SnapEye
       - name: Direct build DMG dry run (ad hoc signed, no secrets) and verify what a user would see
         run: |
           apple/macOS/scripts/build-dmg.sh --skip-notarize --out "$RUNNER_TEMP/dmg"

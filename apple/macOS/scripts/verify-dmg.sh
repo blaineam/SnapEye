@@ -12,6 +12,7 @@ echo "$ent" | grep -q "com.apple.security.app-sandbox" && { echo "FAIL: direct b
 echo "$ent" | grep -q "com.apple.security.device.camera" || { echo "FAIL: camera entitlement"; exit 1; }
 info=$(codesign -dv "$app" 2>&1); echo "$info" | grep -q "flags=.*runtime" || { echo "FAIL: hardened runtime off"; exit 1; }
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = com.blainemiller.snapeye ] || { echo "FAIL: bundle id"; exit 1; }
+"${0:A:h}/../../../scripts/ci/no-test-plan.sh" "$app/Contents/MacOS/SnapEye"
 if [ "${SNAPEYE_EXPECT_NOTARIZED:-0}" = 1 ]; then xcrun stapler validate "$dmg"; spctl -a -t open --context context:primary-signature -v "$dmg"; fi
 # The styled window: the background image, and the Finder layout file that points at it and places the icons
 if [ "${SNAPEYE_ALLOW_UNSTYLED_DMG:-0}" != 1 ]; then

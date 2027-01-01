@@ -24,10 +24,16 @@ apple/scripts/build-studio-xcframework.sh
 (cd "$dir" && xcodegen generate --quiet)
 common=(MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build")
 archive="$out/SnapEye-$platform.xcarchive"
+# The archived app must not take a paid plan from a test option (no-test-plan.sh); stops before anything is exported.
+no_test_plan() {
+  local app="$archive/Products/Applications/SnapEye.app"
+  if [ "$platform" = macos ]; then scripts/ci/no-test-plan.sh "$app/Contents/MacOS/SnapEye"; else scripts/ci/no-test-plan.sh "$app/SnapEye"; fi
+}
 if [ -n "${ASC_KEY_FILE:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
   auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_FILE" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
   xcodebuild archive -project "$dir/SnapEye.xcodeproj" -scheme SnapEye -configuration Release -destination "$dest" \
     -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="Apple Development" "${common[@]}" "${auth[@]}"
+  no_test_plan
   plist="$out/ExportOptions-$platform.plist"
   cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -88,5 +94,6 @@ else
   echo "::notice title=Unsigned dry run::no App Store Connect API key, so $platform is archived unsigned and not exported"
   xcodebuild archive -project "$dir/SnapEye.xcodeproj" -scheme SnapEye -configuration Release -destination "$dest" \
     -archivePath "$archive" CODE_SIGNING_ALLOWED=NO "${common[@]}"
+  no_test_plan
   echo "unsigned archive: $archive (build $build)"
 fi

@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - When you already have a plan, the plan sheet leads to the larger ones and never offers what you own.
 - A gem now sits in Studio's top bar and opens the plans in one tap. It wiggles now and then, never while you record or are live and never with Reduce Motion on. Once you have a plan it holds still and becomes a small, quiet outline that opens your plan.
 - Purchase checks tightened (refunds, signing date, Apple certificate marks).
+- Released builds take the Studio plan only from the App Store or the licence, never from a test option.
 
 ## [1.0.1] - 2026-12-30
 

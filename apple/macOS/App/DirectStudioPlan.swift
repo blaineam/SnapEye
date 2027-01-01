@@ -16,7 +16,7 @@ final class DirectStudioPlan: StudioPlanProviding {
     private var apply: (String) -> Void = { _ in }
     private var licence: OpaquePointer?
     private var polling: Task<Void, Never>?
-    /// UI tests and store pictures fix the plan like the store build does: `-SNAPEYE_STUDIO_PLAN free|active|trial`.
+    /// UI tests and store pictures fix the plan like the store build does: `-SNAPEYE_STUDIO_PLAN free|active|trial`, in Debug builds only.
     private let fixed: StudioGrant?
     private let storePath: String?
     /// The Mac's app id at the licensing service.

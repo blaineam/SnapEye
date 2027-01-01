@@ -79,7 +79,7 @@ public final class StudioPlanStore: StudioPlanProviding {
     private var updates: Task<Void, Never>?
     private let defaults: UserDefaults
     nonisolated private static let savedKey = "studio.plan.lastGrant"
-    /// UI tests and store pictures fix the plan instead of asking the store: `-SNAPEYE_STUDIO_PLAN free|active|trial`.
+    /// UI tests and store pictures fix the plan instead of asking the store: `-SNAPEYE_STUDIO_PLAN free|active|trial`, in Debug builds only.
     private let fixed: StudioGrant?
     /// `-SNAPEYE_STORE_PRODUCTS`: keep the fixed plan but still ask the store for the real products (review pictures show the store's prices).
     private let askStore: Bool
@@ -98,13 +98,18 @@ public final class StudioPlanStore: StudioPlanProviding {
     }
     deinit { updates?.cancel() }
 
-    /// The plan a UI test or store picture fixes with `-SNAPEYE_STUDIO_PLAN free|active|trial`; nil in a real run.
+    /// The plan a UI test or store picture fixes with `-SNAPEYE_STUDIO_PLAN free|active|trial`; nil in a real run. Debug builds
+    /// only: a build that ships knows only the store or the licence, and `scripts/ci/no-test-plan.sh` checks that in the program.
     nonisolated public static func fixedGrant(arguments: [String]) -> StudioGrant? {
+        #if DEBUG
         let testing = arguments.contains("-SNAPEYE_UITEST") || arguments.contains("--fake-capture") || arguments.contains("--store-art")
         guard testing else { return nil }
         let asked = arguments.firstIndex(of: "-SNAPEYE_STUDIO_PLAN").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "active"
         let paid = asked != "free"
         return StudioGrant(plan: asked == "trial" ? "trial" : paid ? "active" : "free", expiresAt: paid ? Int(Date().timeIntervalSince1970) + 86_400 * 30 : nil, source: "test")
+        #else
+        return nil
+        #endif
     }
 
     /// Writes down the grant that was just proven, so a screen that must not start the store (the Mac capture window's display list)
