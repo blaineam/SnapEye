@@ -1157,7 +1157,12 @@ pub(crate) fn load_image(
 /// An SVG drawn at `size` (or the size it declares, at most 4096 on a side).
 pub(crate) fn rasterize_svg(bytes: &[u8], size: Option<(u32, u32)>) -> Option<Img> {
     use resvg::{tiny_skia, usvg};
-    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default()).ok()?;
+    let tree = usvg::Tree::from_data(
+        bytes,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .ok()?;
     let nat = tree.size();
     let (w, h) = match size {
         Some((w, h)) => (w.max(1), h.max(1)),
