@@ -11,6 +11,7 @@ Components
 ==============================================================================
 
 Android Jetpack libraries, The Android Open Source Project (androidx)  [Apache-2.0]
+AutoValue annotations, Google (com.google.auto.value)  [Apache-2.0]
 Error Prone annotations, Google (com.google.errorprone)  [Apache-2.0]
 Guava, Google (com.google.guava)  [Apache-2.0]
 J2ObjC annotations, Google (com.google.j2objc)  [Apache-2.0]
@@ -24,7 +25,7 @@ License texts
 ==============================================================================
 
 ------------------------------------------------------------------------------
-Applies to: Android Jetpack libraries, The Android Open Source Project, Error Prone annotations, Google, Guava, Google, J2ObjC annotations, Google, JSpecify annotations, The JSpecify Authors, Kotlin standard library, coroutines, serialization and annotations, JetBrains, ZXing, ZXing authors
+Applies to: Android Jetpack libraries, The Android Open Source Project, AutoValue annotations, Google, Error Prone annotations, Google, Guava, Google, J2ObjC annotations, Google, JSpecify annotations, The JSpecify Authors, Kotlin standard library, coroutines, serialization and annotations, JetBrains, ZXing, ZXing authors
 ------------------------------------------------------------------------------
 
                               Apache License

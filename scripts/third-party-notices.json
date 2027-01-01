@@ -146,6 +146,13 @@
           "standard": [
             "Apache-2.0"
           ]
+        },
+        "com.google.auto.value": {
+          "name": "AutoValue annotations, Google",
+          "license": "Apache-2.0",
+          "standard": [
+            "Apache-2.0"
+          ]
         }
       }
     }
