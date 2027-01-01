@@ -20,7 +20,8 @@ platform; see `RELEASE-GATE.md`). This file is how it will be done when that day
   private iCloud database, which only their apps can read.
 - Tracking: none (`NSPrivacyTracking` false, no tracking domains).
 - Privacy manifest: `Resources/PrivacyInfo.xcprivacy` in the app and the extension. Required-reason
-  APIs declared: UserDefaults (CA92.1), file timestamps (C617.1, listing the hand-over folder).
+  APIs declared: UserDefaults (CA92.1), file timestamps (C617.1, listing the hand-over folder), system boot
+  time (35F9.1, the age of a microphone buffer).
 - Export compliance: `ITSAppUsesNonExemptEncryption` is false (only the encryption inside WebRTC/TLS
   that the OS and standard protocols provide; confirm the wording with the owner before submitting).
 - Usage strings (Info.plist): camera, microphone, Photos add-only, local network.

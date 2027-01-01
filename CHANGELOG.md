@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - A gem now sits in Studio's top bar and opens the plans in one tap. It wiggles now and then, never while you record or are live and never with Reduce Motion on. Once you have a plan it holds still and becomes a small, quiet outline that opens your plan.
 - Purchase checks tightened (refunds, signing date, Apple certificate marks).
 - Released builds take the Studio plan only from the App Store or the licence, never from a test option.
+- The iPhone and iPad app's privacy manifest now lists every system API the app itself uses, for the app and its extension.
 
 **Android**
 - The build checks the published fingerprint of the build tool it downloads.

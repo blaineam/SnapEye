@@ -37,10 +37,13 @@ final class AppStoreBasicsTests: XCTestCase {
         XCTAssertEqual((m["NSPrivacyTrackingDomains"] as? [Any])?.count, 0)
         XCTAssertEqual((m["NSPrivacyCollectedDataTypes"] as? [Any])?.count, 0, "release doc says Data Not Collected")
         let apis = (m["NSPrivacyAccessedAPITypes"] as? [[String: Any]]) ?? []
-        XCTAssertFalse(apis.isEmpty)
+        var declared: [String: [String]] = [:]
         for a in apis {
-            XCTAssertFalse(((a["NSPrivacyAccessedAPITypeReasons"] as? [String]) ?? []).isEmpty, "every declared API needs a reason")
+            let name = (a["NSPrivacyAccessedAPIType"] as? String ?? "").replacingOccurrences(of: "NSPrivacyAccessedAPICategory", with: "")
+            declared[name] = (a["NSPrivacyAccessedAPITypeReasons"] as? [String]) ?? []
         }
+        // Boot time: how old a microphone buffer is when it arrives (IOSAudioInputs).
+        XCTAssertEqual(declared, ["UserDefaults": ["CA92.1"], "FileTimestamp": ["C617.1"], "SystemBootTime": ["35F9.1"]])
         // The same manifest must ship in both the app and the extension.
         let yml = try text("apple/iOS/project.yml")
         XCTAssertEqual(yml.components(separatedBy: "path: Resources/PrivacyInfo.xcprivacy").count - 1, 2)
