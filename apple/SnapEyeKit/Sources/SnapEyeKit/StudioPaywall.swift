@@ -202,10 +202,10 @@ struct StudioMemberCard<Store: StudioPlanProviding>: View {
         let until = Text(store.ends.flatMap { words.showsManage ? trf("Renews or ends %@", $0.formatted(date: .abbreviated, time: .omitted)) : nil } ?? tr("Never ends")).font(.footnote).foregroundStyle(soft)
         let manage = Button { store.manage() } label: {
             Label(tr("Manage subscription"), systemImage: "creditcard").font(.footnote.weight(.semibold)).underline().foregroundStyle(ink)
-                .lineLimit(1).frame(minHeight: 32).contentShape(Rectangle())
+                .lineLimit(1).frame(minHeight: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityIdentifier("studio-manage")
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -218,14 +218,14 @@ struct StudioMemberCard<Store: StudioPlanProviding>: View {
             if words.showsManage {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { until.lineLimit(1); Spacer(minLength: 0); manage }
-                    VStack(alignment: .leading, spacing: 2) { until; manage }
+                    VStack(alignment: .leading, spacing: 0) { until; manage }
                 }
             } else { until }
-            if words.switchNote { Text(tr("A larger plan includes Studio. After you switch, cancel the subscription you have now so you don’t pay twice.")).font(.caption).foregroundStyle(soft) }
+            if words.switchNote { Text(tr("A larger plan includes Studio. After you switch, cancel the subscription you have now so you don’t pay twice.")).font(.caption2).foregroundStyle(soft) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
-        .padding(12)
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .frame(maxWidth: 640, alignment: .leading)
         .background(Self.color(Self.theme.surface), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Self.color(Self.theme.surfaceStroke)) }

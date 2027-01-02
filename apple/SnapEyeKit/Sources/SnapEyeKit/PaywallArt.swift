@@ -20,22 +20,26 @@ struct PaywallFittedHero: View {
     private static let size = CGSize(width: 1118, height: 1352)
     private static let top: CGFloat = 256, bottom: CGFloat = 893
     /// How far the headline reaches up into the hero's frame (the shared paywall's overlap), and the room kept above the drawing.
-    private static let headline: CGFloat = 88, status: CGFloat = 66
+    private static let headline: CGFloat = 88, handle: CGFloat = 20
 
     var body: some View {
         GeometryReader { g in
-            let scale = min(g.size.width / Self.size.width, max(0, g.size.height - Self.headline - Self.status) / (Self.bottom - Self.top))
+            let scale = min(g.size.width / Self.size.width, max(0, g.size.height - Self.headline - Self.handle) / (Self.bottom - Self.top))
             let width = Self.size.width * scale, height = Self.size.height * scale
             let side = (g.size.width - width) / 2
-            Image("Paywall-hero").resizable()
-                .frame(width: width, height: height)
-                // The picture's own background meets the page softly where it no longer reaches the sides.
-                .mask { LinearGradient(stops: [.init(color: side > 1 ? .clear : .black, location: 0), .init(color: .black, location: 0.08),
+            ZStack(alignment: .topLeading) {
+                // The same picture, blurred away, carries its colours to the edges where the sharp one no longer reaches.
+                if side > 1 { Image("Paywall-hero").resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).blur(radius: 60, opaque: true) }
+                Image("Paywall-hero").resizable()
+                    .frame(width: width, height: height)
+                    // Its edges go into the blurred copy softly.
+                    .mask { LinearGradient(stops: [.init(color: side > 1 ? .clear : .black, location: 0), .init(color: .black, location: 0.08),
                                                .init(color: .black, location: 0.92), .init(color: side > 1 ? .clear : .black, location: 1)],
                                        startPoint: .leading, endPoint: .trailing) }
-                .offset(x: side, y: g.size.height - Self.headline - Self.bottom * scale)
-                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
-                .clipped()
+                    .offset(x: side, y: g.size.height - Self.headline - Self.bottom * scale)
+            }
+            .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+            .clipped()
         }
     }
 }
