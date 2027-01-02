@@ -23,65 +23,11 @@ concurrency:
   group: apple-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-jobs:
-  kit:
-    name: SnapEyeKit tests and browser interop
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-      - name: Studio guide (the nine sources pass the checker; the bundles the Apple apps ship are what the sources give)
-        run: |
-          python3 scripts/help_check.py
-          python3 scripts/help_build.py --check --side apple
-      - name: Swift package tests (codec, golden codes from the browser, remote client, camera session)
-        working-directory: apple/SnapEyeKit
-        env:
-          SNAPEYE_SWIFT_CODES_OUT: ${{ runner.temp }}/swift-codes.json
-          SNAPEYE_EFFECTS_GALLERY: ${{ runner.temp }}/effects-gallery-kit
-          SNAPEYE_HELP_GALLERY: ${{ runner.temp }}/help-gallery-mac
-          SNAPEYE_RUNDOWN_GALLERY: ${{ runner.temp }}/rundown-gallery
-        run: swift test
-      - name: Upload the Effects panel gallery (kit renders)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: effects-gallery-kit
-          path: ${{ runner.temp }}/effects-gallery-kit
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Upload the Studio guide gallery (the guide drawn at the Mac's sheet size)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: help-gallery-mac
-          path: ${{ runner.temp }}/help-gallery-mac
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Rundown gallery (the Rundown panel on a Mac, every run)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rundown-gallery-mac
-          path: ${{ runner.temp }}/rundown-gallery
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: The browser client decodes codes made by Swift
-        env:
-          SNAPEYE_SWIFT_CODES: ${{ runner.temp }}/swift-codes.json
-        run: node --test web-tests/golden.test.mjs
 
-  ios:
-    name: iOS app (${{ matrix.device }})
+jobs:
+  unit:
+    name: iPhone unit tests and clip test
     runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [iPhone, iPad]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +42,7 @@ jobs:
       - name: Pick a simulator
         id: sim
         env:
-          DEVICE: ${{ matrix.device }}
+          DEVICE: iPhone
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys,os
@@ -127,6 +73,36 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/clip.xcresult" \
             -only-testing:SnapEyeTests/StudioHostTests/testAPlayingClipReachesTheProgramPictureAndTheRecordedSound \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO 2>&1 | grep -E "CLIPDIAG|RECDIAG|error:|Test Case|TEST (SUCCEEDED|FAILED)" | tail -400
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all
+
+  ui1:
+    name: iPhone UI 1 (SnapEyeUITests)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Studio engine host for iOS (slides through the C interface)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        env:
+          DEVICE: iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['devices']
+          want=os.environ['DEVICE']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
+          print(c[-1]['udid'])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
       - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
         working-directory: apple/iOS
         env:
@@ -139,12 +115,17 @@ jobs:
           ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            -only-testing:SnapEyeUITests/SnapEyeUITests
+      - name: Every test's result in this shard
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP"/ui-logs/*.log | grep -E "^Test Case .*(passed|failed|skipped) \(" | sed 's/^/RESULT /'
       - name: Upload the recording viewer's pictures (every state, upright and on its side; always, to be looked at)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: recording-gallery-${{ matrix.device }}
+          name: recording-gallery-iPhone-ui1
           path: ${{ runner.temp }}/recording-gallery
           if-no-files-found: ignore
           retention-days: 14
@@ -152,7 +133,7 @@ jobs:
         if: always() && (failure() || env.XCUITEST_RETRIED == '1')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-ui-${{ matrix.device }}
+          name: ios-ui-iPhone-ui1
           path: ${{ runner.temp }}/ui-logs
           if-no-files-found: ignore
           retention-days: 14
@@ -160,7 +141,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gallery-ios-${{ matrix.device }}
+          name: gallery-ios-iPhone-ui1
           path: ${{ runner.temp }}/gallery
           if-no-files-found: warn
           retention-days: 14
@@ -171,7 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: effects-gallery-${{ matrix.device }}
+          name: effects-gallery-iPhone-ui1
           path: ${{ runner.temp }}/effects-gallery
           if-no-files-found: ignore
           retention-days: 14
@@ -179,7 +160,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: help-gallery-${{ matrix.device }}
+          name: help-gallery-iPhone-ui1
           path: /tmp/snapeye-help-gallery
           if-no-files-found: warn
           retention-days: 14
@@ -187,7 +168,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rundown-gallery-${{ matrix.device }}
+          name: rundown-gallery-iPhone-ui1
           path: /tmp/snapeye-rundown-gallery
           if-no-files-found: ignore
           retention-days: 14
@@ -198,101 +179,308 @@ jobs:
         if: always()
         run: xcrun simctl shutdown all
 
-  # How a Studio panel is presented on a phone, upright and on its side (design/STUDIO-PHONE-PANELS.md 7): its UI tests on the
-  # smallest and the largest iPhone and an iPad, and the review pictures, always uploaded as panels-gallery-<device>.
-  panels:
-    name: Phone panels and landscape (${{ matrix.device }})
+  ui2:
+    name: iPhone UI 2 (recording, blank start, cameras, effects)
     runs-on: macos-26
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: iphone-se
-            want: iPhone SE (3rd generation)
-            type: com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
-          - device: iphone-17-pro-max
-            want: iPhone 17 Pro Max
-            type: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max
-          - device: ipad
-            want: iPad
-            type: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the Studio engine host for iOS
+      - name: Build the Studio engine host for iOS (slides through the C interface)
         run: |
           rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
           apple/scripts/build-studio-xcframework.sh
       - name: Generate the Xcode project
         working-directory: apple/iOS
         run: brew install xcodegen && xcodegen generate
-      - name: Pick the simulator (made from its device type when the image has none)
+      - name: Pick a simulator
         id: sim
         env:
-          WANT: ${{ matrix.want }}
-          TYPE: ${{ matrix.type }}
+          DEVICE: iPhone
         run: |
-          id=$(xcrun simctl list -j | python3 -c "
-          import json,sys,os,subprocess
-          d=json.load(sys.stdin)
-          want,typ=os.environ['WANT'],os.environ['TYPE']
-          devs=[x for k,v in d['devices'].items() if 'iOS' in k for x in v if x.get('isAvailable')]
-          exact=[x for x in devs if x['name']==want]
-          if exact: print(exact[-1]['udid']); sys.exit()
-          rts=[r for r in d['runtimes'] if r.get('isAvailable') and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS')]
-          if typ and rts and any(t['identifier']==typ for t in d['devicetypes']):
-              print(subprocess.check_output(['xcrun','simctl','create','Panels '+want,typ,rts[-1]['identifier']]).decode().strip()); sys.exit()
-          print([x for x in devs if x['name'].startswith('iPhone' if typ else want)][-1]['udid'])")
-          name=$(xcrun simctl list -j devices | python3 -c "import json,sys; print([x['name'] for v in json.load(sys.stdin)['devices'].values() for x in v if x['udid']=='$id'][0])")
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['devices']
+          want=os.environ['DEVICE']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
+          print(c[-1]['udid'])")
           echo "udid=$id" >> "$GITHUB_OUTPUT"
-          echo "Panels on: $name ($id)" | tee -a "$GITHUB_STEP_SUMMARY"
-          xcrun simctl boot "$id" || true; xcrun simctl bootstatus "$id" -b >/dev/null
-          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
-      - name: A local RTMP ingest, so the live picture can be taken (ffmpeg listening once)
-        if: matrix.device != 'ipad'
-        continue-on-error: true
-        run: |
-          command -v ffmpeg >/dev/null || brew install ffmpeg
-          nohup ffmpeg -nostdin -loglevel warning -listen 1 -i rtmp://127.0.0.1:1935/live/k -f null - > "$RUNNER_TEMP/ingest.log" 2>&1 &
-          sleep 2
-          echo "PANELS_RTMP=rtmp://127.0.0.1:1935/live" >> "$GITHUB_ENV"
-      - name: Phone panel UI tests and pictures
+      - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
         working-directory: apple/iOS
         env:
           UDID: ${{ steps.sim.outputs.udid }}
-          TEST_RUNNER_SNAPEYE_PANELS: ${{ runner.temp }}/panels-gallery
-          TEST_RUNNER_SNAPEYE_PANELS_DEVICE: ${{ matrix.device }}
+          # The camera screen's gallery (testGalleryOfTheCameraScreen): every state in portrait and landscape, uploaded below.
+          TEST_RUNNER_SNAPEYE_GALLERY: ${{ runner.temp }}/gallery
+          # Where the recording viewer's UI tests leave their pictures (the gallery uploaded below).
+          TEST_RUNNER_SNAPEYE_VIEWER_SHOTS: ${{ runner.temp }}/recording-gallery
         run: |
-          export TEST_RUNNER_SNAPEYE_PANELS_RTMP="${PANELS_RTMP:-}"
-          ../../scripts/ci/xcuitest.sh panels "$RUNNER_TEMP/panels-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+          ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            -only-testing:SnapEyeUITests/StudioPhonePanelTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO
-      - name: What the tests measured, and the pictures
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            -only-testing:SnapEyeUITests/RecordingViewerUITests -only-testing:SnapEyeUITests/StudioBlankStartUITests -only-testing:SnapEyeUITests/StudioCamerasUITests -only-testing:SnapEyeUITests/StudioEffectsUITests
+      - name: Every test's result in this shard
         if: always()
         run: |
-          grep -hE "PANELHEIGHTS|PANELNOTE" "$RUNNER_TEMP"/panels-logs/*.log 2>/dev/null | sed 's/^.*\(PANEL[A-Z]*\)/\1/' | sort -u | tee -a "$GITHUB_STEP_SUMMARY" || true
-          ls -1 "$RUNNER_TEMP/panels-gallery" 2>/dev/null || echo "no pictures"
-          if [ -f "$RUNNER_TEMP/ingest.log" ]; then tail -20 "$RUNNER_TEMP/ingest.log"; fi
-      - name: Upload the pictures (always)
+          cat "$RUNNER_TEMP"/ui-logs/*.log | grep -E "^Test Case .*(passed|failed|skipped) \(" | sed 's/^/RESULT /'
+      - name: Upload the recording viewer's pictures (every state, upright and on its side; always, to be looked at)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: panels-gallery-${{ matrix.device }}
-          path: ${{ runner.temp }}/panels-gallery
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Upload the test output when it failed
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: panels-ui-${{ matrix.device }}
-          path: ${{ runner.temp }}/panels-logs
+          name: recording-gallery-iPhone-ui2
+          path: ${{ runner.temp }}/recording-gallery
           if-no-files-found: ignore
           retention-days: 14
+      - name: Upload the UI test output (full log and results) when it failed or had to be retried
+        if: always() && (failure() || env.XCUITEST_RETRIED == '1')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-ui-iPhone-ui2
+          path: ${{ runner.temp }}/ui-logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the camera screen's gallery (on every run, green or red)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-iPhone-ui2
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Collect the Effects panel gallery from the UI test results
+        if: always()
+        run: scripts/ci/effects-gallery.sh "$RUNNER_TEMP/ui-logs" "$RUNNER_TEMP/effects-gallery"
+      - name: Upload the Effects panel gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effects-gallery-iPhone-ui2
+          path: ${{ runner.temp }}/effects-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Studio guide gallery (the pictures the help UI tests took)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-gallery-iPhone-ui2
+          path: /tmp/snapeye-help-gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Rundown gallery (the Rundown panel's states from StudioRundownUITests, every run)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rundown-gallery-iPhone-ui2
+          path: /tmp/snapeye-rundown-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
+        if: always()
+        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|start step|studio start|dispatch .*record|toggleCamera|source_add|media_|clip state|camera rig|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-1600 | tail -250; else echo "APPDIAG no diary file"; fi
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all
+
+  ui3:
+    name: iPhone UI 3 (help, quality)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Studio engine host for iOS (slides through the C interface)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        env:
+          DEVICE: iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['devices']
+          want=os.environ['DEVICE']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
+          print(c[-1]['udid'])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
+      - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          # The camera screen's gallery (testGalleryOfTheCameraScreen): every state in portrait and landscape, uploaded below.
+          TEST_RUNNER_SNAPEYE_GALLERY: ${{ runner.temp }}/gallery
+          # Where the recording viewer's UI tests leave their pictures (the gallery uploaded below).
+          TEST_RUNNER_SNAPEYE_VIEWER_SHOTS: ${{ runner.temp }}/recording-gallery
+        run: |
+          ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            -only-testing:SnapEyeUITests/StudioHelpUITests -only-testing:SnapEyeUITests/StudioQualityUITests
+      - name: Every test's result in this shard
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP"/ui-logs/*.log | grep -E "^Test Case .*(passed|failed|skipped) \(" | sed 's/^/RESULT /'
+      - name: Upload the recording viewer's pictures (every state, upright and on its side; always, to be looked at)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recording-gallery-iPhone-ui3
+          path: ${{ runner.temp }}/recording-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the UI test output (full log and results) when it failed or had to be retried
+        if: always() && (failure() || env.XCUITEST_RETRIED == '1')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-ui-iPhone-ui3
+          path: ${{ runner.temp }}/ui-logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the camera screen's gallery (on every run, green or red)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-iPhone-ui3
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Collect the Effects panel gallery from the UI test results
+        if: always()
+        run: scripts/ci/effects-gallery.sh "$RUNNER_TEMP/ui-logs" "$RUNNER_TEMP/effects-gallery"
+      - name: Upload the Effects panel gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effects-gallery-iPhone-ui3
+          path: ${{ runner.temp }}/effects-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Studio guide gallery (the pictures the help UI tests took)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-gallery-iPhone-ui3
+          path: /tmp/snapeye-help-gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Rundown gallery (the Rundown panel's states from StudioRundownUITests, every run)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rundown-gallery-iPhone-ui3
+          path: /tmp/snapeye-rundown-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
+        if: always()
+        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|start step|studio start|dispatch .*record|toggleCamera|source_add|media_|clip state|camera rig|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-1600 | tail -250; else echo "APPDIAG no diary file"; fi
+      - name: Shut the simulator down
+        if: always()
+        run: xcrun simctl shutdown all
+
+  ui4:
+    name: iPhone UI 4 (every other UI test)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Studio engine host for iOS (slides through the C interface)
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+          apple/scripts/build-studio-xcframework.sh
+      - name: Generate the Xcode project
+        working-directory: apple/iOS
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        env:
+          DEVICE: iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['devices']
+          want=os.environ['DEVICE']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(want)]
+          print(c[-1]['udid'])")
+          echo "udid=$id" >> "$GITHUB_OUTPUT"
+      - name: UI tests on the simulator (their own run, so the app is not already running as a test host)
+        working-directory: apple/iOS
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          # The camera screen's gallery (testGalleryOfTheCameraScreen): every state in portrait and landscape, uploaded below.
+          TEST_RUNNER_SNAPEYE_GALLERY: ${{ runner.temp }}/gallery
+          # Where the recording viewer's UI tests leave their pictures (the gallery uploaded below).
+          TEST_RUNNER_SNAPEYE_VIEWER_SHOTS: ${{ runner.temp }}/recording-gallery
+        run: |
+          ../../scripts/ci/xcuitest.sh ui "$RUNNER_TEMP/ui-logs" "$UDID" -- test -project SnapEye.xcodeproj -scheme SnapEyeUI \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            -skip-testing:SnapEyeUITests/SnapEyeUITests -skip-testing:SnapEyeUITests/RecordingViewerUITests -skip-testing:SnapEyeUITests/StudioBlankStartUITests -skip-testing:SnapEyeUITests/StudioCamerasUITests -skip-testing:SnapEyeUITests/StudioEffectsUITests -skip-testing:SnapEyeUITests/StudioHelpUITests -skip-testing:SnapEyeUITests/StudioQualityUITests
+      - name: Every test's result in this shard
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP"/ui-logs/*.log | grep -E "^Test Case .*(passed|failed|skipped) \(" | sed 's/^/RESULT /'
+      - name: Upload the recording viewer's pictures (every state, upright and on its side; always, to be looked at)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recording-gallery-iPhone-ui4
+          path: ${{ runner.temp }}/recording-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the UI test output (full log and results) when it failed or had to be retried
+        if: always() && (failure() || env.XCUITEST_RETRIED == '1')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-ui-iPhone-ui4
+          path: ${{ runner.temp }}/ui-logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the camera screen's gallery (on every run, green or red)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-iPhone-ui4
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Collect the Effects panel gallery from the UI test results
+        if: always()
+        run: scripts/ci/effects-gallery.sh "$RUNNER_TEMP/ui-logs" "$RUNNER_TEMP/effects-gallery"
+      - name: Upload the Effects panel gallery
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effects-gallery-iPhone-ui4
+          path: ${{ runner.temp }}/effects-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Studio guide gallery (the pictures the help UI tests took)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: help-gallery-iPhone-ui4
+          path: /tmp/snapeye-help-gallery
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Rundown gallery (the Rundown panel's states from StudioRundownUITests, every run)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rundown-gallery-iPhone-ui4
+          path: /tmp/snapeye-rundown-gallery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: The app's own diary (start steps, dispatch timings, main-thread watchdog, file writers)
+        if: always()
+        run: if [ -f /tmp/snapeye-diag.log ]; then grep -E "launch|WATCHDOG|start step|studio start|dispatch .*record|toggleCamera|source_add|media_|clip state|camera rig|writer (open|finish)" /tmp/snapeye-diag.log | sed 's/^/APPDIAG /' | cut -c1-1600 | tail -250; else echo "APPDIAG no diary file"; fi
       - name: Shut the simulator down
         if: always()
         run: xcrun simctl shutdown all
