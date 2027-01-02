@@ -10,13 +10,14 @@ extension SuiteShowcaseStyle {
 }
 
 extension SuiteShowcaseContent {
-    @MainActor static func snapeye() -> SuiteShowcaseContent {
+    /// `member`: the thank-you card is on the page, so the picture is shorter and is fitted whole above the headline.
+    @MainActor static func snapeye(member: Bool = false) -> SuiteShowcaseContent {
         func picture(_ name: String, from: CGFloat = 520) -> AnyViewBox { AnyViewBox(PaywallPicture(narrow: "Paywall-\(name)", wide: "Paywall-\(name)-wide", from: from)) }
         return SuiteShowcaseContent(
             appName: "SnapEye",
             headline: tr("Go live\nlike a studio"),
             subheadline: tr("Put cameras, titles and slides on one stage, then record it or stream it."),
-            hero: picture("hero"),
+            hero: member ? AnyViewBox(PaywallFittedHero()) : picture("hero"),
             sections: [
                 .card(.init(title: tr("Go live from anywhere"),
                             detail: tr("Stream your show, and record it at the same time."),

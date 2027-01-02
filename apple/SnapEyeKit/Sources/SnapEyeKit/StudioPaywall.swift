@@ -259,7 +259,7 @@ struct StudioPaywall<Store: StudioPlanProviding>: View {
     /// yearly plan and says why it was refused. The same screen stays up through a purchase, so the member's card arrives on it.
     private func pictures(_ showcase: StudioShowcaseStore) -> some View {
         let member = store.grant.isPaid
-        return SuiteShowcaseView(store: showcase, content: .snapeye(), style: .snapeye, focus: request.map { StudioProducts.behind($0.feature) },
+        return SuiteShowcaseView(store: showcase, content: .snapeye(member: member), style: .snapeye, focus: request.map { StudioProducts.behind($0.feature) },
                                  onBought: { _ in finished() }, banner: member ? AnyViewBox(StudioMemberCard(store: store)) : nil,
                                  closeIdentifier: member ? "studio-paywall-done" : "SuiteShowcaseClose")
             .presentationDetents([.large])
