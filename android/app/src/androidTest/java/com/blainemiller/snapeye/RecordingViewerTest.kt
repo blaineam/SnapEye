@@ -64,6 +64,7 @@ class RecordingViewerTest {
 
     @After fun tidy() {
         ViewerLook.noteMs = 5_000
+        ViewerLook.playsOnOpen = false
         shell("settings put system user_rotation 0")
         shell("settings put system font_scale 1.0")
         shell("wm size reset")
@@ -337,6 +338,16 @@ class RecordingViewerTest {
             await("recording-0")
         }
         assertTrue("viewing changes nothing", library.videos().any { it.uri == tall.uri })
+    }
+
+    @Test fun aRecordingOpenedToWatchPlaysByItselfFromItsStart() {
+        ViewerLook.playsOnOpen = true
+        host(recording(4)).use {
+            await("play")
+            // Nothing is pressed: the playhead runs along the strip to the end, and there Play is offered again.
+            compose.waitUntil(30_000) { progress("scrub") > 1200f }
+            compose.waitUntil(30_000) { described("play") == context.getString(R.string.player_play) }
+        }
     }
 
     @Test fun trimSavesANumberedCopyThatStartsWhereTheHandleRestsAndCancelSavesNothing() {

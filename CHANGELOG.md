@@ -4,6 +4,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+**Fixes the iPhone, iPad and Mac apps had first**
+- Linux: a video filmed on a phone held upright no longer lies on its side in Studio.
+- Windows and Linux: adding a large video no longer freezes the window, and the Media panel says it is being added.
+- Windows and Linux: the voice of a paired phone, or of a guest, no longer stays behind the picture after a large video was opened.
+- Android: a recording plays by itself when you open it.
+
+**The Studio plan (Windows and Linux)**
+- A purchase is picked up even if you open the app weeks after paying.
+
+**Android**
+- The build checks the published fingerprint of the build tool it downloads.
+
 **iPhone, iPad and Mac App Store**
 - The SnapEye Studio screen is redrawn: it shows each paid feature as a picture, and offers every plan in one place, Studio's monthly, yearly and lifetime purchases as well as the Miller Suite and Ultimate plans that include Studio. Paid features stay optional, and what was free stays free.
 - A Miller Suite or Ultimate plan bought in another of its apps now opens Studio here too, and one bought in SnapEye opens the other apps. The purchase is passed on through your own keychain and your private iCloud storage.
@@ -12,9 +24,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Purchase checks tightened (refunds, signing date, Apple certificate marks).
 - Released builds take the Studio plan only from the App Store or the licence, never from a test option.
 - The iPhone and iPad app's privacy manifest now lists every system API the app itself uses, for the app and its extension.
-
-**Android**
-- The build checks the published fingerprint of the build tool it downloads.
 
 ## [1.0.1] - 2026-12-30
 

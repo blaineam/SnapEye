@@ -463,7 +463,8 @@ impl Manager {
         self.0.state.lock().is_ok_and(|s| s.saved.pending.is_some())
     }
 
-    /// Claim the licence for a checkout that was started here (a Checkout session is good for 7 days).
+    /// Claim the licence for a checkout that was started here. It is kept until the service no longer
+    /// knows it: a paid one is good for much longer than an unpaid one, and only the service can tell.
     pub fn claim_pending(&self) -> Outcome {
         let Some(p) = self
             .0
@@ -474,10 +475,6 @@ impl Manager {
         else {
             return Outcome::Nothing;
         };
-        if self.now() - p.started > 7 * 86_400 {
-            self.save(|s| s.pending = None);
-            return Outcome::Nothing;
-        }
         self.claim(json!({"session_id": p.session_id, "app": self.0.cfg.app}))
     }
 

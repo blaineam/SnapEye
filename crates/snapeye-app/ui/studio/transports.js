@@ -7,9 +7,10 @@ import { slimCaller } from "./slim.js";
 
 const SRC_COLORS = { cam1: "#3b6fd6", cam2: "#2b9a8a", cam3: "#8a4fd6", slides: "#d65a8a", bed: "#4a5568" };
 
-/** The desktop app: Tauri commands `studio_dispatch` (wire format of STUDIO-PROTOCOL.md). */
+/** The desktop app: Tauri command `studio_dispatch` (wire format of STUDIO-PROTOCOL.md). It answers on the window's own
+ *  thread, so the one request that can take seconds (reading a video to add) goes to `studio_import`, which does not. */
 export function tauriEngine() {
-  const raw = (req) => window.__TAURI__.core.invoke("studio_dispatch", { request: req });
+  const raw = (req) => window.__TAURI__.core.invoke(req.op === "press" && req.id === "media_import" ? "studio_import" : "studio_dispatch", { request: req });
   const call = (req) => raw(req).then(unwrap);
   const eng = remoteLike(call, raw);
   const inv = window.__TAURI__.core.invoke;

@@ -1862,6 +1862,32 @@ if (want("media-support-missing")) await block(async () => {
   await page.context().close();
 });
 
+// ---- adding a video: the desktop app reads it off the window's thread, and the panel says it is being added
+if (want("media-importing")) await block(async () => {
+  const page = await open("&media=1");
+  const cmds = await page.evaluate(async () => {
+    const asked = [];
+    window.__TAURI__ = { core: { invoke: (cmd, { request }) => { asked.push(`${cmd} ${request.id ?? request.op}`); return Promise.resolve({ ok: true, state: { controls: [], items: [] } }); } } };
+    const eng = (await import("./transports.js")).tauriEngine();
+    for (const [id, arg] of [["media_import", { path: "/v/intro.mp4" }], ["cut"]]) await eng.press(id, arg).catch(() => {});
+    delete window.__TAURI__;
+    return asked;
+  });
+  check(cmds.join() === "studio_import media_import,studio_dispatch cut", "only adding a video goes to the command that leaves the window free", cmds.join());
+  await tab(page, "Media");
+  // the engine takes its time over the file
+  await page.evaluate(() => { const e = window.studioTest.engine, press = e.press.bind(e); e.press = async (id, arg) => { if (id === "media_import") await new Promise((r) => { window.letIn = r; }); return press(id, arg); }; });
+  const path = tid(page, "media-drop").locator("[data-mpath]"), adding = tid(page, "media-importing");
+  await path.fill("C:\\Videos\\intro.mp4"); await tid(page, "media-import").click(); await adding.waitFor();
+  await path.fill("C:\\Videos\\next");
+  await page.evaluate(() => window.letIn()); await adding.waitFor({ state: "detached" });
+  check((await state(page)).media.clips.length === 1 && (await path.inputValue()) === "C:\\Videos\\next", "the panel says a video is being added until it is in, and keeps what is typed meanwhile", await path.inputValue());
+  await path.fill("C:\\docs\\notes.txt"); await tid(page, "media-import").click(); await adding.waitFor();
+  await page.evaluate(() => window.letIn()); await adding.waitFor({ state: "detached" });
+  check(await page.locator("#notices").textContent().then((t) => t.includes("isn't a video or sound")), "a file that is refused ends it too, in words", "no words");
+  await page.context().close();
+});
+
 // ---- nothing covers the program: the strip sits under it, and it fits with a banner showing
 if (want("program-uncovered")) await block(async () => {
   for (const [w, h] of [[1362, 860], [1000, 640], [1920, 1080]]) {

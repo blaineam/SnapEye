@@ -12,6 +12,15 @@ function thumb(c) {
   return c.thumb ? `<img src="${esc(c.thumb)}" alt="" class="clipthumb">` : `<div class="clipthumb ph" aria-hidden="true">${c.hasVideo ? "▶" : "♪"}</div>`;
 }
 
+/** Add files one after the other. Reading a large video takes seconds: the panel says so until it is in, or refused in words. */
+async function add(ctx, paths) {
+  if (!paths.length) return;
+  ctx.ui.importing = (ctx.ui.importing ?? 0) + 1; ctx.rerender();
+  for (const path of paths) await ctx.send("media_import", { path });
+  // (taken away in place: a redraw would lose what is being typed)
+  if (!--ctx.ui.importing) document.querySelectorAll("[data-importing]").forEach((e) => e.remove());
+}
+
 export const mediaView = {
   render(s, ctx) {
     const M = s.media, sel = ctx.ui.selection;
@@ -21,6 +30,7 @@ export const mediaView = {
       ${ctx.remote ? "" : `<div class="dropzone" data-dropzone data-testid="media-drop" tabindex="0" aria-label="Drop a video or sound file here">
         <div>Drop a file here, or type where it is</div>
         <div class="row"><input type="text" data-mpath placeholder="C:\\Videos\\intro.mp4" aria-label="Path of a video or sound file" style="flex:1">${canChoose() ? `<button class="btn" data-mchoose data-testid="media-choose">Choose…</button>` : ""}<button class="btn" data-mimport data-testid="media-import">Add</button></div></div>`}
+      ${ctx.ui.importing ? `<p class="muted small" role="status" style="margin:0" data-importing data-testid="media-importing">Adding your video…</p>` : ""}
       ${M.clips.length ? `<div class="cliplist" role="listbox" aria-label="Clips">${M.clips.map((x) => `<div class="clip ${x.id === sel.clip ? "sel" : ""}" role="option" aria-selected="${x.id === sel.clip}" tabindex="0" data-clip="${x.id}" data-testid="clip-${x.id}">${thumb(x)}
         <div class="clipinfo"><b data-no-i18n>${esc(x.name)}</b><div class="muted small">${fmtTime(x.durationMs)}${x.width ? ` · ${x.width}×${x.height}` : ""}</div>
         <div class="row"><span class="pill small ${x.hasAudio ? "ok" : ""}" data-testid="audio-${x.id}"><i></i>${x.hasAudio ? "Sound" : "No sound"}</span>${x.sceneId ? `<span class="pill small info"><i></i>Scene</span>` : ""}${x.preparing ? `<span class="pill small info" data-testid="preparing-${x.id}"><i></i>Preparing…</span>` : ""}${x.state === "playing" ? `<span class="pill small onair"><i></i>Playing</span>` : ""}</div></div></div>`).join("")}</div>`
@@ -41,9 +51,9 @@ export const mediaView = {
   mount(main, s, ctx) {
     const send = ctx.send, sel = ctx.ui.selection, id = sel.clip;
     main.querySelectorAll("[data-clip]").forEach((e) => { const pick = () => { sel.clip = e.dataset.clip; ctx.rerender(); }; e.addEventListener("click", pick); e.addEventListener("keydown", (k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), pick())); });
-    const imp = () => { const el = main.querySelector("[data-mpath]"); if (el?.value.trim()) { send("media_import", { path: el.value.trim() }); el.value = ""; } };
+    const imp = () => { const el = main.querySelector("[data-mpath]"); const path = el?.value.trim(); if (path) { el.value = ""; add(ctx, [path]); } };
     main.querySelector("[data-mchoose]")?.addEventListener("click", async () => {
-      try { for (const p of (await chooseFile("media", true)) ?? []) send("media_import", { path: p }); }
+      try { await add(ctx, (await chooseFile("media", true)) ?? []); }
       catch (e) { ctx.fail(e); }
     });
     main.querySelector("[data-mimport]")?.addEventListener("click", imp);
@@ -52,7 +62,7 @@ export const mediaView = {
     const dz = main.querySelector("[data-dropzone]");
     dz?.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
     dz?.addEventListener("dragleave", () => dz.classList.remove("over"));
-    dz?.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); for (const f of e.dataTransfer?.files ?? []) send("media_import", { path: f.path || f.name }); });
+    dz?.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); add(ctx, [...(e.dataTransfer?.files ?? [])].map((f) => f.path || f.name)); });
     if (!id) return;
     const c = s.media.clips.find((x) => x.id === id);
     main.querySelector("[data-mplay]")?.addEventListener("click", () => send(c.state === "playing" ? "media_pause" : "media_play", id));

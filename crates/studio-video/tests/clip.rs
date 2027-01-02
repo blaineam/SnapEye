@@ -866,6 +866,72 @@ fn a_single_keyframe_clip_with_a_slow_decoder_is_never_restarted_by_a_clock_runn
     drop(v);
 }
 
+/// Says in the file's header that its picture is stored on its side and is shown a quarter turn clockwise, as a phone held
+/// upright writes it.
+#[cfg(not(windows))]
+fn store_turned(path: &Path) {
+    let mut b = std::fs::read(path).unwrap();
+    let at = b.windows(4).position(|w| w == b"tkhd").expect("a header") + 4;
+    // (the picture's track comes first; version 1 has longer times)
+    let matrix = at + if b[at] == 1 { 52 } else { 40 };
+    assert_ne!(b[matrix + 36..matrix + 40], [0; 4], "a track with a size");
+    for (n, v) in [0, 1 << 16, 0, -(1 << 16), 0, 0].into_iter().enumerate() {
+        b[matrix + n * 4..][..4].copy_from_slice(&i32::to_be_bytes(v));
+    }
+    std::fs::write(path, b).unwrap();
+}
+
+// (On Windows `ClipVideoReader` turns the picture.)
+#[cfg(not(windows))]
+#[test]
+fn a_video_stored_on_its_side_is_shown_upright() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(p) = need_clip(dir.path(), "side.mp4", 320, 180, 1) else {
+        return;
+    };
+    if !std::fs::read(&p).unwrap().windows(4).any(|w| w == b"tkhd") {
+        eprintln!("skipped: the writer here does not make MP4 files");
+        return;
+    }
+    let was = studio_video::clip::thumbnail(&p, 0, 320).unwrap();
+    store_turned(&p);
+    let info = studio_video::clip::probe(&p).unwrap();
+    assert_eq!((info.width, info.height, info.rotation), (180, 320, 90));
+    let f = studio_video::clip::thumbnail(&p, 0, 320).unwrap();
+    assert_eq!((f.width, f.height), (180, 320));
+    // Every colour bar is where a clockwise quarter turn puts it: what was at the left is at the top.
+    for x in (23..320).step_by(46) {
+        let (a, b) = (was.pixel(x, 90), f.pixel(89, x));
+        assert!(
+            a.iter().zip(b).all(|(a, b)| a.abs_diff(b) < 40),
+            "the bar at {x}: {a:?} became {b:?}"
+        );
+    }
+    let v = Clip::open(&p).unwrap().video.unwrap();
+    assert!(v.wait_ready(60_000), "the clip itself plays the same way");
+    let (mut src, pos) = ClipSource::new(v, "side");
+    pos.set(0, true);
+    let shown = src.poll(0).expect("a picture");
+    assert_eq!((shown.width, shown.height), (180, 320));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn the_readers_orientation_tag_is_read_in_any_language() {
+    use studio_video::clip_gst::parse_discoverer;
+    let size = |tag: &str| {
+        let text = format!("Properties:\n  Duration: 0:00:01.500000000\n    video #1: video/x-h264\n      Tags:\n        {tag}\n      Width: 1920\n      Height: 1080\n      Frame rate: 30/1\n");
+        let (i, _) = parse_discoverer(&text).unwrap();
+        (i.width, i.height, i.rotation)
+    };
+    assert_eq!(size("image orientation: rotate-90"), (1080, 1920, 90));
+    assert_eq!(size("Bildausrichtung: rotate-270"), (1080, 1920, 270));
+    assert_eq!(size("image orientation: rotate-180"), (1920, 1080, 180));
+    assert_eq!(size("image orientation: flip-rotate-90"), (1080, 1920, 90));
+    assert_eq!(size("image orientation: rotate-0"), (1920, 1080, 0));
+    assert_eq!(size("title: how to rotate-90 a page"), (1920, 1080, 0));
+}
+
 // The GStreamer reader is not built on Windows (Media Foundation reads files there).
 #[cfg(not(windows))]
 #[test]

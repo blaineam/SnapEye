@@ -127,6 +127,9 @@ internal object ViewerLook {
 
     /** How long the floating note stays. Tests hold it for good, so they never race a timer. */
     @Volatile var noteMs: Long = 5_000
+
+    /** A recording opened to watch plays by itself. Tests open on the poster and press Play themselves. */
+    @Volatile var playsOnOpen: Boolean = true
 }
 
 /** The one glass recipe: a dark, see-through panel with a faint edge. It also swallows taps, so they do not reach the picture behind. */

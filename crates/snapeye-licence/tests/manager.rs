@@ -349,6 +349,29 @@ fn a_purchase_is_started_in_the_browser_and_claimed_when_payment_lands() {
 }
 
 #[test]
+fn a_purchase_paid_weeks_ago_is_still_claimed_and_one_the_service_forgot_is_dropped() {
+    let r = rig(None);
+    let page = json!({"url": "https://checkout.stripe.com/c/pay/cs_test_1", "session_id": "cs_test_1"});
+    r.script.on("/v1/checkout", 200, page.clone());
+    r.mgr.begin_checkout("snapeye-studio-lifetime").unwrap();
+    *r.clock.lock().unwrap() += 60 * DAY;
+    assert_eq!(r.mgr.claim_pending(), Outcome::Offline);
+    r.script.on(
+        "/v1/claim",
+        200,
+        issued(&licence("lic_p", APP, &["studio"], 0)),
+    );
+    assert_eq!(r.mgr.claim_pending(), Outcome::Active);
+
+    r.script.on("/v1/checkout", 200, page);
+    r.mgr.begin_checkout("snapeye-studio-lifetime").unwrap();
+    r.script
+        .on("/v1/claim", 404, json!({"error": "unknown_session"}));
+    assert_eq!(r.mgr.claim_pending(), Outcome::Invalid);
+    assert!(!r.mgr.has_pending());
+}
+
+#[test]
 fn checkout_refuses_unknown_plans_and_addresses_that_are_not_stripes() {
     let r = rig(None);
     assert!(
