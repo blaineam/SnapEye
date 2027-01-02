@@ -351,7 +351,8 @@ fn a_purchase_is_started_in_the_browser_and_claimed_when_payment_lands() {
 #[test]
 fn a_purchase_paid_weeks_ago_is_still_claimed_and_one_the_service_forgot_is_dropped() {
     let r = rig(None);
-    let page = json!({"url": "https://checkout.stripe.com/c/pay/cs_test_1", "session_id": "cs_test_1"});
+    let page =
+        json!({"url": "https://checkout.stripe.com/c/pay/cs_test_1", "session_id": "cs_test_1"});
     r.script.on("/v1/checkout", 200, page.clone());
     r.mgr.begin_checkout("snapeye-studio-lifetime").unwrap();
     *r.clock.lock().unwrap() += 60 * DAY;
