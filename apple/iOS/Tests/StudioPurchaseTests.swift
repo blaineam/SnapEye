@@ -21,6 +21,8 @@ final class StudioPurchaseTests: XCTestCase {
         session.disableDialogs = true
         session.askToBuyEnabled = false
         store = try await freshStore()
+        // The session clears the last test's purchase a moment after being asked: start only from a store that really shows none.
+        await waitForStore("a clean slate") { !self.store.grant.isPaid && self.store.held.isEmpty }
     }
 
     override func tearDown() async throws {
