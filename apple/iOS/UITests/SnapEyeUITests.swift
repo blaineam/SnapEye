@@ -750,6 +750,57 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["studio-manage"].waitForExistence(timeout: 20), "and leads to managing the plan")
     }
 
+    /// Owner report 2027-01-01: members got a short plain sheet instead of the paywall. They get the same screen as everyone,
+    /// with a thank-you card naming what gives them Studio, none of their own plans for sale and one way to close.
+    func testMembersGetThePaywallWithAThankYouAndNothingOfTheirsForSale() throws { try memberScreens(.light, "light") }
+    func testMembersGetThePaywallInDarkModeToo() throws { try memberScreens(.dark, "dark") }
+
+    private func memberScreens(_ appearance: XCUIDevice.Appearance, _ look: String) throws {
+        defer { XCUIDevice.shared.appearance = .light }
+        let own = "com.blainemiller.snapeye.studio.", suite = "com.blainemiller.snapeye.suite.suite."
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        func offer(_ id: String) -> XCUIElement { app.buttons["SuiteOffer." + id] }
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func open(_ arguments: [String]) {
+            launchStudio(arguments + ["-SNAPEYE_STORE_PRODUCTS"])
+            // Set with the app running: set before the launch, a fresh simulator kept the old look.
+            XCUIDevice.shared.appearance = appearance
+            let plans = app.buttons["StudioPlansButton"]
+            XCTAssertTrue(plans.waitForExistence(timeout: 30))
+            plans.tap()
+            XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].waitForExistence(timeout: 20), "everyone gets the paywall")
+        }
+
+        open(["-SNAPEYE_STUDIO_PLAN", "active", "-SNAPEYE_STUDIO_HELD", suite + "yearly"])
+        XCTAssertTrue(item("studio-member-heading").waitForExistence(timeout: 20), "a Suite member is thanked")
+        XCTAssertEqual(app.staticTexts["studio-member-source"].label, "Included with Miller Suite")
+        XCTAssertTrue(app.buttons["studio-manage"].exists)
+        XCTAssertTrue(offer("com.blainemiller.snapeye.suite.ultimate.yearly").waitForExistence(timeout: 30), "only what is larger is for sale")
+        for id in [own + "monthly", own + "yearly", own + "lifetime", suite + "monthly", suite + "yearly"] { XCTAssertFalse(offer(id).exists, id) }
+        XCTAssertFalse(app.buttons["SuiteShowcaseClose"].exists); XCTAssertFalse(app.buttons["Done"].exists, "one way to close: the ✕")
+        try paywallPicture("\(device)-member-suite-\(look)")
+        app.buttons["studio-paywall-done"].tap()
+        XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].waitForNonExistence(timeout: 10), "it closes")
+
+        open(["-SNAPEYE_STUDIO_PLAN", "active", "-SNAPEYE_STUDIO_HELD", own + "lifetime"])
+        XCTAssertTrue(item("studio-member-heading").waitForExistence(timeout: 20), "someone who bought it here is thanked")
+        let source = app.staticTexts["studio-member-source"]
+        XCTAssertTrue(source.waitForExistence(timeout: 30), "with the App Store's name for it")
+        XCTAssertEqual(source.label, "SnapEye Studio Lifetime")
+        XCTAssertFalse(app.buttons["studio-manage"].exists, "nothing to manage")
+        XCTAssertTrue(offer(suite + "yearly").waitForExistence(timeout: 30))
+        for id in [own + "monthly", own + "yearly", own + "lifetime"] { XCTAssertFalse(offer(id).exists, id) }
+        try paywallPicture("\(device)-member-bought-\(look)")
+        app.buttons["studio-paywall-done"].tap()
+
+        open(["-SNAPEYE_STUDIO_PLAN", "free"])
+        XCTAssertTrue(offer(own + "yearly").waitForExistence(timeout: 30))
+        XCTAssertFalse(item("studio-member-heading").exists, "no thank-you without a plan")
+        XCTAssertFalse(app.buttons["studio-paywall-done"].exists)
+        try paywallPicture("\(device)-not-bought-\(look)")
+        app.buttons["SuiteShowcaseClose"].tap()
+    }
+
     /// A picture for the gallery the CI run uploads (`SNAPEYE_GALLERY`); nothing is written in an ordinary run.
     private func paywallPicture(_ name: String) throws {
         guard let folder = ProcessInfo.processInfo.environment["SNAPEYE_GALLERY"], !folder.isEmpty else { return }
@@ -759,7 +810,8 @@ final class SnapEyeUITests: XCTestCase {
     }
 
     /// Owner report 2026-12-24: with Studio on, the plan sheet still offered "Keep trying everything else", was mostly empty and ended in a
-    /// hard-edged grey slab. With a plan the sheet says Done, shows the plan and offers Manage subscription; nothing offers to keep trying.
+    /// hard-edged grey slab. With a plan the screen shows the plan and offers Manage subscription and nothing offers to keep trying; since
+    /// 2027-01-01 it is the paywall itself, closed by its ✕.
     func testThePlanSheetWithStudioOnSaysDoneAndNeverOffersToKeepTrying() {
         launchStudio(["-SNAPEYE_STUDIO_PLAN", "active"])
         openPanel("settings")
@@ -768,7 +820,8 @@ final class SnapEyeUITests: XCTestCase {
         if !plan.isHittable { scrollPanel(to: plan, listWith: "studio-settings-how") }
         plan.tap()
         XCTAssertTrue(app.buttons["studio-manage"].waitForExistence(timeout: 10), "a held plan offers Manage subscription")
-        XCTAssertTrue(app.buttons["studio-paywall-done"].exists, "and a plain Done")
+        XCTAssertTrue(app.buttons["studio-paywall-done"].exists, "and a way out")
+        XCTAssertTrue(app.buttons["SuiteShowcaseRestore"].exists, "on the paywall itself")
         XCTAssertFalse(app.buttons["studio-paywall-close"].exists, "never Keep trying everything else while Studio is on")
         XCTAssertFalse(app.buttons["studio-subscribe"].exists, "nothing to subscribe to")
         XCTAssertTrue(app.otherElements["studio-plan-row"].exists || app.staticTexts["SnapEye Studio is on"].exists, "the plan is shown")

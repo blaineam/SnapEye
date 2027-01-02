@@ -1,0 +1,32 @@
+{
+ "Thank you — every part of Studio is unlocked.": {
+  "de": "Danke – alles in Studio ist freigeschaltet.",
+  "es": "Gracias: todo en Studio está desbloqueado.",
+  "fr": "Merci : tout Studio est débloqué.",
+  "it": "Grazie: tutto Studio è sbloccato.",
+  "ja": "ありがとうございます。Studioのすべての機能が使えます。",
+  "ko": "고맙습니다. Studio의 모든 기능이 열렸습니다.",
+  "pt-BR": "Obrigado — tudo no Studio está liberado.",
+  "zh-Hans": "谢谢，Studio 的全部功能都已解锁。"
+ },
+ "Included with Miller Suite": {
+  "de": "In Miller Suite enthalten",
+  "es": "Incluido con Miller Suite",
+  "fr": "Inclus dans Miller Suite",
+  "it": "Incluso in Miller Suite",
+  "ja": "Miller Suiteに含まれています",
+  "ko": "Miller Suite에 포함",
+  "pt-BR": "Incluído no Miller Suite",
+  "zh-Hans": "包含在 Miller Suite 中"
+ },
+ "Included with Miller Ultimate": {
+  "de": "In Miller Ultimate enthalten",
+  "es": "Incluido con Miller Ultimate",
+  "fr": "Inclus dans Miller Ultimate",
+  "it": "Incluso in Miller Ultimate",
+  "ja": "Miller Ultimateに含まれています",
+  "ko": "Miller Ultimate에 포함",
+  "pt-BR": "Incluído no Miller Ultimate",
+  "zh-Hans": "包含在 Miller Ultimate 中"
+ }
+}

@@ -17,8 +17,10 @@ public struct StudioPlanOption: Identifiable, Equatable {
     public var trialDays: Int?
     /// The price as a number, only to work out "Save N%"; nil where the source gives text alone.
     public var amount: Decimal?
-    public init(id: String, title: String, price: String, trial: Bool, trialDays: Int? = nil, amount: Decimal? = nil) {
-        self.id = id; self.title = title; self.price = price; self.trial = trial; self.trialDays = trialDays; self.amount = amount
+    /// What the App Store calls the purchase; nil where the source has no name of its own.
+    public var storeName: String?
+    public init(id: String, title: String, price: String, trial: Bool, trialDays: Int? = nil, amount: Decimal? = nil, storeName: String? = nil) {
+        self.id = id; self.title = title; self.price = price; self.trial = trial; self.trialDays = trialDays; self.amount = amount; self.storeName = storeName
     }
 }
 
@@ -30,6 +32,8 @@ public protocol StudioPlanProviding: ObservableObject {
     var options: [StudioPlanOption] { get }
     var busy: Bool { get }
     var notice: String? { get }
+    /// The products proved to be held, for the member's card; empty where the source knows only that a plan is held.
+    var held: Set<String> { get }
     /// The end of the paid period, nil for none or a lifetime purchase.
     var ends: Date? { get }
     /// Called once at launch: `apply` gets the grant JSON for `snapeye_studio_set_entitlement` at once ("null" for none) and on every change.
@@ -42,7 +46,10 @@ public protocol StudioPlanProviding: ObservableObject {
     /// on the web, and the picture paywall's renewal terms and offer codes speak of the App Store.
     var showcase: StudioShowcaseStore? { get }
 }
-public extension StudioPlanProviding { var showcase: StudioShowcaseStore? { nil } }
+public extension StudioPlanProviding {
+    var showcase: StudioShowcaseStore? { nil }
+    var held: Set<String> { [] }
+}
 
 /// The paid Studio plan on Apple's stores: reads `Transaction.currentEntitlements`, listens to `Transaction.updates`, sells the
 /// seven products (`StudioProducts.all`) and hands every grant to the engine (`apply`). A Miller Suite or Ultimate plan is shared with
@@ -56,7 +63,7 @@ public final class StudioPlanStore: StudioPlanProviding {
     @Published public private(set) var notice: String?
     /// The products proved to be held now, with the one behind a plan bought in another app. Empty until the store was asked, or for a
     /// plan known only from the last run.
-    @Published var held: Set<String> = []
+    @Published public internal(set) var held: Set<String> = []
     public private(set) lazy var showcase: StudioShowcaseStore? = StudioShowcaseStore(plan: self)
     /// The end of the paid period, for the plan row; nil for none or for a lifetime purchase.
     public var ends: Date? {
@@ -95,6 +102,10 @@ public final class StudioPlanStore: StudioPlanProviding {
         let fixed = Self.fixedGrant(arguments: arguments)
         self.fixed = fixed
         if let data = defaults.data(forKey: Self.savedKey), let saved = try? JSONDecoder().decode(StudioGrant.self, from: data) { grant = saved } else { grant = .free }
+        #if DEBUG
+        // With a fixed paid plan, a UI test or picture also says which purchase gives it: `-SNAPEYE_STUDIO_HELD <product id>`.
+        if fixed?.isPaid == true, let i = arguments.firstIndex(of: "-SNAPEYE_STUDIO_HELD"), arguments.indices.contains(i + 1) { held = [arguments[i + 1]] }
+        #endif
     }
     deinit { updates?.cancel() }
 
@@ -223,7 +234,7 @@ public final class StudioPlanStore: StudioPlanProviding {
             guard let p = found.first(where: { $0.id == id }) else { continue }
             let trial = await Self.trialDays(p)
             let title = id.hasSuffix(".monthly") ? tr("Monthly") : id.hasSuffix(".yearly") ? tr("Yearly") : tr("Lifetime")
-            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial != nil, trialDays: trial, amount: p.price))
+            out.append(StudioPlanOption(id: id, title: title, price: p.displayPrice, trial: trial != nil, trialDays: trial, amount: p.price, storeName: p.displayName))
         }
         options = out
     }

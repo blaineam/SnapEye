@@ -1,6 +1,7 @@
 import XCTest
 import StoreKit
 import StoreKitTest
+import SwiftUI
 @testable import SnapEyeKit
 
 /// Really buys each of the seven products through StoreKit's test session (no dialog, no account) and checks what the store
@@ -106,11 +107,75 @@ final class StudioPurchaseTests: XCTestCase {
         XCTAssertFalse(store.held.contains(StudioProducts.monthly), "an expired subscription is not held")
     }
 
+    /// The plans screen is up when the purchase happens (restored, approved or made from its own button): it stays, and the
+    /// member's card has what it needs. Opened by a refused press, it closes and goes back to what was refused.
+    func testThePlansScreenSurvivesAPurchase() async throws {
+        for id in [StudioProducts.yearly, "com.blainemiller.snapeye.suite.suite.yearly"] {
+            session.clearTransactions()
+            store = try await freshStore()
+            await waitForStore("nothing bought") { !self.store.grant.isPaid }
+            let screen = Screen(store: store, request: nil)
+            try await screen.up()
+            XCTAssertNil(StudioMemberWords(grant: store.grant, held: store.held, options: store.options, ends: store.ends, sellsMore: true))
+            await store.purchase(try option(id))
+            try await Task.sleep(for: .seconds(2))
+            XCTAssertTrue(screen.isUp, "\(id): the screen is still there")
+            let words = try XCTUnwrap(StudioMemberWords(grant: store.grant, held: store.held, options: store.options, ends: store.ends, sellsMore: true))
+            let name = try XCTUnwrap(store.options.first { $0.id == id }?.storeName, "\(id): the App Store's name")
+            XCTAssertFalse(name.isEmpty)
+            XCTAssertEqual(words.sources, [id == StudioProducts.yearly ? name : tr("Included with Miller Suite")])
+            XCTAssertTrue(words.showsManage)
+            screen.down()
+        }
+    }
+
+    func testARefusedPressClosesThePlansScreenAfterThePurchase() async throws {
+        let request = try XCTUnwrap(StudioPaywallRequest(refusal: #"{"ok":false,"code":"paid_feature","feature":"live","plan":"free","error":"x"}"#))
+        let screen = Screen(store: store, request: request)
+        try await screen.up()
+        await store.purchase(try option(StudioProducts.lifetime))
+        for _ in 0..<40 where screen.isUp { try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertFalse(screen.isUp, "back to what was refused")
+        screen.down()
+    }
+
     func testAFailedPurchaseChangesNothing() async throws {
         session.interruptedPurchasesEnabled = false
         try await session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
         await store.purchase(try option(StudioProducts.yearly))
         XCTAssertFalse(store.grant.isPaid, "a failed purchase unlocks nothing")
         XCTAssertNotNil(store.notice, "and says so")
+    }
+}
+
+/// The paywall presented as a sheet in a window of the hosting app, the way the Studio presents it.
+@MainActor
+private final class Screen {
+    private let window: UIWindow
+    private let host: UIViewController
+
+    init(store: StudioPlanStore, request: StudioPaywallRequest?) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
+        window = UIWindow(windowScene: scene)
+        host = UIHostingController(rootView: Host(store: store, request: request))
+        window.rootViewController = host
+        window.isHidden = false
+    }
+
+    var isUp: Bool { host.presentedViewController.map { !$0.isBeingDismissed } ?? false }
+
+    func up() async throws {
+        for _ in 0..<40 where !isUp { try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertTrue(isUp, "the plans screen opens")
+        try await Task.sleep(for: .seconds(1))
+    }
+
+    func down() { host.dismiss(animated: false); window.isHidden = true; window.rootViewController = nil }
+
+    private struct Host: View {
+        let store: StudioPlanStore
+        let request: StudioPaywallRequest?
+        @State private var shown = true
+        var body: some View { Color.clear.sheet(isPresented: $shown) { StudioPaywall(store: store, request: request) } }
     }
 }

@@ -104,6 +104,35 @@ final class SnapEyeUITests: XCTestCase {
 
     /// Studio mode: the native SwiftUI Studio (SnapEyeKit.StudioView) over the engine host. The launch is separate
     /// (`--studio`), so this test relaunches the app.
+    /// A member gets the same picture paywall on the Mac, with the thank-you card and one way to close.
+    func testAMemberGetsThePaywallWithAThankYouOnTheMac() throws {
+        let suite = "com.blainemiller.snapeye.suite.suite.yearly", own = "com.blainemiller.snapeye.studio."
+        for (name, plan, held) in [("member-suite", "active", suite), ("member-bought", "active", own + "lifetime"), ("not-bought", "free", "")] {
+            for look in ["light", "dark"] {
+                app?.terminate()
+                let s = XCUIApplication()
+                s.launchArguments = ["--fake-capture", "--output-dir", out.path, "--studio", "-SNAPEYE_STUDIO_PLAN", plan, "-SNAPEYE_APP_STORE_PLAN",
+                                     "-SNAPEYE_STORE_PRODUCTS", "-AppleInterfaceStyle", look == "dark" ? "Dark" : "Light"] + (held.isEmpty ? [] : ["-SNAPEYE_STUDIO_HELD", held])
+                s.launch(); s.activate(); app = s
+                func item(_ id: String) -> XCUIElement { s.descendants(matching: .any)[id].firstMatch }
+                XCTAssertTrue(item("StudioPlansButton").waitForExistence(timeout: 60)); item("StudioPlansButton").click()
+                XCTAssertTrue(item("SuiteShowcaseRestore").waitForExistence(timeout: 20), "\(name): everyone gets the paywall")
+                if held.isEmpty {
+                    XCTAssertFalse(item("studio-member-heading").exists, "no thank-you without a plan")
+                } else {
+                    XCTAssertTrue(item("studio-member-heading").waitForExistence(timeout: 20), "\(name): thanked")
+                    XCTAssertEqual(item("studio-manage").exists, held == suite, name)
+                    XCTAssertFalse(item("SuiteOffer." + own + "yearly").exists, "\(name): their own plans are not for sale")
+                    XCTAssertFalse(s.buttons["Done"].exists, "one way to close")
+                }
+                Thread.sleep(forTimeInterval: 3)
+                let picture = XCTAttachment(screenshot: s.windows.firstMatch.screenshot()); picture.name = "mac-\(name)-\(look)"; picture.lifetime = .keepAlways; add(picture)
+                item(held.isEmpty ? "SuiteShowcaseClose" : "studio-paywall-done").click()
+                XCTAssertTrue(item("SuiteShowcaseRestore").waitForNonExistence(timeout: 10), "\(name): it closes")
+            }
+        }
+    }
+
     func testStudioWindowIsNativeAndTheEngineAnswers() throws {
         app.terminate()
         let studio = XCUIApplication()
