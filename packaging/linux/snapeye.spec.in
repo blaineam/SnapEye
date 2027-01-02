@@ -55,3 +55,4 @@ cp -a @ROOT@/. %{buildroot}/
 /usr/share/icons/hicolor/*/apps/io.github.blaineam.SnapEye.png
 /usr/share/metainfo/io.github.blaineam.SnapEye.metainfo.xml
 %license /usr/share/licenses/snapeye/LICENSE
+%license /usr/share/licenses/snapeye/THIRD-PARTY-NOTICES.txt

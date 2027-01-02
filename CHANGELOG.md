@@ -4,6 +4,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+**All platforms**
+- The apps and downloads now carry the licence notices of the third-party software and fonts inside them.
+
 **Fixes the iPhone, iPad and Mac apps had first**
 - Linux: a video filmed on a phone held upright no longer lies on its side in Studio.
 - Windows and Linux: adding a large video no longer freezes the window, and the Media panel says it is being added.

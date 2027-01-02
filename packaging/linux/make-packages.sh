@@ -27,6 +27,7 @@ for size in 32 128 256; do
   install -Dm644 crates/snapeye-app/icons/${size}x${size}.png "$root/usr/share/icons/hicolor/${size}x${size}/apps/$id.png"
 done
 install -Dm644 LICENSE "$root/usr/share/licenses/snapeye/LICENSE"
+install -Dm644 THIRD-PARTY-NOTICES.txt "$root/usr/share/licenses/snapeye/THIRD-PARTY-NOTICES.txt"
 strip --strip-unneeded "$root/usr/bin/snapeye" "$root/usr/bin/snapeye-cli" "$root/usr/bin/snapeye-gst-record" || true
 
 # .deb
@@ -34,6 +35,7 @@ deb=$(mktemp -d)
 cp -a "$root/." "$deb/"
 mkdir -p "$deb/DEBIAN" "$deb/usr/share/doc/snapeye"
 install -m644 LICENSE "$deb/usr/share/doc/snapeye/copyright"
+install -m644 THIRD-PARTY-NOTICES.txt "$deb/usr/share/doc/snapeye/THIRD-PARTY-NOTICES.txt"
 size_kb=$(du -sk "$root" | cut -f1)
 cat > "$deb/DEBIAN/control" <<CONTROL
 Package: snapeye

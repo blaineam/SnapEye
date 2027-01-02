@@ -37,6 +37,7 @@
 
             postInstall = ''
               mv $out/bin/SnapEye $out/bin/snapeye
+              install -Dm644 -t $out/share/licenses/snapeye LICENSE THIRD-PARTY-NOTICES.txt
               install -Dm644 packaging/linux/io.github.blaineam.SnapEye.desktop \
                 $out/share/applications/io.github.blaineam.SnapEye.desktop
               install -Dm644 packaging/linux/io.github.blaineam.SnapEye.metainfo.xml \

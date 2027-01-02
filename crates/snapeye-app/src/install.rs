@@ -269,6 +269,13 @@ pub fn install(quiet: bool) -> Result<PathBuf, String> {
         }
         _ => dir.join("snapeye-cli.exe").exists(),
     };
+    // The licences travel with the program.
+    for name in ["LICENSE", "THIRD-PARTY-NOTICES.txt"] {
+        let found = me.parent().map(|p| p.join(name));
+        if let Some(from) = found.filter(|f| f.is_file() && *f != dir.join(name)) {
+            let _ = std::fs::copy(&from, dir.join(name));
+        }
+    }
     // The virtual camera's component, if it came along. Windows may still have the old one loaded (a
     // meeting app is showing the camera): a loaded file can't be written over, but it can be renamed.
     if let Some(dll) = me.parent().map(|p| p.join(CAMERA_DLL)) {

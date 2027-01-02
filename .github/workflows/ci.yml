@@ -84,6 +84,15 @@ jobs:
           STUDIO_ALLOW_NO_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
       - run: cargo run --locked -p snapeye-cli -- doctor
 
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Third-party notices are current
+        run: python3 -I scripts/third_party_notices.py --check
+
   msrv:
     runs-on: ubuntu-latest
     steps:
