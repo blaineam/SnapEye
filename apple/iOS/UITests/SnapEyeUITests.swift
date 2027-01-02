@@ -601,12 +601,15 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(paused, "pause: \(state())")
         let seek = app.sliders["studio-clip-seek-" + id]
         XCTAssertTrue(seek.exists)
-        // An iPad run left the slider where it was (progress 3%, slider 3%): the drag was lost, so ask again while it has not moved.
-        for _ in 1...3 where (Int((seek.value as? String ?? "").replacingOccurrences(of: "%", with: "")) ?? 0) < 30 {
-            seek.adjust(toNormalizedSliderPosition: 0.8)
-        }
         let progress = app.descendants(matching: .any)["studio-clip-progress-" + id]
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        // An adjust can also miss altogether on a busy runner (0.8 asked, the slider stayed at 3%): ask again until the slider really
+        // moved well past the start. What is then checked, that the progress follows the slider, is unchanged.
+        for _ in 0..<4 {
+            seek.adjust(toNormalizedSliderPosition: 0.8)
+            Thread.sleep(forTimeInterval: 0.5)
+            if let v = (seek.value as? String).flatMap({ Int($0.replacingOccurrences(of: "%", with: "")) }), v >= 40 { break }
+        }
         // XCUI's slider adjust lands near the asked position, not on it (0.8 asked gave 87% and 90% on different runs), so ask
         // what the slider itself settled on and expect the progress to follow it.
         func percent(_ v: Any?) -> Int? { (v as? String).flatMap { Int($0.replacingOccurrences(of: "%", with: "")) } }
