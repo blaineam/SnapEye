@@ -89,7 +89,7 @@ public struct SuiteShowcaseView: View {
     public var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            if w >= 700 || (w > h && w >= 560) { wide(w, h, top: geo.safeAreaInsets.top) } else { tall(h, top: geo.safeAreaInsets.top) }
+            if w >= 700 || (w > h && w >= 560) { wide(w, h, top: geo.safeAreaInsets.top) } else { tall(w, h, top: geo.safeAreaInsets.top) }
         }
         .background { LinearGradient(colors: theme.background.map(Color.init(suiteHex:)), startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         .foregroundStyle(ink)
@@ -109,12 +109,14 @@ public struct SuiteShowcaseView: View {
     private func settle() { choice.settle(offers: store.offers, featured: content.featured, preselected: content.preselected, focus: focus) }
 
     /// Phones, and narrow windows: the page scrolls behind the buy panel.
-    private func tall(_ h: CGFloat, top: CGFloat) -> some View {
+    private func tall(_ w: CGFloat, _ h: CGFloat, top: CGFloat) -> some View {
         // Large text, or fairly large text on a small phone: the panel would cover the page, so most of it moves into the page.
         let short = roomy || (h < 700 && typeSize >= .xxLarge)
         // An app's banner sits under the headline: the picture gives up height so the banner starts above the buy panel.
+        // On a phone it stays tall enough that the headline does not land on the middle of the picture.
         let share: CGFloat = short || banner != nil ? 0.3 : h < 700 ? 0.42 : 0.5
-        return page(hero: min(470, max(short || banner != nil ? 200 : 260, h * share)) + top, top: top, side: 20, bundles: true, inline: short)
+        let least: CGFloat = short ? 200 : banner == nil ? 260 : w < 520 ? 280 : 200
+        return page(hero: min(470, max(least, h * share)) + top, top: top, side: 20, bundles: true, inline: short)
             .safeAreaInset(edge: .bottom, spacing: 0) { panel(short: short) }
             .overlay(alignment: .topTrailing) { closeButton.padding(.trailing, 14).padding(.top, 8) }
     }
@@ -122,7 +124,7 @@ public struct SuiteShowcaseView: View {
     /// iPad, Mac, Apple TV and a phone on its side: the pictures on the left, everything about buying on the right.
     private func wide(_ w: CGFloat, _ h: CGFloat, top: CGFloat) -> some View {
         HStack(spacing: 0) {
-            page(hero: min(520, max(200, h * (banner == nil ? 0.58 : 0.36))) + top, top: top, side: w >= 900 ? 32 : 22, bundles: false, inline: false)
+            page(hero: min(520, max(200, h * (banner == nil ? 0.58 : 0.5))) + top, top: top, side: w >= 900 ? 32 : 22, bundles: false, inline: false)
             Rectangle().fill(line).frame(width: 1).ignoresSafeArea()
             sidebar.frame(width: min(404, w * 0.46)).background { Color(suiteHex: theme.background.last ?? "#000000").ignoresSafeArea() }
         }

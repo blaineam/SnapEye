@@ -198,7 +198,8 @@ struct StudioMemberCard<Store: StudioPlanProviding>: View {
     private func card(_ words: StudioMemberWords) -> some View {
         let ink = Self.color(Self.theme.textPrimary), soft = Self.color(Self.theme.textSecondary)
         let accent = LinearGradient(colors: Self.theme.accent.map(Self.color), startPoint: .topLeading, endPoint: .bottomTrailing)
-        let until = Text(store.ends.map { trf("Renews or ends %@", $0.formatted(date: .abbreviated, time: .omitted)) } ?? tr("Never ends")).font(.footnote).foregroundStyle(soft)
+        // Nothing to manage means bought for good (or a plan with no end): no date to show.
+        let until = Text(store.ends.flatMap { words.showsManage ? trf("Renews or ends %@", $0.formatted(date: .abbreviated, time: .omitted)) : nil } ?? tr("Never ends")).font(.footnote).foregroundStyle(soft)
         let manage = Button { store.manage() } label: {
             Label(tr("Manage subscription"), systemImage: "creditcard").font(.footnote.weight(.semibold)).underline().foregroundStyle(ink)
                 .lineLimit(1).frame(minHeight: 32).contentShape(Rectangle())
