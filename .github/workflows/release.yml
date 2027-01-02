@@ -47,6 +47,7 @@ jobs:
       tag: ${{ steps.p.outputs.tag }}
       prerelease: ${{ steps.p.outputs.prerelease }}
       mac_dry: ${{ steps.p.outputs.mac_dry }}
+      app_store: ${{ steps.p.outputs.app_store }}   # false when .github/release-parts.json leaves the App Store out of this version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,10 +73,12 @@ jobs:
           fi
           pre=false; case "$version" in *-beta.*|*-rc.*) pre=true ;; esac
           mac_dry=true; [ "$live" = true ] && [ "$HAVE_DEVID" = true ] && mac_dry=false
-          { echo "live=$live"; echo "version=$version"; echo "tag=$tag"; echo "prerelease=$pre"; echo "mac_dry=$mac_dry"; } >> "$GITHUB_OUTPUT"
+          app_store=$(python3 -I scripts/release/parts.py "$version" app-store)
+          { echo "live=$live"; echo "version=$version"; echo "tag=$tag"; echo "prerelease=$pre"; echo "mac_dry=$mac_dry"; echo "app_store=$app_store"; } >> "$GITHUB_OUTPUT"
           {
             echo "## Release plan"
             echo "- version **$version**, tag \`$tag\`, prerelease: $pre"
+            echo "- App Store part: $app_store"
             echo "- mode: **$([ "$live" = true ] && echo 'LIVE (draft release, then publish and stores)' || echo 'DRY RUN (nothing is published or submitted)')**"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -113,7 +116,7 @@ jobs:
 
   apple-stores:
     needs: [plan, gate]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.app_store != 'false' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     uses: $/.github/workflows/build-apple-stores.yml
     with:
       version: ${{ inputs.version }}
@@ -149,7 +152,7 @@ jobs:
   candidate:
     name: release candidate
     needs: [plan, windows, macos-dmg, apple-stores, android, linux]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.windows.result == 'success' && needs.macos-dmg.result == 'success' && needs.apple-stores.result == 'success' && needs.android.result == 'success' && (needs.linux.result == 'success' || needs.linux.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.windows.result == 'success' && needs.macos-dmg.result == 'success' && (needs.apple-stores.result == 'success' || (needs.apple-stores.result == 'skipped' && needs.plan.outputs.app_store == 'false')) && needs.android.result == 'success' && (needs.linux.result == 'success' || needs.linux.result == 'skipped') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # create the draft release and push the site-links branch
@@ -348,7 +351,7 @@ jobs:
   testflight:
     name: App Store Connect upload and TestFlight
     needs: [plan, candidate]
-    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live == 'true' }}
+    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.plan.outputs.live == 'true' && needs.plan.outputs.app_store != 'false' }}
     runs-on: macos-26
     environment: release
     steps:

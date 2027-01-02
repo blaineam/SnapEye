@@ -1,0 +1,7 @@
+{
+  "_": "What a version leaves out, read by release.yml at the release's own commit (scripts/release/parts.py). A version not listed ships every part. Parts: app-store (TestFlight and App Review on iPhone, iPad and Mac).",
+  "1.0.2": {
+    "without": ["app-store"],
+    "why": "Windows, Linux, Android and the direct Mac download. The App Store version goes out on its own."
+  }
+}

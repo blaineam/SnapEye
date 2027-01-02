@@ -154,6 +154,21 @@ class Workflow(unittest.TestCase):
         self.assertIn("secrets.MSSTORE_CLIENT_SECRET", jobs["ms-store"])
         self.assertNotIn("workflows/ms-store.yml", jobs["ms-store"])
 
+    def test_a_version_that_leaves_the_app_store_out_reaches_no_apple_step(self):
+        jobs = self.jobs()
+        for name in ("apple-stores", "testflight"):
+            self.assertRegex(jobs[name], r"\n?    if: .*needs\.plan\.outputs\.app_store != 'false'", name)
+        # App Review runs only after a TestFlight upload, so leaving that out leaves review out too
+        self.assertIn("needs.testflight.result == 'success'", jobs["app-store-review"])
+        self.assertIn("needs.apple-stores.result == 'skipped' && needs.plan.outputs.app_store == 'false'", jobs["candidate"])
+        parts = ROOT / "scripts/release/parts.py"
+        run = lambda *a: subprocess.run([sys.executable, "-I", str(parts), *a], capture_output=True, text=True)
+        self.assertEqual(run("1.0.2", "app-store").stdout.strip(), "false")
+        self.assertEqual(run("1.0.2-rc.1", "app-store").stdout.strip(), "false")
+        self.assertEqual(run("1.0.1", "app-store").stdout.strip(), "true")
+        self.assertEqual(run("99.0.0", "app-store").stdout.strip(), "true")
+        self.assertNotEqual(run("1.0.2", "appstore").returncode, 0)
+
     def test_store_finish_touches_a_store_only_when_applied_and_behind_an_environment(self):
         text = (ROOT / ".github/workflows/store-finish.yml").read_text(encoding="utf-8")
         body = text.split("\njobs:\n", 1)[1]

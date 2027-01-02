@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+**iPhone, iPad and Mac App Store**
+- The SnapEye Studio screen is redrawn: it shows each paid feature as a picture, and offers every plan in one place, Studio's monthly, yearly and lifetime purchases as well as the Miller Suite and Ultimate plans that include Studio. Paid features stay optional, and what was free stays free.
+- A Miller Suite or Ultimate plan bought in another of its apps now opens Studio here too, and one bought in SnapEye opens the other apps. The purchase is passed on through your own keychain and your private iCloud storage.
+- When you already have a plan, the plan sheet leads to the larger ones and never offers what you own.
+- A gem now sits in Studio's top bar and opens the plans in one tap. It wiggles now and then, never while you record or are live and never with Reduce Motion on. Once you have a plan it holds still and becomes a small, quiet outline that opens your plan.
+- Purchase checks tightened (refunds, signing date, Apple certificate marks).
+- Released builds take the Studio plan only from the App Store or the licence, never from a test option.
+- The iPhone and iPad app's privacy manifest now lists every system API the app itself uses, for the app and its extension.
+
 ## [1.0.2] - 2027-01-02
 
 **All platforms**
@@ -20,15 +29,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 **Android**
 - The build checks the published fingerprint of the build tool it downloads.
-
-**iPhone, iPad and Mac App Store**
-- The SnapEye Studio screen is redrawn: it shows each paid feature as a picture, and offers every plan in one place, Studio's monthly, yearly and lifetime purchases as well as the Miller Suite and Ultimate plans that include Studio. Paid features stay optional, and what was free stays free.
-- A Miller Suite or Ultimate plan bought in another of its apps now opens Studio here too, and one bought in SnapEye opens the other apps. The purchase is passed on through your own keychain and your private iCloud storage.
-- When you already have a plan, the plan sheet leads to the larger ones and never offers what you own.
-- A gem now sits in Studio's top bar and opens the plans in one tap. It wiggles now and then, never while you record or are live and never with Reduce Motion on. Once you have a plan it holds still and becomes a small, quiet outline that opens your plan.
-- Purchase checks tightened (refunds, signing date, Apple certificate marks).
-- Released builds take the Studio plan only from the App Store or the licence, never from a test option.
-- The iPhone and iPad app's privacy manifest now lists every system API the app itself uses, for the app and its extension.
 
 ## [1.0.1] - 2026-12-30
 
