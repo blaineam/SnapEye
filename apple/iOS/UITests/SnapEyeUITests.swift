@@ -786,7 +786,9 @@ final class SnapEyeUITests: XCTestCase {
         XCTAssertTrue(item("studio-member-heading").waitForExistence(timeout: 20), "someone who bought it here is thanked")
         let source = app.staticTexts["studio-member-source"]
         XCTAssertTrue(source.waitForExistence(timeout: 30), "with the App Store's name for it")
-        XCTAssertEqual(source.label, "SnapEye Studio Lifetime")
+        // The App Store's own name: "Studio Lifetime" from the store itself, "SnapEye Studio Lifetime" from the local StoreKit file
+        // (which of the two the simulator uses depends on whether a purchase test ran on it before).
+        XCTAssertTrue(["Studio Lifetime", "SnapEye Studio Lifetime"].contains(source.label), source.label)
         XCTAssertFalse(app.buttons["studio-manage"].exists, "nothing to manage")
         XCTAssertTrue(offer(suite + "yearly").waitForExistence(timeout: 30))
         for id in [own + "monthly", own + "yearly", own + "lifetime"] { XCTAssertFalse(offer(id).exists, id) }
