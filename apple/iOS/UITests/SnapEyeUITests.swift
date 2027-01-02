@@ -701,12 +701,23 @@ final class SnapEyeUITests: XCTestCase {
         for tier in ["suite", "ultimate"] {
             let card = app.buttons["SuiteBundle." + tier]
             XCTAssertTrue(card.waitForExistence(timeout: 10), tier)
-            // hittable is not enough: on a phone the buy panel floats over the bottom, and the card's middle must be above it to be tapped
-            for _ in 0..<10 where !card.isHittable || card.frame.midY > app.frame.height * 0.6 { app.swipeUp() }
-            // A tap while the scroll is still coasting only stops the scroll and selects nothing: wait until the card stands still.
-            var last = card.frame, still = 0
-            for _ in 0..<40 where still < 3 { Thread.sleep(forTimeInterval: 0.25); let now = card.frame; still = now == last ? still + 1 : 0; last = now }
-            XCTAssertTrue(card.isHittable, "\(tier) card is in reach once the scroll has settled")
+            // The buy panel floats over the bottom of the page (a phone) or sits under it in a sheet (an iPad): the card must be above it to be tapped.
+            // Swipes start inside the scrolling page, high up: from the screen's middle they would land on the fixed buy panel on an iPad.
+            let found = app.descendants(matching: .any)["SuiteShowcasePage"].firstMatch
+            let page = found.exists ? found : app.windows.firstMatch
+            let panelTop = { () -> CGFloat in let buy = self.app.buttons["SuiteShowcaseBuy"]; return buy.exists ? buy.frame.minY - 16 : self.app.frame.height }
+            var last = card.frame
+            for _ in 0..<12 where !card.isHittable || card.frame.midY > panelTop() {
+                let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), to = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+                from.press(forDuration: 0.05, thenDragTo: to)
+                // Wait until the card stands still: a tap while the scroll coasts only stops it.
+                var still = 0, now = card.frame
+                for _ in 0..<40 where still < 3 { Thread.sleep(forTimeInterval: 0.25); let f = card.frame; still = f == now ? still + 1 : 0; now = f }
+                if now == last { break }      // the page cannot scroll further
+                last = now
+            }
+            XCTAssertTrue(card.isHittable, "\(tier) card is in reach once the scroll has settled (frame \(card.frame), buy panel top \(panelTop()))")
+            XCTAssertLessThan(card.frame.midY, panelTop(), "\(tier) card is above the buy panel")
             card.tap()
             XCTAssertTrue(offer(suite + tier + ".yearly").waitForExistence(timeout: 10), "\(tier) yearly")
             XCTAssertTrue(offer(suite + tier + ".monthly").exists, "\(tier) monthly")
