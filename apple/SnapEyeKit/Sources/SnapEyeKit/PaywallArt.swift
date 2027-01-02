@@ -18,13 +18,17 @@ struct PaywallPicture: View {
 struct PaywallFittedHero: View {
     /// The narrow hero picture, and the rows of it the drawing takes.
     private static let size = CGSize(width: 1118, height: 1352)
-    private static let top: CGFloat = 256, bottom: CGFloat = 893
+    private static let top: CGFloat = 256, stage: CGFloat = 760, bottom: CGFloat = 893
     /// How far the headline reaches up into the hero's frame (the shared paywall's overlap), and the room kept above the drawing.
     private static let headline: CGFloat = 88, handle: CGFloat = 20
 
     var body: some View {
         GeometryReader { g in
-            let scale = min(g.size.width / Self.size.width, max(0, g.size.height - Self.headline - Self.handle) / (Self.bottom - Self.top))
+            // A wide sheet (iPad) is short: the scene thumbnails go under the headline there, as on everyone's page, so the
+            // stage itself is not tiny.
+            let short = g.size.width >= 520 && g.size.height < 300
+            let bottom = short ? Self.stage : Self.bottom, headline = short ? 64 : Self.headline
+            let scale = min(g.size.width / Self.size.width, max(0, g.size.height - headline - Self.handle) / (bottom - Self.top))
             let width = Self.size.width * scale, height = Self.size.height * scale
             let side = (g.size.width - width) / 2
             ZStack(alignment: .topLeading) {
@@ -36,7 +40,7 @@ struct PaywallFittedHero: View {
                     .mask { LinearGradient(stops: [.init(color: side > 1 ? .clear : .black, location: 0), .init(color: .black, location: 0.08),
                                                .init(color: .black, location: 0.92), .init(color: side > 1 ? .clear : .black, location: 1)],
                                        startPoint: .leading, endPoint: .trailing) }
-                    .offset(x: side, y: g.size.height - Self.headline - Self.bottom * scale)
+                    .offset(x: side, y: g.size.height - headline - bottom * scale)
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
             .clipped()
