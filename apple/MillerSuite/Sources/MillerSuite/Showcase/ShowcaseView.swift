@@ -112,8 +112,9 @@ public struct SuiteShowcaseView: View {
     private func tall(_ h: CGFloat, top: CGFloat) -> some View {
         // Large text, or fairly large text on a small phone: the panel would cover the page, so most of it moves into the page.
         let short = roomy || (h < 700 && typeSize >= .xxLarge)
-        let share: CGFloat = short ? 0.3 : h < 700 ? 0.42 : 0.5
-        return page(hero: min(470, max(short ? 200 : 260, h * share)) + top, top: top, side: 20, bundles: true, inline: short)
+        // An app's banner sits under the headline: the picture gives up height so the banner starts above the buy panel.
+        let share: CGFloat = short || banner != nil ? 0.3 : h < 700 ? 0.42 : 0.5
+        return page(hero: min(470, max(short || banner != nil ? 200 : 260, h * share)) + top, top: top, side: 20, bundles: true, inline: short)
             .safeAreaInset(edge: .bottom, spacing: 0) { panel(short: short) }
             .overlay(alignment: .topTrailing) { closeButton.padding(.trailing, 14).padding(.top, 8) }
     }
@@ -121,7 +122,7 @@ public struct SuiteShowcaseView: View {
     /// iPad, Mac, Apple TV and a phone on its side: the pictures on the left, everything about buying on the right.
     private func wide(_ w: CGFloat, _ h: CGFloat, top: CGFloat) -> some View {
         HStack(spacing: 0) {
-            page(hero: min(520, max(200, h * 0.58)) + top, top: top, side: w >= 900 ? 32 : 22, bundles: false, inline: false)
+            page(hero: min(520, max(200, h * (banner == nil ? 0.58 : 0.36))) + top, top: top, side: w >= 900 ? 32 : 22, bundles: false, inline: false)
             Rectangle().fill(line).frame(width: 1).ignoresSafeArea()
             sidebar.frame(width: min(404, w * 0.46)).background { Color(suiteHex: theme.background.last ?? "#000000").ignoresSafeArea() }
         }

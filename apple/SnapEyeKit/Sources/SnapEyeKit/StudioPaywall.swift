@@ -198,31 +198,33 @@ struct StudioMemberCard<Store: StudioPlanProviding>: View {
     private func card(_ words: StudioMemberWords) -> some View {
         let ink = Self.color(Self.theme.textPrimary), soft = Self.color(Self.theme.textSecondary)
         let accent = LinearGradient(colors: Self.theme.accent.map(Self.color), startPoint: .topLeading, endPoint: .bottomTrailing)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 30)).foregroundStyle(accent).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+        let until = Text(store.ends.map { trf("Renews or ends %@", $0.formatted(date: .abbreviated, time: .omitted)) } ?? tr("Never ends")).font(.footnote).foregroundStyle(soft)
+        let manage = Button { store.manage() } label: {
+            Label(tr("Manage subscription"), systemImage: "creditcard").font(.footnote.weight(.semibold)).underline().foregroundStyle(ink)
+                .lineLimit(1).frame(minHeight: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("studio-manage")
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(accent).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(words.heading).font(.headline).foregroundStyle(ink).accessibilityIdentifier("studio-member-heading")
-                    Text(tr("Thank you — every part of Studio is unlocked.")).font(.footnote).foregroundStyle(soft)
+                    ForEach(words.sources, id: \.self) { Text($0).font(.subheadline.weight(.semibold)).foregroundStyle(ink).accessibilityIdentifier("studio-member-source") }
                 }
                 Spacer(minLength: 0)
             }
-            ForEach(words.sources, id: \.self) { Text($0).font(.footnote.weight(.semibold)).foregroundStyle(ink).accessibilityIdentifier("studio-member-source") }
-            if let end = store.ends {
-                Text(trf("Renews or ends %@", end.formatted(date: .abbreviated, time: .omitted))).font(.footnote).foregroundStyle(soft)
-            } else { Text(tr("Never ends")).font(.footnote).foregroundStyle(soft) }
+            Text(tr("Thank you — every part of Studio is unlocked.")).font(.footnote).foregroundStyle(soft)
             if words.showsManage {
-                Button { store.manage() } label: {
-                    Label(tr("Manage subscription"), systemImage: "creditcard").font(.footnote.weight(.semibold)).underline().foregroundStyle(ink)
-                        .frame(minHeight: 36).contentShape(Rectangle())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { until.lineLimit(1); Spacer(minLength: 0); manage }
+                    VStack(alignment: .leading, spacing: 2) { until; manage }
                 }
-                .buttonStyle(.plain).accessibilityIdentifier("studio-manage")
-            }
+            } else { until }
             if words.switchNote { Text(tr("A larger plan includes Studio. After you switch, cancel the subscription you have now so you don’t pay twice.")).font(.caption).foregroundStyle(soft) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .multilineTextAlignment(.leading)
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: 640, alignment: .leading)
         .background(Self.color(Self.theme.surface), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Self.color(Self.theme.surfaceStroke)) }
