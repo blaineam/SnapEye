@@ -4,6 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.2] - 2027-01-02
+
 **All platforms**
 - The apps and downloads now carry the licence notices of the third-party software and fonts inside them.
 
